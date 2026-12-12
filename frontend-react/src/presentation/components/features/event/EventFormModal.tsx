@@ -15,9 +15,8 @@ import { useTranslation } from 'react-i18next'
 import { Modal } from '@components/ui/Modal'
 import { fieldClassName } from '@components/ui/fieldStyles'
 import { CoverImagePicker } from '@components/features/media/CoverImagePicker'
-import type { Event } from '@domain/event/event.types'
+import { EVENT_TYPES, type Event } from '@domain/event/event.types'
 import {
-  EVENT_TYPES,
   editorStatusOptions,
   type EventFormData,
 } from './EventFormConfig'
@@ -53,7 +52,7 @@ export function EventFormModal({
     register, control, errors, watch, setValue, getValues, draft,
     latitude, longitude, searchAddress, geocoding, pricingMode,
     imageUploading, setImageUploading, section, submit, handleClose,
-    changeSearchAddress, geocodeAddress, handleLocationChanged,
+    changeSearchAddress, geocodeAddress, handleLocationChanged, followStartDate,
   } = useEventEditor({ isOpen, event, saving, onClose, onSave })
 
   if (!isOpen) return null
@@ -90,6 +89,7 @@ export function EventFormModal({
             inputClass={inputClass}
             eventTypes={EVENT_TYPES}
             statusOptions={editorStatusOptions(event?.status)}
+            onStartDateChange={followStartDate}
           />
 
           </FormSection>

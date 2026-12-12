@@ -22,7 +22,7 @@
 
 1. The person chooses to edit an event.
 2. The client loads the full details with `GET /events/{id}` and opens the editor.
-3. The person changes data or the state: draft, published or completed. The editor does not offer “Cancelled”: to cancel the event, the “Cancel event” action is used ([UC-PAR-04](uc-par-04-cancel-event.md)).
+3. The person changes data or the state: draft, published or completed (offered only for a published, sold-out or postponed event). The editor does not offer “Cancelled”: to cancel the event, the “Cancel event” action is used ([UC-PAR-04](uc-par-04-cancel-event.md)).
 4. The client sends `PUT /partner/events/{id}`, with the state only when it changed and with `clearFields` naming each optional field the person emptied.
 5. The API checks that the event belongs to the person, applies only the fields sent, empties the optional fields listed in `clearFields` and applies the state transition.
 
@@ -34,16 +34,19 @@
 - 5b. The transition is not allowed, such as moving a cancelled event back to draft: the API answers 400.
 - 5c. The event is paid, stays published or sold out and the Mercado Pago account is missing: the API rejects it.
 - 5d. The request asks to move the event to cancelled: the API answers 400 `USE_CANCEL_ENDPOINT`.
+- 5e. A changed website or payment QR link is not `https`, or a changed image is on a host that is not allowed: the API answers 400 `EVENT_URL_NOT_HTTPS` or `EVENT_IMAGE_HOST_NOT_ALLOWED` and saves nothing.
 
 ## Business rules
 
 - A cancelled event never changes state again.
-- A completed event can go back to published or draft, but cannot be cancelled or postponed.
+- A completed event is final: it cannot be published, drafted, postponed or cancelled again.
+- Only a published, sold-out or postponed event can be completed: the editors do not offer “Completed” for a draft, and the API answers 400 `CANNOT_COMPLETE` if asked.
 - The web and app editors do not offer the postponed state; the API accepts it in `PUT /partner/events/{id}`.
 - “Sold out” is computed by the system from capacity; it is not chosen. Sending the current state back, sold out included, is not a state change.
 - An event is only cancelled through the “Cancel event” action, which asks for the reason and notifies registered attendees.
 - Fields that are not sent keep their value; emptying an optional field in the editor and saving clears it, because the client names it in `clearFields`.
 - The app editor does not send the payment alias, QR or instructions, which it does not show, so saving from the app never clears them.
+- Link rules apply only to changed values: a link stored before them, `http` included, can be sent back unchanged.
 
 ## Diagram
 

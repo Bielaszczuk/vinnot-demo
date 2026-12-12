@@ -1,4 +1,10 @@
 const fallback = "/(app)/(tabs)/home";
+/**
+ * Product screens a sign-in may return to. It covers every screen a push opens
+ * (`toPushRoute`, tied by a test) plus the other signed-in deep links.
+ */
+const PRODUCT_ROUTE =
+  /^\/(?:wines|wineries|events|wine-routes|routes|cellar|profile|community|home|partner|admin|my-tickets|points|feed|users)(?:[/?#]|$)/;
 
 /** Only product routes can be an authentication destination; reject encoded escapes. */
 export function internalReturnPath(value: unknown): string {
@@ -18,9 +24,7 @@ export function internalReturnPath(value: unknown): string {
     try {
       const next = decodeURIComponent(decoded);
       if (next === decoded) {
-        return /^\/(?:wines|wineries|events|wine-routes|routes|cellar|profile|community|home|partner|admin|my-tickets)(?:[/?#]|$)/.test(
-          decoded,
-        ) || decoded === fallback
+        return PRODUCT_ROUTE.test(decoded) || decoded === fallback
           ? value
           : fallback;
       }

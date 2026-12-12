@@ -19,6 +19,7 @@ import com.vinnot.marketing.domain.model.SocialPostMedia;
 import com.vinnot.marketing.domain.model.SocialPostStatus;
 import com.vinnot.marketing.domain.model.SocialPublication;
 import com.vinnot.marketing.domain.service.NetworkCaptionFormatter;
+import com.vinnot.marketing.domain.service.SlideAltText;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -139,8 +140,11 @@ public class PublishSocialPostService implements PublishSocialPostUseCase {
             throw new SocialPublishingException(SocialPublishingException.Code.MEDIA_NOT_PUBLIC, "a slide URL is not absolute https");
         }
         NetworkCaptionFormatter.Caption caption = captions.format(network, copy, PostLanguage.ES);
+        // The carousel is the cover, one card per slide and the closing card; any other image set keeps the shared alt text.
+        List<String> altTexts = SlideAltText.carousel(copy, PostLanguage.ES);
         return new PublishRequest(post.id(), network, urls, copy.altText(),
-                new NetworkCaption(caption.text(), caption.title(), caption.hashtags(), caption.topicTag()));
+                new NetworkCaption(caption.text(), caption.title(), caption.hashtags(), caption.topicTag()),
+                altTexts.size() == urls.size() ? altTexts : List.of());
     }
 
     /** An absolute https URL with a host: what the networks fetch the images from. */

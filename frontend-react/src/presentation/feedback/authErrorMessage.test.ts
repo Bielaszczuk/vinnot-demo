@@ -12,7 +12,7 @@ const cases = [
   [401, undefined, 'invalidCredentials'], [403, undefined, 'requestBlocked'],
   [400, undefined, 'validation'], [422, undefined, 'validation'], [404, undefined, 'unexpected'],
   [401, 'AUTH_FAILED', 'invalidCredentials'], [403, 'EMAIL_NOT_VERIFIED', 'emailNotVerified'],
-  [403, 'ACCOUNT_LOCKED', 'accountRestricted'], [403, 'ACCOUNT_DISABLED', 'accountRestricted'],
+  [403, 'ACCOUNT_LOCKED', 'accountRestricted'],
   [403, 'ACCOUNT_DEACTIVATED', 'accountDeactivated'], [409, 'EMAIL_ALREADY_EXISTS', 'emailTaken'],
   [409, 'USERNAME_ALREADY_EXISTS', 'usernameTaken'], [409, 'TERMS_VERSION_CHANGED', 'termsChanged'],
   [400, 'SOCIAL_EMAIL_REQUIRED', 'socialEmailRequired'], [400, 'INVALID_OR_EXPIRED_TOKEN', 'invalidLink'],

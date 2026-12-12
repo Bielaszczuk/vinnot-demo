@@ -1,5 +1,7 @@
 package com.vinnot.admin.infrastructure.web.controller;
 
+import com.vinnot.admin.application.query.model.AdminReviewSortField;
+import com.vinnot.shared.infrastructure.web.sort.SortParameters;
 import com.vinnot.admin.application.port.in.GetAdminReviewByIdUseCase;
 import com.vinnot.admin.application.port.in.SearchAdminReviewsUseCase;
 import com.vinnot.admin.application.query.model.GetAdminReviewByIdQuery;
@@ -39,10 +41,13 @@ public class ReviewAdminController {
     public ResponseEntity<PageResult<ReviewAdminResponse>> list(
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(required = false) String sortDirection) {
 
         PageResult<ReviewAdminResponse> response = searchUseCase.execute(
-                new SearchAdminReviewsQuery(search, page, size));
+                new SearchAdminReviewsQuery(search, page, size,
+                        SortParameters.parse(sortBy, sortDirection, AdminReviewSortField.class)));
         return ResponseEntity.ok(response);
     }
 

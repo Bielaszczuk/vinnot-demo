@@ -27,8 +27,9 @@ export function formatRouteLength(minutes: number, days: number | null, t: Trans
   return "";
 }
 
-export function formatRouteDistance(km: number): string {
-  if (!km || km <= 0) return "0 km";
+/** Empty when the route has no distance, so the screens hide it instead of showing "0 km". */
+export function formatRouteDistance(km: number | null | undefined): string {
+  if (!km || km <= 0) return "";
   if (km < 1) return `${Math.round(km * 1000)} m`;
   return `${km.toFixed(1)} km`;
 }

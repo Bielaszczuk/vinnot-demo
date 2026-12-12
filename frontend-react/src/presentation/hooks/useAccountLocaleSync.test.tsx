@@ -5,7 +5,7 @@ import { usersService } from '@services/users.service'
 import { useAccountLocaleSync } from './useAccountLocaleSync'
 
 const session = vi.hoisted(() => ({
-  state: { user: null as { id: string } | null, accessToken: null as string | null },
+  state: { user: null as { id: string; preferredLanguage?: string; timezone?: string } | null, accessToken: null as string | null },
 }))
 vi.mock('@stores/auth.store', () => ({
   useAuthStore: (selector: (state: typeof session.state) => unknown) => selector(session.state),
@@ -82,4 +82,15 @@ it('syncs again when the time zone changed while the page was hidden', () => {
 
   expect(usersService.syncAccountLocale).toHaveBeenCalledTimes(2)
   expect(usersService.syncAccountLocale).toHaveBeenLastCalledWith('es-AR')
+})
+
+it('sends nothing on a page load when the account already stores the language and time zone, but syncs a later change', async () => {
+  session.state = { user: { id: 'user-1', preferredLanguage: 'es', timezone: 'America/Argentina/Buenos_Aires' }, accessToken: 'access' }
+  renderHook(useAccountLocaleSync)
+  expect(usersService.syncAccountLocale).not.toHaveBeenCalled()
+
+  await act(async () => { await i18n.changeLanguage('en-US') })
+  await waitFor(() => expect(usersService.syncAccountLocale).toHaveBeenCalledWith('en-US'))
+  await act(async () => { await i18n.changeLanguage('es-AR') })
+  await waitFor(() => expect(usersService.syncAccountLocale).toHaveBeenLastCalledWith('es-AR'))
 })

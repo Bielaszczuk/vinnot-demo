@@ -1,5 +1,4 @@
 package com.vinnot.event.infrastructure.notification;
-import com.vinnot.event.application.port.out.EventNotificationPreferences;
 import com.vinnot.event.application.port.out.EventRegistrationNoticeReader;
 import com.vinnot.event.application.query.response.EventOrganizerNotice;
 import com.vinnot.event.application.query.response.EventRegistrationNotice;
@@ -13,11 +12,8 @@ import java.util.List;
 import java.util.Objects;
 @Component
 @RequiredArgsConstructor
-public class PostgresEventNotificationReader implements EventRegistrationNoticeReader, EventNotificationPreferences {
+public class PostgresEventNotificationReader implements EventRegistrationNoticeReader {
     private final JdbcTemplate jdbc;
-    @Override public void setLanguage(UUID registrationId, String language) {
-        jdbc.update("UPDATE event_registrations SET notification_language=? WHERE id=?", "en".equals(language) ? "en" : "es", registrationId);
-    }
     /** The organizer copy uses the organizer's own language; the attendee copy the language chosen when registering. */
     @Override public Optional<EventRegistrationNotice> findCurrent(UUID registrationId, long version, boolean organizer) {
         return jdbc.query("""
@@ -50,8 +46,8 @@ public class PostgresEventNotificationReader implements EventRegistrationNoticeR
         return attendees(eventId, "'REQUESTED','AWAITING_PAYMENT','AWAITING_ATTENDEE_CONFIRMATION','CONFIRMED','WAITLISTED'");
     }
 
-    @Override public List<EventAttendeeNotice> findConfirmedAttendees(UUID eventId) {
-        return attendees(eventId, "'CONFIRMED'");
+    @Override public List<EventAttendeeNotice> findAttendeesHoldingSpots(UUID eventId) {
+        return attendees(eventId, "'CONFIRMED','AWAITING_PAYMENT','AWAITING_ATTENDEE_CONFIRMATION'");
     }
 
     /** The statuses are fixed literals of this class, never input. */

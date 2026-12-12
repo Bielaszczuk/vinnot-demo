@@ -14,8 +14,8 @@ describe("partner HTTP contracts", () => {
   });
 
   it("sends the cancellation reason as the body of the event DELETE", async () => {
-    await expect(partnerApiClient.deleteEvent("evt", { reason: "WEATHER" })).resolves.toBeUndefined();
-    expect(transport.delete).toHaveBeenCalledWith("/partner/events/evt", { data: { reason: "WEATHER" } });
+    await expect(partnerApiClient.deleteEvent("evt", { reasonCode: "WEATHER" })).resolves.toBeUndefined();
+    expect(transport.delete).toHaveBeenCalledWith("/partner/events/evt", { data: { reasonCode: "WEATHER" } });
   });
 
   it("lists the fields the organizer emptied as clearFields when updating an event", async () => {

@@ -85,4 +85,27 @@ describe('useFollowUser', () => {
     expect(predicate({ queryKey: queryKeys.social.suggestions(6) })).toBe(false)
     expect(predicate({ queryKey: ['wines'] })).toBe(false)
   })
+
+  it('says the person is no longer available and drops their stale rows when following answers 404', async () => {
+    vi.mocked(socialService.follow).mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }))
+    const { client, result } = setup()
+
+    act(() => result.current.toggle({ id: 'u1', following: false }))
+
+    await waitFor(() => expect(addToast).toHaveBeenCalledWith({ type: 'error', message: 'social.followUnavailable' }))
+    expect(client.getQueryData<SuggestedUser[]>(queryKeys.social.suggestions(6))).toEqual([])
+    expect(client.getQueryData<SocialPage<SocialUser>>(queryKeys.social.followers('me', 0))?.items).toEqual([])
+    expect(client.getQueryData(queryKeys.social.profile('u1'))).toBeUndefined()
+  })
+
+  it('keeps the rows and the generic retry message for other failures', async () => {
+    vi.mocked(socialService.follow).mockRejectedValue(Object.assign(new Error('Network Error'), { status: 0, code: 'NETWORK_ERROR' }))
+    const { client, result } = setup()
+
+    act(() => result.current.toggle({ id: 'u1', following: false }))
+
+    await waitFor(() => expect(addToast).toHaveBeenCalledWith({ type: 'error', message: 'social.followError' }))
+    expect(client.getQueryData<SuggestedUser[]>(queryKeys.social.suggestions(6))?.[0]).toMatchObject({ id: 'u1', following: false })
+  })
 })
+

@@ -32,10 +32,12 @@ import java.util.UUID;
 
 /**
  * Writes a post's copy (#489): one completion for the copy in Spanish and English together (#497, so both state the same
- * facts), one to verify the facts of both, one regeneration when the check fails (the post is then flagged for the
- * admin). An answer with a field over its limit is written once more with the exact reason (#501). Copy reaches the post
+ * facts), one to verify the facts of both, one regeneration when the check fails, told every issue the check found (the
+ * post is then flagged for the admin, #556). An answer with a field over its limit is written once more with the exact reason (#501). Copy reaches the post
  * only when both languages are valid. The provider's own admission already applies the AI capacity and
- * budget limits, so a refused or failed call leaves the post in its status with the error and the attempt counted. New
+ * budget limits, so a refused or failed call leaves the post in its status with the error and the attempt counted. The
+ * port answers a failed call (an HTTP error, a timeout, blank content) with an empty answer: that fails the attempt at once
+ * with {@code AI_NO_ANSWER}, never as invalid copy, without a rewrite, and an empty fact check never passes the copy. New
  * copy queues the render of the post's images (#492). The result is written only over the status the post was read in
  * (#510): when publishing started or an admin acted meanwhile nothing is written or queued and the stored post is returned.
  */
@@ -43,6 +45,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class SocialCopyService implements GenerateSocialCopyUseCase {
     static final String UNAVAILABLE = "AI_UNAVAILABLE";
+    static final String NO_ANSWER = "AI_NO_ANSWER";
     static final int PENDING_BATCH = 50;
     private static final Logger LOGGER = LoggerFactory.getLogger(SocialCopyService.class);
     private static final double COPY_TEMPERATURE = 0.8;
@@ -80,11 +83,11 @@ public class SocialCopyService implements GenerateSocialCopyUseCase {
             try {
                 String prompt = prompts.copyPrompt(pillar, wineDay, date);
                 PostCopies copies = validCopies(prompt);
-                FactCheckResult check = parser.factCheck(ai.chatCompletion(prompts.factCheckPrompt(copies), CHECK_TEMPERATURE,
+                FactCheckResult check = parser.factCheck(answer(prompts.factCheckPrompt(copies), CHECK_TEMPERATURE,
                         CHECK_MAX_TOKENS));
                 FactCheck verdict = FactCheck.PASSED;
                 if (!check.ok()) {
-                    copies = validCopies(prompt);
+                    copies = validCopies(prompts.factCorrectionPrompt(prompt, check.issues()));
                     verdict = FactCheck.FLAGGED;
                 }
                 post.copyGenerated(copies, post.generation().succeeded(provider, model, false, verdict, check.issues(), now), now);
@@ -114,12 +117,12 @@ public class SocialCopyService implements GenerateSocialCopyUseCase {
 
     /** The model's copy; an invalid answer is written once more with the reason it was rejected. */
     private PostCopies validCopies(String prompt) {
-        Map<String, Object> answer = ai.chatCompletion(prompt, COPY_TEMPERATURE, COPY_MAX_TOKENS);
+        Map<String, Object> answer = answer(prompt, COPY_TEMPERATURE, COPY_MAX_TOKENS);
         try {
             return parser.copies(answer);
         } catch (InvalidPostCopyException invalid) {
             LOGGER.info("Social copy rejected, asking for a rewrite: {} (answer: {})", invalid.getMessage(), parser.shape(answer));
-            Map<String, Object> rewrite = ai.chatCompletion(prompts.rewritePrompt(prompt, invalid.getMessage()), COPY_TEMPERATURE,
+            Map<String, Object> rewrite = answer(prompts.rewritePrompt(prompt, invalid.getMessage()), COPY_TEMPERATURE,
                     COPY_MAX_TOKENS);
             try {
                 return parser.copies(rewrite);
@@ -128,6 +131,18 @@ public class SocialCopyService implements GenerateSocialCopyUseCase {
                 throw stillInvalid;
             }
         }
+    }
+
+    /**
+     * The provider's answer. The port answers a failed call with an empty map (the adapter already logged why), so an
+     * empty answer is the provider's failure, not copy to validate or rewrite.
+     */
+    private Map<String, Object> answer(String prompt, double temperature, int maxTokens) {
+        Map<String, Object> answer = ai.chatCompletion(prompt, temperature, maxTokens);
+        if (Objects.isNull(answer) || answer.isEmpty()) {
+            throw new ExternalServiceUnavailableException(NO_ANSWER, "AI provider returned no answer", null);
+        }
+        return answer;
     }
 
     private static String code(RuntimeException exception) {

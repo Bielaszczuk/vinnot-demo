@@ -6,9 +6,29 @@
 /** Content language codes of a post; every post carries both. */
 export type SocialPostLanguageDto = 'es' | 'en'
 
+/** A mini-chart row: label, value 1-5 and, on a `VERSUS` slide, the second side's value (#556). */
+export interface SocialSlideChartRowDto {
+  label: string
+  value: number
+  versus?: number | null
+}
+
+/** `kind` is `DOTS`, `BARS` or `SCALE`; `from` and `to` name the ends of a scale (#556). */
+export interface SocialSlideChartDto {
+  kind: string
+  from?: string | null
+  to?: string | null
+  rows?: SocialSlideChartRowDto[] | null
+}
+
+/** Headline and caption strip; since #556 an optional `layout` (`SPOT`, `CHART`, `VERSUS`), spot codes and chart. */
 export interface SocialPostSlideDto {
   title: string
   body: string
+  layout?: string | null
+  spot?: string | null
+  versusSpot?: string | null
+  chart?: SocialSlideChartDto | null
 }
 
 export interface SocialPostCopyDto {
@@ -63,10 +83,17 @@ export interface SocialPostGenerationDto {
 export interface SocialPostReviewDto {
   reviewedBy?: string | null
   reviewedByEmail?: string | null
+  /** The reviewer's username (#556); null for an automatic approval, no review, or a deleted account. */
+  reviewedByName?: string | null
   reviewedAt?: string | null
+  /** A reject reason code since #556 (free text before). */
   reason?: string | null
+  /** The optional detail of an `OTHER` rejection (#556). */
+  reasonDetail?: string | null
   editedBy?: string | null
   editedByEmail?: string | null
+  /** The editor's username (#556); null when nobody edited the post or the account is gone. */
+  editedByName?: string | null
   /** True when the system approved the post on its pillar's behalf (#510); absent before #510. */
   automatic?: boolean | null
 }
@@ -159,8 +186,10 @@ export interface SocialPostPlanResultDto {
   to: string
 }
 
+/** A reject reason code and, only for `OTHER`, an optional detail of up to 500 characters (#556). */
 export interface SocialPostRejectRequestDto {
   reason?: string
+  detail?: string
 }
 
 /** Edits the copy of one language; the body has no illustration subject: the backend keeps the one it has. */
@@ -198,6 +227,8 @@ export interface ContentPillarDto {
   active?: boolean | null
   autoApprove?: boolean | null
   performance?: ContentPillarPerformanceDto | null
+  /** Whether the auto-approval job runs at all (#556). */
+  autoApproveGloballyEnabled?: boolean | null
 }
 
 /** Body of the pillar switches: `PUT /admin/social-posts/pillars/{code}/auto-approve` and `.../active`. */

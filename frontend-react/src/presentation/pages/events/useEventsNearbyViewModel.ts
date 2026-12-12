@@ -1,10 +1,11 @@
 import { useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGeolocation } from '@hooks/useGeolocation'
-import { useDebounce } from '@hooks/useDebounce'
 import { useUrlFilters } from '@hooks/useUrlFilters'
+import { useUrlSearchInput } from '@hooks/useUrlSearchInput'
 import { useReducedMotion } from '@hooks/useReducedMotion'
 import { useCountryName } from '@hooks/useCountryName'
+import { sortByLabel } from '@shared/utils/sortByLabel'
 import { useDiscoverEvents } from '@hooks/queries/event/useDiscoverEvents'
 import { useEvents } from '@hooks/queries/event/useEvents'
 import { useCountries } from '@hooks/queries/wine/useCountries'
@@ -14,18 +15,22 @@ import type { Event, EventType } from '@domain/event/event.types'
 const FILTER_KEYS = ['search', 'type', 'country', 'region'] as const
 
 export function useEventsNearbyViewModel() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const language = i18n?.language
   const geo = useGeolocation()
 
   // Search, filters and page live in the URL so they survive Back.
   const { values, page: currentPage, update } = useUrlFilters(FILTER_KEYS)
   const reducedMotion = useReducedMotion()
   const countryName = useCountryName()
-  const search = values.search
+  const urlSearch = values.search
   const selectedType = values.type as EventType | ''
   const selectedCountry = values.country
   const selectedRegion = values.region
-  const debouncedSearch = useDebounce(search, 350)
+  // The box keeps what is typed and the URL follows it after a pause (see useUrlSearchInput).
+  const writeSearch = useCallback((value: string) => update({ search: value }), [update])
+  const { search, changeSearch } = useUrlSearchInput(urlSearch, writeSearch)
+  const debouncedSearch = urlSearch
   const hasActiveFilters = Boolean(
     debouncedSearch.trim() || selectedType || selectedCountry || selectedRegion,
   )
@@ -81,10 +86,11 @@ export function useEventsNearbyViewModel() {
     return discoveredEvents ?? []
   }, [allQuery.data?.events, discovery, useGlobalSearch])
 
-  // The value stays the stored name the API filters by; only the label follows the interface language.
-  const countryOptions = useMemo(() => {
-    return countries.map((country) => ({ value: country.name, label: countryName(country.name) }))
-  }, [countries, countryName])
+  // The value stays the stored name the API filters by; the label follows the interface language and sets the order.
+  const countryOptions = useMemo(
+    () => sortByLabel(countries.map((country) => ({ value: country.name, label: countryName(country.name) })), language),
+    [countries, countryName, language],
+  )
 
   const regionOptions = useMemo(() => {
     if (!selectedCountry) return []
@@ -92,20 +98,18 @@ export function useEventsNearbyViewModel() {
       (country) => country.name === selectedCountry || country.id === selectedCountry,
     )
     if (!selectedCountryEntity) return []
-    return regions
-      .filter((region) => region.countryId === selectedCountryEntity.id)
-      .map((region) => ({ value: region.name, label: region.name }))
-      .sort((a, b) => a.label.localeCompare(b.label))
-  }, [countries, regions, selectedCountry])
+    return sortByLabel(
+      regions
+        .filter((region) => region.countryId === selectedCountryEntity.id)
+        .map((region) => ({ value: region.name, label: region.name })),
+      language,
+    )
+  }, [countries, language, regions, selectedCountry])
 
   const totalEvents = pagination?.totalItems ?? filteredEvents.length
   const totalPages = pagination?.totalPages ?? 1
   const isFirstPage = currentPage === 0
   const isLastPage = currentPage >= totalPages - 1
-
-  const changeSearch = useCallback((value: string) => {
-    update({ search: value })
-  }, [update])
 
   const changeType = useCallback((value: EventType | '') => {
     update({ type: value })
@@ -120,8 +124,9 @@ export function useEventsNearbyViewModel() {
   }, [update])
 
   const clearFilters = useCallback(() => {
+    changeSearch('')
     update({ search: null, type: null, country: null, region: null })
-  }, [update])
+  }, [update, changeSearch])
 
   const goToPage = useCallback((page: number) => {
     update({ page })

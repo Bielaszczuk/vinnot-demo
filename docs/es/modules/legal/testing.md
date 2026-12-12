@@ -12,6 +12,7 @@ Casos de prueba del módulo: uno por el flujo principal de cada caso de uso y un
 | `CP-LEG-04` | [`UC-LEG-02`](use-cases/uc-leg-02-accept-at-sign-up.md) | Flujo principal → 1a. Los términos no cargan | Se avisa con «Volver a cargar términos» y el registro no se puede enviar. |
 | `CP-LEG-05` | [`UC-LEG-02`](use-cases/uc-leg-02-accept-at-sign-up.md) | Flujo principal → 3a. La casilla no está marcada | El formulario no se envía. |
 | `CP-LEG-06` | [`UC-LEG-02`](use-cases/uc-leg-02-accept-at-sign-up.md) | Flujo principal → 5a. La versión o el hash ya no son los vigentes | La API responde 422 `TERMS_VERSION_CHANGED`, no crea la cuenta, y el cliente muestra un mensaje traducido, recarga los términos y desmarca la casilla. |
+| `CP-LEG-28` | [`UC-LEG-02`](use-cases/uc-leg-02-accept-at-sign-up.md) | Flujo principal → 5b. El idioma no es `es` ni `en` | La API responde 422 `LEGAL_LOCALE_INVALID` y no crea la cuenta. |
 | `CP-LEG-07` | [`UC-LEG-02`](use-cases/uc-leg-02-accept-at-sign-up.md) | Flujo principal → 1b. La persona se registra con Google o Apple desde esa pantalla | No se envían términos y se piden después del ingreso ([UC-LEG-04](use-cases/uc-leg-04-accept-current-version.md)). |
 | `CP-LEG-08` | [`UC-LEG-03`](use-cases/uc-leg-03-check-acceptance.md) | 1) La persona entra a una parte privada de la aplicación o a completar el perfil. 2) El control de términos pide el estado de aceptación a la API. 3) Mientras espera muestra «Verificando tu cuenta…». 4) La API calcula el estado: si la cuenta aceptó la revisión vigente, no hace falta aceptar; si aceptó una revisión anterior y el plazo de aviso no venció, tampoco, e informa la fecha límite (`requiredFrom`); en otro caso hace falta. 5) Si no hace falta aceptar, el cliente muestra la aplicación. | El cliente sabe si hace falta aceptar los términos; la aplicación solo se muestra si no hace falta. |
 | `CP-LEG-09` | [`UC-LEG-03`](use-cases/uc-leg-03-check-acceptance.md) | Flujo principal → 4a. Hace falta aceptar | Se sigue con [UC-LEG-04](use-cases/uc-leg-04-accept-current-version.md). |
@@ -39,7 +40,7 @@ Casos de prueba del módulo: uno por el flujo principal de cada caso de uso y un
 | Caso de uso | Requisitos | Casos de prueba | Backend | Web | App |
 |---|---|---|---|---|---|
 | [`UC-LEG-01`](use-cases/uc-leg-01-legal-centre.md) | RF-WEB-LEG-01, RF-APK-LEG-01 | CP-LEG-01, CP-LEG-02 | 2 | 1 | 1 |
-| [`UC-LEG-02`](use-cases/uc-leg-02-accept-at-sign-up.md) | RF-WEB-LEG-02, RF-APK-LEG-02 | CP-LEG-03, CP-LEG-04, CP-LEG-05, CP-LEG-06, CP-LEG-07 | 3 | 3 | 3 |
+| [`UC-LEG-02`](use-cases/uc-leg-02-accept-at-sign-up.md) | RF-WEB-LEG-02, RF-APK-LEG-02 | CP-LEG-03, CP-LEG-04, CP-LEG-05, CP-LEG-06, CP-LEG-07, CP-LEG-28 | 3 | 3 | 3 |
 | [`UC-LEG-03`](use-cases/uc-leg-03-check-acceptance.md) | RF-WEB-LEG-03, RF-APK-LEG-03 | CP-LEG-08, CP-LEG-09, CP-LEG-10, CP-LEG-11 | 2 | 3 | 3 |
 | [`UC-LEG-04`](use-cases/uc-leg-04-accept-current-version.md) | RF-WEB-LEG-04, RF-WEB-LEG-05, RF-WEB-LEG-06, RF-APK-LEG-04, RF-APK-LEG-05, RF-APK-LEG-06 | CP-LEG-12, CP-LEG-13, CP-LEG-14, CP-LEG-15 | 4 | 3 | 3 |
 | [`UC-LEG-05`](use-cases/uc-leg-05-decline-and-sign-out.md) | RF-WEB-LEG-07, RF-APK-LEG-07 | CP-LEG-16, CP-LEG-17 | 0 | 1 | 1 |

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sharingGateway } from '@infrastructure/device/sharing.gateway';
 import { sharingService } from './sharing.service';
-vi.mock('@infrastructure/device/sharing.gateway', () => ({ sharingGateway: { canShare: vi.fn(), share: vi.fn(), copy: vi.fn() } }));
+vi.mock('@infrastructure/device/sharing.gateway', () => ({ sharingGateway: { publicOrigin: vi.fn(), canShare: vi.fn(), share: vi.fn(), copy: vi.fn() } }));
 const link = { title: 'Vinnot', url: 'https://vinnot.com/events/one' };
 beforeEach(() => vi.resetAllMocks());
 describe('link sharing', () => {
@@ -32,6 +32,7 @@ describe('link sharing', () => {
 
 it('shares a content URL without copying the current navigation or credentials', async () => {
   const id = '758a7f04-2678-4b92-8f5a-00272d150318';
+  vi.mocked(sharingGateway.publicOrigin).mockReturnValue('https://dev.vinnot.com');
   await expect(sharingService.shareContent({ kind: 'events', id, title: 'Tasting' })).resolves.toBe('copied');
   expect(sharingGateway.copy).toHaveBeenCalledWith(`https://dev.vinnot.com/share/events/${id}`);
 });

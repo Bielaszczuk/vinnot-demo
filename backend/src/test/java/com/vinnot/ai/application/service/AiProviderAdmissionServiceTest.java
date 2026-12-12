@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -168,6 +169,54 @@ class AiProviderAdmissionServiceTest {
         var service = service(true, BigDecimal.ZERO);
         service.complete(service.acquire("model", maximum), Optional.empty());
         verify(leases).release(lease);
+    }
+
+    /**
+     * #563: a catalog suggestion lookup must never cost a profile or comparison its slot. With the lookup in flight,
+     * every background slot still admits a request, and a second lookup is refused without touching them.
+     */
+    @Test
+    void aLowPriorityLookupRunsInItsOwnLaneSoProfilesKeepEveryBackgroundSlot() {
+        var held = new HashSet<String>();
+        AiGenerationLeasePort inMemory = new AiGenerationLeasePort() {
+            @Override
+            public Optional<Lease> tryAcquire(String key, Duration duration) {
+                return held.add(key) ? Optional.of(new Lease(key, UUID.randomUUID())) : Optional.empty();
+            }
+
+            @Override
+            public void release(Lease released) {
+                held.remove(released.key());
+            }
+        };
+        when(ledger.reserve(eq("model"), eq(maximum), anyList())).thenReturn(reservationId);
+        var service = new AiProviderAdmissionService(inMemory, ledger, policy(true, BigDecimal.ZERO),
+                Clock.fixed(Instant.parse("2026-09-29T12:00:00Z"), ZoneOffset.UTC));
+
+        var lookup = service.acquireLowPriority("model", maximum);
+        var firstProfile = service.acquire("model", maximum);
+        var secondProfile = service.acquire("model", maximum);
+
+        assertThat(lookup.leaseKey()).isEqualTo("provider-capacity:low-priority");
+        assertThat(List.of(firstProfile.leaseKey(), secondProfile.leaseKey()))
+                .containsExactly("provider-capacity:0", "provider-capacity:1");
+        assertCode(() -> service.acquireLowPriority("model", maximum), "AI_CAPACITY_EXCEEDED");
+        service.complete(lookup, Optional.of(BigDecimal.ZERO));
+        assertThat(service.acquireLowPriority("model", maximum).leaseKey()).isEqualTo("provider-capacity:low-priority");
+    }
+
+    @Test
+    void aBusyLowPriorityLaneRefusesAtOnceWithoutTouchingTheSharedSlots() {
+        var service = service(true, BigDecimal.ZERO);
+
+        assertCode(() -> service.acquireLowPriority("model", maximum), "AI_CAPACITY_EXCEEDED");
+        assertCode(() -> service(false, BigDecimal.ZERO).acquireLowPriority("model", maximum), "AI_PAID_CALLS_PAUSED");
+
+        verify(leases).tryAcquire("provider-capacity:low-priority", Duration.ofMinutes(2));
+        verify(leases, never()).tryAcquire(eq("provider-capacity:0"), any());
+        verify(leases, never()).tryAcquire(eq("provider-capacity:1"), any());
+        verify(leases, never()).tryAcquire(eq("provider-capacity:2"), any());
+        verifyNoInteractions(ledger);
     }
 
     private AiProviderAdmissionService service(boolean enabled, BigDecimal daily) {

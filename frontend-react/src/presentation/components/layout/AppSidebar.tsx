@@ -10,11 +10,11 @@ import { VinnotBrand } from '@components/brand/VinnotBrand'
 
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useUiStore } from '@stores/ui.store'
 import { useAuth } from '@hooks/useAuth'
 import { navigationItems, type NavigationItem } from '@config/navigation'
-import { filterNavigationByRoles } from '@utils/navigation'
+import { filterNavigationByRoles, isNavigationItemActive } from '@utils/navigation'
 import { useAuthReturnPath } from '@hooks/useAuthReturnPath'
 import { useReducedMotion } from '@hooks/useReducedMotion'
 import { useDialogFocus } from '@hooks/ui/useDialogFocus'
@@ -28,7 +28,8 @@ export function AppSidebar() {
   const { t } = useTranslation()
   const location = useLocation()
   const { sidebarOpen, setSidebarOpen } = useUiStore()
-  const { user, isAuthenticated } = useAuth()
+  const navigate = useNavigate()
+  const { user, isAuthenticated, isInitializing, logout } = useAuth()
 
   const reducedMotion = useReducedMotion()
   const [itemsVisible, setItemsVisible] = useState(false)
@@ -54,17 +55,14 @@ export function AppSidebar() {
     userRoles,
   )
 
-  const isActive = (item: NavigationItem): boolean => {
-    if (item.exact) return location.pathname === item.path
-    return location.pathname.startsWith(item.path)
-  }
+  const isActive = (item: NavigationItem): boolean => isNavigationItemActive(item, location.pathname, visibleNavItems)
 
   const userInitial = user?.name?.charAt(0)?.toUpperCase() || 'U'
 
   const handleLogout = async () => {
-    const { useAuthStore } = await import('@stores/auth.store')
-    useAuthStore.getState().logout()
+    await logout()
     closeSidebar()
+    navigate('/login', { replace: true })
   }
 
   return (
@@ -150,6 +148,7 @@ export function AppSidebar() {
               >
                 <Link
                   to={item.path}
+                  aria-current={isActive(item) ? 'page' : undefined}
                   className={`group flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition-all duration-200 active:scale-[0.98] ${
                     isActive(item)
                       ? 'bg-wine-500/15 text-wine-200 shadow-sm shadow-wine-500/10'
@@ -179,7 +178,7 @@ export function AppSidebar() {
 
         {/* ─── Bottom section ─────────────────────── */}
         <div className="border-t border-white/[0.08] px-4 py-4 space-y-2">
-          {!isAuthenticated ? (
+          {isInitializing ? null : !isAuthenticated ? (
             <>
               <LinkButton to={currentLoginPath} variant="onDark" className="w-full" leftIcon={<Icon icon={LogIn} />} onClick={closeSidebar}>
                 {t('auth.login')}

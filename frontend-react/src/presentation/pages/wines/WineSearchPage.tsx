@@ -20,6 +20,8 @@ export function WineSearchPage() {
     t,
     locationStatus,
     search,
+    searchMaxLength,
+    searchAtLimit,
     selectedType,
     selectedGrape,
     selectedCountry,
@@ -31,10 +33,10 @@ export function WineSearchPage() {
     isError,
     retry,
     error,
-    totalWines,
+    catalogTotal,
     totalPages,
     hasActiveFilters,
-    grapeTypes,
+    grapeOptions,
     countryOptions,
     regionOptions,
     typeOptions,
@@ -47,7 +49,11 @@ export function WineSearchPage() {
     clearFilters,
   } = useWineSearchViewModel()
 
-  const winesLabel = `${formatNumber(totalWines)} ${t('wines.title').toLowerCase()}`
+  // A total the server only knows as a lower bound reads "more than N".
+  const winesLabel = catalogTotal && t(catalogTotal.exact ? 'wines.availableCount' : 'wines.availableCountMore', {
+    count: catalogTotal.value,
+    formatted: formatNumber(catalogTotal.value),
+  })
   const filterSelect = { tone: 'onDark' as const, size: 'sm' as const, containerClassName: 'min-w-[140px] flex-1 sm:flex-none' }
 
   return (
@@ -56,7 +62,7 @@ export function WineSearchPage() {
         title={t('compare.browseWines')}
         subtitle={
           <>
-            <p>{winesLabel} {t('common.available', 'disponibles')}</p>
+            {winesLabel && <p>{winesLabel}</p>}
             <p className="mt-1" role="status">
               {t(`discovery.${locationStatus}`, { country: selectedCountryLabel })}
             </p>
@@ -69,11 +75,18 @@ export function WineSearchPage() {
             type="search"
             aria-label={t('common.search')}
             value={search}
+            maxLength={searchMaxLength}
+            aria-describedby={searchAtLimit ? 'wine-search-limit' : undefined}
             onChange={(e) => handleSearchChange(e.target.value)}
             placeholder={t('wines.searchPlaceholder')}
             className={fieldClassName({ tone: 'onDark', className: 'py-3 pl-12 pr-4' })}
           />
         </div>
+        {searchAtLimit && (
+          <p id="wine-search-limit" role="status" className="-mt-2 mb-4 text-sm text-wine-100">
+            {t('wines.searchTooLong', { count: searchMaxLength })}
+          </p>
+        )}
 
         <div className="flex flex-wrap gap-2">
           <Select
@@ -88,7 +101,7 @@ export function WineSearchPage() {
             aria-label={t('wines.grapeVariety')}
             value={selectedGrape}
             onChange={(e) => handleGrapeChange(e.target.value)}
-            options={[{ value: '', label: t('wines.grapeVariety') }, ...grapeTypes.map((g) => ({ value: g.name, label: g.name }))]}
+            options={[{ value: '', label: t('wines.grapeVariety') }, ...grapeOptions]}
           />
           <Select
             {...filterSelect}
@@ -123,7 +136,7 @@ export function WineSearchPage() {
         onClearFilters={hasActiveFilters ? clearFilters : undefined}
       />
 
-      <Pagination page={page} totalPages={totalPages} onPageChange={handlePageChange} summary={winesLabel} disabled={isLoading} className="pb-8" />
+      <Pagination page={page} totalPages={totalPages} onPageChange={handlePageChange} summary={winesLabel ?? undefined} disabled={isLoading} className="pb-8" />
     </div>
   )
 }

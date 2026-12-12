@@ -37,3 +37,15 @@ it("does not select the overview, accepts a manual zero point, drag, and recente
     250,
   );
 });
+
+// A form scrolls past the map: one-finger swipes scroll the form until the person chooses to move the map.
+it("lets the form scroll over the map until the person chooses to move it", () => {
+  render(<LocationPickerMap latitude={null} longitude={null} onChange={jest.fn()} />);
+  expect(screen.getByTestId("map").props.scrollEnabled).toBe(false);
+  expect(screen.getByTestId("map").props.zoomEnabled).toBe(true);
+
+  fireEvent.press(screen.getByRole("button", { name: "eventEditor.moveMap" }));
+  expect(screen.getByTestId("map").props.scrollEnabled).toBe(true);
+  fireEvent.press(screen.getByRole("button", { name: "eventEditor.lockMap" }));
+  expect(screen.getByTestId("map").props.scrollEnabled).toBe(false);
+});

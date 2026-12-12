@@ -4,6 +4,7 @@ import { Icon } from "@components/ui/Icon";
 import { GlassRating } from "@components/ui/rating/GlassRating";
 import { ImageWithFallback } from "@components/ui/ImageWithFallback";
 import { formatDecimal } from "@utils/format";
+import { illustrations } from "@shared/illustrations";
 import { wineDefaultImage } from "@utils/wine";
 import type { Wine } from "@domain/wine/wine.types";
 
@@ -38,9 +39,18 @@ export function WineCompareSelectionCard({
       <div className="relative overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
         <div aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${topGradient}`} />
         <div className="p-8 text-center">
-          <div aria-hidden="true" className={`mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl ${emptyIcon}`}>
-            <Icon icon={Plus} size="lg" />
-          </div>
+          <ImageWithFallback
+            src={illustrations.noWines}
+            alt=""
+            width={80}
+            height={80}
+            className="mx-auto mb-3 h-20 w-20 object-contain"
+            fallbackElement={
+              <div aria-hidden="true" className={`mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl ${emptyIcon}`}>
+                <Icon icon={Plus} size="lg" />
+              </div>
+            }
+          />
           <p className="mb-4 text-sm text-gray-500">{selectText}</p>
           <Button size="sm" onClick={onOpenSearch} disabled={disabled}>
             {t("compare.selectWine")}

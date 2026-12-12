@@ -64,9 +64,9 @@ jest.mock("@/presentation/hooks/queries/admin", () => ({
 const spanish: SocialPostCopy = {
   hook: "Día del Malbec",
   slides: [
-    { title: "Uno", body: "Cuerpo uno" },
-    { title: "Dos", body: "Cuerpo dos" },
-    { title: "Tres", body: "Cuerpo tres" },
+    { title: "Uno", body: "Cuerpo uno", layout: null, spot: null, versusSpot: null, chart: null },
+    { title: "Dos", body: "Cuerpo dos", layout: "SPOT", spot: "soil-clay", versusSpot: null, chart: null },
+    { title: "Tres", body: "Cuerpo tres", layout: null, spot: null, versusSpot: null, chart: null },
   ],
   caption: `Brindemos.\n\n${LEGAL_LINES.es}`,
   hashtags: ["#vinnot", "#malbec", "#vino", "#argentina", "#wine"],
@@ -226,41 +226,107 @@ it("explains a conflict and any other failure", async () => {
   ]);
 });
 
-it("rejects with a one-tap reason, sending its label, or the note written under Other", async () => {
+it("rejects with a one-tap reason code, and the optional detail only under Other", async () => {
   mockDetail.data = post;
   const { result } = render();
   act(() => result.current.selectPost("p1"));
   act(() => result.current.startReject());
   expect(result.current.rejecting).toBe(true);
-  expect(result.current.rejectReason).toBe("OFF_BRAND_TONE");
+  expect(result.current.rejectReason).toBe("FACT_ERROR");
 
   await act(async () => {
     await result.current.confirmReject();
   });
-  expect(mockReject.mutateAsync).toHaveBeenLastCalledWith({
-    id: "p1",
-    reason: "admin.socialPosts.rejectReasons.OFF_BRAND_TONE",
-  });
+  expect(mockReject.mutateAsync).toHaveBeenLastCalledWith({ id: "p1", rejection: { reason: "FACT_ERROR" } });
   expect(result.current.rejecting).toBe(false);
 
+  // Other without a detail is a valid rejection.
   act(() => result.current.startReject());
   act(() => result.current.setRejectReason("OTHER"));
   await act(async () => {
     await result.current.confirmReject();
   });
-  expect(result.current.rejectNoteError).toBe("admin.socialPosts.reject.noteRequired");
-  expect(mockReject.mutateAsync).toHaveBeenCalledTimes(1);
+  expect(mockReject.mutateAsync).toHaveBeenLastCalledWith({ id: "p1", rejection: { reason: "OTHER" } });
 
-  act(() => result.current.setRejectNote("  Muy largo  "));
-  expect(result.current.rejectNoteError).toBeUndefined();
+  act(() => result.current.startReject());
+  act(() => result.current.setRejectReason("OTHER"));
+  act(() => result.current.setRejectNote("  Muy técnico  "));
   await act(async () => {
     await result.current.confirmReject();
   });
-  expect(mockReject.mutateAsync).toHaveBeenLastCalledWith({ id: "p1", reason: "Muy largo" });
+  expect(mockReject.mutateAsync).toHaveBeenLastCalledWith({
+    id: "p1",
+    rejection: { reason: "OTHER", detail: "Muy técnico" },
+  });
 
   act(() => result.current.startReject());
   act(() => result.current.cancelReject());
   expect(result.current.rejecting).toBe(false);
+});
+
+it("explains a refused reject reason or slide design instead of a generic error", async () => {
+  mockLanguage.value = "es";
+  mockDetail.data = post;
+  mockReject.mutateAsync.mockRejectedValueOnce({ status: 400, code: "INVALID_REJECT_REASON", message: "x" });
+  const { result } = render();
+  act(() => result.current.selectPost("p1"));
+  act(() => result.current.startReject());
+  await act(async () => {
+    await result.current.confirmReject();
+  });
+  expect(mockShowError).toHaveBeenLastCalledWith("admin.socialPosts.actions.errors.INVALID_REJECT_REASON");
+  act(() => result.current.cancelReject());
+  mockUpdate.mutateAsync.mockRejectedValueOnce({ status: 400, code: "INVALID_POST_COPY", message: "x" });
+  act(() => result.current.startEdit());
+  await act(async () => {
+    await result.current.saveEdit();
+  });
+  expect(mockShowError).toHaveBeenLastCalledWith("admin.socialPosts.actions.errors.INVALID_POST_COPY");
+  expect(result.current.editing).toBe(true);
+});
+
+it("shows a VERSUS slide the backend refused as the slide error until the draft changes", async () => {
+  mockLanguage.value = "es";
+  mockDetail.data = post;
+  mockUpdate.mutateAsync.mockRejectedValueOnce({
+    status: 400, code: "INVALID_POST_COPY", message: "x",
+    details: [{ field: "slides[0]", reason: "SLIDE_VERSUS_SPOTS", message: "a VERSUS slide requires spot and versusSpot" }],
+  });
+  const { result } = render();
+  act(() => result.current.selectPost("p1"));
+  act(() => result.current.startEdit());
+  await act(async () => {
+    await result.current.saveEdit();
+  });
+  expect(result.current.editing).toBe(true);
+  expect(result.current.showDraftErrors).toBe(true);
+  expect(result.current.draftErrors).toEqual(["SLIDE_VERSUS_SPOTS"]);
+  expect(mockShowError).not.toHaveBeenCalled();
+  act(() => result.current.updateDraft("hook", "Otro gancho"));
+  expect(result.current.draftErrors).toEqual([]);
+});
+
+it("edits a slide's layout, spot and chart and keeps the design of untouched slides", async () => {
+  mockLanguage.value = "es";
+  mockDetail.data = post;
+  const { result } = render();
+  act(() => result.current.selectPost("p1"));
+  act(() => result.current.startEdit());
+  act(() => result.current.setSlideLayout(0, "CHART"));
+  expect(result.current.draftErrors).toEqual(["SLIDE_CHART_LABEL"]);
+  act(() => result.current.updateSlideDesign(0, (design) => ({
+    ...design,
+    spot: "barrel",
+    chart: { kind: "BARS", from: null, to: null, rows: [{ label: "Madera", value: 4, versus: null }] },
+  })));
+  expect(result.current.draftErrors).toEqual([]);
+  await act(async () => {
+    await result.current.saveEdit();
+  });
+  const sent = mockUpdate.mutateAsync.mock.calls.at(-1)![0].draft.slides;
+  expect(sent[0]).toMatchObject({ layout: "CHART", spot: "barrel",
+    chart: { kind: "BARS", rows: [{ label: "Madera", value: 4, versus: null }] } });
+  expect(sent[1]).toMatchObject({ layout: "SPOT", spot: "soil-clay" });
 });
 
 it("keeps the reject form open when the reject fails", async () => {
@@ -295,7 +361,9 @@ it("edits the copy of the selected language and saves it only when it is valid",
   expect(result.current.draftDirty).toBe(true);
   act(() => result.current.addSlide());
   act(() => result.current.updateSlide(3, "title", "Cuatro"));
-  expect(result.current.draft.slides[3]).toEqual({ title: "Cuatro", body: "" });
+  expect(result.current.draft.slides[3]).toEqual({
+    title: "Cuatro", body: "", layout: null, spot: null, versusSpot: null, chart: null,
+  });
   expect(result.current.draftErrors).toEqual(["HOOK_REQUIRED", "SLIDE_INCOMPLETE"]);
   await act(async () => {
     await result.current.saveEdit();

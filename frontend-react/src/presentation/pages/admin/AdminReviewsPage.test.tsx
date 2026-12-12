@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { illustrations } from '@shared/illustrations'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AdminReviewsPage } from './AdminReviewsPage'
@@ -34,4 +35,17 @@ it('shows the reviewer photo and swaps to the person icon when it fails or is mi
   fireEvent.error(photo!)
   expect(withPhoto!.querySelector('img')).toBeNull()
   expect(withPhoto!.querySelector('svg')).not.toBeNull()
+})
+
+it('keeps the back link and the moderation link apart instead of running them together', () => {
+  renderReviews([])
+  const back = screen.getByRole('link', { name: 'admin.common.backToPanel' })
+  const moderation = screen.getByRole('link', { name: 'community.moderation' })
+  expect(back.parentElement).toBe(moderation.parentElement)
+  expect(back.parentElement).toHaveClass('flex', 'flex-wrap', 'gap-x-6')
+})
+
+it('shows the compact reviews illustration when no review matches', () => {
+  renderReviews([])
+  expect(screen.getByRole('heading', { name: 'admin.reviews.noReviews' }).parentElement?.querySelector('img')).toHaveAttribute('src', illustrations.noReviews)
 })

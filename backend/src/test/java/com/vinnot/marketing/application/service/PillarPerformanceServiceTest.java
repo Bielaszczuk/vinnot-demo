@@ -50,6 +50,19 @@ class PillarPerformanceServiceTest {
     }
 
     @Test
+    void eachPillarSaysWhetherTheAutoApprovalJobRunsAtAll() {
+        when(metrics.pillarPerformance(NINETY_DAYS_AGO)).thenReturn(List.of());
+        ContentPillar quiz = new ContentPillar("QUIZ", "Quiz", "Quiz", 1, "b", "b", 4, true, true);
+
+        assertThat(service.present(List.of(quiz))).singleElement().satisfies(pillar -> {
+            assertThat(pillar.autoApprove()).isTrue();
+            assertThat(pillar.autoApproveGloballyEnabled()).isFalse();
+        });
+        assertThat(new PillarPerformanceService(metrics, 90, Clock.fixed(NOW, ZoneOffset.UTC), true).present(List.of(quiz)))
+                .singleElement().extracting(ContentPillarResponse::autoApproveGloballyEnabled).isEqualTo(true);
+    }
+
+    @Test
     void theWindowIsConfiguredInDaysAndMustBePositive() {
         when(metrics.pillarPerformance(Instant.parse("2026-10-26T12:00:00Z"))).thenReturn(List.of());
         assertThat(new PillarPerformanceService(metrics, 7, Clock.systemUTC()).factors(NOW)).isEmpty();

@@ -56,7 +56,7 @@ mindmap
 
 | Subcharacteristic | Application in Vinnot | Priority | Evidence |
 |---|---|---|---|
-| Functional completeness | Functions cover each role's goals: find and view wines, review, manage the cellar, register and pay for events, moderate | High | `RF-WEB-*` and `RF-APK-*` requirements per module and the [traceability matrix](../modules/traceability.md) with 117 use cases and 496 test cases |
+| Functional completeness | Functions cover each role's goals: find and view wines, review, manage the cellar, register and pay for events, moderate | High | `RF-WEB-*` and `RF-APK-*` requirements per module and the [traceability matrix](../modules/traceability.md) with 145 use cases and 696 test cases |
 | Functional correctness | Review averages recalculated, capacity never exceeded, commission applied correctly, payment credited only when Mercado Pago confirms it | High | Domain rules and [tests against real PostgreSQL](../backend/testing/strategy.md#backend-postgresql-persistence); [Payments architecture](../modules/payments/architecture.md) |
 | Functional appropriateness | Combinable filters, search from two characters, label scanning instead of typing | Medium | `RF-WEB-WIN-02` and `RF-APK-WIN-02` in [Wines requirements](../modules/wines/requirements.md) |
 

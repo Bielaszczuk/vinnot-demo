@@ -10,6 +10,7 @@ import com.vinnot.event.domain.valueobject.EventType;
 import com.vinnot.shared.domain.exception.EntityNotFoundException;
 import com.vinnot.shared.domain.valueobject.PageQuery;
 import com.vinnot.shared.domain.valueobject.PageResult;
+import com.vinnot.user.application.port.out.UserRepositoryPort;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -35,7 +36,7 @@ class EventCatalogQueryHandlersTest {
         Event event = event();
         event.publish();
         when(events.findById(event.getId())).thenReturn(Optional.of(event));
-        GetEventByIdQueryHandler handler = new GetEventByIdQueryHandler(events);
+        GetEventByIdQueryHandler handler = new GetEventByIdQueryHandler(events, mock(UserRepositoryPort.class));
 
         assertThat(handler.execute(new GetEventByIdQuery(event.getId())).id())
                 .isEqualTo(event.getId());
@@ -50,6 +51,9 @@ class EventCatalogQueryHandlersTest {
     void mapsOrganizerAndUpcomingPagesToSummaryResponses() {
         EventRepositoryPort events = mock(EventRepositoryPort.class);
         Event event = event();
+        event.updateCapacity(3);
+        event.publish();
+        event.holdAttendees(2);
         when(events.findByOrganizer(any(), any()))
                 .thenReturn(PageResult.of(List.of(event), 0, 10, 1));
         when(events.findUpcoming(any()))
@@ -64,6 +68,11 @@ class EventCatalogQueryHandlersTest {
                 .satisfies(item -> assertThat(item.id()).isEqualTo(event.getId()));
         assertThat(upcoming.content()).singleElement()
                 .satisfies(item -> assertThat(item.id()).isEqualTo(event.getId()));
+        assertThat(mine.content()).singleElement().satisfies(item -> {
+            assertThat(item.currentAttendees()).isZero();
+            assertThat(item.heldAttendees()).isEqualTo(2);
+            assertThat(item.availableSpots()).isEqualTo(1);
+        });
     }
 
     @Test

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+import { IdentityConfirmationCancelledError } from '@services/reauthentication.service'
 import { AdminDeleteConfirm } from './AdminDeleteConfirm'
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -53,4 +54,13 @@ it('uses a custom dismiss label so cancelling an event is not confused with keep
   expect(screen.queryByRole('button', { name: 'common.cancel' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'partner.keepEvent' }))
   expect(onCancel).toHaveBeenCalledTimes(1)
+})
+
+it('shows no error when the identity confirmation is closed, and keeps the dialog usable', async () => {
+  const onConfirm = vi.fn().mockRejectedValue(new IdentityConfirmationCancelledError())
+  render(<AdminDeleteConfirm open title="Delete wine" message="Gone for good" onConfirm={onConfirm} onCancel={vi.fn()} />)
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'common.delete' })) })
+  expect(onConfirm).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole('button', { name: 'common.delete' })).toBeEnabled()
 })

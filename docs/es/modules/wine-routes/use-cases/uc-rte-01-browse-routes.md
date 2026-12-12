@@ -28,7 +28,7 @@
 
 ## Flujos alternativos
 
-- 5a. Los filtros se aplican sobre las rutas ya cargadas: en la web, sobre la página actual; en la app, sobre las páginas acumuladas con «Cargar más».
+- 5a. Dónde se aplican los filtros: en la web, los aplica la API y los totales son los del servidor; en la app, se aplican sobre las páginas acumuladas con «Cargar más».
 - 3a. No hay rutas: se muestra el estado vacío.
 - 2a. Más de 100 por página o un texto de más de 512 caracteres: la API responde 422.
 

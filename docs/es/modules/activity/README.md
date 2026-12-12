@@ -17,7 +17,7 @@ envía señales. No se muestran a otras personas ni se comparten con terceros.
 
 ## Endpoints
 
-Los tres exigen sesión, responden `204` y usan el límite general de peticiones.
+Los tres exigen sesión, responden `204` y usan el límite general de peticiones. Una vista de un vino, ruta, evento o bodega que no existe responde `404` y no guarda nada.
 
 | Endpoint | Cuerpo | Qué guarda |
 |---|---|---|

@@ -15,6 +15,8 @@ import com.vinnot.wine.application.service.WineSubmissionCatalogPublisher;
 import com.vinnot.wine.domain.model.Wine;
 import com.vinnot.wine.domain.model.WineSubmission;
 import com.vinnot.wine.domain.model.WineSubmissionDecision;
+import com.vinnot.wine.domain.model.WineSubmissionReviewReason;
+import com.vinnot.wine.domain.model.WineSubmissionReviewReasonCode;
 import com.vinnot.wine.domain.model.WineSubmissionStatus;
 import com.vinnot.wine.domain.model.WineSubmissionSystemReason;
 import com.vinnot.wine.domain.valueobject.WineType;
@@ -75,12 +77,48 @@ class ReviewWineSubmissionCommandHandlerTest {
 
         var result = handler.execute(new ReviewWineSubmissionCommand(
                 submission.getId(), reviewerId, WineSubmissionDecision.REJECT,
-                "The submitted content is not a wine label", null, null));
+                WineSubmissionReviewReason.other("The submitted content is not a wine label"), null, null));
 
         assertThat(result.status()).isEqualTo(WineSubmissionStatus.REJECTED);
         assertThat(submission.getReviewedBy()).isEqualTo(reviewerId);
         assertThat(submission.getReviewReason()).contains("not a wine label");
         verify(notificationPort).notifyStatusChanged(submission);
+    }
+
+    @Test
+    void storesAPresetReasonAsItsCode() {
+        allowSaving();
+        WineSubmission submission = pendingReview();
+        when(submissionRepository.findByIdForUpdate(submission.getId()))
+                .thenReturn(Optional.of(submission));
+
+        var result = handler.execute(new ReviewWineSubmissionCommand(
+                submission.getId(), UUID.randomUUID(), WineSubmissionDecision.REJECT,
+                new WineSubmissionReviewReason(WineSubmissionReviewReasonCode.NOT_A_WINE, null), null, null));
+
+        assertThat(result.status()).isEqualTo(WineSubmissionStatus.REJECTED);
+        assertThat(submission.getReviewReasonCode()).isEqualTo(WineSubmissionReviewReasonCode.NOT_A_WINE);
+        assertThat(submission.getReviewReason()).isNull();
+        verify(submissionRepository).save(submission);
+        verify(notificationPort).notifyStatusChanged(submission);
+    }
+
+    @Test
+    void refusesAReasonForAnotherDecisionBeforePublishingAnything() {
+        WineSubmission submission = pendingReview();
+        when(submissionRepository.findByIdForUpdate(submission.getId()))
+                .thenReturn(Optional.of(submission));
+
+        assertThatThrownBy(() -> handler.execute(new ReviewWineSubmissionCommand(
+                submission.getId(), UUID.randomUUID(), WineSubmissionDecision.APPROVE_NEW,
+                new WineSubmissionReviewReason(WineSubmissionReviewReasonCode.NOT_A_WINE, null), null, null)))
+                .isInstanceOf(DomainException.class)
+                .extracting("code").isEqualTo("INVALID_SUBMISSION_REVIEW");
+        assertThat(submission.getStatus()).isEqualTo(WineSubmissionStatus.NEEDS_REVIEW);
+        verify(submissionLockPort, never()).lock(any(), any(), any());
+        verify(fileStoragePort, never()).promoteQuarantinedWineLabel(any());
+        verify(submissionRepository, never()).save(any());
+        verify(notificationPort, never()).notifyStatusChanged(any());
     }
 
     @Test
@@ -98,7 +136,7 @@ class ReviewWineSubmissionCommandHandlerTest {
 
         var result = handler.execute(new ReviewWineSubmissionCommand(
                 submission.getId(), reviewerId, WineSubmissionDecision.MERGE_EXISTING,
-                "Same wine, verified against the catalog", target.getId(), null));
+                WineSubmissionReviewReason.other("Same wine, verified against the catalog"), target.getId(), null));
 
         assertThat(result.status()).isEqualTo(WineSubmissionStatus.DUPLICATE);
         assertThat(submission.getMatchedWineId()).isEqualTo(target.getId());
@@ -131,7 +169,7 @@ class ReviewWineSubmissionCommandHandlerTest {
 
         var result = handler.execute(new ReviewWineSubmissionCommand(
                 submission.getId(), reviewerId, WineSubmissionDecision.APPROVE_NEW,
-                "A different wine from the same winery", null, null));
+                WineSubmissionReviewReason.other("A different wine from the same winery"), null, null));
 
         assertThat(result.status()).isEqualTo(WineSubmissionStatus.APPROVED);
         assertThat(result.wine().name()).isEqualTo("Las Pircas");
@@ -163,7 +201,7 @@ class ReviewWineSubmissionCommandHandlerTest {
                 List.of("Malbec"), "Argentina", "Mendoza", null);
         var result = handler.execute(new ReviewWineSubmissionCommand(
                 submission.getId(), reviewerId, WineSubmissionDecision.APPROVE_NEW,
-                "Verified by the catalog team", null, overrides));
+                WineSubmissionReviewReason.other("Verified by the catalog team"), null, overrides));
 
         assertThat(result.status()).isEqualTo(WineSubmissionStatus.APPROVED);
         assertThat(result.wine().name()).isEqualTo("Reserva Revisada");
@@ -183,7 +221,7 @@ class ReviewWineSubmissionCommandHandlerTest {
         var result = handler.execute(new ReviewWineSubmissionCommand(
                 submission.getId(), reviewerId,
                 WineSubmissionDecision.REQUEST_CORRECTIONS,
-                "Please provide a readable vintage", null, null));
+                WineSubmissionReviewReason.other("Please provide a readable vintage"), null, null));
 
         assertThat(result.status()).isEqualTo(WineSubmissionStatus.CHANGES_REQUESTED);
         assertThat(result.message()).contains("correcciones");
@@ -196,7 +234,7 @@ class ReviewWineSubmissionCommandHandlerTest {
         when(submissionRepository.findByIdForUpdate(submissionId)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> handler.execute(new ReviewWineSubmissionCommand(
                 submissionId, UUID.randomUUID(), WineSubmissionDecision.REJECT,
-                "Invalid", null, null)))
+                WineSubmissionReviewReason.other("Invalid"), null, null)))
                 .isInstanceOf(EntityNotFoundException.class);
 
         WineSubmission submission = pendingReview();
@@ -207,7 +245,7 @@ class ReviewWineSubmissionCommandHandlerTest {
         assertThatThrownBy(() -> handler.execute(new ReviewWineSubmissionCommand(
                 submission.getId(), UUID.randomUUID(),
                 WineSubmissionDecision.MERGE_EXISTING,
-                "Catalog reference", targetId, null)))
+                WineSubmissionReviewReason.other("Catalog reference"), targetId, null)))
                 .isInstanceOf(EntityNotFoundException.class);
     }
 
@@ -222,7 +260,7 @@ class ReviewWineSubmissionCommandHandlerTest {
         assertThatThrownBy(() -> handler.execute(new ReviewWineSubmissionCommand(
                 incomplete.getId(), UUID.randomUUID(),
                 WineSubmissionDecision.APPROVE_NEW,
-                "Still incomplete", null, null)))
+                WineSubmissionReviewReason.other("Still incomplete"), null, null)))
                 .isInstanceOf(DomainException.class)
                 .extracting("code").isEqualTo("SUBMISSION_CATALOG_DATA_INCOMPLETE");
     }
@@ -246,7 +284,7 @@ class ReviewWineSubmissionCommandHandlerTest {
         var result = handler.execute(new ReviewWineSubmissionCommand(
                 withoutPhoto.getId(), UUID.randomUUID(),
                 WineSubmissionDecision.APPROVE_NEW,
-                "Checked by the catalog team", null, null));
+                WineSubmissionReviewReason.other("Checked by the catalog team"), null, null));
 
         assertThat(result.status()).isEqualTo(WineSubmissionStatus.APPROVED);
         assertThat(result.wine().name()).isEqualTo("Malbec Reserva");
@@ -273,7 +311,7 @@ class ReviewWineSubmissionCommandHandlerTest {
         assertThatThrownBy(() -> handler.execute(new ReviewWineSubmissionCommand(
                 unreviewedImage.getId(), UUID.randomUUID(),
                 WineSubmissionDecision.APPROVE_NEW,
-                "Checked by the catalog team", null, null)))
+                WineSubmissionReviewReason.other("Checked by the catalog team"), null, null)))
                 .isInstanceOf(DomainException.class)
                 .extracting("code").isEqualTo("SUBMISSION_IMAGE_REQUIRED");
         verify(fileStoragePort, never()).promoteQuarantinedWineLabel(any());

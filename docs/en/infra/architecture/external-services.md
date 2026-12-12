@@ -142,8 +142,8 @@ flowchart LR
 - **Keys:** `EVENT_PAYMENTS_ENABLED`, `EVENT_PAYMENTS_CHECKOUT_ENABLED`,
   `EVENT_PAYMENTS_ENVIRONMENT`, `EVENT_PAYMENTS_CLIENT_ID`, `EVENT_PAYMENTS_CLIENT_SECRET`,
   `EVENT_PAYMENTS_WEBHOOK_SECRET`, `EVENT_PAYMENTS_ENCRYPTION_KEY`,
-  `EVENT_PAYMENTS_NOTIFICATION_URI`, `EVENT_PAYMENTS_REDIRECT_URI`, and their
-  `EVENT_PAYMENTS_SANDBOX_*` pairs. In the app, `EXPO_PUBLIC_EVENT_PAYMENTS_ENABLED`.
+  `EVENT_PAYMENTS_NOTIFICATION_URI`, `EVENT_PAYMENTS_REDIRECT_URI`, `EVENT_PAYMENTS_PLATFORM_OWNER_ID`,
+  `EVENT_PAYMENTS_PILOT_SELLER_ID`, and their `EVENT_PAYMENTS_SANDBOX_*` pairs. In the app, `EXPO_PUBLIC_EVENT_PAYMENTS_ENABLED`.
 - **Webhook:** the backend checks the HMAC-SHA256 signature and answers 401 on a mismatch. It
   does not trust the notice body: it looks the payment up by the checkout reference
   ([`PaymentWebhookController.java`](../../../../backend/src/main/java/com/vinnot/payment/infrastructure/web/PaymentWebhookController.java)).
@@ -179,8 +179,38 @@ flowchart LR
 - **Keys:** `GEMINI_API_KEY` (optional), `GEMINI_BASE_URL`, `GEMINI_EMBEDDING_MODEL`,
   `GEMINI_EMBEDDING_DIMENSIONS`, `GEMINI_CONNECT_TIMEOUT`, `GEMINI_TIMEOUT`, and the
   `WINE_LABEL_VISUAL_INDEX_*` settings.
+- **Cost pacing:** each embedded image costs about USD 0.00012. Production embeds 200 labels a
+  minute, so the pending catalog is embedded in hours and afterwards only new labels cost anything;
+  the backfill shares the prepaid Gemini credit with catalog research; development does not embed labels at all (`WINE_LABEL_VISUAL_INDEX_ENABLED=false`
+  in `infra/aws-low-cost/docker-compose.yml`). Both values live in the compose files, not the runtime secret.
+- **Label images:** production reads catalog labels (`wines/{country}/…` keys: `ar`, `cl`, `us`) straight from the
+  `vinnot-catalog-images` R2 bucket with a read-only key for that bucket alone
+  (`CATALOG_IMAGES_R2_ACCESS_KEY_ID` and `CATALOG_IMAGES_R2_SECRET_ACCESS_KEY` in the runtime secret; the
+  account is `CATALOG_IMAGES_R2_ACCOUNT_ID` in `compose.production.yml`), so the backfill never spends the
+  `images.vinnot.com` Worker's 100,000 requests a day that every image in the app shares
+  ([`R2CatalogLabelStore.java`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/visual/R2CatalogLabelStore.java)).
+  Those reads have their own monthly allowance, `APP_STORAGE_R2_CATALOG_MAX_MONTHLY_READS` (600,000 by
+  default, at most 3,000,000), separate from member uploads; catalog research reads its label images the
+  same way. A rejected key logs `Catalog label store read failed` once an hour. Without the key, labels are
+  fetched from the CDN as before, which a full-speed backfill must not do. Once a pass reaches the end of
+  the catalog, the next one waits `WINE_LABEL_VISUAL_INDEX_PASS_INTERVAL` (24 hours), so images that cannot
+  be read are retried once a day instead of every minute.
 - **When it fails:** 3 s connect and 8 s request timeouts. Without a key, or when a call fails,
   scans use text retrieval only and never report an error for it.
+
+### Catalog research with Google Search (#568)
+
+| Topic | Decision |
+|-------|----------|
+| What for | Finding a wine's missing grapes (with shares), region, country and vineyard altitude, with the web pages that state them ([AI catalog suggestions](../../modules/ai/architecture.md#catalog-suggestions-for-missing-data)). |
+| Integration | `generateContent` with the `google_search` tool and the label image inline ([`GeminiWineCatalogResearchAdapter.java`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/ai/GeminiWineCatalogResearchAdapter.java)); same key, base URL and header as the embeddings. |
+| Model | `GEMINI_RESEARCH_MODEL` (default `gemini-3.8-flash`), up to `GEMINI_RESEARCH_MAX_OUTPUT_TOKENS` (8192) per answer, `GEMINI_RESEARCH_TIMEOUT` (45 s). |
+| Cost | Every call reserves its maximum against the shared AI caps (`AI_MONTHLY_LIMIT_USD`, `AI_DAILY_LIMIT_USD`) and settles the reported usage: input USD 0.50 and output USD 3.00 per million tokens, plus USD 0.014 per grounded request (`GEMINI_RESEARCH_*`). The default reservation is about USD 0.055; a typical answer costs about USD 0.015 to 0.02. Prices must follow [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing). |
+| When it fails | Without a key nothing is asked. A refused, failed or unreadable call produces no suggestion and never an error. |
+
+The backend then reads each cited page itself (`SafeCatalogSourcePageFetcher`, settings
+`CATALOG_SOURCES_*`); see
+[resource protection](../../backend/architecture/resource-protection.md#outbound-catalog-source-fetches).
 
 ## Amazon SES
 

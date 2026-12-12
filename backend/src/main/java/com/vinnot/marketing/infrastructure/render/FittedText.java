@@ -28,4 +28,16 @@ record FittedText(List<TextLayout> lines, float fontSize, float ascent, float de
             line.draw(graphics, x + (boxWidth - line.getVisibleAdvance()) / 2f, top + ascent + index * pitch);
         }
     }
+
+    /**
+     * Draws every line in {@code [x, x + boxWidth]} starting at {@code top}, placed by {@code alignment}: 0 against the left
+     * edge, 1 against the right edge.
+     */
+    void drawAligned(Graphics2D graphics, Color color, float x, float top, float boxWidth, float alignment) {
+        graphics.setColor(color);
+        for (int index = 0; index < lines.size(); index++) {
+            TextLayout line = lines.get(index);
+            line.draw(graphics, x + (boxWidth - line.getVisibleAdvance()) * alignment, top + ascent + index * pitch);
+        }
+    }
 }

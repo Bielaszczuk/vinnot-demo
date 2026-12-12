@@ -13,6 +13,13 @@ Page -> ViewModel/presentation hook -> query hook -> application service
 Pages do not import Axios or clients. Clients do not choose UI messages. DTOs
 are mapped to stable models before presentation.
 
+`npm --prefix frontend-react run lint` enforces these boundaries with
+`no-restricted-imports` in `eslint.config.js`, whatever the import spelling
+(layer alias, `@/` alias or relative path): presentation does not import
+infrastructure; domain imports no other layer, React or TanStack; application
+does not import presentation or `src/app`; infrastructure does not import
+presentation, app providers or domain.
+
 ## Layers
 
 | Area | Responsibility |
@@ -30,8 +37,9 @@ are mapped to stable models before presentation.
 
 `AppProviders` establishes BrowserRouter, Redux, TanStack Query, i18n, theme,
 toast, confirmation and auth in stable order. QueryClient is a singleton: five
-minute `staleTime`, thirty minute `gcTime`, one query retry, no window-focus
-refetch and no global mutation retry.
+minute `staleTime`, thirty minute `gcTime`, one query retry for network,
+server, timeout and rate-limit failures (other `4xx` answers such as `400` or
+`404` are shown at once), no window-focus refetch and no global mutation retry.
 
 ```mermaid
 flowchart TB
@@ -49,7 +57,7 @@ flowchart TB
 ## Routing and loading
 
 Feature pages use `lazy` + `Suspense`; the public shell remains stable. Access
-levels are public (auth, home, information/legal, service states and checkout return), authenticated (catalog, events, wineries, wine routes, compare, scan, AI profile, community, public profiles and follows (profile, followers, following and feed), account, cellar and tickets), partner and admin/moderator. Users use the
+levels are public (auth, home, information/legal, service states and checkout return), authenticated (catalog, events, wineries, wine routes, compare, scan, AI profile, community, public profiles and follows (profile, followers, following and feed), account, cellar and tickets), partner and admin/moderator. Users, notifications, social posts and app versions use the
 admin-only gate; submissions allow moderators. Guards improve UX and navigation but never replace backend
 security. Administrative routes mostly consume `/admin/**`, with exceptions: `GET /users`, `PATCH /wines/{id}/ai-profile` and `/regions/*`; catalog/moderation accept
 `ROLE_ADMIN` or `ROLE_MODERATOR`; users and catalog deletion require `ROLE_ADMIN`.

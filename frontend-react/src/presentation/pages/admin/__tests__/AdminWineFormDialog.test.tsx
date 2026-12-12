@@ -145,6 +145,40 @@ it('chooses grape varieties from the catalog and adds one outside it through "Ot
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ grapes: ['Torrontés', 'Criolla'] }))
 })
 
+it('edits the percent of each chosen grape and checks that they add up to 100 at most', async () => {
+  const { onSave } = await mount({ wine: { ...existing, grapes: ['Malbec', 'Torrontés'] } })
+  fireEvent.click(sectionButton(en.admin.wines.form.sections.composition))
+  const malbec = screen.getByLabelText(en.admin.wines.form.grapePercent.replace('{{grape}}', 'Malbec'))
+  const torrontes = screen.getByLabelText(en.admin.wines.form.grapePercent.replace('{{grape}}', 'Torrontés'))
+  fireEvent.change(malbec, { target: { value: '70' } })
+  fireEvent.change(torrontes, { target: { value: '40' } })
+  await save(en.admin.wines.saveChanges)
+  expect(onSave).not.toHaveBeenCalled()
+  expect(screen.getAllByText(en.admin.wines.form.validation.grapePercentTotal).length).toBeGreaterThan(0)
+  fireEvent.change(torrontes, { target: { value: '30' } })
+  await save(en.admin.wines.saveChanges)
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ grapes: ['Malbec', 'Torrontés'], grapePercents: { Malbec: 70, Torrontés: 30 } }))
+})
+
+it('edits the vineyard altitude and asks for the minimum not to exceed the maximum', async () => {
+  const { onSave } = await mount({ wine: existing })
+  fireEvent.click(sectionButton(en.admin.wines.form.sections.composition))
+  fireEvent.change(screen.getByLabelText(en.admin.wines.form.altitudeMin), { target: { value: '1500' } })
+  fireEvent.change(screen.getByLabelText(en.admin.wines.form.altitudeMax), { target: { value: '1200' } })
+  await save(en.admin.wines.saveChanges)
+  expect(onSave).not.toHaveBeenCalled()
+  expect(screen.getByLabelText(en.admin.wines.form.altitudeMax)).toHaveAccessibleDescription(en.admin.wines.form.validation.altitudeOrder)
+  fireEvent.change(screen.getByLabelText(en.admin.wines.form.altitudeMax), { target: { value: '1700' } })
+  await save(en.admin.wines.saveChanges)
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ vineyardAltitudeMinMeters: 1500, vineyardAltitudeMaxMeters: 1700 }))
+})
+
+it('shows no percent fields until a grape is chosen', async () => {
+  await mount({ wine: { ...existing, grapes: [] } })
+  fireEvent.click(sectionButton(en.admin.wines.form.sections.composition))
+  expect(screen.queryByText(en.admin.wines.form.grapePercentsTitle)).toBeNull()
+})
+
 it('asks before discarding unsaved changes and closes directly when nothing changed', async () => {
   const { onClose } = await mount({ wine: existing })
   fireEvent.click(screen.getByRole('button', { name: en.common.cancel }))

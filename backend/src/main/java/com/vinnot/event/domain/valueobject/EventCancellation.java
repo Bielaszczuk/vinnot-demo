@@ -23,4 +23,14 @@ public record EventCancellation(EventCancellationReason reason, String note) {
     public static EventCancellation unspecified() {
         return new EventCancellation(null, null);
     }
+
+    /**
+     * The cancellation a reason code names, parsed by {@link EventCancellationReason#fromCode}. The fallback code is
+     * read only when the code is missing or blank, so an input keeps accepting an earlier name for its reason field;
+     * neither code means the preselected default.
+     */
+    public static EventCancellation fromCode(String code, String fallbackCode, String note) {
+        String chosen = Objects.isNull(code) || code.isBlank() ? fallbackCode : code;
+        return new EventCancellation(EventCancellationReason.fromCode(chosen), note);
+    }
 }

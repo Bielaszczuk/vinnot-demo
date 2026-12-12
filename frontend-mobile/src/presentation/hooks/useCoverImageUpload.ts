@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { coverImagesService } from "@/application/services/coverImages.service";
+import { getMutationErrorCode } from "@/presentation/store/mutationAdapter";
 import type { CoverImageKind } from "@/domain/media/coverImages.types";
 import { useImageCropRequest } from "./useImageCropRequest";
 export function useCoverImageUpload(kind: CoverImageKind, value: string | null | undefined, active: boolean,
@@ -45,7 +46,10 @@ export function useCoverImageUpload(kind: CoverImageKind, value: string | null |
         if (typeof image === "object") callbacks.current.onChange(image.imageUrl);
         else if (image === "permission_denied") setError(t("media.permission"));
       }
-    } catch { if (!controller.signal.aborted) setError(t("media.failed")); }
+    } catch (failure) {
+      if (!controller.signal.aborted)
+        setError(t(getMutationErrorCode(failure) === "REQUEST_BODY_TOO_LARGE" ? "media.tooLarge" : "media.failed"));
+    }
     finally {
       if (pending.current === controller) { pending.current = null; setBusy(false); callbacks.current.onBusyChange(false); }
     }

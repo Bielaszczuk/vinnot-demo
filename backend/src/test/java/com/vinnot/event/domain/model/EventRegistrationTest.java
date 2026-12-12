@@ -149,6 +149,41 @@ class EventRegistrationTest {
         }
     }
 
+    @Test
+    void aProviderPaymentIsJudgedAtItsApprovalEvenWhenItIsProcessedAfterTheHoldLapsed() {
+        Instant hold = Instant.parse("2026-11-13T12:00:00Z");
+        Instant processed = hold.plus(5, ChronoUnit.MINUTES);
+        for (EventRegistrationStatus status : List.of(EventRegistrationStatus.AWAITING_PAYMENT, EventRegistrationStatus.EXPIRED)) {
+            var registration = providerManaged(status, hold, true);
+            registration.confirmVerifiedPayment(hold.minusSeconds(1), processed);
+            assertThat(registration.getStatus()).isEqualTo(EventRegistrationStatus.CONFIRMED);
+            assertThat(registration.getPaymentStatus()).isEqualTo(EventPaymentStatus.APPROVED);
+            assertThat(registration.getPaymentMethod()).isEqualTo(EventPaymentMethod.MERCADO_PAGO);
+            assertThat(registration.getConfirmedAt()).isEqualTo(processed);
+            assertThat(registration.getExpiresAt()).isNull();
+        }
+        var approvedAtTheDeadline = providerManaged(EventRegistrationStatus.AWAITING_PAYMENT, hold, true);
+        assertThatThrownBy(() -> approvedAtTheDeadline.confirmVerifiedPayment(hold, processed))
+                .isInstanceOf(DomainException.class).extracting("code").isEqualTo("PAYMENT_RESERVATION_UNAVAILABLE");
+        for (EventRegistrationStatus status : List.of(EventRegistrationStatus.CANCELLED, EventRegistrationStatus.REJECTED)) {
+            var closed = providerManaged(status, hold, true);
+            assertThatThrownBy(() -> closed.confirmVerifiedPayment(hold.minusSeconds(1), processed))
+                    .isInstanceOf(DomainException.class).extracting("code").isEqualTo("PAYMENT_RESERVATION_UNAVAILABLE");
+        }
+        var manual = providerManaged(EventRegistrationStatus.EXPIRED, hold, false);
+        assertThatThrownBy(() -> manual.confirmVerifiedPayment(hold.minusSeconds(1), processed))
+                .isInstanceOf(DomainException.class).extracting("code").isEqualTo("PAYMENT_NOT_PROVIDER_MANAGED");
+        assertThat(providerManaged(EventRegistrationStatus.EXPIRED, hold, true).isExpired()).isTrue();
+        assertThat(providerManaged(EventRegistrationStatus.AWAITING_PAYMENT, hold, true).isExpired()).isFalse();
+    }
+
+    private EventRegistration providerManaged(EventRegistrationStatus status, Instant expiry, boolean externallyManaged) {
+        return EventRegistration.builder().id(UUID.randomUUID()).eventId(UUID.randomUUID()).userId(UUID.randomUUID())
+                .status(status).paymentStatus(EventPaymentStatus.PENDING).externallyManagedPayment(externallyManaged)
+                .attendeeCount(1).totalAmount(BigDecimal.TEN).currency("ARS").expiresAt(expiry)
+                .createdAt(expiry.minusSeconds(600)).updatedAt(expiry.minusSeconds(600)).build();
+    }
+
     private EventRegistration externalCandidate(BigDecimal total, Instant expiry) {
         return EventRegistration.builder().id(UUID.randomUUID()).eventId(UUID.randomUUID()).userId(UUID.randomUUID())
                 .status(EventRegistrationStatus.AWAITING_PAYMENT).paymentStatus(EventPaymentStatus.PENDING)

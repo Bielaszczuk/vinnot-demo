@@ -108,7 +108,7 @@ dominio de la solicitud. Nada fuera del módulo importa su infraestructura.
 | `ANNOUNCEMENT_TEST` | `ACCOUNT` | solo quien administra y envía, email y push; datos `kind` más los del tipo que se prueba | cada versión escrita | `announcement-test:<testId>:<lang>` | `AnnouncementService.sendTest` (#310) |
 | `EVENT_CANCELLED_ORGANIZER_SUMMARY` | `TICKETS` | organizador del evento (id de usuario), solo cuando otra persona canceló el evento y se canceló al menos una inscripción | `preferred_language` del organizador | `event-cancelled-summary:<eventId>` | `EventCancellationService` |
 | `EVENT_CANCELLED_ATTENDEE` | `TICKETS` | cada inscripción activa al cancelarse el evento | idioma de la inscripción | `event-cancelled:<eventId>:<registrationId>` | `EventCancellationService` |
-| `EVENT_CHANGED_ATTENDEE` | `TICKETS` | cada inscripción confirmada cuando un evento publicado o agotado cambia su inicio, fin o lugar | idioma de la inscripción | `event-changed:<eventId>:<scheduleVersion>:<registrationId>` | `EventScheduleChangeService` desde `UpdateEventCommandHandler` |
+| `EVENT_CHANGED_ATTENDEE` | `TICKETS` | cada inscripción que retiene lugar (confirmada, esperando pago o esperando la confirmación de asistencia) cuando un evento publicado o agotado cambia su inicio, fin o lugar | idioma de la inscripción | `event-changed:<eventId>:<scheduleVersion>:<registrationId>` | `EventScheduleChangeService` desde `UpdateEventCommandHandler` |
 | `EVENT_REMINDER` | `TICKETS` | cada inscripción confirmada de un evento publicado o agotado que empieza en 1–24 horas, una sola vez (`event_registrations.reminded_at`); un segundo recordatorio, solo push, llega entre 15 minutos y 2 horas antes (`reminded_soon_at`) | idioma de la inscripción | `reminder:<registrationId>:24h:<startEpoch>` | `SendEventRemindersService` desde `EventReminderScheduler` |
 | `PAYMENT_RECEIPT` | `TICKETS` | comprador (user id) | `preferred_language` del comprador al entregar | `payment-receipt:<paymentId>` | `PaymentNoticeService` desde `ApplyProviderPaymentService` |
 | `PAYMENT_REFUND_REQUESTED` | `TICKETS` | comprador y organizador (user ids, `audience`) | `preferred_language` del destinatario | `payment-refund-requested:<paymentId>:<BUYER\|ORGANIZER>` | `PaymentNoticeService` desde `ApplyProviderPaymentService` y `RequestPaymentRefundService` |
@@ -524,7 +524,7 @@ paridad de claves. Cada tipo con push tiene un bean `PushTemplate` en
 | El banco del comprador revirtió un pago (`PaymentNoticeService.chargeback`) | `PAYMENT_CHARGEBACK` | organizador | `/partner/events` | diferible |
 | Hay que volver a conectar Mercado Pago (`PaymentAccountNoticeService.reconnectRequired`, misma clave que el correo) | `PAYMENT_ACCOUNT_RECONNECT_REQUIRED` | organizador | `/partner/events` | diferible |
 | Evento cancelado (`EventCancellationService`) | `EVENT_CANCELLED_ATTENDEE` | cada asistente activo | `/my-tickets` | inmediato |
-| Cambió la fecha, el horario o el lugar (`EventScheduleChangeService`; `change` = DATE, VENUE o BOTH) | `EVENT_CHANGED_ATTENDEE` | cada asistente confirmado | `/events/<eventId>` | inmediato |
+| Cambió la fecha, el horario o el lugar (`EventScheduleChangeService`; `change` = DATE, VENUE o BOTH) | `EVENT_CHANGED_ATTENDEE` | cada asistente que retiene lugar (confirmado, esperando pago o esperando la confirmación de asistencia) | `/events/<eventId>` | inmediato |
 | Alrededor de un día antes (`window` = DAY_BEFORE, junto con el email; solo si al evento le faltan más de 2 h) | `EVENT_REMINDER` | asistente confirmado | `/my-tickets/<registrationId>` | diferible, vence 2 h antes del inicio |
 | Alrededor de dos horas antes (`window` = SOON, solo push) | `EVENT_REMINDER` | asistente confirmado | `/my-tickets/<registrationId>` | inmediato, vence al inicio |
 | Actividad de inscripciones en un evento del organizador, agrupada | `EVENT_REGISTRATION_ORGANIZER` | organizador | `/partner/events` | diferible |
@@ -588,7 +588,10 @@ una transacción. La puntuación de un usuario sobre un vino es la de su reseña
 la de su cava si no lo reseñó; las reseñas rechazadas no cuentan. Hay una fila
 por usuario y uva (nombre recortado y en minúsculas; la etiqueta es la grafía más
 común) y por usuario y tipo de vino, con el promedio y cuántos vinos puntuados la
-forman. La columna de texto libre `style` no se usa.
+forman. La columna de texto libre `style` no se usa. El recálculo toma un lock
+consultivo por corrida (una instancia por vez) y después el lock de escritura que
+comparte la actualización a pedido por miembro de
+[Comunidad](../community/architecture.md), así que nunca se intercalan.
 
 Crear un vino (`CreateWineCommandHandler`), publicar una propuesta
 (`WineSubmissionCatalogPublisher`) y destacar un vino
@@ -947,7 +950,12 @@ corren en su propia transacción y se conservan aunque el trabajo falle después
 contar es best-effort y nunca hace fallar una entrega. Como las métricas por tipo,
 un trabajo reintentado puede contar algún mensaje dos veces: los números son
 cercanos, no exactos. Los anuncios enviados antes de V79 no tienen fila y se leen
-en cero.
+en cero. Los conteos crecen mientras corre la entrega:
+`AnnouncementDeliveryScheduler` encola cada tanda (cada 30 segundos por defecto) y
+cada mensaje se cuenta cuando el outbox lo entrega, así que justo después de un
+envío todavía pueden leerse en cero. Los proveedores locales `log` cuentan igual que
+los reales: cada correo registrado cuenta como enviado, y cada push registrado
+recibe un ticket aceptado y un recibo de entregado.
 
 **Controles de push.** `GET /admin/notifications/push` devuelve el proveedor del
 servidor (`PUSH_PROVIDER`, solo lectura: sigue siendo el interruptor general de

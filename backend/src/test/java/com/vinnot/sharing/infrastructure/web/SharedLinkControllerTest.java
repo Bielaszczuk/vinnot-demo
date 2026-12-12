@@ -40,6 +40,8 @@ class SharedLinkControllerTest {
         when(content.execute(any(), any(), anyBoolean())).thenReturn(Optional.empty());
         mvc.perform(get("/share/events/" + id)).andExpect(status().isNotFound())
                 .andExpect(content().string(containsString("Este enlace ya no está disponible")))
+                .andExpect(content().string(containsString("src=\"https://vinnot.com/share-assets/404.webp\" alt=\"\"")))
+                .andExpect(header().string("Content-Security-Policy", containsString("img-src 'self'")))
                 .andExpect(content().string(not(containsString("vinnot://events/"))));
     }
     @Test void malformedIdsAndUnknownResourcesNeverReachPersistence() throws Exception {

@@ -116,7 +116,7 @@ and routes requires a session.
 | `/auth/*` for sign-in, sign-up, refresh, recovery and verification | Public |
 | `GET /share/**`, `POST /support/requests`, `GET /legal/terms/current`, `GET /app-versions/minimum` | Public |
 | Mercado Pago webhooks and callback, `GET /payments/receipt` | Public, with their own signature or token check |
-| `/health`, `/version`, `/actuator/health`, `/uploads/**` | Public |
+| `/health`, `/version`, `/actuator/health`, `GET` and `HEAD` `/uploads/**` | Public; other methods on `/uploads/**` need a session |
 | `GET /wines/**`, `/wineries/**`, `/events/**`, `/wine-routes/**`, `/grape-types/**`, `/regions/**`, `/reference/**` | Signed in |
 | `/admin/users/**`, `/admin/notifications/**`, `/admin/app-versions/**`, `/actuator/**` | `ADMIN` |
 | The rest of `/admin/**` | `ADMIN` or `MODERATOR` |

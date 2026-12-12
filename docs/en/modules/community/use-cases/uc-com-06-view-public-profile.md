@@ -29,7 +29,7 @@
 
 ## Alternative flows
 
-- 3a. The account does not exist, is inactive or there is a block: the API answers 404. The web shows "This profile isn't available"; the app shows the error with a retry option.
+- 3a. The account does not exist, is inactive or there is a block: the API answers 404. The web shows "This profile isn't available"; the app shows the error with a retry option. A locked (suspended) account is not inactive: its profile stays visible, without its seal.
 - 5a. It is the own profile: "Edit profile" takes the place of "Follow" ([UC-COM-09](uc-com-09-edit-public-profile.md)), with no "Follows you" or affinity; the taste profile offers the quiz ([UC-COM-12](uc-com-12-take-taste-quiz.md)) and "Adjust" ([UC-COM-13](uc-com-13-adjust-palate.md)).
 - 6a. The cellar is not visible to the viewer: the profile reports `cellarVisible: false` and `cellarCount: null`, the cellar counter shows "—" and the section shows a locked state without requesting the list. If the API answers the list with 403 `CELLAR_NOT_VISIBLE`, the client shows the same state.
 - 4a. The member has no reviews or the cellar is empty: each section shows its empty state.
@@ -39,6 +39,7 @@
 
 - The affinity is the cosine similarity of both taste vectors, from 0 to 100; it is not shown on the own profile or when either member rated fewer than five wines.
 - The reviews are the approved ones on active wines, newest first.
+- The profile never includes the member's email, phone or roles, nor any value derived from their taste quiz; the privacy policy ("Your public profile") lists what other members see.
 - A `PUBLIC` cellar is visible to every member, `FOLLOWERS` only to the owner's followers and `PRIVATE` to nobody; the owner always sees it. The list never includes private notes or purchase prices.
 - In the app, the profile's three-dot menu lets the person report or block the account ([UC-COM-01](uc-com-01-report-content.md), [UC-COM-02](uc-com-02-block-user.md)), and the own profile opens from "Quick access" › "My public profile".
 - Pages hold up to 50 items; a larger size answers 422 `INVALID_PAGINATION`.

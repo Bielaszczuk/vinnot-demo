@@ -6,6 +6,7 @@
  * administrator before anything is published. Since #510 an approved post publishes itself: `SCHEDULED` while it
  * publishes, then `PUBLISHED` or `FAILED`, with one publication per network and the metrics read back.
  */
+import { slideDesignErrors, trimDesign, type SlideDesign, type SlideDesignError } from './socialSlide'
 
 export const SOCIAL_POST_STATUSES = [
   'DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'SCHEDULED', 'PUBLISHED', 'FAILED',
@@ -40,9 +41,12 @@ export const LEGAL_LINES: Record<SocialLanguage, string> = {
   en: 'Drink responsibly. Not for sale to anyone under 18.',
 }
 
+/** One content card: its headline (`title`), the caption strip (`body`) and, since #556, an optional design. */
 export interface SocialPostSlide {
   title: string
   body: string
+  /** Absent (or `null`) on a plain card. */
+  design?: SlideDesign | null
 }
 
 export interface SocialPostCopy {
@@ -54,6 +58,24 @@ export interface SocialPostCopy {
   cta: string
   /** English subject of the hero illustration the copy model suggested; the editor never changes it. */
   illustration: string | null
+}
+
+/** What one rendered slide draws, to describe it to people who cannot see it. */
+export type RenderedSlide =
+  | { kind: 'cover'; hook: string }
+  | { kind: 'content'; title: string; design: SlideDesign | null }
+  | { kind: 'closing'; cta: string }
+
+/**
+ * The slides in the order the renderer draws them: the cover with the hook, one card per content slide and the
+ * closing slide with the call to action. `total` is the number of rendered images; extra images count as closing.
+ */
+export function renderedSlides(copy: SocialPostCopy, total: number): RenderedSlide[] {
+  return Array.from({ length: total }, (_, index): RenderedSlide => {
+    if (index === 0) return { kind: 'cover', hook: copy.hook }
+    const slide = copy.slides[index - 1]
+    return slide ? { kind: 'content', title: slide.title, design: slide.design ?? null } : { kind: 'closing', cta: copy.cta }
+  })
 }
 
 /** The copy an edit sends: the backend keeps the illustration subject, so the editor never sends one. */
@@ -120,11 +142,14 @@ export interface SocialPostGeneration {
 }
 
 export interface SocialPostReview {
-  /** Who reviewed it, by email; the account id when the email is unknown. */
+  /** Who reviewed it, by username; the email when there is no username, and the account id when both are unknown. */
   reviewedBy: string | null
   reviewedAt: string | null
+  /** A `SocialPostRejectReason` code since #556; free text on reviews stored before. */
   reason: string | null
-  /** Who last edited the copy, by email; the account id when the email is unknown. */
+  /** The optional detail of an `OTHER` rejection (#556). */
+  reasonDetail: string | null
+  /** Who last edited the copy, by username; the email when there is no username, and the account id when both are unknown. */
   editedBy: string | null
   /** True when the system approved the post on its pillar's behalf (#510), with no reviewer. */
   automatic: boolean
@@ -187,6 +212,8 @@ export interface ContentPillarSettings extends ContentPillar {
   active: boolean
   autoApprove: boolean
   performance: PillarPerformance
+  /** Whether the auto-approval job runs at all (#556); while it is off, `autoApprove` approves nothing. */
+  autoApproveGloballyEnabled: boolean
 }
 
 export interface SocialPostWineDay extends LocalizedName {
@@ -269,6 +296,7 @@ export type SocialPostDraftError =
   | 'HASHTAGS_VINNOT'
   | 'ALT_TEXT_TOO_LONG'
   | 'CTA_REQUIRED'
+  | SlideDesignError
 
 export function captionHasLegalLine(caption: string, language: SocialLanguage): boolean {
   return caption.includes(LEGAL_LINES[language])
@@ -312,7 +340,7 @@ export function emptyCopyDraft(): SocialPostCopyDraft {
 export function draftFromCopy(copy: SocialPostCopy): SocialPostCopyDraft {
   return {
     hook: copy.hook,
-    slides: copy.slides.map((slide) => ({ ...slide })),
+    slides: copy.slides.map((slide) => (slide.design ? { ...slide, design: structuredClone(slide.design) } : { ...slide })),
     caption: copy.caption,
     hashtags: copy.hashtags.join(' '),
     altText: copy.altText,
@@ -328,7 +356,11 @@ export function copyFromDraft(draft: SocialPostCopyDraft, language: SocialLangua
   const caption = draft.caption.trim()
   return {
     hook: draft.hook.trim(),
-    slides: draft.slides.map((slide) => ({ title: slide.title.trim(), body: slide.body.trim() })),
+    slides: draft.slides.map((slide) => ({
+      title: slide.title.trim(),
+      body: slide.body.trim(),
+      ...(slide.design ? { design: trimDesign(slide.design) } : {}),
+    })),
     caption: captionHasLegalLine(caption, language) ? caption : `${caption}\n\n${LEGAL_LINES[language]}`,
     hashtags: parseHashtags(draft.hashtags),
     altText: draft.altText.trim(),
@@ -352,7 +384,8 @@ export function copyDraftErrors(draft: SocialPostCopyDraft, language: SocialLang
   if (!copy.hashtags.some((tag) => tag.toLowerCase() === BRAND_HASHTAG)) errors.push('HASHTAGS_VINNOT')
   if (copy.altText.length > MAX_ALT_TEXT_LENGTH) errors.push('ALT_TEXT_TOO_LONG')
   if (!copy.cta) errors.push('CTA_REQUIRED')
-  return errors
+  const designErrors = new Set(draft.slides.flatMap((slide) => slideDesignErrors(slide.design)))
+  return [...errors, ...(['SLIDE_CHART_INVALID', 'SLIDE_CHART_LABEL', 'SLIDE_CHART_ENDS', 'SLIDE_VERSUS_SPOTS'] as const).filter((code) => designErrors.has(code))]
 }
 
 function monthKey(year: number, monthIndex: number): string {
@@ -428,9 +461,19 @@ export function canToggleAutoApprove(pillar: Pick<ContentPillarSettings, 'active
   return pillar.active
 }
 
+/** True when the server's auto-approval job is off, so the pillars' auto-approve switches approve nothing. */
+export function isAutoApproveGloballyOff(pillars: Pick<ContentPillarSettings, 'autoApproveGloballyEnabled'>[]): boolean {
+  return pillars.some((pillar) => !pillar.autoApproveGloballyEnabled)
+}
+
 /** True while the backend renders the slides, so the page keeps asking for them. */
 export function isMediaPending(post: Pick<SocialPost, 'media'> | undefined): boolean {
   return post?.media?.status === 'PENDING'
+}
+
+/** True while the post publishes (`SCHEDULED`), so the page keeps asking until it is published or failed. */
+export function isPublishingInProgress(post: Pick<SocialPost, 'status'> | undefined): boolean {
+  return post?.status === 'SCHEDULED'
 }
 
 /** `vinnot-<first id segment>-<language>-<format>-<position>.jpg`, so downloaded slides sort in deck order. */

@@ -16,6 +16,7 @@ import {
   type SocialPostMedia,
 } from "@/domain/admin/socialPost";
 import { NotificationSegmented } from "../notifications/NotificationSegmented";
+import { SocialSlidePreview } from "./SocialSlidePreview";
 import { socialPostStyles as styles } from "./socialPostStyles";
 
 /** Card size of each format on screen; both keep the ratio of the rendered 1080 px images. */
@@ -149,11 +150,7 @@ export function SocialPostSlides({
               <Text style={styles.rowTitle}>{copy.hook}</Text>
             </View>
             {copy.slides.map((slide, index) => (
-              <View key={`${index}-${slide.title}`} style={styles.previewSlide}>
-                <Text style={styles.label}>{t("admin.socialPosts.detail.slide", { index: index + 2 })}</Text>
-                <Text style={styles.rowTitle}>{slide.title}</Text>
-                <Text style={styles.body}>{slide.body}</Text>
-              </View>
+              <SocialSlidePreview key={`${index}-${slide.title}`} slide={slide} index={index + 2} />
             ))}
           </ScrollView>
         </>

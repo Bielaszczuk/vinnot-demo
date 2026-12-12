@@ -33,7 +33,7 @@ flowchart TB
 
 Los módulos principales son `wine`, `winery`, `review`, `cellar`, `event`,
 `wineroute`, `user`, `ai`, `region`, `community`, `legal`, `support`, `payment`, `sharing`,
-`notification`, `activity` y `engagement`. `support` es responsable de las
+`notification`, `activity`, `engagement`, `gamification` y `marketing`. `support` es responsable de las
 consultas públicas y delega su entrega durable en el outbox compartido.
 `payment` administra cuentas Mercado Pago, checkout, conciliación y reembolsos
 sobre inscripciones de `event`; `sharing` genera vistas previas HTML públicas de
@@ -43,7 +43,11 @@ y anuncios de administradores. `activity` registra qué detalles abre cada cuent
 y cuándo abre la app; `engagement` usa esas señales para planificar push
 personalizados bajo un presupuesto compartido y los encola con los puertos de
 `notification`.
-`community` administra denuncias y bloqueos; `legal`, documentos contractuales y
+`community` administra la capa social (seguimientos, perfiles públicos,
+sugerencias, feed de seguidos, cuestionario y rasgos de gusto) y las herramientas
+de seguridad (denuncias y bloqueos); `gamification` convierte las acciones que
+informan otros módulos en puntos y sellos; `marketing` planifica, redacta, dibuja
+y publica las publicaciones en redes sociales; `legal`, documentos contractuales y
 aceptación versionada. La publicación de reseñas/comentarios, incluidas las decisiones sobre pendientes anteriores, pertenece a `review`. `admin` y `partner` son adapters/fachadas:
 exponen operaciones para actores específicos y reutilizan casos de uso de los
 módulos propietarios. `shared` contiene únicamente primitivas y adapters

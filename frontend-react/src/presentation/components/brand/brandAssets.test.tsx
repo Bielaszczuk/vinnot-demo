@@ -25,6 +25,10 @@ describe('native and web brand parity', () => {
     expect(preload?.getAttribute('href')).toBe(brandAssets.hero)
     expect(preload?.getAttribute('fetchpriority')).toBe('high')
   })
+  it('ships the same optimized hero bytes as the app home', () => {
+    const hero = readFileSync(resolve('src/shared/assets/home-hero.webp'))
+    expect(hero.equals(readFileSync(resolve('../frontend-mobile/assets/images/common/main.webp')))).toBe(true)
+  })
   it('self-hosts every Poppins weight as WOFF2 with font-display swap', () => {
     const css = readFileSync('src/shared/assets/styles/globals.css', 'utf8')
     const faces = css.match(/@font-face\s*{[^}]*}/g) ?? []

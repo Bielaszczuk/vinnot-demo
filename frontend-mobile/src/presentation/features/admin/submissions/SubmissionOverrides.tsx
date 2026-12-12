@@ -20,7 +20,7 @@ import {
   useAdminWinerySearch,
 } from "@/presentation/hooks/queries/admin";
 import { useDebounce } from "@/presentation/hooks/ui";
-import { useCountryName } from "@/presentation/hooks/useCountryName";
+import { useCountryName, useSortByCountryName } from "@/presentation/hooks/useCountryName";
 import { wineTypeLabel } from "@/presentation/features/wine/wineTypeLabel";
 import { spacing } from "@/shared/theme/tokens";
 
@@ -37,6 +37,7 @@ export interface SubmissionOverridesProps {
 export function SubmissionOverrides({ control, setValue, submission, disabled }: SubmissionOverridesProps) {
   const { t } = useTranslation();
   const countryName = useCountryName();
+  const sortByCountryName = useSortByCountryName();
   const keep = t("admin.submissions.keepSubmitted");
   const country = useWatch({ control, name: "country" });
   const countries = useAdminCountries();
@@ -131,7 +132,7 @@ export function SubmissionOverrides({ control, setValue, submission, disabled }:
           <EntityPicker
             label={t("admin.submissions.fields.country")}
             placeholder={submission.country || keep}
-            options={countries.data.map((item) => ({ id: item.id, label: countryName(item.name) }))}
+            options={sortByCountryName(countries.data, (item) => item.name).map((item) => ({ id: item.id, label: countryName(item.name) }))}
             loading={countries.isLoading}
             value={field.value ? { ...asOption(field.value), label: countryName(field.value.name) } : null}
             onChange={(option) => {

@@ -140,6 +140,7 @@ Cada caso de uso tiene su diagrama de secuencia en su página. Por módulo:
 
 | Diagrama | Página |
 |---|---|
+| Arquitectura hexagonal | [Arquitectura del sistema](../architecture/README.md) |
 | Mapa del sistema | [Arquitectura del sistema](../architecture/README.md) |
 | Propósito y alcance | [Autenticación, identidad y ciclo de cuenta](../backend/architecture/authentication-and-identity.md) |
 | Login social | [Autenticación, identidad y ciclo de cuenta](../backend/architecture/authentication-and-identity.md) |
@@ -307,6 +308,7 @@ Cada caso de uso tiene su diagrama de secuencia en su página. Por módulo:
 | Propuestas y contenido generado | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
 | Reservas monetarias IA | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
 | Control de sesión y efectos externos | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
+| Recibos de soporte público (V20) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
 | Comunidad y evidencia privada (V24) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
 | Decisiones de publicación (V26) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
 | Inventario y presupuestos de imágenes (V27) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
@@ -315,10 +317,15 @@ Cada caso de uso tiene su diagrama de secuencia en su página. Por módulo:
 | Dispositivos y entregas push (V46–V68) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
 | Interruptores por tipo de push (V59) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
 | Anuncios y resúmenes (V49, V56, V60) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
+| Estadísticas de entrega de anuncios (V79) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
 | Áreas de eventos cercanos (V50) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
 | Engagement y actividad (V52, V66–V67) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
 | Cursores de resúmenes (V54–V55) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
 | Versiones mínimas de la app (V69) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
+| Puntos y sellos (V70) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
+| Escaneo de etiquetas (V70, V91–V93) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
+| Seguridad de la cuenta (V72–V73) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
+| Agente de redes sociales (V78, V80–V81, V94, V99) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
 | Publicación en redes (V82–V84) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
 | Social y perfil de gustos (V87–V89) | [DER detallado por contexto](../backend/diagrams/relational-model.md) |
 | Datos | [Administración y moderación](../modules/admin/README.md) |

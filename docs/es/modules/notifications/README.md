@@ -28,6 +28,7 @@ para push y atiende las bajas de correo.
 | Envíos de vinos, soporte, moderación | Obligatoria, no visible | No | — |
 | Eventos cerca tuyo | Opcional | Sí; empieza encendida | Solo push, 1 por día |
 | Comunidad | Opcional | Sí; empieza encendida | Comentarios, resúmenes de likes, sello nuevo (`TIER_REACHED`) y nuevo seguidor (`NEW_FOLLOWER`) |
+| Recordatorios | Opcional | Sí; empieza encendida | Solo push: vinos para calificar, repaso de la cava, pasos de bienvenida, sugerencias para volver y después de un evento; sin límite propio, decide el presupuesto de engagement |
 | Recomendaciones | Promocional | Sí; empieza encendida | Solo push, 1 cada 7 días |
 | Novedades | Promocional | Sí; empieza encendida | — |
 
@@ -90,6 +91,7 @@ erDiagram
         uuid user_id FK
         varchar platform
         varchar locale
+        boolean channels
         timestamptz created_at
         timestamptz last_seen_at
     }
@@ -104,11 +106,12 @@ erDiagram
         varchar ticket_id PK
         varchar token
         varchar notification_type
+        uuid announcement_id
         timestamptz created_at
     }
 ```
 
-[Ver diagrama de «Notificaciones · Datos» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-notifications-readme-34b50dd49a55.svg)
+[Ver diagrama de «Notificaciones · Datos» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-notifications-readme-a8560d57f764.svg)
 
 `notification_preferences` guarda solo las elecciones de las categorías opcionales y
 promocionales; las obligatorias no se guardan porque siempre se envían.

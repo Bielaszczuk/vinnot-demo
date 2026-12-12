@@ -96,8 +96,10 @@ Spring Security:
 
 Un bearer ausente o inválido no produce autenticación. Si la ruta la requiere,
 `RestAuthenticationEntryPoint` responde `401` con el contrato estándar y código
-`AUTHENTICATION_REQUIRED`. Un usuario autenticado sin autoridad recibe `403`;
-no se confunden ambos estados.
+`AUTHENTICATION_REQUIRED`. Un usuario autenticado sin el rol que exige la ruta
+recibe `403` con el mismo contrato y código `FORBIDDEN` (la misma clase actúa como
+manejador de acceso denegado de la cadena, y el advice MVC devuelve el mismo cuerpo
+ante una regla de método denegada); no se confunden ambos estados.
 
 Antes de aceptar un JWT válido, el filtro consulta `AccountAccessPort`: la
 cuenta debe existir, estar activa y desbloqueada, y sus roles actuales deben
@@ -119,15 +121,15 @@ Las excepciones públicas son explícitas:
 |---|---|
 | login, registro, refresh, recuperación y verificación | público |
 | `/health`, `/version`, actuator health | público |
-| OpenAPI (`/api-docs`, `/api-docs.yaml`, `/api-docs/**`) y Swagger UI (`/swagger-ui/**`, `/swagger-ui.html`, `/webjars/swagger-ui/**`) | usuario y contraseña del navegador de una cuenta ADMIN activa, verificada y sin bloqueo (cadena propia, `ApiDocumentationSecurityConfig`) |
+| OpenAPI (`/api-docs`, `/api-docs.yaml`, `/api-docs/**`) y Swagger UI (`/swagger-ui/**`, `/swagger-ui.html`, `/webjars/swagger-ui/**`) | usuario y contraseña del navegador de una cuenta ADMIN activa, verificada y sin bloqueo (cadena propia, `ApiDocumentationSecurityConfig`); las contraseñas incorrectas cuentan para el bloqueo temporal del inicio de sesión y se registran como `LOGIN_FAILED`/`LOGIN_LOCKED`, y una cuenta bloqueada recibe 401 sea cual sea la contraseña |
 | `/actuator/**` salvo health básico | sólo `ROLE_ADMIN`; detalles de health también ADMIN |
 | GET términos vigentes/versionados; POST soporte | público |
 | GET `/app-versions/minimum` | público, política de actualización de la app móvil |
 | GET/HEAD `/share`, `/share/en`, `/share/*/*` y `/share/*/*/en` | público, vistas previas HTML de enlaces |
 | POST `/payments/mercadopago/webhooks[/*]` | público, firma de Mercado Pago verificada |
 | POST `/payments/mercadopago/connection/callback`; GET `/payments/receipt` | público, state de un solo uso o token de comprobante |
-| GET avatar/etiqueta bajo `/uploads/**` | pública, filename validado |
-| POST `/uploads/covers` | permiso de creación/edición por kind en el método |
+| GET avatar/etiqueta bajo `/uploads/**` | pública, filename validado; bajo `/uploads/**` sólo `GET` y `HEAD` son públicos (crawlers y CDNs consultan con `HEAD`) |
+| POST `/uploads/covers` | autenticado, más el permiso de creación/edición por kind en el método |
 | GET `/uploads/covers/{id}.webp` | visibilidad/ownership en el caso de uso, sin cache |
 | GET grape types, regiones y reference data | autenticado |
 | GET catálogo de vinos, bodegas, eventos y rutas | autenticado |
@@ -308,6 +310,15 @@ Son defaults operativos sobrescribibles por variables de entorno; por ejemplo,
 `report` usa `RATE_LIMIT_REPORT_CAPACITY` (10), `RATE_LIMIT_REPORT_REFILL_TOKENS` (10)
 y `RATE_LIMIT_REPORT_REFILL_PERIOD` (`1h`). No representan
 planes comerciales ni una cuota contractual del producto.
+
+La política se elige con la ruta decodificada dentro de la aplicación, la misma
+con la que enruta Spring MVC (`UrlPathHelper` con decodificación de URL y sin los
+parámetros de ruta `;`). Los escapes siempre se decodifican como UTF-8, igual que en
+Spring MVC, sin importar la codificación de caracteres que la solicitud declare para su cuerpo. Así, una letra codificada con porcentaje, como `/wines/%73can`
+o `/auth/%6Cogin`, gasta el mismo bucket que `/wines/scan` o `/auth/login` en lugar de
+la política `general`. Un escape mal formado que no se puede decodificar conserva la
+ruta cruda y cae en `general`; MVC nunca lo enruta. El cuerpo del 429 conserva la ruta
+que envió el cliente.
 
 Una respuesta limitada devuelve:
 

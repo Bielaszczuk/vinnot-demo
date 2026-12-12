@@ -4,9 +4,8 @@
  * Used by CellarQuickAddModal in the wine module.
  * Follows architecture: hook → service → client (no direct client access).
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { queryKeys } from '@hooks/queries/queryKeys'
-import { invalidateMyPoints } from '@hooks/queries/user/pointsCache'
+import { useMutation } from '@tanstack/react-query'
+import { useInvalidateTastingViews } from '@hooks/queries/tastingCache'
 import { cellarService } from '@services/cellar.service'
 
 interface QuickAddPayload {
@@ -18,16 +17,12 @@ interface QuickAddPayload {
 }
 
 export function useCellarQuickAdd() {
-  const queryClient = useQueryClient()
+  const invalidateTastingViews = useInvalidateTastingViews()
 
   return useMutation({
     mutationFn: (payload: QuickAddPayload) =>
       cellarService.quickAddWine(payload),
-    onSuccess: (_data, { wineId }) => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.cellar.all })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.wines.detail(wineId) })
-      invalidateMyPoints(queryClient)
-    },
+    onSuccess: (_data, { wineId }) => invalidateTastingViews(wineId),
   })
 }
 

@@ -48,7 +48,7 @@ it("preserves the decision draft after failure and closes only after a successfu
   });
   expect(mockMutation.mutateAsync).toHaveBeenLastCalledWith({
     id: "submission",
-    payload: expect.objectContaining({ decision: "REJECT", reason: "Invalid label" }),
+    payload: expect.objectContaining({ decision: "REJECT", reasonCode: "OTHER", note: "Invalid label" }),
   });
   expect(result.current.selectedId).toBeNull();
 });
@@ -60,7 +60,8 @@ it("starts each opened submission from a clean draft", () => {
   act(() => result.current.close());
   act(() => result.current.select("submission"));
   expect(result.current.decisionForm.form.getValues("decision")).toBe("APPROVE_NEW");
-  expect(result.current.decisionForm.form.getValues("reasonCode")).toBe("VERIFIED_LABEL");
+  // The mocked detail has no photo, so the clean draft skips "verified against the label".
+  expect(result.current.decisionForm.form.getValues("reasonCode")).toBe("NEW_TO_CATALOG");
 });
 
 it("prevents duplicate decisions and closing during submission, then returns from an emptied last page", async () => {

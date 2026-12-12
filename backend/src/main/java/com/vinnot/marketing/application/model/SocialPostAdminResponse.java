@@ -1,7 +1,9 @@
 package com.vinnot.marketing.application.model;
 
 import com.vinnot.marketing.domain.model.FactCheck;
+import com.vinnot.marketing.domain.model.MiniChart;
 import com.vinnot.marketing.domain.model.PublicationStatus;
+import com.vinnot.marketing.domain.model.SlideLayout;
 import com.vinnot.marketing.domain.model.SocialNetwork;
 import com.vinnot.marketing.domain.model.SocialPostMedia;
 import com.vinnot.marketing.domain.model.SocialPostStatus;
@@ -32,14 +34,54 @@ public record SocialPostAdminResponse(UUID id, SocialPostStatus status, Instant 
     public record Copy(String hook, List<Slide> slides, String caption, List<String> hashtags, String altText, String cta,
             String illustration) { }
 
-    public record Slide(String title, String body) { }
+    /**
+     * One slide: its headline ({@code title}) and caption strip ({@code body}), and its design (#556) or nulls for a slide
+     * without one: {@code layout}, the {@code spot} and {@code versusSpot} catalog codes and the {@code chart}.
+     */
+    public record Slide(String title, String body, SlideLayout layout, String spot, String versusSpot, Chart chart) {
+
+        /** A slide without design. */
+        public Slide(String title, String body) {
+            this(title, body, null, null, null, null);
+        }
+    }
+
+    /** A slide's mini-chart; {@code from} and {@code to} are the ends of a scale, {@code versus} the second side's value. */
+    public record Chart(MiniChart.Kind kind, String from, String to, List<ChartRow> rows) { }
+
+    public record ChartRow(String label, int value, Integer versus) { }
 
     public record Generation(String provider, String model, boolean mock, int attempts, Instant generatedAt, FactCheck factCheck,
             List<String> factCheckIssues, String error) { }
 
-    /** Who reviewed and edited the post; {@code automatic} when the system approved it on its pillar's behalf (#510). */
+    /**
+     * Who reviewed and edited the post; {@code automatic} when the system approved it on its pillar's behalf (#510). A
+     * rejection's {@code reason} is a {@code RejectReason} code (#556) and {@code reasonDetail} the optional detail of
+     * {@code OTHER}; a rejection stored before #556 shows as {@code OTHER} with the text the reviewer typed as its detail.
+     * {@code editedByName} and {@code reviewedByName} are the editor's and the reviewer's usernames (#556), null when
+     * nobody edited or reviewed the post (an automatic approval has no reviewer) or the account is gone.
+     */
     public record Review(UUID reviewedBy, String reviewedByEmail, Instant reviewedAt, String reason, UUID editedBy,
-            String editedByEmail, boolean automatic) { }
+            String editedByEmail, boolean automatic, String reasonDetail, String editedByName, String reviewedByName) {
+
+        /** A review without the reviewer's username. */
+        public Review(UUID reviewedBy, String reviewedByEmail, Instant reviewedAt, String reason, UUID editedBy, String editedByEmail,
+                boolean automatic, String reasonDetail, String editedByName) {
+            this(reviewedBy, reviewedByEmail, reviewedAt, reason, editedBy, editedByEmail, automatic, reasonDetail, editedByName, null);
+        }
+
+        /** A review without the editor's username. */
+        public Review(UUID reviewedBy, String reviewedByEmail, Instant reviewedAt, String reason, UUID editedBy, String editedByEmail,
+                boolean automatic, String reasonDetail) {
+            this(reviewedBy, reviewedByEmail, reviewedAt, reason, editedBy, editedByEmail, automatic, reasonDetail, null, null);
+        }
+
+        /** A review without a reason detail. */
+        public Review(UUID reviewedBy, String reviewedByEmail, Instant reviewedAt, String reason, UUID editedBy, String editedByEmail,
+                boolean automatic) {
+            this(reviewedBy, reviewedByEmail, reviewedAt, reason, editedBy, editedByEmail, automatic, null, null, null);
+        }
+    }
 
     /**
      * The rendered images: render state and its error, where the shared hero came from (and why the model was not used),

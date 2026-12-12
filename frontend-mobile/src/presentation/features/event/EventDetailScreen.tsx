@@ -2,12 +2,14 @@
  * Event Detail Screen.
  */
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { ExternalLink, Mail, MapPin, Phone, Share2, UserRound } from "lucide-react-native";
+import { ExternalLink, Globe, Mail, MapPin, Phone, Share2, UserRound } from "lucide-react-native";
+import type { ReactNode } from "react";
 import MapView, { Marker } from "react-native-maps";
 import { useTranslation } from "react-i18next";
 import { hasOrganizerDetails } from "@/domain/event/eventOrganizer";
@@ -57,6 +59,7 @@ export function EventDetailScreen({ eventId }: { eventId: string | undefined }) 
     canShare,
     handleShare,
     handleOpenMaps,
+    contactActions,
   } = useEventDetailViewModel(eventId);
 
   if (isLoading) {
@@ -87,7 +90,7 @@ export function EventDetailScreen({ eventId }: { eventId: string | undefined }) 
           <QueryErrorState error={loadError} onRetry={refresh} />
         ) : (
           <EmptyState
-            illustration="event"
+            illustration="notFound"
             title={t("events.notFound")}
             action={{ label: t("events.backToEvents"), onPress: backToEvents }}
           />
@@ -190,6 +193,7 @@ export function EventDetailScreen({ eventId }: { eventId: string | undefined }) 
           {hasCoordinates ? (
             <MapView
               style={styles.map}
+              accessibilityLabel={t("events.locationMapLabel")}
               initialRegion={{
                 latitude: event.location.latitude!,
                 longitude: event.location.longitude!,
@@ -230,16 +234,16 @@ export function EventDetailScreen({ eventId }: { eventId: string | undefined }) 
               </View>
             </View>
             {!!event.organizer.email && (
-              <View style={styles.contactRow}>
-                <Mail size={15} color={vinnotColors.muted} />
-                <Text style={styles.mutedText}>{event.organizer.email}</Text>
-              </View>
+              <ContactLink icon={<Mail size={15} color={vinnotColors.brand} />} label={event.organizer.email}
+                onPress={contactActions.email} />
             )}
             {!!event.organizer.phone && (
-              <View style={styles.contactRow}>
-                <Phone size={15} color={vinnotColors.muted} />
-                <Text style={styles.mutedText}>{event.organizer.phone}</Text>
-              </View>
+              <ContactLink icon={<Phone size={15} color={vinnotColors.brand} />} label={event.organizer.phone}
+                onPress={contactActions.phone} />
+            )}
+            {!!event.organizer.website && (
+              <ContactLink icon={<Globe size={15} color={vinnotColors.brand} />} label={event.organizer.website}
+                onPress={contactActions.website} />
             )}
           </Card>
         )}
@@ -260,6 +264,17 @@ export function EventDetailScreen({ eventId }: { eventId: string | undefined }) 
         onDismiss={pushPrompt.dismiss}
       />
     </View>
+  );
+}
+
+/** A tappable organizer contact (mail, phone or website) opened through the safe external-link hook. */
+function ContactLink({ icon, label, onPress }: { icon: ReactNode; label: string; onPress?: () => void }) {
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={onPress} hitSlop={8}
+      style={styles.contactRow}>
+      {icon}
+      <Text style={styles.contactLink} numberOfLines={1}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -359,5 +374,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing[2],
+    minHeight: 44,
+  },
+  contactLink: {
+    flexShrink: 1,
+    fontFamily: vinnotFonts.medium,
+    fontSize: fontSizes.xs,
+    lineHeight: 18,
+    color: vinnotColors.brand,
+    textDecorationLine: "underline",
   },
 });

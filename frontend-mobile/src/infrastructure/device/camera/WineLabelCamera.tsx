@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { CameraView, useCameraPermissions, type BarcodeSettings } from "expo-camera";
 import type { ImageDimensions, NormalizedImageRegion } from "@/shared/image/imageGeometry";
@@ -7,6 +7,7 @@ import { analyzeWineLabelImageQuality } from "./wineLabelImageQualityAnalyzer";
 import { recognizeWineLabelText } from "./wineLabelTextRecognizer";
 import { assertUsableWineLabelImage } from "@/shared/image/wineLabelImageQuality";
 import { ownWineLabelImage, releaseWineLabelImage } from "./wineLabelTemporaryImages";
+import { applicationLifecycleGateway } from "../applicationLifecycle.gateway";
 
 export interface WineLabelCameraHandle {
   capture: () => Promise<string | null>;
@@ -91,8 +92,22 @@ export const WineLabelCamera = forwardRef<WineLabelCameraHandle, WineLabelCamera
 
 WineLabelCamera.displayName = "WineLabelCamera";
 
+/**
+ * Camera permission plus its request. The status is read again whenever the app comes back to
+ * the foreground, so a permission granted in the device settings unlocks the scanner at once
+ * (Android does not restart the activity, so the first read would otherwise stay stale).
+ */
 export function useWineLabelCameraPermission() {
-  return useCameraPermissions();
+  const [permission, requestPermission, readPermission] = useCameraPermissions();
+  useEffect(
+    () =>
+      applicationLifecycleGateway.subscribe({
+        onFocus: () => void readPermission().catch(() => undefined),
+        onFocusLost: () => undefined,
+      }),
+    [readPermission],
+  );
+  return [permission, requestPermission] as const;
 }
 
 const styles = StyleSheet.create({

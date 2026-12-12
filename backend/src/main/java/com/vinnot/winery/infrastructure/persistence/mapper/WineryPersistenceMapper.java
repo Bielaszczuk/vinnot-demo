@@ -1,5 +1,6 @@
 package com.vinnot.winery.infrastructure.persistence.mapper;
 
+import com.vinnot.shared.domain.valueobject.AltitudeRange;
 import com.vinnot.shared.domain.valueobject.Coordinates;
 import com.vinnot.winery.domain.model.Winery;
 import com.vinnot.winery.domain.valueobject.ContactInfo;
@@ -69,6 +70,9 @@ public final class WineryPersistenceMapper {
         if (Objects.nonNull(entity.getRegionEntity())) {
             builder.regionId(entity.getRegionEntity().getId());
             builder.regionName(entity.getRegionEntity().getName());
+            builder.regionAverageAltitudeMeters(entity.getRegionEntity().getAverageAltitudeMeters());
+            builder.regionAltitudeRange(AltitudeRange.ofNullable(entity.getRegionEntity().getAltitudeMinMeters(),
+                    entity.getRegionEntity().getAltitudeMaxMeters(), entity.getRegionEntity().getAltitudeTypicalMeters()));
         }
 
         if (Objects.nonNull(entity.getCountryEntity())) {

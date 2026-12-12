@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useUnsubscribe } from '@hooks/queries/notification/useNotificationPreferences'
@@ -30,8 +30,12 @@ export function useUnsubscribeViewModel() {
     : status === 'success' ? t('unsubscribe.success', { category: category ?? t('unsubscribe.thisList') })
       : null
 
+  // A double click fires before the pending state re-renders, so the guard is synchronous.
+  const inFlight = useRef(false)
   const confirm = useCallback(() => {
-    if (token) unsubscribe.mutate(token)
+    if (!token || inFlight.current) return
+    inFlight.current = true
+    unsubscribe.mutate(token, { onSettled: () => { inFlight.current = false } })
   }, [token, unsubscribe])
 
   return { t, status, message, canConfirm: status === 'idle' || status === 'failed', confirm }

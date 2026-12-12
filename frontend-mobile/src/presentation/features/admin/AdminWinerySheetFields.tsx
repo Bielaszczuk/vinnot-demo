@@ -249,7 +249,7 @@ export function WineryContactFields({
         control={control}
         name="email"
         label={t("admin.wineries.email")}
-        placeholder="contacto@bodega.com"
+        placeholder={t("admin.wineries.emailPlaceholder")}
         keyboardType="email-address"
         textContentType="emailAddress"
         autoCapitalize="none"
@@ -261,7 +261,7 @@ export function WineryContactFields({
         control={control}
         name="website"
         label={t("admin.wineries.website")}
-        placeholder="https://www.bodega.com"
+        placeholder={t("admin.wineries.websitePlaceholder")}
         keyboardType="url"
         textContentType="URL"
         autoCapitalize="none"

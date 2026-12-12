@@ -46,6 +46,9 @@ it("shows each network's state, account, mode and expiry, with the web admin hin
   const tik = screen.getByTestId("social-account-TIKTOK");
   expect(within(tik).getByText("admin.socialPosts.accounts.state.NOT_CONFIGURED")).toBeTruthy();
   expect(within(tik).queryByText(/accounts.account/)).toBeNull();
+  // Not connected: it says where to connect it, never "Connected from the web admin".
+  expect(within(tik).getByText("admin.socialPosts.accounts.mode.OAUTH_PENDING")).toBeTruthy();
+  expect(within(tik).queryByText("admin.socialPosts.accounts.mode.OAUTH")).toBeNull();
   expect(within(tik).getByText("admin.socialPosts.accounts.expiresAt:d(2027-01-01T00:00:00Z)")).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();
 });
@@ -59,4 +62,17 @@ it("shows the loading, failed and empty states", () => {
 
   view.rerender(<SocialAccountList accounts={[]} loading={false} failed retry={jest.fn()} formatDate={String} />);
   expect(screen.getByText("admin.feedback.loadError")).toBeTruthy();
+});
+
+it("says an OAuth network was connected from the web admin once it is connected", () => {
+  render(
+    <SocialAccountList
+      accounts={[{ ...tiktok, connected: true, configured: true, status: "CONNECTED" }]}
+      loading={false}
+      failed={false}
+      retry={jest.fn()}
+      formatDate={String}
+    />,
+  );
+  expect(screen.getByText("admin.socialPosts.accounts.mode.OAUTH")).toBeTruthy();
 });

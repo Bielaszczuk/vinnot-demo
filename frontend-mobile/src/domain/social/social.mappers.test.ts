@@ -17,13 +17,19 @@ const reviewer = {
 };
 
 describe("social.mappers", () => {
+  // S48: the profile no longer carries roles, and another viewer may get no taste traits.
+  it("maps a profile without roles and with null taste traits", () => {
+    const profile = mapPublicProfile({ id: "u-2", username: "bruno", createdAt: "2026-01-02T00:00:00Z", tasteTraits: null });
+    expect(profile).not.toHaveProperty("roles");
+    expect(profile.tasteTraits).toBeNull();
+  });
+
   it("maps a public profile with every social field", () => {
     const profile = mapPublicProfile({
       id: "u-1",
       username: "ana",
       fullName: "Ana Pérez",
       avatarUrl: null,
-      roles: ["ROLE_USER"],
       createdAt: "2026-01-02T00:00:00Z",
       bio: "Malbec y montaña",
       tier: "BARRICA",

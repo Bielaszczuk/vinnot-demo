@@ -1,5 +1,6 @@
 import { authErrorMessage } from '@presentation/feedback/authErrorMessage'
-import { useEffect, useState, useCallback } from 'react'
+import { useLocalizedMessage } from '@hooks/useLocalizedMessage'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useNavigate } from 'react-router-dom'
@@ -20,14 +21,16 @@ export function useLoginViewModel() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { from, registerPath, onboardingPath } = useAuthReturnPath()
-  const { login, socialLogin, isAuthenticated, user } = useAuth()
+  const { login, socialLogin, isAuthenticated, user, isSessionExpired } = useAuth()
   const { addToast } = useToast()
   const { confirm } = useConfirm()
 
-  const [serverError, setServerError] = useState<string | null>(null)
+  const [serverError, setServerError] = useLocalizedMessage()
   const [visible, setVisible] = useState(false)
   const [busyProvider, setBusyProvider] = useState<string | null>(null)
   const [verificationEmail, setVerificationEmail] = useState<string | null>(null)
+  // One sign-in at a time: repeated clicks before the form re-renders must not start more sessions.
+  const submitting = useRef(false)
 
   useEffect(() => {
     requestAnimationFrame(() => setVisible(true))
@@ -53,6 +56,8 @@ export function useLoginViewModel() {
 
   const onSubmit = useCallback(
     async (data: LoginUserInput) => {
+      if (submitting.current) return
+      submitting.current = true
       setServerError(null)
       setVerificationEmail(null)
       try {
@@ -63,17 +68,19 @@ export function useLoginViewModel() {
           try {
             finishLogin(await login(data.email, data.password, true))
           } catch (reactivationError) {
-            setServerError(authErrorMessage(reactivationError, t, 'login'))
+            setServerError((translate) => authErrorMessage(reactivationError, translate, 'login'))
           }
           return
         }
-        setServerError(authErrorMessage(error, t, 'login'))
+        setServerError((translate) => authErrorMessage(error, translate, 'login'))
         if (error instanceof AuthApiError && error.code === 'EMAIL_NOT_VERIFIED') {
           setVerificationEmail(data.email)
         }
+      } finally {
+        submitting.current = false
       }
     },
-    [confirmReactivation, finishLogin, login, t],
+    [confirmReactivation, finishLogin, login, setServerError],
   )
 
   const completeSocialLogin = useCallback(async (
@@ -89,11 +96,11 @@ export function useLoginViewModel() {
         if (await confirmReactivation()) finishLogin(await socialLogin({ ...request, reactivate: true }))
       }
     } catch (error) {
-      setServerError(authErrorMessage(error, t, 'social'))
+      setServerError((translate) => authErrorMessage(error, translate, 'social'))
     } finally {
       setBusyProvider(null)
     }
-  }, [confirmReactivation, finishLogin, socialLogin, t])
+  }, [confirmReactivation, finishLogin, socialLogin, setServerError])
 
   const handleProviderRequest = useCallback(async (provider: 'APPLE' | 'FACEBOOK') => {
     try {
@@ -101,21 +108,23 @@ export function useLoginViewModel() {
       await completeSocialLogin(await socialAuthService.acquire(provider))
     } catch (error) {
       setBusyProvider(null)
-      setServerError(authErrorMessage(error, t, 'social'))
+      setServerError((translate) => authErrorMessage(error, translate, 'social'))
     }
-  }, [completeSocialLogin, t])
+  }, [completeSocialLogin, setServerError])
 
   const handleGoogleCredential = useCallback((_provider: 'GOOGLE', token: string) => {
     void completeSocialLogin({ provider: 'GOOGLE', token })
   }, [completeSocialLogin])
 
   const handleProviderError = useCallback((provider: 'GOOGLE' | 'APPLE' | 'FACEBOOK') => {
-    setServerError(t('auth.socialLoginError', { provider }))
-  }, [t])
+    setServerError((translate) => translate('auth.socialLoginError', { provider }))
+  }, [setServerError])
 
   return {
     t,
     isAuthenticated,
+    /** The previous session ended on its own (refresh rejected), not by signing out. */
+    isSessionExpired,
     authenticatedDestination: user?.onboardingCompleted === false ? onboardingPath : from,
     registerPath,
     serverError,

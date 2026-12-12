@@ -5,6 +5,12 @@ import { Stack } from "expo-router";
 import { lightTokens } from "@/shared/theme/tokens";
 import { useStackAnimation } from "@/presentation/components/ui/motion/reducedMotion";
 
+/**
+ * The browse list is always the first screen, so the scanner opened from Home or a link is never
+ * the stack's first screen: a full-screen modal there renders as a plain card under the tab bar.
+ */
+export const unstable_settings = { initialRouteName: "index" };
+
 export default function WinesLayout() {
   const animation = useStackAnimation("slide_from_right");
   return (

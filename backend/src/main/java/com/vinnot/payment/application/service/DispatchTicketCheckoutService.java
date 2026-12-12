@@ -8,6 +8,8 @@ import com.vinnot.payment.application.port.out.TicketCheckoutGateway;
 import com.vinnot.payment.domain.model.CheckoutAttempt;
 import com.vinnot.shared.application.exception.ExternalServiceUnavailableException;
 import com.vinnot.shared.domain.exception.BusinessRuleViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.net.URI;
 import java.time.Clock;
 import java.util.Optional;
@@ -15,6 +17,7 @@ import java.util.UUID;
 
 /** Dispatches an already persisted reservation snapshot. No database transaction surrounds network I/O. */
 public final class DispatchTicketCheckoutService implements DispatchTicketCheckoutUseCase {
+    private static final Logger LOG = LoggerFactory.getLogger(DispatchTicketCheckoutService.class);
     private final CheckoutAttemptStore attempts;
     private final SellerCredentialReader credentials;
     private final TicketCheckoutGateway gateway;
@@ -60,18 +63,22 @@ public final class DispatchTicketCheckoutService implements DispatchTicketChecko
                     snapshot.eventId(), snapshot.title(), snapshot.quote(), snapshot.expiresAt(), snapshot.returnToApp()), seller);
             var ready = new CheckoutAttempt(snapshot, CheckoutAttempt.Status.READY,
                     checkout.providerReference(), checkout.checkoutUrl());
+            // Once persisted, the link is handed out as is: a reservation cancelled in the meantime gets any payment
+            // refunded by the settlement, and later requests recheck the reservation before returning the link.
             if (attempts.complete(ready)) {
-                eligibility.verify(snapshot);
                 return Optional.of(ready.checkoutUrl());
             }
-        } catch (RuntimeException ignored) {
+        } catch (RuntimeException failure) {
             // A failed response or persistence acknowledgement is not evidence that creation failed.
-            // Do not chain exceptions: provider bodies and credentials may be embedded in them.
+            // Log only the type, never the message or cause: provider bodies and credentials may be embedded in them.
+            LOG.warn("Checkout {} creation outcome unknown ({}); marking it uncertain", attemptId, failure.getClass().getSimpleName());
         }
         try {
             attempts.markUncertain(attemptId);
-        } catch (RuntimeException ignored) {
+        } catch (RuntimeException failure) {
             // The committed CREATING claim survives and remains eligible for reconciliation after recovery.
+            LOG.warn("Checkout {} could not be marked uncertain ({}); reconciliation keeps its claim", attemptId,
+                    failure.getClass().getSimpleName());
         }
         throw new ExternalServiceUnavailableException("PAYMENT_CHECKOUT_UNCERTAIN",
                 "The payment start is being verified. Check your reservation before trying again.", null);

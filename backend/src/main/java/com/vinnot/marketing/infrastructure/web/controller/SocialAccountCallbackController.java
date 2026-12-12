@@ -32,7 +32,7 @@ public class SocialAccountCallbackController {
     private final String frontendBaseUrl;
 
     public SocialAccountCallbackController(ManageSocialAccountsUseCase accounts,
-            @Value("${app.auth.frontend-base-url:http://localhost:5173}") String frontendBaseUrl) {
+            @Value("${app.auth.frontend-base-url:http://localhost:3000}") String frontendBaseUrl) {
         this.accounts = accounts;
         this.frontendBaseUrl = frontendBaseUrl.endsWith("/") ? frontendBaseUrl.substring(0, frontendBaseUrl.length() - 1) : frontendBaseUrl;
     }

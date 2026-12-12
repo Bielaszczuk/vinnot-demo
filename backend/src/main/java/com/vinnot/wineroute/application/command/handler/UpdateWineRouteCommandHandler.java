@@ -39,6 +39,8 @@ public class UpdateWineRouteCommandHandler implements UpdateWineRouteUseCase {
         WineRoute route = repository.findById(command.routeId())
                 .orElseThrow(() -> new EntityNotFoundException("WineRoute", command.routeId()));
 
+        final boolean wasPublished = route.getStatus() == RouteStatus.PUBLISHED;
+        final List<RouteStop> storedStops = List.copyOf(route.getStops());
         String previousImage = route.getImageUrl();
         String resolvedImage = coverImages.validateReference(command.imageUrl(), previousImage, CoverImageUseCase.Kind.WINE_ROUTE);
 
@@ -53,11 +55,16 @@ public class UpdateWineRouteCommandHandler implements UpdateWineRouteUseCase {
             replaceStopsAndRecalculate(route, command.stops());
         }
 
-        handleStatusChange(route, command.status());
+        handleStatusChange(route, command.status(), wasPublished);
 
         if (route.getStatus() == RouteStatus.PUBLISHED
                 && route.getStops().isEmpty()) {
             throw new DomainException("CANNOT_PUBLISH", "A published route must have at least one stop");
+        }
+        // Publishing now checked every stop; a route that already was published only checks the stops it receives,
+        // exempting the stored stops without coordinates sent back unchanged.
+        if (wasPublished && route.getStatus() == RouteStatus.PUBLISHED && Objects.nonNull(command.stops())) {
+            route.ensurePublishableKeeping(storedStops);
         }
         repository.save(route);
         if (!Objects.equals(previousImage, route.getImageUrl())) { coverImages.reconcile(previousImage); }
@@ -139,13 +146,16 @@ public class UpdateWineRouteCommandHandler implements UpdateWineRouteUseCase {
         );
     }
 
-    private void handleStatusChange(WineRoute route, String status) {
+    private void handleStatusChange(WineRoute route, String status, boolean wasPublished) {
         if (Objects.isNull(status)) {
             return;
         }
         switch (status.toLowerCase()) {
             case "active", "published" -> {
-                route.publish();
+                // The edit form sends the current status back; an already published route stays published.
+                if (!wasPublished) {
+                    route.publish();
+                }
             }
             case "archived" -> route.archive();
             case "draft" -> route.setToDraft();

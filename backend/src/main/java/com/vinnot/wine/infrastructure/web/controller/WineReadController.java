@@ -23,6 +23,7 @@ import com.vinnot.wine.application.query.model.SearchWinesQuery;
 import com.vinnot.wine.application.query.response.WineDetailsResponse;
 import com.vinnot.wine.application.query.response.WineSummaryResponse;
 import com.vinnot.wine.infrastructure.web.policy.PublicWineCatalogAccessPolicy;
+import com.vinnot.wine.infrastructure.web.response.WineSearchPageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -71,7 +72,7 @@ public class WineReadController {
 
     @GetMapping
     @Operation(summary = "Search wines with filters")
-    public ResponseEntity<PageResult<WineSummaryResponse>> search(
+    public ResponseEntity<WineSearchPageResponse<WineSummaryResponse>> search(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String type,
             @RequestParam(required = false) UUID wineryId,
@@ -94,13 +95,15 @@ public class WineReadController {
                 search, type, wineryId, country, region, grapeVariety,
                 vintage, minPrice, maxPrice, minRating, featured, sortBy,
                 sortDirection, false, pagination.page(), pagination.size());
-        return ResponseEntity.ok(publicCatalogPolicy.constrain(searchWinesHandler.execute(query)));
+        PageResult<WineSummaryResponse> result = searchWinesHandler.execute(query);
+        return ResponseEntity.ok(WineSearchPageResponse.of(
+                publicCatalogPolicy.constrain(result), publicCatalogPolicy.isSearchTotalExact(result)));
     }
 
     /** Alias for /wines/search path. */
     @GetMapping("/search")
     @Operation(summary = "Search wines (alias)")
-    public ResponseEntity<PageResult<WineSummaryResponse>> searchAlias(
+    public ResponseEntity<WineSearchPageResponse<WineSummaryResponse>> searchAlias(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String type,
             @RequestParam(required = false) UUID wineryId,

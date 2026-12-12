@@ -109,6 +109,9 @@ function SuggestionCard({ person, onOpen }: { person: SuggestedUser; onOpen: () 
           </Text>
           <NameBadge tier={person.tier} />
         </View>
+        <Text style={styles.suggestionReviews} numberOfLines={1}>
+          {t("social.suggestionReviews", { count: person.reviewsCount })}
+        </Text>
         {person.affinityPercent != null ? (
           <Text style={styles.affinityChip}>{t("social.suggestionAffinity", { percent: person.affinityPercent })}</Text>
         ) : (
@@ -227,6 +230,7 @@ const styles = StyleSheet.create({
   suggestionPerson: { alignItems: "center", gap: 6, alignSelf: "stretch" },
   suggestionNameRow: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%" },
   suggestionName: { ...textStyles.labelLarge, color: lightTokens.textPrimary, flexShrink: 1 },
+  suggestionReviews: { ...textStyles.caption, color: lightTokens.textTertiary },
   affinityChip: {
     ...textStyles.caption,
     color: wine[800],

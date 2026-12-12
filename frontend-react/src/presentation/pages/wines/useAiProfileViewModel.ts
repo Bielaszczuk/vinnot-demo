@@ -30,9 +30,9 @@ export function useAiProfileViewModel() {
   const handleRegenerate = useCallback(async () => {
     try {
       await generate.mutateAsync()
-      addToast({ type: 'success', message: t('common.success') })
+      addToast({ type: 'success', message: t('aiProfile.generateSuccess') })
     } catch {
-      addToast({ type: 'error', message: t('aiProfile.errorTitle') })
+      addToast({ type: 'error', message: t('aiProfile.generateError') })
     }
   }, [addToast, generate, t])
 

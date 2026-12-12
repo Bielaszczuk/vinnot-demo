@@ -38,11 +38,15 @@ Paid admission is confirmed only after a charge verified by the payment module. 
 | `/events/upcoming` | dedicated upcoming-events query |
 | `/events/nearby` | geographic repository query; not the discovery algorithm |
 | `/events/discovery` | bounded candidates + local Haversine + radius partition |
-| `/events/{id}` | projection of the entity retrieved by UUID |
+| `/events/{id}` | projection of the entity retrieved by UUID, plus `organizerName` (the organizer account's full name, or its username when the name is empty; `null` when the account no longer exists) |
 | `/events/my-events` | authenticated organizer's events |
-| `/events/{eventId}/registrations/me` | principal's registration; authenticated query |
+| `/events/{eventId}/registrations/me` | principal's registration; authenticated query; carries the same `contactActionUrl` as the registration response (`EventContactActionUrl`: WhatsApp when the event has a phone, otherwise email, in the registrant's notice language; `null` without contact data) and `lastPaymentAttemptStatus` from `RegistrationPaymentAttemptReader` (the Mercado Pago status of the latest observed payment, `null` when none) |
 
 Public lists use PUBLISHED and SOLD_OUT with endDate > now. Detail uses findById and requires publishedOnce with a status other than DRAFT; the organizer and ADMIN/MODERATOR retain private reads. Historical published links remain accessible without exposing drafts. `EventDetailsResponse.publiclyVisible` (`Event.isPubliclyVisible()`: published at least once and a status other than `DRAFT`) says whether the event has a public page; an event cancelled without ever being published has none. Paths are relative to /api.
+
+Capacity fields: `currentAttendees` counts confirmed attendees, `heldAttendees` the spots held by registrations awaiting payment or attendee confirmation, and `availableSpots` is `maxAttendees - currentAttendees - heldAttendees` (never below 0, `null` without a limit). Detail and every summary list (`/events`, `/events/upcoming`, `/events/nearby`, `/events/discovery`, `/events/my-events`) return the three, so a client can show an event as sold out by holds when `availableSpots` is 0 although `currentAttendees` is below the limit.
+
+Event links: `EventLinkPolicy` (application service used by `CreateEventCommandHandler` and `UpdateEventCommandHandler`) only lets `https` website and payment QR links in (400 `EVENT_URL_NOT_HTTPS`). The image is a managed cover (`/api/uploads/covers/<id>.webp`, ownership checked by `CoverImageUseCase`) or an `https` URL on the storage public host (`app.storage.r2.public-base-url`) or on a host listed in `app.events.image-hosts` (`EVENT_IMAGE_HOSTS`, comma separated); any other host answers 400 `EVENT_IMAGE_HOST_NOT_ALLOWED`. A value equal to the stored one is not checked again, so events saved before these rules keep and can resend their links; nothing rewrites stored data.
 
 ### Discovery algorithm
 
@@ -106,6 +110,16 @@ flowchart TD
 | report-payment / owner | Any state | Rejected: reported payment is not proof |
 | cancel registration / owner | nonterminal, except CONFIRMED with provider-verified (online) payment | CANCELLED; releases held or confirmed seats. A confirmed online payment returns 422 `PAID_REGISTRATION_REQUIRES_ORGANIZER`: refunds are authorized by the organizer, so the attendee contacts them |
 | expire / scheduler | held state and expiresAt <= now | EXPIRED; held -= n |
+| provider payment / payments settlement | AWAITING_PAYMENT, or EXPIRED by the scheduler, when Mercado Pago approved before expiresAt | CONFIRMED; held -= n, current += n (from EXPIRED: current += n only if the places are still free, otherwise the payment is refunded) |
+
+Registration responses carry `organizerNoteCode` and `organizerNote`. The code is a reason
+the client translates, read with the wording of the action the status shows (`REJECTED` for
+a rejection, `WAITLISTED` for a waitlist): the organizer presets (see
+[Partners](../partner/architecture.md#registration-review)) and `GROUP_EXCEEDS_CAPACITY`,
+which the system sets when a request does not fit the free spots. `organizerNote` is free
+text shown as written; on registrations reviewed before V98 it can still hold the preset
+text in the language the organizer used, because V98 converts only the texts whose status
+still says which preset wrote them.
 
 Review checks admin role or organizerId=requestingUserId and verifies registration.eventId matches the route event. Personal endpoints derive the user from the principal and validate ownership in the handler. Cancelling an event changes Event; cancelling a registration is a separate operation.
 
@@ -145,16 +159,19 @@ flowchart TD
 
 Creating an event requires EVENT_CREATE; editing/publishing/cancelling requires EVENT_UPDATE or EVENT_UPDATE_OWN. Reviewing/listing registrations uses those authorities plus ownership. Requesting, confirming, reporting payment and cancelling registration require a session. Administrative contracts are detailed in [Administration](../admin/architecture.md#backend) and [Partners](../partner/architecture.md#backend).
 
-Updates (`PATCH /events/{id}`, `PUT /partner/events/{id}` and `PATCH /admin/events/{id}`) do not cancel: asking for a status change to `CANCELLED` answers 400 `USE_CANCEL_ENDPOINT`, because cancelling has its own endpoint with a reason and notices. Sending the current status back, `SOLD_OUT` or `CANCELLED` included, is not a status change and the other fields are saved.
+Updates (`PATCH /events/{id}`, `PUT /partner/events/{id}` and `PATCH /admin/events/{id}`) do not cancel: asking for a status change to `CANCELLED` answers 400 `USE_CANCEL_ENDPOINT`, because cancelling has its own endpoint with a reason and notices. Sending the current status back, `SOLD_OUT` or `CANCELLED` included, is not a status change and the other fields are saved. `COMPLETED` and `CANCELLED` are final: from `COMPLETED`, asking for `PUBLISHED` answers 400 `CANNOT_PUBLISH`, `DRAFT` 400 `CANNOT_DRAFT`, `POSTPONED` 400 `CANNOT_POSTPONE`, and cancelling 400 `CANNOT_CANCEL`. Only a `PUBLISHED`, `SOLD_OUT` or `POSTPONED` event can be completed: asking for `COMPLETED` from `DRAFT` answers 400 `CANNOT_COMPLETE`, because completing is final and a draft was never offered.
 
-Cancelling accepts an optional JSON body `{"reason": "...", "note": "..."}` on
+Cancelling accepts an optional JSON body `{"reasonCode": "...", "note": "..."}` on
 `PATCH /events/{id}/cancel`, `DELETE /partner/events/{id}`,
-`PATCH /admin/events/{id}/cancel` and `DELETE /admin/events/{id}`. `reason` is
+`PATCH /admin/events/{id}/cancel` and `DELETE /admin/events/{id}`; `reason`, the
+earlier name of `reasonCode`, is still read when `reasonCode` is missing. The code ignores case and surrounding spaces and is
 one of `UNFORESEEN_CIRCUMSTANCES` (the preselected default, also used when the
 body or reason is missing),
 `SCHEDULING_CONFLICT`, `VENUE_UNAVAILABLE`, `INSUFFICIENT_ATTENDANCE`,
 `WEATHER`, `HEALTH_AND_SAFETY` or `OTHER`; `note` (up to 280 characters) is
-kept only with `OTHER`. The reason is not stored: `EventCancellationService`
+kept only with `OTHER`. On every one of these endpoints an unknown code
+answers 400 `E1001` with `details` naming the field (`reasonCode` or `reason`)
+and the accepted codes. The reason is not stored: `EventCancellationService`
 reads the active registrations before the cascade and queues one
 `EVENT_CANCELLED_ATTENDEE` email each with the reason and what happens to the
 money (`CancellationRefund`: `ONLINE` for an approved online payment, refunded automatically to the same payment method ([Payments](../payments/README.md)),
@@ -168,8 +185,9 @@ A change of start, end or venue on a `PUBLISHED` or `SOLD_OUT` event (through
 city, region, country); map coordinates or embed URL alone do not. After saving,
 `UpdateEventCommandHandler` hands the previous schedule to
 `EventScheduleChangeService`, which queues one `EVENT_CHANGED_ATTENDEE` email per
-confirmed registration with the new values and, for what changed, the previous
-ones. The key includes the schedule version, so saving the same values again
+registration holding a spot (`CONFIRMED`, `AWAITING_PAYMENT` or
+`AWAITING_ATTENDEE_CONFIRMATION`) with the new values and, for what changed, the
+previous ones; pending (`REQUESTED`) and waitlisted requests are not told. The key includes the schedule version, so saving the same values again
 sends nothing. Drafts and cancelled events send no change notice.
 
 Relevant codes include NOT_AVAILABLE, REGISTRATION_CLOSED, REGISTRATION_LIMIT_EXCEEDED, EVENT_SOLD_OUT, REGISTRATION_HOLD_EXPIRED, INVALID_PAYMENT_METHOD, EVENT_ALREADY_REGISTERED, EVENT_OWNERSHIP and REGISTRATION_EVENT_MISMATCH. Exception class determines HTTP: DomainException normally 400; BusinessRuleViolationException normally 422; missing entity 404. Not every business conflict is 409.
@@ -178,7 +196,7 @@ Relevant codes include NOT_AVAILABLE, REGISTRATION_CLOSED, REGISTRATION_LIMIT_EX
 
 Registration commands save event and registration within @Transactional. findByIdForUpdate uses PESSIMISTIC_WRITE; constraints enforce nonnegative counts and total capacity. A manual REQUESTED request does not consume a hold. The workflow does not automatically promote WAITLISTED when seats are released.
 
-EventLifecycleScheduler uses configurable 60000 ms initial delay and 300000 ms fixed delay. MaintainEventLifecycleCommandHandler completes elapsed PUBLISHED/SOLD_OUT events and processes up to 200 expired holds: reloads each registration with a lock, rechecks expiry, locks the event, releases the hold and saves both. Dates are compared as Instant.
+EventLifecycleScheduler uses initial delay `app.events.lifecycle-initial-delay-ms` (60000 ms) and fixed delay `app.events.lifecycle-delay-ms` (300000 ms). MaintainEventLifecycleCommandHandler completes elapsed PUBLISHED/SOLD_OUT events and processes up to 200 expired holds, each in its own transaction (EventHoldExpirationService): locks the event, then the registration, rechecks expiry, releases the hold and saves both. A failing hold is logged at WARN with the registration id and error code and the rest of the batch continues. A broken business rule (`DomainException`) belongs to its row and never stops the run; after 5 consecutive other failures (database or pool unavailable) the run stops with one ERROR naming the exception type and how many holds are left, and the next run retries them. Dates are compared as Instant.
 
 EventReminderScheduler (`app.events.reminders.enabled`, default true; initial
 delay `app.events.reminders.initial-delay-ms` 60000 ms, fixed delay
@@ -232,7 +250,7 @@ The `EventRegistration` contact snapshot remains independent of the profile. Exp
 ### Registration emails
 
 - V35 transactionally enqueues a durable job per state version/recipient (attendee/organizer). The use case skips superseded versions. SES sends branded es/en escaped HTML/plain text and the actual reservation deadline; sanitized failures are retried by the outbox. Delivery is at least once: interruption after sending but before acknowledgement can duplicate mail. Historical registrations are not backfilled.
-- The attendee copy uses the language chosen when registering; the organizer copy uses the organizer's `preferred_language`. Email dates use the event's time zone (`events.timezone`, an IANA id shown next to each date), the same for every recipient. V40 fills it from the organizer's `users.timezone` when the event is created and backfilled existing events the same way; it is not part of any HTTP contract. Messages queued before V40 still render in UTC and say so.
+- The attendee copy uses the language chosen when registering, which the registration aggregate stores in `event_registrations.notification_language` in the same insert (`es` when the client omits it or sends another value); the organizer copy uses the organizer's `preferred_language`. Email dates use the event's time zone (`events.timezone`, an IANA id shown next to each date), the same for every recipient. V40 fills it from the organizer's `users.timezone` when the event is created and backfilled existing events the same way; it is not part of any HTTP contract. Messages queued before V40 still render in UTC and say so.
 - The organizer is not emailed about changes they made themselves: approve, reject or waitlist by the organizer records `event_registrations.last_actor_id`, and the V40 trigger then skips the organizer copy. Changes made by the attendee (registration, confirmation, self-cancel), by an administrator or by payments still reach the organizer.
 - Cancelling an event (cancel or delete) sends each attendee their own notice and no organizer copy per registration. When someone other than the organizer cancelled it, `EventCancellationService` enqueues one `EVENT_CANCELLED_ORGANIZER_SUMMARY` to the organizer with the event name and how many registrations were cancelled (key `event-cancelled-summary:<eventId>`); the organizer cancelling their own event, or a cancellation that cancelled no registration, sends none.
 
@@ -283,6 +301,31 @@ The CTA tells "Registration closed" (unpublished event, deadline passed or event
 update own-registration cache and then invalidate event detail. Management uses
 `EventRegistrationsManagerModal`.
 
+### Statuses, capacity and organizer reasons
+
+- Capacity is counted as the backend counts it: `eventCapacity` (`@domain/event/eventCapacity`)
+  adds `heldAttendees` (places held for registrations awaiting payment or attendee
+  confirmation) to the confirmed attendees, so the capacity bar and "Sold out" also apply
+  when holds alone fill the event (`availableSpots = 0`).
+- The status row comes from `eventStatusDisplay`: cancelled, postponed, draft and completed
+  first, then "past" once the event ended, then sold out (by status, attendees or holds),
+  otherwise upcoming.
+- A rejected or waitlisted registration shows the organizer's reason translated from
+  `organizerNoteCode`, read with the reject or waitlist wording according to its status
+  (`organizerNoteKey` in `@domain/event/organizerNote`, `GROUP_EXCEEDS_CAPACITY` included);
+  a free `organizerNote` is shown as written.
+- In `EventRegistrationsManagerModal`, rejecting and waitlisting offer one-tap presets
+  ("No reason" preselected; "Other" with an optional note of up to 1000 characters). A preset
+  travels as `organizerNoteCode`, while "Other" and an approval note travel as
+  `organizerNote` (`registrationReviewDecision` in `@domain/admin/moderationReasons`); a
+  double click sends the decision once.
+- Cancelling an event sends the chosen reason as `reasonCode` (and as `reason` for the
+  earlier contract), with the note only for `OTHER`.
+- In the partner and admin editor, a new event offers only Draft or Published; `COMPLETED`
+  and `CANCELLED` are final, so the selector shows only the current status, disabled.
+  `requestedEventStatus` never requests `SOLD_OUT` or `CANCELLED` from the editor, and the
+  `CANNOT_*` refusals are translated when saving and cancelling.
+
 ### Errors and consistency
 
 Denied permission, no nearby events and API errors are different outcomes.
@@ -328,7 +371,7 @@ contact phone with country-code selection. Account name/email are prefilled; com
 2. Without a session, authenticate before submitting.
 3. Validate the form and call `registerForEvent`.
 4. Render the returned state rather than assuming immediate confirmation.
-5. Open contact action when `contactActionUrl` exists.
+5. When a paid registration returns AWAITING_PAYMENT, open Mercado Pago checkout immediately; a free one may open `contactActionUrl`.
 6. Refresh after attendance confirmation or checkout return. CANCELLED/REJECTED/EXPIRED registrations offer registration again while the event remains available. A cancelled event says the organizer cancelled it and offers no registration.
 
 Detail uses `EventRegistrationSheet`; organizers/admins use
@@ -345,6 +388,25 @@ shows no success for AWAITING_PAYMENT; `registrationStatusTone` sets the own
 registration status icon. When the account is incomplete, the sheet offers
 "Go to my profile". In My tickets, a load error offers "Retry"; "not found"
 only appears for a 404 or an empty response.
+
+### Statuses, capacity and organizer reasons
+
+- `takenSpots` counts `maxAttendees - availableSpots` (or confirmed attendees plus
+  `heldAttendees`): the counter and the capacity bar use it, a note shows the held places,
+  and an event full only because of holds says that places may free up. A completed event
+  says it ended and offers no registration.
+- `organizerNoteKey` translates `organizerNoteCode` by status, as on the web, and
+  `EventRegistrationsManagerSheet` sends a preset reject or waitlist reason as
+  `organizerNoteCode` (`src/domain/admin/moderationReasons.ts`).
+- `canCancelRegistration` hides "Cancel registration" for ended registrations and for a
+  provider-verified paid admission (`isPaidAdmission`), which only the organizer cancels.
+- The event cancel sheet sends `reasonCode` (`toCancellationBody` in
+  `src/domain/event/eventCancellation.ts`), with the note (up to 280 characters) only for `OTHER`.
+- `editorStatusOptions` (`src/domain/event/eventEditor.ts`) offers Draft or Published for a
+  new event or a draft; a final event (`isEventFinal`: `COMPLETED` or `CANCELLED`) keeps only its
+  status; only a published, sold-out or postponed event may also be marked Completed. `CANCELLED`
+  is never offered, and `eventManagementError` names each `CANNOT_*` or link refusal
+  (`CANNOT_COMPLETE` has its own message).
 
 ### Errors and consistency
 

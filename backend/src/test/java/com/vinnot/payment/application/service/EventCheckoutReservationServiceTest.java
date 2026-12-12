@@ -201,6 +201,44 @@ class EventCheckoutReservationServiceTest {
     }
 
     @Test
+    void anApprovalWithinTheHoldStaysEligibleWhenItIsProcessedAfterTheHoldEnded() {
+        var snapshot = prepared();
+        var processedLater = serviceAt(now.plusSeconds(900));
+
+        processedLater.verifyApproval(snapshot, now.plusSeconds(599));
+
+        assertThatThrownBy(() -> processedLater.verify(snapshot)).as("a new checkout still needs a live hold")
+                .isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> processedLater.verifyApproval(snapshot, now.plusSeconds(600)))
+                .as("approved at the deadline is late").isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> processedLater.verifyApproval(snapshot, null)).isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void aLapsedHoldIsReadmittedOnlyWithFreeCapacityAndNoNewerActiveRegistration() {
+        var snapshot = prepared();
+        var processedLater = serviceAt(now.plusSeconds(900));
+        Instant approvedAt = now.plusSeconds(300);
+        current = registration().externallyManagedPayment(true).status(EventRegistrationStatus.EXPIRED).build();
+        when(events.findByIdForUpdate(eventId)).thenReturn(Optional.of(event().capacity(EventCapacity.of(2, 0, 0)).build()));
+        processedLater.verifyApproval(snapshot, approvedAt);
+
+        when(events.findByIdForUpdate(eventId)).thenReturn(Optional.of(event().capacity(EventCapacity.of(2, 0, 1)).build()));
+        assertThatThrownBy(() -> processedLater.verifyApproval(snapshot, approvedAt)).as("the released spots were taken")
+                .isInstanceOf(DomainException.class).extracting("code").isEqualTo("PAYMENT_RESERVATION_UNAVAILABLE");
+
+        when(events.findByIdForUpdate(eventId)).thenReturn(Optional.of(event().capacity(EventCapacity.of(2, 0, 0)).build()));
+        when(registrations.existsByEventIdAndUserId(eventId, buyer)).thenReturn(true);
+        assertThatThrownBy(() -> processedLater.verifyApproval(snapshot, approvedAt)).as("the buyer registered again")
+                .isInstanceOf(DomainException.class).extracting("code").isEqualTo("PAYMENT_RESERVATION_UNAVAILABLE");
+
+        when(registrations.existsByEventIdAndUserId(eventId, buyer)).thenReturn(false);
+        current = registration().externallyManagedPayment(true).status(EventRegistrationStatus.CANCELLED).build();
+        assertThatThrownBy(() -> processedLater.verifyApproval(snapshot, approvedAt)).isInstanceOf(DomainException.class);
+        verify(events, never()).save(any());
+    }
+
+    @Test
     void legacyRequestedReservationGoesStraightToCheckoutAndHoldsOnce() {
         var event = event().capacity(EventCapacity.of(10, 0)).registrationSettings(EventRegistrationSettings.defaults()).build();
         when(events.findByIdForUpdate(eventId)).thenReturn(Optional.of(event));
@@ -233,6 +271,10 @@ class EventCheckoutReservationServiceTest {
         return captured.getValue();
     }
     private UUID prepare() { return service.prepare(eventId, registrationId, buyer); }
+    private EventCheckoutReservationService serviceAt(Instant instant) {
+        return new EventCheckoutReservationService(events, registrations, users, accounts, attempts,
+                Clock.fixed(instant, ZoneOffset.UTC), PaymentExecutionPolicy.sandbox(), () -> currentPolicy);
+    }
     private void assertUnavailable() { assertThatThrownBy(this::prepare).isInstanceOf(DomainException.class); }
     private void assertVerifyUnavailable(CheckoutSnapshot snapshot) { assertThatThrownBy(() -> service.verify(snapshot)).isInstanceOf(DomainException.class); }
     private Event.Builder event() { return Event.builder().id(eventId).eventType(EventType.TASTING).organizerId(organizer).title("Cata").price(new BigDecimal("99999"))

@@ -11,7 +11,10 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { title?: string }) => (options?.title ? `${key}:${options.title}` : key),
+    t: (key: string, options?: { title?: string; duration?: string; count?: number }) =>
+      options?.title ? `${key}:${options.title}`
+        : options?.duration ? `${key}:${options.duration}`
+          : options?.count !== undefined ? `${key}#${options.count}` : key,
     i18n: { language: "es" },
   }),
 }));
@@ -67,6 +70,12 @@ it.each([
 ] as const)("labels the submit action for price %s and %s approval", (price, mode, label) => {
   render(<EventRegistrationSheet event={event(price, mode)} user={user} {...props} />);
   expect(screen.getByText(label)).toBeTruthy();
+});
+
+it("states the payment window in days and hours instead of raw minutes", () => {
+  const paid = event(1500, "AUTOMATIC");
+  render(<EventRegistrationSheet event={{ ...paid, registration: { ...paid.registration, holdMinutes: 1440 } }} user={user} {...props} />);
+  expect(screen.getByText("eventBooking.paidNotice:duration.days#1")).toBeTruthy();
 });
 
 it("offers a way to the profile when the account is incomplete", () => {

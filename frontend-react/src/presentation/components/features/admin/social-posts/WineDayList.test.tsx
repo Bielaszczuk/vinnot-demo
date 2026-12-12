@@ -32,6 +32,15 @@ describe('wine day list', () => {
     expect(screen.getByLabelText('admin.socialPosts.wineDays.priority {"priority":3}')).toHaveClass('bg-gray-100')
   })
 
+  it('wraps a long day name instead of cutting it', () => {
+    language.current = 'es-AR'
+    const long = { ...days[0]!, code: 'LONG', nameEs: 'Día Internacional del Cabernet Sauvignon y sus mezclas' }
+    render(<WineDayList {...base} days={[long]} />)
+    const name = screen.getByText(long.nameEs)
+    expect(name).not.toHaveClass('truncate')
+    expect(name).toHaveClass('break-words')
+  })
+
   it('uses the English names when the locale is not Spanish', () => {
     language.current = undefined
     render(<WineDayList {...base} />)

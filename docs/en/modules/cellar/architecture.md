@@ -137,8 +137,11 @@ port. An absent entry is not treated as a successful deletion.
 ### Statistics
 
 `CellarStatsResponse` aggregates inventory information for the UUID carried by
-`GetCellarStatsQuery`. The query stays separate from mutations and can be
-optimized in persistence without changing the aggregate. The own route derives
+`GetCellarStatsQuery`. The query stays separate from mutations: `CellarStatsQueryPort`
+(`JdbcCellarStatsAdapter`) aggregates the counts, the average personal rating, the
+wines per type and the distinct non-blank winery and region names in PostgreSQL,
+so a large cellar is not loaded entry by entry; `countByUserId` is a count query
+too. The own route derives
 that UUID from the JWT; `/user/{userId}/stats` uses the path as the query's target UUID.
 
 ### Review integration
@@ -202,9 +205,9 @@ and the home page. Quick add is on the wine's page.
 |---|---|
 | [`MyCellarPage.tsx`](../../../../frontend-react/src/presentation/pages/cellar/MyCellarPage.tsx) | Cellar cover, wine grid and loading, error and empty states |
 | [`CellarCover.tsx`](../../../../frontend-react/src/presentation/components/features/cellar/CellarCover.tsx) | Cover like the app's: the cellar illustration with the title and “Add wine” over it; “Wines”, “Average” (with a glass) and “Regions”, and a bar with the type mix and its legend (the app's colors). It shows no total invested: the price is on each card. With an empty cellar it shows only the title and the button |
-| [`useMyCellarViewModel.ts`](../../../../frontend-react/src/presentation/pages/cellar/useMyCellarViewModel.ts) | Takes the metrics from `summarizeCellar` ([`cellar.stats.ts`](../../../../frontend-react/src/domain/cellar/cellar.stats.ts), the same rule as the app), opens editing and review publishing, confirms before removing and says “Wine removed from your cellar” |
+| [`useMyCellarViewModel.ts`](../../../../frontend-react/src/presentation/pages/cellar/useMyCellarViewModel.ts) | Takes the metrics from `summarizeCellar` ([`cellar.stats.ts`](../../../../frontend-react/src/domain/cellar/cellar.stats.ts), the same rule as the app), opens editing and review publishing, confirms before removing and says “Wine removed from your cellar”; an entry already removed elsewhere (404) says “This wine was no longer in your cellar.” and the cellar refreshes |
 | [`CellarWineCard.tsx`](../../../../frontend-react/src/presentation/components/features/cellar/CellarWineCard.tsx) | Card with “Edit notes”, “Delete” and “Publish as review” or “View review” |
-| [`CellarEditModal.tsx`](../../../../frontend-react/src/presentation/components/features/cellar/CellarEditModal.tsx) | Stars (tapping the chosen one clears it), notes and price |
+| [`CellarEditModal.tsx`](../../../../frontend-react/src/presentation/components/features/cellar/CellarEditModal.tsx) | Stars (tapping the chosen one clears it), notes and price; saving an entry removed elsewhere (404) says “This wine was no longer in your cellar.” and the cellar refreshes |
 | [`CellarReviewModal.tsx`](../../../../frontend-react/src/presentation/components/features/cellar/CellarReviewModal.tsx) and [`useCellarReviewPublication.ts`](../../../../frontend-react/src/presentation/hooks/useCellarReviewPublication.ts) | Review draft with the rating and notes; checks again for an own review before publishing |
 | [`WineCellarModal.tsx`](../../../../frontend-react/src/presentation/pages/wines/WineCellarModal.tsx) and [`useCellarQuickAdd.ts`](../../../../frontend-react/src/presentation/hooks/queries/wine/useCellarQuickAdd.ts) | Add from the wine's page with rating, notes and price; on save it says “Wine added to your cellar” |
 | [`cellar.service.ts`](../../../../frontend-react/src/application/services/cellar.service.ts) and [`cellar.client.ts`](../../../../frontend-react/src/infrastructure/api/clients/cellar.client.ts) | Map the DTOs and call `/cellar`; they do not use the statistics endpoints |
@@ -217,12 +220,12 @@ back returns to the origin or to home.
 
 | Piece | What it does |
 |---|---|
-| [`CellarScreen.tsx`](../../../../frontend-mobile/src/presentation/features/cellar/CellarScreen.tsx) | Search with a 250 ms wait, filters, pull to refresh, add button and list |
+| [`CellarScreen.tsx`](../../../../frontend-mobile/src/presentation/features/cellar/CellarScreen.tsx) | Search with a 250 ms wait, filters, pull to refresh, add button and list; removing an entry already removed on another device (404) counts as removed |
 | [`CellarStatsBanner.tsx`](../../../../frontend-mobile/src/presentation/features/cellar/CellarStatsBanner.tsx) | Cover with the cellar illustration, title and “Add wine”; “Wines”, “Average” (with a glass) and “Regions”, and a bar with the mix of types and its legend (`wineTypeSwatches` colors). The figures come from `summarizeCellar` ([`cellar.stats.ts`](../../../../frontend-mobile/src/domain/cellar/cellar.stats.ts)); it does not show a total invested. An empty cellar shows only the title and the button |
 | [`CellarFilterSheet.tsx`](../../../../frontend-mobile/src/presentation/features/cellar/CellarFilterSheet.tsx) | All, rated (glass icon) or with notes |
 | [`CellarEntryRow.tsx`](../../../../frontend-mobile/src/presentation/features/cellar/CellarEntryRow.tsx) | Entry that opens the wine page when tapped, with the winery, the translated type, the rating in glasses with its numeric value and a three-dots actions menu; removed by swiping, with confirmation |
 | [`CellarEntryActionsMenu.tsx`](../../../../frontend-mobile/src/presentation/features/cellar/CellarEntryActionsMenu.tsx) | Three-dots menu of an entry: a bottom sheet with edit notes, view or publish the review, open the wine and delete. The chosen action runs once the sheet has closed, so the edit or publish sheet it opens is not discarded |
-| [`CellarAddSheet.tsx`](../../../../frontend-mobile/src/presentation/features/cellar/CellarAddSheet.tsx) | Add with a wine search (8 results) and edit an entry, with the rating on the bottle control above the glasses; wines already in the cellar appear disabled with “Already in your cellar” |
+| [`CellarAddSheet.tsx`](../../../../frontend-mobile/src/presentation/features/cellar/CellarAddSheet.tsx) | Add with a wine search (8 results) and edit an entry, with the rating on the bottle control above the glasses; wines already in the cellar appear disabled with “Already in your cellar”; saving an entry removed on another device (404) says “This wine is no longer in your cellar.” and closes the sheet |
 | [`CellarReviewSheet.tsx`](../../../../frontend-mobile/src/presentation/features/cellar/CellarReviewSheet.tsx) and [`useCellarReviewPublication.ts`](../../../../frontend-mobile/src/presentation/hooks/useCellarReviewPublication.ts) | Review draft with the rating and notes |
 | [`discoveryNavigation.ts`](../../../../frontend-mobile/src/presentation/navigation/discoveryNavigation.ts) | Cellar route and return to the origin |
 | [`cellar.service.ts`](../../../../frontend-mobile/src/application/services/cellar.service.ts) and [`cellar.client.ts`](../../../../frontend-mobile/src/infrastructure/api/clients/cellar.client.ts) | Map the DTOs and call `/cellar` |

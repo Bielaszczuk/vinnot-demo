@@ -28,7 +28,7 @@
 ## Flujos alternativos
 
 - 2a. El tipo no existe o el ID no es un UUID: la API responde 404 sin consultar la base.
-- 3a. El contenido no existe o no es público: la API responde 404 con una página neutra que dice que el enlace ya no está disponible.
+- 3a. El contenido no existe o no es público: la API responde 404 con una página neutra que dice que el enlace ya no está disponible, ilustrada con la acuarela 404 decorativa que usan las apps.
 - 1a. El dispositivo está en inglés o el enlace termina en `/en`: la página se muestra en inglés.
 - 1b. El enlace es solo `/share`: se muestra la página general de la app con sus descargas.
 

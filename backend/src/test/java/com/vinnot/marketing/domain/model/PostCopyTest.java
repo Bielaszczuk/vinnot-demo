@@ -91,4 +91,88 @@ class PostCopyTest {
         assertThat(new PostCopy(plain.hook(), plain.slides(), plain.caption(), plain.hashtags(), plain.altText(), plain.cta()))
                 .isEqualTo(plain);
     }
+
+    @Test
+    void copyWithoutSlideDesignsKeepsTheMediaHashItHadBeforeDesignsExisted() {
+        PostCopy legacy = PostCopy.of(PostLanguage.ES, "Hola", SLIDES, "Texto", List.of("#vinnot", "#malbec", "#vino", "#mendoza", "#tinto"),
+                "Alt", "¿Y vos?");
+        assertThat(legacy.slides()).noneMatch(PostCopy.Slide::designed);
+        assertThat(legacy.mediaHash()).isEqualTo("4df0608699e38848d7f1a55bb68173eb4f3c6fe77984de4b44f971215525b97f");
+    }
+
+    @Test
+    void aSlideDesignIsOptionalAllOrNothingAndFollowsItsLayout() {
+        MiniChart dots = new MiniChart(MiniChart.Kind.DOTS, null, null, List.of(new MiniChart.Row("Cuerpo", 3), new MiniChart.Row("Taninos", 4)));
+        MiniChart compared = new MiniChart(MiniChart.Kind.DOTS, null, null, List.of(new MiniChart.Row("Cuerpo", 3, 4)));
+        PostCopy.Slide spot = new PostCopy.Slide("El suelo", "guarda el agua y el calor.", SlideLayout.SPOT, SpotKey.SOIL_CLAY, null, null);
+        assertThat(spot.designed()).isTrue();
+        assertThat(spot.spot().code()).isEqualTo("soil-clay");
+        assertThat(new PostCopy.Slide("El suelo", "y el clima.", SlideLayout.SPOT, null, null, null).spot()).isNull();
+        assertThat(new PostCopy.Slide("Merlot", "un tinto amable.", SlideLayout.CHART, SpotKey.GRAPE_MERLOT, null, dots).chart()).isEqualTo(dots);
+        PostCopy.Slide versus = new PostCopy.Slide("Merlot vs Cabernet", "mismo origen, otro cuerpo.", SlideLayout.VERSUS,
+                SpotKey.GRAPE_MERLOT, SpotKey.GRAPE_CABERNET_SAUVIGNON, compared);
+        assertThat(versus.versusSpot()).isEqualTo(SpotKey.GRAPE_CABERNET_SAUVIGNON);
+        assertThat(new PostCopy.Slide("Mito o realidad", "el corcho no hace al vino.", SlideLayout.VERSUS, null, null, null).chart()).isNull();
+
+        assertThatThrownBy(() -> new PostCopy.Slide("Uno", "a", null, SpotKey.RAIN, null, null))
+                .isInstanceOf(InvalidPostCopyException.class).hasMessageContaining("layout is required");
+        assertThatThrownBy(() -> new PostCopy.Slide("Uno", "a", null, null, null, dots)).isInstanceOf(InvalidPostCopyException.class);
+        assertThatThrownBy(() -> new PostCopy.Slide("Uno", "a", SlideLayout.SPOT, null, null, dots))
+                .isInstanceOf(InvalidPostCopyException.class).hasMessageContaining("SPOT slide has no chart");
+        assertThatThrownBy(() -> new PostCopy.Slide("Uno", "a", SlideLayout.SPOT, null, SpotKey.RAIN, null))
+                .isInstanceOf(InvalidPostCopyException.class).hasMessageContaining("versusSpot");
+        assertThatThrownBy(() -> new PostCopy.Slide("Uno", "a", SlideLayout.CHART, null, null, null))
+                .isInstanceOf(InvalidPostCopyException.class).hasMessageContaining("CHART slide requires a chart");
+        assertThatThrownBy(() -> new PostCopy.Slide("Uno", "a", SlideLayout.CHART, null, null, compared))
+                .isInstanceOf(InvalidPostCopyException.class).hasMessageContaining("CHART slide requires a chart");
+        assertThatThrownBy(() -> new PostCopy.Slide("Uno", "a", SlideLayout.VERSUS, null, null, dots))
+                .isInstanceOf(InvalidPostCopyException.class).hasMessageContaining("VERSUS chart");
+        MiniChart scale = new MiniChart(MiniChart.Kind.SCALE, "Ligero", "Intenso", List.of(new MiniChart.Row("Pinot", 1, 2)));
+        assertThatThrownBy(() -> new PostCopy.Slide("Uno", "a", SlideLayout.VERSUS, null, null, scale))
+                .isInstanceOf(InvalidPostCopyException.class).hasMessageContaining("VERSUS chart");
+    }
+
+    @Test
+    void aStoredVersusSlideWithoutBothSpotsStillLoadsButCannotBeWrittenAgain() {
+        PostCopy.Slide stored = new PostCopy.Slide("Mito o realidad", "el corcho no hace al vino.", SlideLayout.VERSUS,
+                SpotKey.BARREL, null, null);
+        PostCopy copy = PostCopy.of(PostLanguage.ES, "Hola", List.of(SLIDES.get(0), SLIDES.get(1), stored), "Texto",
+                List.of("#vinnot", "#malbec", "#vino", "#mendoza", "#tinto"), "Alt", "¿Y vos?");
+        assertThat(copy.slides().get(2)).as("generated and stored copy keeps loading").isEqualTo(stored);
+        assertThatThrownBy(copy::requireVersusSpots).isInstanceOf(InvalidPostCopyException.class)
+                .hasMessage("slides[2]: a VERSUS slide requires spot and versusSpot");
+        PostCopy complete = PostCopy.of(PostLanguage.ES, "Hola", List.of(SLIDES.get(0), SLIDES.get(1), new PostCopy.Slide("Mito o realidad",
+                "el corcho no hace al vino.", SlideLayout.VERSUS, SpotKey.BARREL, SpotKey.STEEL_TANK, null)), "Texto",
+                List.of("#vinnot", "#malbec", "#vino", "#mendoza", "#tinto"), "Alt", "¿Y vos?");
+        assertThat(complete.requireVersusSpots()).isSameAs(complete);
+    }
+
+    @Test
+    void everyPartOfASlideDesignIsPartOfTheMediaHash() {
+        List<String> tags = List.of("#vinnot", "#malbec", "#vino", "#mendoza", "#tinto");
+        MiniChart dots = new MiniChart(MiniChart.Kind.DOTS, null, null, List.of(new MiniChart.Row("Cuerpo", 3)));
+        List<String> hashes = List.of(
+                hash(tags, new PostCopy.Slide("Uno", "Primero")),
+                hash(tags, new PostCopy.Slide("Uno", "Primero", SlideLayout.SPOT, null, null, null)),
+                hash(tags, new PostCopy.Slide("Uno", "Primero", SlideLayout.SPOT, SpotKey.RAIN, null, null)),
+                hash(tags, new PostCopy.Slide("Uno", "Primero", SlideLayout.SPOT, SpotKey.BARREL, null, null)),
+                hash(tags, new PostCopy.Slide("Uno", "Primero", SlideLayout.VERSUS, SpotKey.BARREL, null, null)),
+                hash(tags, new PostCopy.Slide("Uno", "Primero", SlideLayout.VERSUS, SpotKey.BARREL, SpotKey.STEEL_TANK, null)),
+                hash(tags, new PostCopy.Slide("Uno", "Primero", SlideLayout.CHART, null, null, dots)),
+                hash(tags, new PostCopy.Slide("Uno", "Primero", SlideLayout.CHART, null, null,
+                        new MiniChart(MiniChart.Kind.BARS, null, null, List.of(new MiniChart.Row("Cuerpo", 3))))),
+                hash(tags, new PostCopy.Slide("Uno", "Primero", SlideLayout.CHART, null, null,
+                        new MiniChart(MiniChart.Kind.DOTS, null, null, List.of(new MiniChart.Row("Cuerpo", 4))))),
+                hash(tags, new PostCopy.Slide("Uno", "Primero", SlideLayout.CHART, null, null,
+                        new MiniChart(MiniChart.Kind.DOTS, null, null, List.of(new MiniChart.Row("Acidez", 3))))),
+                hash(tags, new PostCopy.Slide("Uno", "Primero", SlideLayout.CHART, null, null,
+                        new MiniChart(MiniChart.Kind.DOTS, "Poco", null, List.of(new MiniChart.Row("Cuerpo", 3))))));
+        assertThat(hashes).doesNotHaveDuplicates();
+        assertThat(hash(tags, new PostCopy.Slide("Uno", "Primero", SlideLayout.CHART, null, null, dots)))
+                .isEqualTo(hashes.get(6));
+    }
+
+    private static String hash(List<String> tags, PostCopy.Slide first) {
+        return PostCopy.of(PostLanguage.ES, "Hola", List.of(first, SLIDES.get(1), SLIDES.get(2)), "Texto", tags, "Alt", "¿Y vos?").mediaHash();
+    }
 }

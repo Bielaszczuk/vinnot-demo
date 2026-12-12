@@ -14,7 +14,7 @@ for (const environment of ['development', 'production']) {
     assert.equal(result.status, 0, result.stderr);
     const config = JSON.parse(result.stdout);
     const host = environment === 'production' ? 'vinnot.com' : 'dev.vinnot.com';
-    assert.equal(config.version, '0.2.2');
+    assert.equal(config.version, '0.2.3');
     assert.deepEqual(config.runtime, { policy: 'appVersion' });
     assert.deepEqual(config.ios, [`applinks:${host}`]);
     assert.deepEqual(config.android, [{ action: 'VIEW', autoVerify: true, category: ['BROWSABLE', 'DEFAULT'],

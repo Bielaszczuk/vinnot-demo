@@ -1,5 +1,6 @@
 package com.vinnot.ai.application.service;
 
+import com.vinnot.ai.application.port.out.WineCatalogSuggestionQueue;
 import com.vinnot.ai.domain.model.WineAiProfile;
 import com.vinnot.ai.domain.repository.WineAiProfileRepository;
 import com.vinnot.ai.domain.valueobject.AiContentLanguage;
@@ -24,6 +25,8 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -38,6 +41,7 @@ class AiProfileServiceTest {
     private AiProfilePromptBuilder promptBuilder;
     private MockAiProfileGenerator mockGenerator;
     private AiGenerationCoordinator generationCoordinator;
+    private WineCatalogSuggestionQueue catalogSuggestionQueue;
     private AiProfileService service;
 
     @BeforeEach
@@ -59,9 +63,11 @@ class AiProfileServiceTest {
                     Supplier<Object> generation = invocation.getArgument(1);
                     return generation.get();
                 });
+        catalogSuggestionQueue = mock(WineCatalogSuggestionQueue.class);
         service = new AiProfileService(profileRepository, wineRepository,
                 promptBuilder, mockGenerator, generationCoordinator,
-                new AiProfilePublicationService(wineRepository, profileRepository, promptBuilder));
+                new AiProfilePublicationService(wineRepository, profileRepository, promptBuilder),
+                catalogSuggestionQueue);
         when(wineRepository.findByIdForUpdate(any())).thenAnswer(call -> wineRepository.findById(call.getArgument(0)));
     }
 
@@ -332,6 +338,58 @@ class AiProfileServiceTest {
 
         assertThatThrownBy(() -> operation.accept(wineId))
                 .isInstanceOf(EntityNotFoundException.class);
+    }
+
+    /** #563 S4: a new profile hands its wine to the catalog lookup only once the bundle is saved. */
+    @Test
+    void requestsCatalogSuggestionsOnlyAfterTheGeneratedProfileIsSaved() {
+        Wine wine = wine("Gran Reserva");
+        when(wineRepository.findById(wine.getId())).thenReturn(Optional.of(wine));
+        when(promptBuilder.isProviderAvailable()).thenReturn(true);
+        when(promptBuilder.generateMultilingual(wine))
+                .thenReturn(Optional.of(multilingualContent("Generado", "Generated", Map.of())));
+        saveBundlesUnchanged();
+
+        service.generate(wine.getId(), "es", false);
+
+        var order = inOrder(profileRepository, catalogSuggestionQueue);
+        order.verify(profileRepository).saveBundle(any());
+        order.verify(catalogSuggestionQueue).enqueue(wine.getId());
+    }
+
+    /** #563 S4, owner: "que no frene la generacion del perfil". */
+    @Test
+    void returnsTheSavedProfileWhenTheCatalogSuggestionStepFails() {
+        Wine wine = wine("Gran Reserva");
+        when(wineRepository.findById(wine.getId())).thenReturn(Optional.of(wine));
+        when(promptBuilder.isProviderAvailable()).thenReturn(true);
+        when(promptBuilder.generateMultilingual(wine))
+                .thenReturn(Optional.of(multilingualContent("Generado", "Generated", Map.of())));
+        saveBundlesUnchanged();
+        doThrow(new IllegalStateException("queue down")).when(catalogSuggestionQueue).enqueue(any());
+
+        var response = service.generate(wine.getId(), "es", true);
+
+        assertThat(response.summary()).isEqualTo("Generado");
+        assertThat(response.cached()).isFalse();
+        verify(profileRepository).saveBundle(any());
+        verify(wineRepository, never()).save(any());
+    }
+
+    @Test
+    void aCachedProfileRequestsNoCatalogSuggestions() {
+        Wine wine = wine("Reserva");
+        when(wineRepository.findById(wine.getId())).thenReturn(Optional.of(wine));
+        for (String language : List.of("es", "en")) {
+            when(profileRepository.findByWineIdAndLanguage(wine.getId(), language))
+                    .thenReturn(Optional.of(WineAiProfile.create(wine.getId(), language,
+                            AiContentProvenance.stamp(Map.of("summary", "Cache"), "provider", "test-context"))));
+            when(profileRepository.existsByWineIdAndLanguage(wine.getId(), language)).thenReturn(true);
+        }
+
+        service.generate(wine.getId(), "es", false);
+
+        verify(catalogSuggestionQueue, never()).enqueue(any());
     }
 
     private Wine wine(String name) {

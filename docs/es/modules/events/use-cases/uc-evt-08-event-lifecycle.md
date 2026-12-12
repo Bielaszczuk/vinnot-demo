@@ -33,6 +33,8 @@
 
 - Una inscripción en espera no asciende sola al liberarse un cupo.
 - Un evento cancelado no pasa a `COMPLETED`.
+- Un evento completado es final: no se puede volver a publicar, pasar a borrador, posponer ni cancelar.
+- Cada reserva vence en su propia transacción: si una falla, se registra en el log con la inscripción y el código de error, las demás vencen igual y se vuelve a intentar en la próxima ejecución. Cinco fallas seguidas que no son una regla de negocio (la base de datos no responde) cortan la ejecución con un único error; las reservas restantes esperan a la próxima ejecución.
 
 ## Diagrama
 

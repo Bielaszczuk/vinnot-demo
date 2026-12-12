@@ -108,10 +108,31 @@ class WineVisualIndexSchedulerTest {
 
     @Test
     void disabledSchedulerNeverTouchesTheIndexAndValidatesTheBatch() {
-        new WineVisualIndexScheduler(service, false, 200).refresh();
+        new WineVisualIndexScheduler(service, false, 200, Duration.ofHours(24)).refresh();
         verify(service, never()).load();
-        assertThatThrownBy(() -> new WineVisualIndexScheduler(service, true, 0))
+        assertThatThrownBy(() -> new WineVisualIndexScheduler(service, true, 0, Duration.ofHours(24)))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new WineVisualIndexScheduler(service, true, 200, Duration.ofHours(-1)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void waitsThePassIntervalAfterAPassReachesTheEndOfTheCatalogSoUnreadableImagesAreNotRetriedEveryRun() {
+        var scheduler = new WineVisualIndexScheduler(service, true, 200, Duration.ofHours(24), clock);
+        when(service.backfill(200)).thenReturn(200, 0, 5);
+        when(service.passEnded()).thenReturn(false, true, false);
+
+        assertThat(scheduler.refresh()).isEqualTo(200);
+        assertThat(scheduler.refresh()).isZero();
+        clock.advance(Duration.ofHours(24).minusSeconds(1));
+        assertThat(scheduler.refresh()).isZero();
+        verify(service, times(2)).backfill(200);
+
+        clock.advance(Duration.ofSeconds(1));
+        assertThat(scheduler.refresh()).isEqualTo(5);
+        verify(service, times(3)).backfill(200);
+        assertThat(logs.list).extracting(ILoggingEvent::getFormattedMessage)
+                .contains("Visual index pass complete; the next one starts in 24 h");
     }
 
     private static ExternalServiceUnavailableException limited(String status) {

@@ -56,3 +56,9 @@ it("closing the editor during the adjust step cancels it and uploads nothing", a
   expect(busy).toHaveBeenLastCalledWith(false);
   jest.useRealTimers();
 });
+it("says the image is too large when the server answers 413 REQUEST_BODY_TOO_LARGE", async () => {
+  jest.mocked(coverImagesService.selectAndUpload).mockRejectedValueOnce({ status: 413, code: "REQUEST_BODY_TOO_LARGE", message: "Request body exceeds the allowed size" });
+  const hook = renderHook(() => useCoverImageUpload("EVENT", null, true, jest.fn(), jest.fn()));
+  await act(async () => hook.result.current.upload());
+  expect(hook.result.current.error).toBe("media.tooLarge");
+});

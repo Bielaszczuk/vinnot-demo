@@ -11,8 +11,8 @@ function refreshEventViews(qc: QueryClient, id?: string) {
   return Promise.all([
     qc.invalidateQueries({ queryKey: queryKeys.partner.events.all() }),
     qc.invalidateQueries({ queryKey: queryKeys.events.lists() }),
-    qc.invalidateQueries({ queryKey: [...queryKeys.events.all, 'nearby'] }),
-    qc.invalidateQueries({ queryKey: [...queryKeys.events.all, 'discovery'] }),
+    qc.invalidateQueries({ queryKey: queryKeys.events.allNearby() }),
+    qc.invalidateQueries({ queryKey: queryKeys.events.allDiscovery() }),
     qc.invalidateQueries({ queryKey: queryKeys.admin.events.all() }),
     qc.invalidateQueries({ queryKey: queryKeys.admin.stats() }),
     ...(id ? [qc.invalidateQueries({ queryKey: queryKeys.events.detail(id) })] : []),

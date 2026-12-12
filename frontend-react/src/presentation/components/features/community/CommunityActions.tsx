@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCommunityActions } from "@hooks/queries/community/useCommunity";
 import { useConfirm } from "@hooks/useConfirm";
@@ -17,6 +17,8 @@ interface CommunityActionsProps {
   /** Owner of a shared item (an event organizer): hides the actions from them only. */
   ownerId?: string;
   allowBlock?: boolean;
+  /** Menu trigger colors for a dark header (the public profile). */
+  tone?: "default" | "onDark";
 }
 
 /**
@@ -44,12 +46,19 @@ function useCommunityActionsState({
   const [reporting, setReporting] = useState<ReportTargetType | null>(null);
   const [reason, setReason] = useState<ReportReason>("SPAM");
   const [description, setDescription] = useState("");
+  // Two quick clicks fire before the pending state re-renders, so the guard is synchronous.
+  const sending = useRef(false);
+  /** Every new report starts clean: the default reason and no details from a previous one. */
   const start = (type: ReportTargetType) => {
     report.reset();
+    setReason("SPAM");
+    setDescription("");
     setReporting(type);
   };
   /** Resolves true when the report was received; a failure keeps the draft for a retry. */
   const submit = async (type: ReportTargetType) => {
+    if (sending.current) return false;
+    sending.current = true;
     try {
       await report.mutateAsync({
         targetType: type,
@@ -63,6 +72,8 @@ function useCommunityActionsState({
     } catch {
       /* Mutation state presents a recoverable error without losing the draft. */
       return false;
+    } finally {
+      sending.current = false;
     }
   };
   const confirmBlock = () =>
@@ -80,6 +91,8 @@ function useCommunityActionsState({
     visible: !!user && user.id !== authorId && user.id !== ownerId,
     pending: report.isPending || block.isPending,
     canReportUser: !!authorId && targetType !== "USER",
+    /** A profile is reported as a user, so its action says "Report user", like the dialog it opens. */
+    reportLabel: t(targetType === "USER" ? "community.reportUser" : "community.report"),
     /** Author the viewer may block from this surface, if any. */
     blockTarget: allowBlock ? authorId : undefined,
     targetType,
@@ -112,7 +125,7 @@ function LinkActions(props: CommunityActionsProps) {
           disabled={pending}
           onClick={() => state.start(state.targetType)}
         >
-          {t("community.report")}
+          {state.reportLabel}
         </Button>
         {state.canReportUser && (
           <Button
@@ -172,7 +185,7 @@ function MenuActions(props: CommunityActionsProps) {
     });
   };
   const items: CommunityMenuItem[] = [
-    { id: "report", label: t("community.report"), onSelect: () => state.start(state.targetType) },
+    { id: "report", label: state.reportLabel, onSelect: () => state.start(state.targetType) },
   ];
   if (state.canReportUser) {
     items.push({ id: "reportUser", label: t("community.reportUser"), onSelect: () => state.start("USER") });
@@ -189,7 +202,7 @@ function MenuActions(props: CommunityActionsProps) {
   }
   return (
     <>
-      <CommunityActionsMenu label={t("community.moreOptions")} items={items} disabled={pending} />
+      <CommunityActionsMenu label={t("community.moreOptions")} items={items} disabled={pending} tone={props.tone} />
       <Modal
         isOpen={reporting !== null}
         onClose={state.cancel}

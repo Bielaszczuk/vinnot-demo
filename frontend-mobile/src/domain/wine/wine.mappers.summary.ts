@@ -1,4 +1,5 @@
 import type { Wine, WineDetailsInput, WineSummary, WineSummaryInput } from "./wine.mappers.types";
+import { grapeCompositionOrNull } from "./grapeComposition";
 import { toWineType, type WineType } from "./wine.types";
 
 function mapWineType(value: string): WineType {
@@ -29,6 +30,9 @@ export function mapWine(dto: WineDetailsInput): Wine {
   return {
    ...mapWineSummary(dto),
     profileOverview: dto.profileOverview ?? undefined,
+    grapeComposition: grapeCompositionOrNull(dto.grapeComposition),
+    vineyardAltitudeMinMeters: dto.vineyardAltitudeMinMeters ?? null,
+    vineyardAltitudeMaxMeters: dto.vineyardAltitudeMaxMeters ?? null,
     catalogDescriptions: { es: dto.descriptionEs, en: dto.descriptionEn },
     wineryId: dto.wineryId ?? null,
     alcoholContent: dto.alcoholContent ?? null,
@@ -37,6 +41,7 @@ export function mapWine(dto: WineDetailsInput): Wine {
     description: dto.descriptionEs ?? dto.descriptionEn ?? "",
     externalUrl: dto.externalUrl ?? null,
     foodPairing: dto.foodPairing ?? null,
+    foodPairingLanguage: dto.foodPairingLanguage ?? null,
     bestVintageYear: dto.bestVintageYear ?? null,
     bestVintageRating: dto.bestVintageRating != null ? Number(dto.bestVintageRating) : null,
     regionId: dto.regionId ?? null,

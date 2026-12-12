@@ -4,7 +4,6 @@ import com.vinnot.cellar.domain.model.CellarWine;
 import com.vinnot.shared.domain.valueobject.PageQuery;
 import com.vinnot.shared.domain.valueobject.PageResult;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,8 +14,6 @@ public interface CellarWineRepositoryPort {
     Optional<CellarWine> findByUserIdAndWineId(UUID userId, UUID wineId);
 
     PageResult<CellarWine> findByUserId(UUID userId, PageQuery pageQuery);
-
-    List<CellarWine> findAllByUserId(UUID userId);
 
     CellarWine save(CellarWine cellarWine);
 

@@ -44,6 +44,7 @@ Reglas principales:
   posiciones contiguas desde 1; `UpdateWineRouteCommandHandler` construye la
   lista de reemplazo conservando órdenes positivos explícitos y usando índice + 1 para valores no positivos; los editores reordenan sus borradores con posiciones contiguas;
 - una ruta vacía no se publica;
+- cada parada de una ruta publicada tiene coordenadas: publicar, reemplazar las paradas de una ruta publicada o agregarle una parada con una parada sin latitud o longitud responde 422 `ROUTE_STOP_COORDINATES_REQUIRED`, porque la distancia, los marcadores del mapa y las indicaciones salen de ellas. Reemplazar las paradas de una ruta ya publicada exime a una parada sin coordenadas que vuelve sin cambios respecto de una guardada (`WineRoute.ensurePublishableKeeping`, comparada con `RouteStop.describesSameStopAs`: nombre, descripción, tipo, dirección, coordenadas y duración, no la posición), así las rutas publicadas antes de la regla se siguen guardando; reenviar `published` en una ruta publicada no la vuelve a publicar;
 - ownership se valida para mutaciones propias; admin puede operar globalmente;
 - archivar y volver a draft son transiciones explícitas.
 
@@ -59,6 +60,10 @@ El PATCH conserva campos omitidos. `clearFields` elimina campos opcionales;
 las paradas de una ruta publicada exige pasarla a borrador en la misma operación.
 Dificultades válidas: `SHORT`, `MEDIUM`, `LONG`; los nombres de enum aceptan
 minúsculas y se normalizan. Estados o dificultades desconocidos se rechazan.
+
+Las solicitudes aceptan el estado `draft`, `published` (o su alias `active`) y
+`archived`. Las respuestas llaman `active` al estado guardado `PUBLISHED`, así
+`active` siempre significa publicada; `DRAFT` y `ARCHIVED` responden `draft` y `archived`.
 
 ### Creación
 
@@ -148,16 +153,16 @@ módulo. `UpdateWineRouteCommandHandler` concentra cambios de campos, reemplazo 
 paradas, recálculo de distancia/duración y transición de estado.
 
 Publicar desde admin sigue invocando `WineRoute.publish`; no se saltea la regla
-de al menos una parada.
+de al menos una parada ni la de coordenadas.
 
 ### Seguridad y fallos
 
 - Toda lectura exige sesión (`SecurityConfig` protege `GET /wine-routes/**`); terceros solo ven rutas publicadas.
 - Crear: permiso `WINE_ROUTE_CREATE` (ADMIN y MODERATOR). La creación pública ignora paradas y estado y deja la ruta en `DRAFT`.
-- Agregar paradas a una ruta propia: `WINE_ROUTE_UPDATE_OWN` con validación de creador; si no es suya, `422` `WINE_ROUTE_OWNERSHIP`.
+- Agregar paradas: `WINE_ROUTE_UPDATE` agrega a cualquier ruta; `WINE_ROUTE_UPDATE_OWN` solo agregaría a las rutas propias (si no, `422` `WINE_ROUTE_OWNERSHIP`). Desde que V76 quitó el rol de operador de turismo, ningún rol tiene `WINE_ROUTE_UPDATE_OWN` sin `WINE_ROUTE_UPDATE` (ADMIN tiene ambos, MODERATOR solo `WINE_ROUTE_UPDATE`), así que la rama de propiedad queda para un rol futuro pero ninguna cuenta actual la alcanza.
 - Edición global: `WINE_ROUTE_UPDATE` o el controller `/admin/routes` (ADMIN y MODERATOR).
 - Eliminar desde administración: solo ADMIN y con reautenticación reciente.
-- Ruta, parada o bodega inexistente: `404`. Publicar sin paradas: `400` `CANNOT_PUBLISH`.
+- Ruta, parada o bodega inexistente: `404`. Publicar sin paradas: `400` `CANNOT_PUBLISH`. Ruta publicada con una parada sin coordenadas: `422` `ROUTE_STOP_COORDINATES_REQUIRED`.
 - Sin Google Maps se conserva la distancia informada, sin corromper la ruta.
 
 ### Pruebas

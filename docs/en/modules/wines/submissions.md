@@ -108,7 +108,7 @@ a decision fails with `INVALID_SUBMISSION_TRANSITION`.
 
 `APPROVED` references `createdWineId`; `DUPLICATE` references `matchedWineId`.
 An automatic decision does not invent `reviewedBy`; a human decision requires a
-reviewer and non-empty reason.
+reviewer and a reason code that explains the decision.
 
 The diagram represents the handler-driven flow. The domain also exposes
 `reject(reason, confidence)` for `PENDING`, but HTTP intake uses `requireReview`
@@ -136,26 +136,30 @@ sequenceDiagram
     C->>H: SubmitWineCommand
     H->>R: extract identity
     H->>H: combine form and extraction
-    H->>L: lock(name, winery, vintage)
-    H->>M: find duplicate
     H->>S: moderate text + image
     alt incomplete/unsafe/non-wine validation
         H->>F: store in quarantine
-        H->>DB: NEEDS_REVIEW
+        H->>DB: NEEDS_REVIEW (short transaction, no lock)
         H-->>U: 202 pending
-    else exact match
-        H->>H: fill missing image when safe
-        H->>DB: DUPLICATE
-        H-->>U: 202 + existing wine
-    else publishable new wine
-        H->>F: store public image
-        H->>P: create references and Wine
-        H->>DB: APPROVED
-        H-->>U: 201 + created wine
+    else validated label
+        H->>L: lock(name, winery, vintage) in a short transaction
+        H->>M: find duplicate
+        opt public image needed and not stored yet
+            H->>F: store public image (lock released)
+            H->>L: lock again and repeat the match
+        end
+        alt exact match
+            H->>DB: DUPLICATE (fills a missing image)
+            H-->>U: 202 + existing wine
+        else new wine
+            H->>P: create references and Wine
+            H->>DB: APPROVED
+            H-->>U: 201 + created wine
+        end
     end
 ```
 
-[View the full “End-to-end intake” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-wines-submissions-30db13ab0fde.svg)
+[View the full “End-to-end intake” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-wines-submissions-57c58e1f0469.svg)
 
 ### Activity diagram: from proposal to publication
 
@@ -166,12 +170,13 @@ flowchart TD
     start((" ")) --> a1("Send the form with the label photo")
     a1 --> a2("Validate and re-encode the image")
     a2 --> a3("Recognise the identity and combine it with the form")
-    a3 --> a4("Take the name, winery and vintage lock")
-    a4 --> a5("Look for a duplicate and moderate text and image")
+    a3 --> a4("Moderate text and image")
+    a4 --> d0{" "}
+    d0 -->|"[unsafe, incomplete or no provider]"| a8("Quarantined image: NEEDS_REVIEW")
+    d0 -->|"[safe and showing a wine label]"| a5("Take the name, winery and vintage lock and look for a duplicate")
     a5 --> d1{" "}
     d1 -->|"[exact match]"| a6("DUPLICATE: link to the existing wine")
-    d1 -->|"[new, safe and showing a wine label]"| a7("Publish Wine and image: APPROVED")
-    d1 -->|"[unsafe, incomplete or no provider]"| a8("Quarantined image: NEEDS_REVIEW")
+    d1 -->|"[new wine]"| a7("Publish Wine and image: APPROVED")
     a8 --> a9("Admin or moderator review")
     a9 --> d2{" "}
     d2 -->|"[APPROVE_NEW]"| a7
@@ -187,7 +192,7 @@ flowchart TD
     style stop fill:#30262c,stroke:#30262c
 ```
 
-[View the full “Activity diagram: from proposal to publication” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-wines-submissions-8d3692f3c5b5.svg)
+[View the full “Activity diagram: from proposal to publication” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-wines-submissions-e4854db3eb1d.svg)
 
 ## App form
 
@@ -259,11 +264,11 @@ permanently rejects the user nor publishes uncertified content.
 ### Proposal without a photo
 
 With no `image` part (`SubmitWineCommand.hasLabelPhoto()` is false), the handler
-skips label recognition, moderation and image storage. Only the matcher runs on
-the form data: an exact match becomes `DUPLICATE` linked to that wine, with no
-image added; anything else becomes `NEEDS_REVIEW` with the `LABEL_PHOTO_MISSING`
-reason (stored text "No label photo was attached"). It is never published
-automatically.
+skips label recognition, moderation and image storage. The matcher receives the
+form data without label evidence (`wineLabel=false`), so it returns no candidate
+and the proposal becomes `NEEDS_REVIEW` with the `LABEL_PHOTO_MISSING` reason
+(stored text "No label photo was attached"); a staff member links it to an
+existing wine or approves it. It is never published or linked automatically.
 
 ## Deduplication and concurrency
 
@@ -279,6 +284,17 @@ The lock key joins normalized name, winery, and vintage:
 `pg_advisory_xact_lock(hashtextextended(key, 0))`. The lock lasts for the
 transaction and serializes equivalent attempts without a permanent coordination
 row.
+
+The lock is held only for the database work. `SubmitWineCommandHandler` runs
+label recognition, moderation and every label upload outside any transaction;
+`WineSubmissionRegistrar` then opens a short transaction that takes the lock,
+runs the matcher and saves the outcome. When that outcome needs a public image
+that was not stored yet (a new wine, or an exact match without an image), the
+transaction writes nothing, the handler stores the image with the lock
+released, and a second transaction takes the lock and matches again. If an
+equivalent proposal was published in between and already has an image, the
+proposal becomes `DUPLICATE` and the unused image is deleted. A
+`NEEDS_REVIEW` hold publishes nothing, so it is saved without the lock.
 
 Before automatic publication the matcher runs. During admin review,
 `APPROVE_NEW` acquires the lock again and creates the wine: it honors the
@@ -366,10 +382,34 @@ on synchronous request deletion. [Storage and limits](../../backend/use-cases/up
 |---|---|---|
 | `APPROVE_NEW` | optional corrected catalog data | always creates the wine |
 | `MERGE_EXISTING` | `targetWineId` | links to existing wine |
-| `REJECT` | reason | terminal rejection |
-| `REQUEST_CORRECTIONS` | reason | waits for user correction |
+| `REJECT` | — | terminal rejection |
+| `REQUEST_CORRECTIONS` | — | waits for user correction |
 
-Every decision requires a reason. `APPROVE_NEW` may override proposal data with
+Every decision requires a preset reason, sent as `reasonCode` in the body of
+`PATCH /admin/wine-submissions/{id}/decision` and stored as a code
+(`wine_submissions.review_reason_code`, V101) that each reader sees in their own
+language:
+
+| Decision | Accepted `reasonCode` |
+|---|---|
+| `APPROVE_NEW` | `VERIFIED_LABEL`, `NEW_TO_CATALOG`, `OTHER` |
+| `MERGE_EXISTING` | `ALREADY_IN_CATALOG`, `SAME_WINE_OTHER_NAME`, `OTHER` |
+| `REJECT` | `NOT_A_WINE`, `DUPLICATE_SUBMISSION`, `INAPPROPRIATE`, `OTHER` |
+| `REQUEST_CORRECTIONS` | `LABEL_UNREADABLE`, `MISSING_DETAILS`, `WRONG_DETAILS`, `OTHER` |
+
+The code ignores case and surrounding spaces. `note` (up to 500 characters) is
+optional and kept only with `OTHER`, in `review_reason`; a preset stores no text.
+`reason`, the earlier free-text field, is still read when `reasonCode` is
+missing: a code it names, or the es or en label the website and the app send for
+a preset (exact text after trimming, ignoring case), is used as that code when it
+explains the decision, and any other text is kept as the note of `OTHER`. A missing reason, an unknown code
+or a code for another decision answers 400 `E1001` with `details[0].field`
+`reasonCode` and the accepted codes; nothing is published or promoted. V101 sets
+the code on the decisions stored before as a preset's es or en label (ignoring
+case and surrounding spaces, only where the status shows which decision wrote it)
+and keeps their text; free text, automatic reasons and ambiguous rows get no code.
+
+`APPROVE_NEW` may override proposal data with
 `WineSubmissionCatalogData`; non-null/non-empty admin values take precedence.
 `MERGE_EXISTING` requires an existing target.
 
@@ -394,9 +434,12 @@ enqueues a decision snapshot in external_effects within the transaction. The wor
 The email is written in the submitter's current `preferred_language`, read at
 delivery time; Spanish is only the fallback. The status is shown as readable,
 localized copy (for example "Necesita revisión" / "Needs review"), never as the
-enum name. Reasons follow two rules:
+enum name. Reasons follow these rules:
 
-- an administrator's reason is shown exactly as written;
+- a moderator's preset is sent as `decisionReasonCode` and rendered as localized
+  copy (`decisionReason.*` in `submission_{es,en}.properties`); the note of
+  `OTHER`, or a moderator's text stored before codes existed, is shown exactly
+  as written, and `OTHER` without a note says there are no additional notes;
 - a reason recorded by the automatic review (no `reviewedBy`) is sent as a
   `WineSubmissionSystemReason` code and rendered as localized copy. The stored
   `review_reason` text does not change, so moderators still read it in the
@@ -406,7 +449,13 @@ enum name. Reasons follow two rules:
 
 Submission detail responses (the submitter's list and the moderation queue)
 carry the same code in `reasonCode`, so the website and the app show the reason
-in each person's language; it is `null` when an administrator wrote the reason.
+in each person's language; it is `null` when a moderator decided. They also carry
+`decisionReasonCode`, the moderator's preset (nullable: `null` for an automatic
+review or a decision recorded as free text before codes existed); with `OTHER`,
+`reviewReason` holds the note. For a preset stored without text, `reviewReason`
+carries the preset's text in the reader's language (`Accept-Language`, `es` or
+`en`, Spanish by default), the same `decisionReason.*` copy the email uses, so
+apps that only read `reviewReason` still show the reason.
 When no moderation provider is configured or it does not answer, the recorded
 reason is `MODERATION_UNAVAILABLE`. A proposal without a photo records
 `LABEL_PHOTO_MISSING`, shown as "It was sent without a label photo, so an
@@ -466,9 +515,10 @@ See routes and payloads in the [API catalog](../../backend/architecture/api.md).
 - unavailable recognition or moderation routes to review;
 - unsafe content is not published;
 - exact match becomes duplicate;
-- without a photo there is no recognition or moderation: an exact match is a
-  duplicate with no image and anything else is `NEEDS_REVIEW` with
-  `LABEL_PHOTO_MISSING`;
+- without a photo there is no recognition or moderation and the proposal is
+  `NEEDS_REVIEW` with `LABEL_PHOTO_MISSING` (the registrar's duplicate branch
+  for an exact match is covered by unit tests, but the matcher never returns one
+  without label evidence);
 - admin approval of a proposal without a photo publishes the wine without an image;
 - existing wine gets a missing image once;
 - incomplete catalog data cleans public media and creates quarantine;

@@ -17,6 +17,7 @@ import type {
   UpdateWineReviewRequestDto,
   PaginatedDto,
   ReviewCommentDto,
+  ReviewLikeResponseDto,
   ReviewsPageResponseDto,
   WineDetailsDto,
   WineFilterDto,
@@ -79,11 +80,11 @@ export const winesClient = {
   deleteWineReview: (wineId: string, reviewId: string): Promise<void> =>
     http.delete(`/wines/${wineId}/reviews/${reviewId}`).then(() => undefined),
 
-  markReviewHelpful: (wineId: string, reviewId: string): Promise<boolean> =>
-    http.post<boolean>(`/wines/${wineId}/reviews/${reviewId}/like`).then((r) => r.data),
+  markReviewHelpful: (wineId: string, reviewId: string): Promise<ReviewLikeResponseDto> =>
+    http.post<ReviewLikeResponseDto>(`/wines/${wineId}/reviews/${reviewId}/like`).then((r) => r.data),
 
-  unmarkReviewHelpful: (wineId: string, reviewId: string): Promise<void> =>
-    http.delete(`/wines/${wineId}/reviews/${reviewId}/like`).then(() => undefined),
+  unmarkReviewHelpful: (wineId: string, reviewId: string): Promise<ReviewLikeResponseDto> =>
+    http.delete<ReviewLikeResponseDto>(`/wines/${wineId}/reviews/${reviewId}/like`).then((r) => r.data),
 
   getMyReviewStatus: (wineId: string): Promise<{ hasReview: boolean }> =>
     http.get<{ hasReview: boolean }>(`/wines/${wineId}/reviews/mine`).then((r) => r.data),

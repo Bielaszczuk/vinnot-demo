@@ -5,6 +5,7 @@ export type ReauthenticationProvider = 'GOOGLE' | 'APPLE'
 export interface ProviderReauthenticationCredential { provider: ReauthenticationProvider; token: string; nonce?: string }
 
 type Pending = { promise: Promise<string>; resolve: (proof: string) => void; reject: (error: Error) => void }
+const CANCELLED = 'Identity confirmation cancelled'
 let pending: Pending | undefined
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach(listener => listener())
@@ -32,9 +33,14 @@ export const reauthenticationService = {
   cancel(): void {
     const challenge = pending
     pending = undefined
-    challenge?.reject(new Error('Identity confirmation cancelled'))
+    challenge?.reject(new Error(CANCELLED))
     notify()
   },
+}
+
+/** The person closed the identity prompt: the action was cancelled, nothing failed. */
+export function isIdentityConfirmationCancelled(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { message?: unknown }).message === CANCELLED
 }
 
 async function settle(credential: ReauthenticationRequestDto): Promise<void> {

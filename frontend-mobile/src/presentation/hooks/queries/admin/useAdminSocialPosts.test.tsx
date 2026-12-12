@@ -145,7 +145,7 @@ it("sends every review action with its parameters", async () => {
   );
 
   await act(async () => {
-    await result.current.reject.mutateAsync({ id: "p1", reason: "Tono" });
+    await result.current.reject.mutateAsync({ id: "p1", rejection: { reason: "OFF_TONE" } });
     await result.current.update.mutateAsync({ id: "p1", language: "en", draft });
     await result.current.regenerate.mutateAsync("p1");
     await result.current.illustration.mutateAsync("p1");
@@ -156,7 +156,7 @@ it("sends every review action with its parameters", async () => {
   });
 
   expect(mutate.mock.calls.map(([request]) => request)).toEqual([
-    { key: "admin.socialPosts.reject", params: { id: "p1", reason: "Tono" } },
+    { key: "admin.socialPosts.reject", params: { id: "p1", rejection: { reason: "OFF_TONE" } } },
     { key: "admin.socialPosts.update", params: { id: "p1", language: "en", draft } },
     { key: "admin.socialPosts.regenerate", params: { id: "p1" } },
     { key: "admin.socialPosts.illustration", params: { id: "p1" } },

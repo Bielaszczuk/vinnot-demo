@@ -2,6 +2,7 @@ import { PageLoader } from '@components/ui/PageLoader'
 import { formatDate as formatLongDate } from '@utils/date'
 import { useEffect, useMemo, useState } from 'react'
 import { QueryErrorState } from '@components/ui/QueryErrorState'
+import { isNotFoundError } from '@/presentation/feedback/illustratedState'
 import { useOwnReviewFocus } from '@hooks/ui/useOwnReviewFocus'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '@hooks/useAuth'
@@ -158,7 +159,7 @@ export function ReviewsList({
 
       await refetch()
       await onReviewsChanged?.()
-      addToast({ type: "success", message: t("community.reviewPublished") })
+      addToast({ type: 'success', message: t(editingReviewId ? 'community.reviewUpdated' : 'community.reviewPublished') })
     } catch (error) {
       console.error('Error submitting review:', error)
       if (error instanceof ReviewStateConflictError) {
@@ -225,11 +226,17 @@ export function ReviewsList({
     )
 
     try {
-      await toggleLike.mutateAsync({
+      const settled = await toggleLike.mutateAsync({
         wineId,
         reviewId: review.id,
         liked: previous,
       })
+      // The server answers the real state, which wins over the optimistic guess (likes from elsewhere count).
+      setLocalReviews((prev) =>
+        prev.map((item) => (item.id === review.id
+          ? { ...item, likedByCurrentUser: settled.liked, likesCount: settled.likesCount }
+          : item)),
+      )
     } catch (error) {
       console.error('Error toggling like:', error)
       setLocalReviews((prev) =>
@@ -242,7 +249,13 @@ export function ReviewsList({
           }
         }),
       )
-      addToast({ type: 'error', message: t('reviews.errorLike') })
+      if (isNotFoundError(error)) {
+        // Deleted or hidden elsewhere: say so and reload the list instead of repeating the same failure.
+        addToast({ type: 'error', message: t('reviews.likeGone') })
+        await refetch()
+      } else {
+        addToast({ type: 'error', message: t('reviews.errorLike') })
+      }
     }
   }
 

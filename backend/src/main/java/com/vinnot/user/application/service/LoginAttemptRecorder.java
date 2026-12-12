@@ -66,14 +66,11 @@ public class LoginAttemptRecorder {
     /**
      * A right password clears the count, even when a later check (unverified email, suspension) refuses the sign-in.
      * Returns the end of a lock that started after the account was loaded: that lock stays and the sign-in is refused.
+     * One statement checks and clears, and it writes nothing when there is nothing to clear, so repeated right
+     * passwords (every Swagger asset request carries one) cost one read each.
      */
     public Optional<Instant> succeeded(User user) {
-        Instant now = clock.instant();
-        Optional<Instant> lock = attempts.activeLock(user.getId(), now);
-        if (lock.isEmpty()) {
-            attempts.clearFailures(user.getId(), now);
-        }
-        return lock;
+        return attempts.clearFailuresUnlessLocked(user.getId(), clock.instant());
     }
 
     /** No account has that email or username: nothing to count, but the attempt is still recorded. */

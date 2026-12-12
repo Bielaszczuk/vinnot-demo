@@ -334,6 +334,54 @@ describe("auth.service", () => {
     });
   });
 
+  it("maps the backend details list of a validation failure to per-field errors", async () => {
+    authClientMock.register.mockRejectedValueOnce(
+      new ApiError(400, "E1001", "Validation failed", [
+        { field: "username", message: "Username must be between 3 and 40 characters" },
+        { field: "email", message: "must be a well-formed email address" },
+      ]),
+    );
+    const failure = authService.register("ana", "ana@vinnot.com", "Password1!", "Ana", "Pérez");
+    await expect(failure).rejects.toBeInstanceOf(AuthValidationError);
+    await expect(failure).rejects.toMatchObject({
+      message: "authErrors.registerFailed",
+      fieldErrors: {
+        username: ["validation.server.fieldInvalid"],
+        email: ["validation.server.fieldInvalid"],
+      },
+    });
+
+    authClientMock.register.mockRejectedValueOnce(
+      new ApiError(400, "INVALID_REQUEST", "Invalid value", [{ field: "firstName", message: "wrong type" }]),
+    );
+    await expect(
+      authService.register("ana", "ana@vinnot.com", "Password1!", "Ana", "Pérez"),
+    ).rejects.toMatchObject({ fieldErrors: { firstName: ["validation.server.fieldInvalid"] } });
+  });
+
+  it("translates a locked account and an unsupported terms locale instead of the server text", async () => {
+    authClientMock.login.mockRejectedValueOnce(new ApiError(422, "ACCOUNT_LOCKED", "Account is locked"));
+    await expect(authService.login("ana", "Password1!")).rejects.toMatchObject({
+      message: "authErrors.accountLocked",
+      code: "ACCOUNT_LOCKED",
+      statusCode: 422,
+    });
+
+    authClientMock.register.mockRejectedValueOnce(new ApiError(422, "LEGAL_LOCALE_INVALID", "Choose es or en"));
+    await expect(
+      authService.register("ana", "ana@vinnot.com", "Password1!", "Ana", "Pérez"),
+    ).rejects.toMatchObject({ message: "authErrors.legalLocaleInvalid", code: "LEGAL_LOCALE_INVALID" });
+  });
+
+  it("ends the stored session when the refresh answers that the account is deactivated", async () => {
+    authClientMock.refreshToken.mockRejectedValueOnce(new ApiError(422, "ACCOUNT_DEACTIVATED", "Account is deactivated"));
+    await expect(authService.refreshToken("refresh")).rejects.toMatchObject({
+      message: "authErrors.sessionExpired",
+      isSessionExpired: true,
+      code: "ACCOUNT_DEACTIVATED",
+    });
+  });
+
   it("translates a terms version change during sign-up instead of the server text", async () => {
     authClientMock.register.mockRejectedValueOnce(
       new ApiError(409, "TERMS_VERSION_CHANGED", "Terms version changed, please review"),

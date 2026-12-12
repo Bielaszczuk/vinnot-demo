@@ -86,6 +86,13 @@ it('keeping the event closes the dialog without cancelling or announcing anythin
   expect(mocks.remove).not.toHaveBeenCalled()
   expect(mocks.toast).not.toHaveBeenCalled()
 })
+it('explains that a completed event cannot be cancelled', async () => {
+  mocks.remove.mockRejectedValueOnce({ status: 400, code: 'CANNOT_CANCEL', message: 'x' })
+  const { result } = renderHook(usePartnerEventsViewModel)
+  act(() => result.current.openCancel(event))
+  await act(async () => { await result.current.handleDelete(cancellation) })
+  expect(mocks.toast).toHaveBeenCalledWith({ type: 'error', message: 'eventEditor.errors.cannotCancel' })
+})
 it('failed cancellation stays actionable and reports a human-readable error', async () => {
   mocks.remove.mockRejectedValueOnce(new Error('network'))
   const { result } = renderHook(usePartnerEventsViewModel)

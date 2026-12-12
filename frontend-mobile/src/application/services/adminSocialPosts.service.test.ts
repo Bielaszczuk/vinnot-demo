@@ -9,6 +9,7 @@ import {
   isPublishingOffError,
   isSocialPostConflict,
   socialPostActionError,
+  socialPostCopyError,
 } from "./adminSocialPosts.service";
 
 jest.mock("@/infrastructure/api/clients/adminSocialPosts.client", () => ({
@@ -101,7 +102,12 @@ describe("adminSocialPostsService", () => {
     expect(page.totalItems).toBe(3);
     expect(page.items.map((post) => post.id)).toEqual(["p1", "p2"]);
     const [post, empty] = page.items;
-    expect(post?.copies.es).toEqual({ ...spanish, illustration: null });
+    // Slides stored before layouts existed read as plain cards.
+    expect(post?.copies.es).toEqual({
+      ...spanish,
+      slides: [{ title: "Uno", body: "Cuerpo", layout: null, spot: null, versusSpot: null, chart: null }],
+      illustration: null,
+    });
     expect(post?.copies.en?.illustration).toBe("a glass");
     expect(post?.pillar).toEqual({ code: "GRAPES", nameEs: "Uvas", nameEn: "Grapes" });
     expect(post?.wineDay?.date).toBe("2027-04-17");
@@ -119,6 +125,7 @@ describe("adminSocialPostsService", () => {
       reviewedBy: "admin@vinnot.app",
       reviewedAt: "2026-11-02T00:00:00Z",
       reason: "Tono",
+      reasonDetail: null,
       editedBy: "u2",
       automatic: false,
     });
@@ -143,6 +150,20 @@ describe("adminSocialPostsService", () => {
     });
   });
 
+  it("names the reviewer and the editor by username, falling back to the email when there is none", async () => {
+    client.get.mockResolvedValue({
+      ...full,
+      review: { reviewedBy: "u1", reviewedByEmail: "ana@vinnot.com", reviewedByName: "ana", editedBy: "u2", editedByEmail: "leo@vinnot.com", editedByName: "leo" },
+    });
+    expect((await adminSocialPostsService.getPost("p1")).review).toMatchObject({ reviewedBy: "ana", editedBy: "leo" });
+
+    client.get.mockResolvedValue({
+      ...full,
+      review: { reviewedBy: "u1", reviewedByEmail: "ana@vinnot.com", reviewedByName: null, editedBy: "u2", editedByEmail: "leo@vinnot.com", editedByName: null },
+    });
+    expect((await adminSocialPostsService.getPost("p1")).review).toMatchObject({ reviewedBy: "ana@vinnot.com", editedBy: "leo@vinnot.com" });
+  });
+
   it("treats media with an unknown render status as never rendered and keeps the reviewer id without an email", async () => {
     client.get.mockResolvedValue({
       ...full,
@@ -158,6 +179,7 @@ describe("adminSocialPostsService", () => {
       reviewedBy: "u1",
       reviewedAt: null,
       reason: null,
+      reasonDetail: null,
       editedBy: "editor@vinnot.app",
       automatic: false,
     });
@@ -188,26 +210,61 @@ describe("adminSocialPostsService", () => {
     expect(client.newIllustration).toHaveBeenCalledWith("p1");
   });
 
-  it("sends a trimmed reject reason and leaves an empty one out", async () => {
+  it("rejects with the reason code and, under Other, the detail", async () => {
     client.reject.mockResolvedValue(full);
 
-    await adminSocialPostsService.reject("p1", "  Tono  ");
-    await adminSocialPostsService.reject("p1", "   ");
+    await adminSocialPostsService.reject("p1", { reason: "CONFUSING" });
+    await adminSocialPostsService.reject("p1", { reason: "OTHER", detail: "Demasiado técnico" });
 
-    expect(client.reject).toHaveBeenNthCalledWith(1, "p1", { reason: "Tono" });
-    expect(client.reject).toHaveBeenNthCalledWith(2, "p1", {});
+    expect(client.reject).toHaveBeenNthCalledWith(1, "p1", { reason: "CONFUSING" });
+    expect(client.reject).toHaveBeenNthCalledWith(2, "p1", { reason: "OTHER", detail: "Demasiado técnico" });
+  });
+
+  it("reads each slide's design and a rejection's code with its detail", async () => {
+    client.get.mockResolvedValue({
+      ...full,
+      copies: {
+        es: {
+          ...spanish,
+          slides: [
+            { title: "Uno", body: "Cuerpo" },
+            { title: "Dos", body: "Suelo", layout: "VERSUS", spot: "soil-clay", versusSpot: "soil-granite",
+              chart: { kind: "BARS", from: null, to: null, rows: [{ label: "Agua", value: 4, versus: 2 }] } },
+          ],
+        },
+        en: null,
+      },
+      review: { reviewedByEmail: "owner@vinnot.com", reviewedAt: "2026-11-02T00:00:00Z", reason: "OTHER",
+        reasonDetail: "Muy técnico", automatic: false },
+    });
+
+    const post = await adminSocialPostsService.getPost("p1");
+
+    expect(post.copies.es?.slides).toEqual([
+      { title: "Uno", body: "Cuerpo", layout: null, spot: null, versusSpot: null, chart: null },
+      { title: "Dos", body: "Suelo", layout: "VERSUS", spot: "soil-clay", versusSpot: "soil-granite",
+        chart: { kind: "BARS", from: null, to: null, rows: [{ label: "Agua", value: 4, versus: 2 }] } },
+    ]);
+    expect(post.review).toMatchObject({ reason: "OTHER", reasonDetail: "Muy técnico" });
   });
 
   it("edits the copy of one language, with its own legal line", async () => {
     client.update.mockResolvedValue(full);
-    const draft = { ...draftFromCopy({ ...spanish, illustration: null }), caption: "Cheers" };
+    const draft = {
+      ...draftFromCopy({
+        ...spanish,
+        slides: [{ title: "Uno", body: "Cuerpo", layout: null, spot: null, versusSpot: null, chart: null }],
+        illustration: null,
+      }),
+      caption: "Cheers",
+    };
 
     await adminSocialPostsService.updateCopy("p1", "en", draft);
 
     expect(client.update).toHaveBeenCalledWith("p1", {
       language: "en",
       hook: "Día del Malbec",
-      slides: [{ title: "Uno", body: "Cuerpo" }],
+      slides: [{ title: "Uno", body: "Cuerpo", layout: null, spot: null, versusSpot: null, chart: null }],
       caption: `Cheers\n\n${LEGAL_LINES.en}`,
       hashtags: ["#vinnot"],
       altText: "Copa",
@@ -234,6 +291,15 @@ describe("adminSocialPostsService", () => {
     await expect(adminSocialPostsService.shareSlide("https://cdn/1.jpg", "Malbec")).resolves.toBe("cancelled");
     await expect(adminSocialPostsService.shareSlide("https://cdn/1.jpg", "Malbec")).resolves.toBe("failed");
     expect(share).toHaveBeenCalledWith({ title: "Malbec", url: "https://cdn/1.jpg" });
+  });
+
+  it("maps a VERSUS slide the backend refused for a missing spot to the editor error, and nothing else", () => {
+    const versus = [{ field: "slides[2]", reason: "SLIDE_VERSUS_SPOTS", message: "a VERSUS slide requires spot and versusSpot" }];
+    expect(socialPostCopyError({ status: 400, code: "INVALID_POST_COPY", message: "x", details: versus })).toBe("SLIDE_VERSUS_SPOTS");
+    expect(socialPostCopyError({ status: 400, code: "INVALID_POST_COPY", message: "x", details: null })).toBeNull();
+    expect(socialPostCopyError({ status: 400, code: "INVALID_POST_COPY", message: "x", details: [{ field: "hook", reason: "OTHER" }] })).toBeNull();
+    expect(socialPostCopyError({ status: 400, code: "INVALID_REQUEST", message: "x", details: versus })).toBeNull();
+    expect(socialPostCopyError(null)).toBeNull();
   });
 
   it("recognises the conflict of a transition the post no longer allows", () => {
@@ -278,6 +344,7 @@ describe("adminSocialPostsService", () => {
       reviewedBy: null,
       reviewedAt: "2026-11-06T12:00:00Z",
       reason: "AUTO_APPROVED",
+      reasonDetail: null,
       editedBy: null,
       automatic: true,
     });
@@ -354,9 +421,12 @@ describe("adminSocialPostsService", () => {
     client.getPillars.mockResolvedValue([terroir, { ...terroir, code: "HUMOR", active: false, performance: null }]);
 
     await expect(adminSocialPostsService.getPillars()).resolves.toEqual([
-      terroir,
-      { ...terroir, code: "HUMOR", active: false, performance: { measuredPosts: 0, views: 0, interactions: 0, factor: 1 } },
+      { ...terroir, autoApproveGloballyEnabled: true },
+      { ...terroir, code: "HUMOR", active: false, autoApproveGloballyEnabled: true,
+        performance: { measuredPosts: 0, views: 0, interactions: 0, factor: 1 } },
     ]);
+    client.getPillars.mockResolvedValue([{ ...terroir, autoApproveGloballyEnabled: false }]);
+    await expect(adminSocialPostsService.getPillars()).resolves.toMatchObject([{ autoApproveGloballyEnabled: false }]);
   });
 
   it("switches one pillar's auto-approval or activity and returns the updated pillar", async () => {

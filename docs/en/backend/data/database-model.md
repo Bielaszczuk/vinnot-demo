@@ -36,7 +36,8 @@ category, sent_at)` for per-category push limits. V52 adds
 `user_taste_affinities` (#306): per user, one row per grape (normalised name and
 most common label) and per wine type, with `score` (average rating, 0 to 5),
 `rated_wines` and `computed_at`; replaced nightly from review and cellar
-ratings, cascades with the user, indexed on `(kind, value)` for matching.
+ratings and refreshed per member on demand since #556 (see
+[On-demand taste affinities](#on-demand-taste-affinities-556)), cascades with the user, indexed on `(kind, value)` for matching.
 V53 adds the nullable `review_publication_decisions.reason_code` (#307: the
 preset rejection reason told to the author; approvals and earlier decisions have
 none). V54 adds `moderation_digest_cursor`, a single row (`id = 1`) with
@@ -113,6 +114,15 @@ matches instead of the audience widening. The `id` may be the client's request i
 so a repeated request finds the first one. Indexes cover pending rows,
 `created_at DESC`, and `sent_by`. New table only.
 
+V79 (#490) creates `announcement_delivery_stats`: one row per announcement,
+created by its first count, with `emails_sent`, `emails_failed`, `pushes_sent`,
+`pushes_failed` and `pushes_opened` (`bigint NOT NULL`, default 0, each changed by
+an atomic increment). Its primary key `announcement_id` references `announcements`
+with `ON DELETE CASCADE`. Announcements sent before have no row, which reads as zero.
+V79 also adds the nullable `push_receipts.announcement_id`, without a foreign key, so
+an undelivered receipt counts against its announcement; other tickets have none. A
+new table and an optional column: the previous binary ignores both.
+
 V65 (#405) adds `push_devices.channels` (`boolean NOT NULL`, default `false`: the
 app created the per-category Android channels), `idx_push_devices_last_seen` for
 the purge of devices not registered for 120 days, and the
@@ -162,6 +172,96 @@ V72 (#482) adds the temporary sign-in lockout to `users` (see below). V73 (#482)
 creates `security_events`, the account security audit (see
 [Identity and authorization](#security_events-v73)). Both are additive: the
 previous binary ignores them.
+
+V74–V77 generalise the payment commission (see [Online payments](#online-payments-v29v38)),
+publish the 2026-10-29 terms, remove unused roles and permissions, and keep payment
+history when an account is deleted. V78 creates `wine_days`, `content_pillars` and
+`social_posts`, the social media agent storage; V80 and V81 add the post media and
+the Spanish and English copy, and V82–V84 the publishing tables (see
+[Social media marketing](#social-media-marketing-v78v84-v94-v99)). All are additive.
+
+#556 adds V94–V105:
+
+- V94 rewrites the `content_pillars` briefs (`brief`, `brief_en`) in plain language.
+  Data only; every statement sets fixed text by code, so running it again changes
+  nothing.
+- V95 renames the country stored as `MG` (code `mg`) to `Madagascar`, only when no
+  other row holds that name. Data only.
+- V96 recomputes `wines.rating_count` and `wines.rating_average` from the approved
+  reviews (average rounded to two decimals, 0 without approved reviews). It reads
+  only wines with a review or a non-zero average and updates only rows whose values
+  change. It only realigns rows that had drifted: every review mutation already
+  locked the wine and recomputed both (`WineCommandAdapter`).
+- V97 creates `idx_reviews_user_updated` and `idx_cellar_wines_user_updated`, both on
+  `(user_id, updated_at)`, for the [on-demand taste affinity refresh](#on-demand-taste-affinities-556),
+  and drops `idx_reviews_user_id`, which the new reviews index replaces (it still
+  indexes the foreign key).
+- V98 adds `event_registrations.organizer_note_code` (see
+  [`event_registrations`](#event_registrations)).
+- V99 adds the nullable `social_posts.review_reason_detail` (see
+  [Social media marketing](#social-media-marketing-v78v84-v94-v99)).
+- V100 creates the partial `idx_wines_active_price_range` on
+  `(price_min, price_max) INCLUDE (name, id)` over active wines with a price, and
+  rebuilds the ranking indexes with `id` as their last key:
+  `idx_wines_active_created_page`, `idx_wines_active_rating_page`,
+  `idx_wines_active_popular_page` and `idx_wines_active_recommended_page` replace
+  `idx_wines_active_created_desc`, `idx_wines_active_rating_desc`,
+  `idx_wines_active_popular` and `idx_wines_active_recommended`, so offset pages are
+  stable and stop at the page size.
+- V101 adds the nullable `wine_submissions.review_reason_code` (varchar(40) with a CHECK
+  on the moderator preset codes) and fills it from the stored es/en preset labels
+  (matched with `lower(trim(review_reason))`) only where `reviewed_by` is set and the
+  status matches that preset's decision. The stored `review_reason` text is kept,
+  `updated_at` does not change and no notice is queued; free text and automatic
+  reasons stay as they were.
+- V102 creates the partial `idx_wineries_active_established_asc` and
+  `idx_wineries_active_established_desc` on `(established_year … NULLS LAST, id)` over
+  active wineries for the staff list ordered by founding year; one index per
+  direction, because a descending `NULLS LAST` order is not the backward reading of an
+  ascending index.
+- V103 recomputes the rating aggregates V96 did not select: a wine without reviews
+  whose `rating_count` was not zero while `rating_average` already was kept its stale
+  count. Same definition as V96; the candidates add every wine with a non-zero count
+  or average, and `IS DISTINCT FROM` updates only rows whose values differ, so a
+  second run, a wine V96 already fixed or a wine without reviews and with zero values
+  is not rewritten. Reading the non-zero aggregates scans `wines` once. Data only.
+- V104 created `idx_wines_search_name_page` and `idx_wineries_search_name_trgm` for a
+  relevance order of the text search that was withdrawn before release: on the 2 GB
+  development host its index walks took seconds. V105 drops both indexes, since
+  nothing reads them and they only slowed wine and winery writes; V104 stays because
+  development had already applied it.
+
+#563 adds V106–V107:
+
+- V106 adds the nullable `regions.average_altitude_m` (integer, CHECK 0 to 6000), the
+  average vineyard altitude in meters, and seeds it by region name and country code
+  for the catalog's wine regions with a commonly cited average (Argentina, Spain,
+  Bordeaux, Bourgogne, Champagne, Alsace and three Chilean valleys). Regions whose
+  vineyards span very different altitudes (Córdoba, Buenos Aires, Rhône, Toscana,
+  Valle Central and similar) and pseudo-regions such as “Wine of Argentina” stay
+  NULL. AI profiles read it as a regional reference.
+- V107 creates `wine_catalog_suggestions` (see
+  [AI catalog suggestions](../../modules/ai/architecture.md#catalog-suggestions-for-missing-data)):
+  `wine_id` (cascade on wine delete), `field` (`GRAPES`, `REGION`, `COUNTRY`),
+  `proposed_value` (≤ 300), nullable `confidence` (`HIGH`, `MEDIUM`), `status`
+  (`PENDING`, `APPROVED`, `REJECTED`), `created_at`, and nullable `reviewed_by`
+  (set null on user delete) and `reviewed_at`. The partial unique
+  `ux_wine_catalog_suggestions_pending` on `(wine_id, field) WHERE status = 'PENDING'`
+  keeps one pending suggestion per wine and field;
+  `idx_wine_catalog_suggestions_pending_created` serves the review queue and
+  `idx_wine_catalog_suggestions_reviewed_by` indexes the reviewer foreign key.
+
+#568 and #567 add V108–V110 (additive; no new foreign key or index):
+
+| Migration | Change |
+|-----------|--------|
+| V108 | `wines.grape_composition` (nullable jsonb array of `{"grape", "percent"}`, percent 1-100 or null, highest share first; `wines.grapes` keeps the same names in the same order) and `wines.vineyard_altitude_min_m` / `_max_m` (nullable integers, 0 to 6000, both or neither, min ≤ max): the wine's own vineyard altitude. |
+| V109 | `wine_catalog_suggestions` gains `sources` (jsonb array of `{"url", "title"}`, default `[]`), `proposed_composition` (jsonb array, GRAPES), `proposed_altitude_min_m` / `_max_m` (ALTITUDE, same checks as the wine) and the field value `ALTITUDE`. It deletes the `PENDING` rows without sources: the unverified knowledge-only suggestions. Reviewed rows stay. |
+| V110 | `regions.altitude_min_m`, `altitude_max_m`, `altitude_typical_m` (nullable integers, 0 to 6000, min ≤ typical ≤ max, typical only with a range) and `altitude_sources` (nullable jsonb array). No seed: values come later from reviewed research. `average_altitude_m` (V106) stays. |
+
+V97, V100 and V102 run with a 16MB `maintenance_work_mem`, no parallel workers and a 30 s
+`lock_timeout`; each index build blocks writes to its table until the commit while
+reads continue, and the superseded indexes are dropped last.
 
 ## Source of truth and evolution strategy
 
@@ -467,6 +567,11 @@ Public catalog queries require `is_active=true`. `created_by`, `country_id`,
 `region_id`, and `winery_id` use `SET NULL` to retain imported wines after the
 referenced row is removed.
 
+`rating_count` and `rating_average` count only approved reviews; every review change
+locks the wine and recomputes both, and V96 and V103 realigned the rows that had drifted. V100
+indexes the price filters and the ranking pages; see
+[query performance](query-performance.md#pagination-and-deterministic-order).
+
 There is no hard `(name, winery, vintage)` uniqueness rule: heterogeneous data
 sources require normalization and fuzzy identity. Duplicate prevention lives in
 use cases and transactional submission locks.
@@ -484,8 +589,8 @@ winery retains wines with `winery_id=NULL`.
 |---|---|
 | `wine_types` | unique `code`, ES/EN labels, active, order |
 | `grape_types` | unique `name`, Spanish name, category, active |
-| `countries` | unique `code` |
-| `regions` | unique `(name, country_id)`; required country |
+| `countries` | unique `code`; `name` stored in Spanish, clients localize the label from the ISO code (V95 named `mg`) |
+| `regions` | unique `(name, country_id)`; required country; nullable `average_altitude_m` (0 to 6000 m, V106); nullable altitude range `altitude_min_m` ≤ `altitude_typical_m` ≤ `altitude_max_m` with `altitude_sources` (V110) |
 | `event_types` | unique `code`, ES/EN labels, active, order |
 | `event_statuses` | same as types plus `is_terminal` |
 
@@ -607,6 +712,8 @@ A `(wine_id, user_id)` unique constraint permits one review per user and wine.
 It stores decimal rating, title, comment, verification, helpful/like counters,
 and timestamps. User and wine FKs cascade. V64 adds the optional tasted `vintage`
 (integer, CHECK 1800–2100, no backfill), independent from `wines.vintage`.
+V97 replaces `idx_reviews_user_id` with `idx_reviews_user_updated (user_id, updated_at)`,
+which still indexes the user foreign key.
 
 ### `review_comments`
 
@@ -629,6 +736,36 @@ V25 adds a partial closed-case index on `community_reports` for hourly purging
 90 days after closure; actions are cascade-deleted. Open cases are retained.
 [Review and retention contract](../../modules/community/architecture.md).
 
+### `community_reports` and `community_report_actions` (V24)
+
+Private reports, separate from public content. `community_reports` holds one case per
+report:
+
+| Column | Type and rule |
+|---|---|
+| `id` | `uuid`, primary key |
+| `reporter_id`, `author_id`, `reviewer_id` | `uuid`, optional, reference `users` with `ON DELETE SET NULL` |
+| `target_type` | `varchar(20) NOT NULL`, CHECK `REVIEW`, `COMMENT`, `USER`, `EVENT`, `WINE_ROUTE` and, since V93, `WINE` |
+| `target_id` | `uuid NOT NULL`, without a foreign key: deleting the content keeps the evidence |
+| `related_target_id` | `uuid`, optional (V93): the wine a member picked in a catalog quality report |
+| `reason` | `varchar(30) NOT NULL`, CHECK `SPAM`, `HARASSMENT`, `HATE`, `SEXUAL_CONTENT`, `VIOLENCE`, `PRIVACY`, `MISINFORMATION`, `OTHER` and, since V93, `CATALOG_QUALITY` |
+| `description`, `excerpt` | `varchar(2000) NOT NULL` |
+| `status` | `varchar(20) NOT NULL`, CHECK `OPEN`, `IN_REVIEW`, `RESOLVED` or `DISMISSED` |
+| `decision` | `varchar(2000)`, optional |
+| `created_at`, `updated_at` | `timestamptz NOT NULL` |
+
+The partial unique index `community_report_open_unique (reporter_id, target_type,
+target_id)` allows one open (`OPEN` or `IN_REVIEW`) report per reporter and target;
+other indexes cover the reporter's history `(reporter_id, created_at DESC)`, the
+author, the reviewer and the queue `(status, created_at, id)`. V93 adds
+`community_report_open_catalog_pair` (see [Label scanning](#label-scanning-v90v93)).
+
+`community_report_actions` is each case's decision history: identity `id`
+(`bigint`), `report_id` (`ON DELETE CASCADE`), `reviewer_id` (`ON DELETE SET NULL`),
+the resulting `status`, optional `decision` (up to 2000 characters) and `created_at`,
+indexed by `(report_id, id)` and `reviewer_id`. The ERD is in
+[Community and private evidence](../diagrams/relational-model.md#community-and-private-evidence-v24).
+
 ### `review_likes`
 
 `(review_id, user_id)` uniqueness makes likes idempotent at the data layer and
@@ -650,7 +787,8 @@ written alone (by the previous revision) into `rating_decimal`, leaving it untou
 when the same whole value is written again. A later migration may drop `rating` and
 the trigger once no previous revision can run. Other members read a cellar only
 through the community listing, which never selects `notes` or `purchase_price` and
-honours `users.cellar_visibility`.
+honours `users.cellar_visibility`. V97 adds `idx_cellar_wines_user_updated
+(user_id, updated_at)`; the `(user_id, wine_id)` unique key stays.
 
 ### `user_follows` (V87)
 
@@ -674,8 +812,8 @@ pending.
 | `updated_at` | `timestamptz NOT NULL`, default `now()`; rewritten on every retake |
 
 A retake overwrites the row; a skip inserts only when there is no row, so it never
-erases a completed quiz. The public profile reads the seed computed from the
-answers and never the answers themselves.
+erases a completed quiz. Only the owner's profile reads the seed computed from the
+answers; another member's view never gets the answers or the seed (#556).
 
 ### `user_taste_adjustments` (V89)
 
@@ -690,9 +828,24 @@ trait; no row means the trait shows its computed value.
 | `updated_at` | `timestamptz NOT NULL`, default `now()`; rewritten on every change |
 
 The primary key is `(user_id, trait)`. A change upserts the traits it sets and
-deletes the ones it clears; a reset deletes every row of the member. The public
-profile shows each manual score in place of the computed or quiz value of its
-trait.
+deletes the ones it clears; a reset deletes every row of the member. The profile
+shows each manual score in place of the computed value of its trait (or of the quiz
+value, which only the owner sees).
+
+### On-demand taste affinities (#556)
+
+`user_taste_affinities` (V52) is recomputed nightly and, since #556, per member on
+demand. Before a profile, the suggestions or the quiz status are read, each member
+involved gets their rows rebuilt from their own ratings only when one of their
+reviews or cellar entries changed after the rows' `computed_at`, or when they have
+no rows yet and now have a rating that yields one. The check is one probe of the V97
+`(user_id, updated_at)` indexes and writes nothing when the rows are current. It runs
+in its own short transaction under advisory locks and is skipped, keeping the stored
+rows, while the nightly recompute or another refresh of the same member runs; a
+failed refresh never fails the read. A deleted rating moves no timestamp, so the
+nightly recompute reflects it. The affinity percent between the viewer and another
+member is computed on each read from both members' rows and never stored, and no
+quiz trait reaches another member.
 
 ## Events and registrations
 
@@ -754,6 +907,15 @@ Later additions:
   trigger function is replaced with the same kind, keys and payload, but it
   skips the `ORGANIZER` row when the organizer made the change or when a bulk
   event cancel cancels the registration.
+- V98 `organizer_note_code` (`varchar(40)`, nullable, CHECK `EVENT_FULL`,
+  `REQUIREMENTS_NOT_MET`, `DUPLICATE_REGISTRATION`, `CONFIRMING_AVAILABILITY` or
+  `GROUP_EXCEEDS_CAPACITY`): the organizer's preset reason as a code clients
+  translate. `organizer_note` keeps the free text (the "Other" reason, approval
+  notes) and the legacy text the migration could not convert safely. The migration
+  converts the server's automatic waitlist note and the Spanish and English preset
+  texts whose status still identifies the action that wrote them, clearing
+  `organizer_note`; `status`, `payment_status` and `notification_version` stay, so no
+  notice is queued.
 
 ```mermaid
 stateDiagram-v2
@@ -961,6 +1123,53 @@ country, ignoring accents and case; the winery only when the name matches a sing
 winery; and keeps in `proposed_grapes` the `grapes` entries missing from
 `grape_types`.
 
+## Social media marketing (V78–V84, V94, V99)
+
+The marketing module's storage. Module contract:
+[Social media marketing](../../modules/marketing/README.md#data); keys and every column
+in the [ERD by context](../diagrams/relational-model.md#social-media-agent-v78-v80v81-v94-v99).
+
+### `wine_days` (V78)
+
+The wine-day calendar, seeded by V78: `code` (`varchar(64)`, primary key), `name_es`
+and `name_en`, `kind` (CHECK `GRAPE`, `STYLE`, `PROFESSION`, `NATIONAL` or
+`GENERIC`), `date_rule` (resolves each year's date), `priority` (CHECK 1 to 3) and
+optional `country_code` (`char(2)`).
+
+### `content_pillars` (V78, V81–V84, V94)
+
+The post themes: `code` (`varchar(32)`, primary key), `name_es`, `name_en`, `weight`
+(CHECK `>= 1`), `brief` and `brief_en` (`text NOT NULL`, the writing instructions;
+`brief_en` since V81), unique `sort_order`, `auto_approve` (V82, default `false`) and
+`active` (V83, default `true`). V84 adds six pillars and turns `HUMOR` off; V94
+rewrites the briefs in plain language.
+
+### `social_posts` (V78–V82, V99)
+
+One post per slot:
+
+| Column | Type and rule |
+|---|---|
+| `id` | `uuid`, primary key |
+| `status` | `varchar(20) NOT NULL`, CHECK `DRAFT`, `PENDING_APPROVAL`, `APPROVED`, `REJECTED`, `SCHEDULED`, `PUBLISHED` or `FAILED` |
+| `scheduled_for` | `timestamptz NOT NULL`, unique |
+| `language` | `varchar(8) NOT NULL`, default `es-AR`; unused since every post carries Spanish and English copy (V81) |
+| `pillar_code` | `varchar(32) NOT NULL`, references `content_pillars` |
+| `wine_day_code` | `varchar(64)`, optional, references `wine_days` |
+| `copy`, `generation` | `jsonb`, optional; `copy` holds the Spanish and English copy since V81 |
+| `media` | `jsonb`, optional (V80) |
+| `publishing` | `jsonb`, optional (V82): `{startedAt, finishedAt, error}` |
+| `reviewed_by`, `edited_by` | `uuid`, optional, reference `users` with `ON DELETE SET NULL` |
+| `reviewed_at` | `timestamptz`, optional |
+| `review_reason` | `text`, optional: a preset rejection code; rows rejected before V99 keep the reviewer's typed text, which the admin API shows as `OTHER` with that text as the detail |
+| `review_reason_detail` | `text`, optional (V99): the detail of an `OTHER` rejection, up to 500 characters checked by the application |
+| `created_at`, `updated_at` | `timestamptz NOT NULL` |
+
+Indexes cover `(status, scheduled_for)`, `pillar_code`, `wine_day_code`,
+`reviewed_by` and `edited_by`. `social_publications`, `social_post_metrics` and
+`social_accounts` (V82) are described in the
+[ERD by context](../diagrams/relational-model.md#social-publishing-v82v84).
+
 ## Referential deletion policy
 
 | Relationship | Action | Rationale |
@@ -979,6 +1188,14 @@ winery; and keeps in `proposed_grapes` the `grapes` entries missing from
 | author → minimum app versions/changes | set null | the stored email keeps the audit |
 | user → security events | set null | the link to the person goes at once; the unlinked rows are purged after 180 days |
 | user → payment accounts/connection attempts | cascade | credentials without an owner are useless |
+| user → points, awards, movements, label scans, barcode confirmations | cascade | personal data; permanent deletion removes the points |
+| wine → label scan match or feedback wine | set null | the scan record stays |
+| wine → image embedding, barcode confirmations | cascade | derived from the wine |
+| announcement → delivery stats | cascade | the counters belong to the send |
+| report → actions | cascade | the history is part of the case |
+| reporter/author/reviewer → reports and actions | set null | the case evidence is retained |
+| reviewer/editor → social posts | set null | the post is retained |
+| pillar/wine day → social posts | no action | catalogs seeded by migrations |
 | registration/event/user → checkout attempts and payment evidence | no action | financial history is retained |
 
 Technical cascade does not replace privacy rules. Every deletion use case must

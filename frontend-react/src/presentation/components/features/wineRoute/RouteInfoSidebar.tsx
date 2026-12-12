@@ -5,14 +5,12 @@
  * Migrated from the Vue WineRouteDetailsPage sidebar sections.
  */
 
-import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCountryName } from '@hooks/useCountryName'
 import { Clock, Info, MapPin, Map as MapIcon, TrendingUp } from 'lucide-react'
 import { Button } from '@components/ui/Button'
 import { Icon } from '@components/ui/Icon'
 import { RatingStars } from '@components/ui/RatingStars'
-import { hasCoordinates } from '@domain/location/coordinates'
 import { RouteDifficultyIcon, RouteStopTypeIcon } from './RouteIcons'
 import { formatDecimal, formatDuration, formatDistance } from '@utils/format'
 import { routeLengthLabel } from './routeLength'
@@ -34,7 +32,10 @@ const DIFFICULTY_CONFIG: Record<
 interface RouteInfoSidebarProps {
   route: WineRoute
   totalDurationMinutes: number
-  totalDistanceKm: number
+  /** Null when the route has no distance: the rows are hidden. */
+  totalDistanceKm: number | null
+  /** Opens the external directions; the page view model owns the link. */
+  onStartNavigation: () => void
 }
 
 /* ── component ──────────────────────────────────────────────────────── */
@@ -43,47 +44,11 @@ export function RouteInfoSidebar({
   route,
   totalDurationMinutes,
   totalDistanceKm,
+  onStartNavigation,
 }: RouteInfoSidebarProps) {
   const { t } = useTranslation()
   const countryName = useCountryName()
   const diffConf = route.difficulty ? DIFFICULTY_CONFIG[route.difficulty] : undefined
-
-  const startNavigation = useCallback(() => {
-    if (!route.stops || route.stops.length === 0) return
-
-    const stops = route.stops
-    const origin = stops[0]
-    const destination = stops[stops.length - 1]
-    if (!origin || !destination) return
-
-    const waypoints = stops.slice(1, -1).map((stop) => {
-      if (hasCoordinates(stop.location)) {
-        return `${stop.location.latitude},${stop.location.longitude}`
-      }
-      return encodeURIComponent(stop.name)
-    })
-
-    let url = 'https://www.google.com/maps/dir/?api=1'
-
-    if (hasCoordinates(origin.location)) {
-      url += `&origin=${origin.location.latitude},${origin.location.longitude}`
-    } else {
-      url += `&origin=${encodeURIComponent(origin.name)}`
-    }
-
-    if (hasCoordinates(destination.location)) {
-      url += `&destination=${destination.location.latitude},${destination.location.longitude}`
-    } else {
-      url += `&destination=${encodeURIComponent(destination.name)}`
-    }
-
-    if (waypoints.length > 0) {
-      url += `&waypoints=${waypoints.join('|')}`
-    }
-
-    url += '&travelmode=driving'
-    window.open(url, '_blank')
-  }, [route.stops])
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -115,11 +80,13 @@ export function RouteInfoSidebar({
           />
 
           {/* Distance */}
-          <SidebarStat
-            icon={<Icon icon={TrendingUp} className="text-wine-700" />}
-            label={t('routes.distance', 'Distance')}
-            value={formatDistance(totalDistanceKm)}
-          />
+          {totalDistanceKm != null && (
+            <SidebarStat
+              icon={<Icon icon={TrendingUp} className="text-wine-700" />}
+              label={t('routes.distance', 'Distance')}
+              value={formatDistance(totalDistanceKm)}
+            />
+          )}
 
           {/* Stops count */}
           <SidebarStat
@@ -143,7 +110,7 @@ export function RouteInfoSidebar({
           )}
 
           {/* Start button */}
-          <Button size="lg" onClick={startNavigation} className="w-full" leftIcon={<Icon icon={MapIcon} />}>
+          <Button size="lg" onClick={onStartNavigation} className="w-full" leftIcon={<Icon icon={MapIcon} />}>
             {t('routes.startRoute', 'Start route')}
           </Button>
         </div>
@@ -175,10 +142,12 @@ export function RouteInfoSidebar({
             label={t('common.totalTime', 'Total time')}
             value={<span className="font-medium text-gray-700">{routeLengthLabel(t, totalDurationMinutes, route.days)}</span>}
           />
-          <QuickInfoRow
-            label={t('routes.distance', 'Distance')}
-            value={<span className="font-medium text-gray-700">{formatDistance(totalDistanceKm)}</span>}
-          />
+          {totalDistanceKm != null && (
+            <QuickInfoRow
+              label={t('routes.distance', 'Distance')}
+              value={<span className="font-medium text-gray-700">{formatDistance(totalDistanceKm)}</span>}
+            />
+          )}
           <QuickInfoRow
             label={t('routes.stops', 'Stops')}
             value={<span className="font-medium text-gray-700">{route.stops.length}</span>}

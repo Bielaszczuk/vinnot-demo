@@ -10,7 +10,7 @@ import { QueryErrorState } from '@components/ui/QueryErrorState'
  * Migrated from Vue EventDetailsPage.vue.
  */
 
-import { ArrowLeft, CalendarDays, Map as MapIcon, MapPin, Share2, UserRound, Users } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Globe, Mail, Map as MapIcon, MapPin, Phone, Share2, UserRound, Users } from 'lucide-react'
 import { Button } from '@components/ui/Button'
 import { EmptyState } from '@components/ui/EmptyState'
 import { Icon } from '@components/ui/Icon'
@@ -31,11 +31,13 @@ export function EventDetailsPage() {
     event,
     isLoading,
     isError,
+    notFound,
     error,
     retry,
     isUpcoming,
     daysUntil,
     capacityPercent,
+    heldSpots,
     isSoldOut,
     formattedDateRange,
     capacityColor,
@@ -96,13 +98,12 @@ export function EventDetailsPage() {
                     <Icon icon={CalendarDays} className="text-gray-400" />
                     <span>{formattedDateRange}</span>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <Icon icon={MapPin} className="text-gray-400" />
-                    <span>
-                      {event.location.city}
-                      {event.location.region ? `, ${event.location.region}` : ''}
-                    </span>
-                  </div>
+                  {(event.location.city || event.location.region) && (
+                    <div className="flex items-center gap-1.5">
+                      <Icon icon={MapPin} className="text-gray-400" />
+                      <span>{[event.location.city, event.location.region].filter(Boolean).join(', ')}</span>
+                    </div>
+                  )}
                   <div className="flex items-center gap-1.5">
                     <Icon icon={Users} className="text-gray-400" />
                     <span>
@@ -178,7 +179,7 @@ export function EventDetailsPage() {
               )}
 
               {/* Organizer */}
-              {hasOrganizerDetails(event.organizer) && (
+              {(hasOrganizerDetails(event.organizer) || event.websiteUrl) && (
                 <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6">
                   <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
                     {t('events.organizer')}
@@ -187,15 +188,24 @@ export function EventDetailsPage() {
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-wine-50">
                       <Icon icon={UserRound} size="md" className="text-wine-700" />
                     </div>
-                    <div>
+                    <div className="min-w-0 space-y-1">
                       {event.organizer.name && (
                         <p className="text-sm font-semibold text-ink">{event.organizer.name}</p>
                       )}
                       {event.organizer.email && (
-                        <p className="text-xs text-gray-500">{event.organizer.email}</p>
+                        <a href={`mailto:${event.organizer.email}`} aria-label={t('events.organizerEmail', { email: event.organizer.email })} className="flex items-center gap-1.5 break-all text-xs text-wine-700 hover:underline">
+                          <Icon icon={Mail} size="xs" />{event.organizer.email}
+                        </a>
                       )}
                       {event.organizer.phone && (
-                        <p className="text-xs text-gray-500">{event.organizer.phone}</p>
+                        <a href={`tel:${event.organizer.phone.replace(/[^\d+]/g, '')}`} aria-label={t('events.organizerPhone', { phone: event.organizer.phone })} className="flex items-center gap-1.5 text-xs text-wine-700 hover:underline">
+                          <Icon icon={Phone} size="xs" />{event.organizer.phone}
+                        </a>
+                      )}
+                      {event.websiteUrl && (
+                        <a href={event.websiteUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-xs text-wine-700 hover:underline">
+                          <Icon icon={Globe} size="xs" />{t('events.organizerWebsite')}
+                        </a>
                       )}
                     </div>
                   </div>
@@ -215,6 +225,7 @@ export function EventDetailsPage() {
               registrationActionPending={registrationActionPending}
               isSoldOut={isSoldOut}
               capacityPercent={capacityPercent}
+              heldSpots={heldSpots}
               capacityColor={capacityColor}
               isUpcoming={isUpcoming}
             />
@@ -235,9 +246,9 @@ export function EventDetailsPage() {
       )}
 
       {/* Not found (no event & finished loading) */}
-      {!event && !isLoading && !isError && (
+      {notFound && !isLoading && (
         <EmptyState
-          illustration="event"
+          illustration="notFound"
           title={t('events.notFound')}
           action={
             <LinkButton to="/events" variant="secondary" leftIcon={<Icon icon={ArrowLeft} />}>

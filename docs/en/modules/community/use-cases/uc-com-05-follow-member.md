@@ -41,7 +41,7 @@
 ## Business rules
 
 - Following is asymmetric and needs no approval; both operations are idempotent.
-- The follower point is keyed by the follower's ID, has its own limit of 10 per day and counts toward the global cap of 40 points a day ([Gamification](../../gamification/README.md)).
+- The follower point is keyed by the follower's ID, is awarded once per follower ever (following again after unfollowing awards nothing), has its own limit of 10 per day and counts toward the global cap of 40 points a day ([Gamification](../../gamification/README.md)).
 - The push is sent once per follower, followed member and UTC day; the notice is a push only.
 - A block deletes the follows in both directions and takes back their points in the same transaction ([UC-COM-02](uc-com-02-block-user.md)).
 - Deleting an account deletes its follows in both directions.

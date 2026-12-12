@@ -135,6 +135,11 @@ class WineSubmissionCatalogResolverTest {
         }
 
         @Override
+        public Optional<RegionEntry> matchRegionInAnyCountry(String name) {
+            return regions.values().stream().filter(r -> CatalogNameNormalizer.sameName(name, r.name())).findFirst();
+        }
+
+        @Override
         public Optional<CatalogEntry> matchWinery(String name) {
             return wineries.values().stream().filter(w -> CatalogNameNormalizer.sameName(name, w.name())).findFirst();
         }

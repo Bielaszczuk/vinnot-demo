@@ -5,6 +5,7 @@ import { ImageWithFallback } from "./ImageWithFallback";
 import { IllustratedState } from "./IllustratedState";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { QueryErrorState } from "./QueryErrorState";
+import { illustrations } from "@shared/illustrations";
 it("prefers supplied images, recovers on source change and terminates fallback errors", () => {
   const onError = vi.fn();
   const { rerender } = render(
@@ -42,12 +43,23 @@ it("does not offer a blind retry for insufficient permissions", () => {
   render(<QueryErrorState error={{ status: 403 }} onRetry={vi.fn()} />);
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
-it("renders session state without a misleading forbidden image", () => {
+it("renders the session state with its own art, not the forbidden image", () => {
   render(<IllustratedState kind="session" />);
-  expect(document.querySelector("img")).toBeNull();
+  const image = document.querySelector("img")!;
+  expect(image).toHaveAttribute("src", illustrations.sessionExpired);
+  expect(image).not.toHaveAttribute("src", illustrations.forbidden);
   expect(screen.getByRole("heading")).toHaveTextContent(
     "Volvé a iniciar sesión",
   );
+});
+it("reserves each illustration's real box and keeps it decorative", () => {
+  const { unmount } = render(<IllustratedState kind="notFound" />);
+  expect(document.querySelector("img")).toHaveAttribute("height", "576");
+  expect(document.querySelector("img")).toHaveAttribute("alt", "");
+  unmount();
+  render(<IllustratedState kind="timeout" />);
+  expect(document.querySelector("img")).toHaveAttribute("src", illustrations.timeout);
+  expect(document.querySelector("img")).toHaveAttribute("height", "768");
 });
 it("recovers a render exception without exposing its details", () => {
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});

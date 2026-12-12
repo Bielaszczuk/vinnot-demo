@@ -38,7 +38,7 @@
 
 - Solo se deciden envíos en revisión.
 - Un envío sin foto (motivo `LABEL_PHOTO_MISSING`) se puede aprobar como nuevo y el vino se publica sin imagen.
-- El motivo es obligatorio, de hasta 500 caracteres.
+- El motivo es un código predefinido obligatorio que explica la decisión; sólo `OTHER` guarda una nota opcional de hasta 500 caracteres ([códigos aceptados](../../wines/submissions.md#decisiones-administrativas)).
 - Quien propuso recibe un correo con el resultado.
 - El circuito completo del vino propuesto está en [Vinos propuestos](../../wines/submissions.md).
 

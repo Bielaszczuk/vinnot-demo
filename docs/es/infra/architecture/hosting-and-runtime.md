@@ -164,7 +164,7 @@ los límites, las opciones de la JVM y el pool de conexiones del Compose base.
 
 | Contenedor | Imagen | Fijación | Memoria | CPU | Puertos | Usuario | Fuente |
 |---|---|---|---|---|---|---|---|
-| `caddy` | `caddy:2.11.6-alpine` | versión exacta y digest | 96 MiB | 0,20 | 80 y 443 publicados | el de la imagen | [`docker-compose.yml`](../../../../infra/aws-low-cost/docker-compose.yml) |
+| `caddy` | `caddy:2.11.7-alpine` | versión exacta y digest | 96 MiB | 0,20 | 80 y 443 publicados | el de la imagen | [`docker-compose.yml`](../../../../infra/aws-low-cost/docker-compose.yml) |
 | `backend` | `eclipse-temurin:25-jre` (Ubuntu) con el JAR de Spring Boot | digest de ECR; la base, por digest | 768 MiB | 1,05 | 8080 sólo en la red de Compose | `vinnot`, sin privilegios | [`Dockerfile`](../../../../backend/Dockerfile), [`docker-compose.yml`](../../../../infra/aws-low-cost/docker-compose.yml) |
 | `postgres` | `postgres:18.6-alpine` | versión exacta y digest | 384 MiB | 0,65 | sin publicar | el de la imagen | [`compose.postgres.yml`](../../../../infra/aws-low-cost/compose.postgres.yml) |
 | `migrate` (efímero) | la misma imagen del backend | digest aprobado | 384 MiB | 0,65 | ninguno | `vinnot` | [`compose.production.yml`](../../../../infra/aws-low-cost/compose.production.yml) |
@@ -373,10 +373,10 @@ Resumen del runtime. La lista completa, con cada dependencia, está en el
 | Sistema operativo | Amazon Linux 2023, kernel 6.18, x86_64 | verificado en la consola de AWS el 29-10-2026 |
 | Docker Engine | paquete `docker` de Amazon Linux 2023, sin versión fijada | [`provision-host.sh`](../../../../infra/aws-low-cost/provision-host.sh) |
 | Docker Compose | v2.39.1, verificado por checksum al instalar | [`provision-host.sh`](../../../../infra/aws-low-cost/provision-host.sh) |
-| Caddy | 2.11.6 | [`docker-compose.yml`](../../../../infra/aws-low-cost/docker-compose.yml) |
+| Caddy | 2.11.7 | [`docker-compose.yml`](../../../../infra/aws-low-cost/docker-compose.yml) |
 | PostgreSQL | 18.6 | [`compose.postgres.yml`](../../../../infra/aws-low-cost/compose.postgres.yml) |
 | Java | 25 (Eclipse Temurin JRE) | [`pom.xml`](../../../../backend/pom.xml), [`Dockerfile`](../../../../backend/Dockerfile) |
 | Spring Boot | 4.1.2, con Tomcat 11.0.27 | [`pom.xml`](../../../../backend/pom.xml) |
 | Sonda externa | Lambda python3.13 | [`build-monitoring-stack.mjs`](../../../../scripts/build-monitoring-stack.mjs) |
 | Web | React 19.3.1 y Vite 8.3.5 | [`package.json`](../../../../frontend-react/package.json) |
-| App | Expo SDK 58, React Native 0.88.0, versión 0.2.2, iOS 16.4 o superior | [`package.json`](../../../../frontend-mobile/package.json), [`app.config.ts`](../../../../frontend-mobile/app.config.ts) |
+| App | Expo SDK 58, React Native 0.88.1, versión 0.2.3, iOS 16.4 o superior | [`package.json`](../../../../frontend-mobile/package.json), [`app.config.ts`](../../../../frontend-mobile/app.config.ts) |

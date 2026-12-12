@@ -11,6 +11,7 @@ const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockLogout = jest.fn(async () => undefined);
 const mockClearSession = jest.fn(async () => undefined);
+const mockClearReturnPath = jest.fn();
 const mockForgotPassword = jest.fn(async (_email: string) => undefined);
 const mockShowSuccess = jest.fn();
 const mockShowError = jest.fn();
@@ -55,6 +56,7 @@ jest.mock("@/presentation/hooks/useAuth", () => ({
     hasRole: mockHasRole,
     refreshUser: mockRefreshUser,
     clearSession: mockClearSession,
+    clearReturnPath: mockClearReturnPath,
     syncUser: jest.fn(async () => undefined),
   }),
 }));
@@ -134,6 +136,7 @@ jest.mock("@/presentation/features/user", () => {
         null,
         element("Text", { testID: "account-visible" }, visible ? "open" : "closed"),
         element("Text", { testID: "email-invalid", onPress: () => onRequestEmailChange("nope") }, "x"),
+        element("Text", { testID: "email-incomplete", onPress: () => onRequestEmailChange("ana@") }, "x"),
         element("Text", { testID: "email-same", onPress: () => onRequestEmailChange(" ANA@vinnot.com ") }, "x"),
         element("Text", { testID: "email-new", onPress: () => onRequestEmailChange(" New@Vinnot.com ") }, "x"),
         element("Text", { testID: "account-deactivate", onPress: onDeactivate }, "x"),
@@ -179,7 +182,20 @@ describe("profile route", () => {
       fireEvent.press(screen.getByText("auth.logout"));
     });
     expect(mockLogout).toHaveBeenCalled();
-    expect(mockReplace).toHaveBeenCalledWith("/(auth)/login");
+    expect(mockClearReturnPath).toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith("/(onboarding)/welcome");
+  });
+
+  it("shows sign-out as pending and ignores a second tap until it finishes", async () => {
+    let finish!: () => void;
+    mockLogout.mockImplementationOnce(() => new Promise<undefined>((done) => { finish = () => done(undefined); }));
+    const screen = render(<ProfileRoute />);
+    fireEvent.press(screen.getByText("auth.logout"));
+    expect(screen.getByTestId("logout-button").props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+    fireEvent.press(screen.getByTestId("logout-button"));
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(mockReplace).toHaveBeenCalledWith("/(onboarding)/welcome");
   });
 
   const renderedIds = (screen: ReturnType<typeof render>) =>
@@ -295,6 +311,10 @@ describe("profile route", () => {
     expect(screen.getByTestId("account-visible").props.children).toBe("open");
     fireEvent.press(screen.getByTestId("email-invalid"));
     expect(mockShowError).toHaveBeenCalledWith("profile.emailChangeInvalid");
+    mockShowError.mockClear();
+    fireEvent.press(screen.getByTestId("email-incomplete"));
+    expect(mockShowError).toHaveBeenCalledWith("profile.emailChangeInvalid");
+    expect(mockEmailMutate).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId("email-same"));
     expect(mockShowInfo).toHaveBeenCalledWith("profile.emailChangeSame");
     fireEvent.press(screen.getByTestId("email-new"));
@@ -315,7 +335,8 @@ describe("profile route", () => {
     await act(async () => mockDeactivateMutate.mock.calls[0]![1].onSuccess?.());
     expect(mockShowSuccess).toHaveBeenCalledWith("profile.toastAccountDeactivated");
     expect(mockClearSession).toHaveBeenCalled();
-    expect(mockReplace).toHaveBeenCalledWith("/(auth)/login");
+    expect(mockClearReturnPath).toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith("/(onboarding)/welcome");
     fireEvent.press(screen.getByTestId("account-delete"));
     expect(mockOpenDeletion).toHaveBeenCalled();
     alertSpy.mockRestore();

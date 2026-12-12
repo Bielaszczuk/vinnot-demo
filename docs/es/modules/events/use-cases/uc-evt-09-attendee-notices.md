@@ -20,8 +20,8 @@
 
 ## Flujo principal
 
-1. Al inscribirse, la persona recibe `EVENT_REGISTRATION_ATTENDEE` y el organizador `EVENT_REGISTRATION_ORGANIZER`, por email y push.
-2. Si el organizador cambia la fecha o el lugar de un evento publicado, quienes asisten reciben `EVENT_CHANGED_ATTENDEE` y los recordatorios se reprograman.
+1. Al inscribirse, la persona recibe `EVENT_REGISTRATION_ATTENDEE` por email y push, y el organizador `EVENT_REGISTRATION_ORGANIZER` por email; el push del organizador es el resumen agrupado de 15 minutos (UC-PAR-06).
+2. Si el organizador cambia la fecha o el lugar de un evento publicado, quienes ocupan un lugar (confirmados, o a la espera del pago o de su propia confirmación) reciben `EVENT_CHANGED_ATTENDEE` y los recordatorios se reprograman.
 3. Si el evento se cancela, cada inscripción activa se cancela y quien asiste recibe `EVENT_CANCELLED_ATTENDEE` con el motivo y qué pasa con su dinero.
 4. Cada cinco minutos, la tarea de recordatorios envía `EVENT_REMINDER` por email y push a quienes tienen la inscripción confirmada, entre 24 y 1 hora antes del inicio, y otro push entre 2 horas y 15 minutos antes.
 5. La primera vez que se publica un evento con inscripción abierta, las personas con una zona de avisos que coincide reciben un push `EVENT_NEARBY`.

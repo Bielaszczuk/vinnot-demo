@@ -26,7 +26,7 @@ const state = vi.hoisted(() => ({
     isError: false,
     refetch: vi.fn(),
   },
-  decide: { mutate: vi.fn(), isPending: false, isError: false },
+  decide: { mutate: vi.fn(), isPending: false, isError: false, error: null as unknown },
 }));
 vi.mock("@hooks/queries/community/useCommunity", () => ({
   useReviewPublications: () => state,
@@ -40,6 +40,7 @@ beforeEach(() => {
   state.publications.data.items = [{ ...baseItem }];
   state.decide.isPending = false;
   state.decide.isError = false;
+  state.decide.error = null;
 });
 function renderPage() {
   return render(
@@ -67,7 +68,7 @@ it("rejects with the preselected offensive reason without typing and sends the e
     ...target,
     status: "REJECTED",
     reasonCode: "OFFENSIVE",
-  });
+  }, expect.anything());
 });
 it("offers every preset reason as one-tap choices and sends the one picked", () => {
   renderPage();
@@ -87,7 +88,7 @@ it("offers every preset reason as one-tap choices and sends the one picked", () 
     ...target,
     status: "REJECTED",
     reasonCode: "SPAM",
-  });
+  }, expect.anything());
 });
 it("shows the optional detail for the author only under other and sends it as the reason", () => {
   renderPage();
@@ -103,7 +104,7 @@ it("shows the optional detail for the author only under other and sends it as th
     status: "REJECTED",
     reasonCode: "OTHER",
     reason: "Duplicate of another review",
-  });
+  }, expect.anything());
   fireEvent.click(
     screen.getByRole("radio", { name: "community.rejectionReasons.OFF_TOPIC" }),
   );
@@ -118,7 +119,7 @@ it("approves without sending a reason code", () => {
   expect(state.decide.mutate).toHaveBeenCalledWith({
     ...target,
     status: "APPROVED",
-  });
+  }, expect.anything());
   expect(state.decide.mutate.mock.calls[0]![0]).not.toHaveProperty("reasonCode");
 });
 it("prevents duplicate decisions while saving and allows reloading after a conflict", () => {
@@ -141,6 +142,35 @@ it("prevents duplicate decisions while saving and allows reloading after a confl
   expect(screen.getByRole("alert")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "common.retry" }));
   expect(state.publications.refetch).toHaveBeenCalledOnce();
+});
+it.each([
+  ["PUBLICATION_CHANGED", 409, true],
+  ["PUBLICATION_TRANSITION", 422, true],
+  ["PUBLICATION_REASON", 422, false],
+])("reloads the queue after a %s (%s) refusal only when the shown revision is stale (reload: %s)", (code, status, reloads) => {
+  renderPage();
+  fireEvent.click(screen.getByRole("button", { name: "community.approve" }));
+  const options = state.decide.mutate.mock.calls[0]![1] as { onError: (error: unknown) => void };
+  options.onError(Object.assign(new Error(code), { status, code }));
+  expect(state.publications.refetch).toHaveBeenCalledTimes(reloads ? 1 : 0);
+});
+it("keeps the generic retry message when a decision fails without a known code", () => {
+  state.decide.isError = true;
+  renderPage();
+  expect(screen.getByRole("alert")).toHaveTextContent("community.error");
+});
+it.each([
+  ["PUBLICATION_CHANGED", 409, "community.moderationErrors.changed"],
+  ["PUBLICATION_TRANSITION", 422, "community.moderationErrors.alreadyDecided"],
+  ["PUBLICATION_SELF_REVIEW", 422, "community.moderationErrors.conflict"],
+  ["PUBLICATION_PARENT_PENDING", 422, "community.moderationErrors.parentPending"],
+  ["PUBLICATION_REASON", 422, "community.moderationErrors.decisionRequired"],
+])("explains a %s refusal instead of a generic error", (code, status, key) => {
+  state.decide.isError = true;
+  state.decide.error = Object.assign(new Error(code), { status, code });
+  renderPage();
+  expect(screen.getByRole("alert")).toHaveTextContent(key);
+  expect(screen.getByRole("alert")).not.toHaveTextContent("community.error");
 });
 it("shows the rating as glasses and hides pagination with a single page", () => {
   renderPage();

@@ -17,6 +17,17 @@ import noReviews from "../../assets/images/illustrations/noreviews.webp";
 import community from "../../assets/images/illustrations/community.webp";
 import partnerEvents from "../../assets/images/illustrations/partnerevents.webp";
 import notifications from "../../assets/images/illustrations/notifications.webp";
+import updateRequired from "../../assets/images/illustrations/updaterequired.webp";
+import paymentNotCompleted from "../../assets/images/illustrations/paymentnotcompleted.webp";
+import cameraPermission from "../../assets/images/illustrations/camerapermission.webp";
+import sessionExpired from "../../assets/images/illustrations/sessionexpired.webp";
+import paymentConfirmed from "../../assets/images/illustrations/paymentconfirmed.webp";
+import refund from "../../assets/images/illustrations/refund.webp";
+import emailLetter from "../../assets/images/illustrations/emailletter.webp";
+import privateCellar from "../../assets/images/illustrations/privatecellar.webp";
+import aiProfileEmpty from "../../assets/images/illustrations/aiprofileempty.webp";
+import mapUnavailable from "../../assets/images/illustrations/mapunavailable.webp";
+import eventCancelled from "../../assets/images/illustrations/eventcancelled.webp";
 
 export const illustrations = {
   forbidden,
@@ -38,4 +49,15 @@ export const illustrations = {
   community,
   partnerEvents,
   notifications,
+  updateRequired,
+  paymentNotCompleted,
+  cameraPermission,
+  sessionExpired,
+  paymentConfirmed,
+  refund,
+  emailLetter,
+  privateCellar,
+  aiProfileEmpty,
+  mapUnavailable,
+  eventCancelled,
 };

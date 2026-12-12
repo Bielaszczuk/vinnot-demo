@@ -1,9 +1,12 @@
+import { Platform } from "react-native";
 import { useEffect, useRef, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { useWinery, useUpdateWineryCoordinates, useWineryWines } from "@/presentation/hooks/queries/winery";
 import { useGeocoding } from "@/presentation/hooks/useGeocoding";
 import { useCountryName } from "@/presentation/hooks/useCountryName";
 import { useDetailViewTracking } from "@/presentation/hooks/useDetailViewTracking";
+import { useExternalLink } from "@/presentation/hooks/useExternalLink";
+import { mailtoUrl, mapsSearchUrl, telUrl } from "@/domain/navigation/externalUrl";
 import type { Winery } from "@/domain/winery/winery.types";
 import { retryableLoadError } from "@/presentation/feedback/illustratedState";
 
@@ -20,6 +23,7 @@ export function useWineryDetailViewModel() {
   const updateCoordinates = useUpdateWineryCoordinates();
   const { geocodeAddress } = useGeocoding();
   const countryName = useCountryName();
+  const openExternalLink = useExternalLink();
   const [resolvedWinery, updateResolvedWinery] = useState<Winery | null>(null);
   const geocodeAttemptedRef = useRef<string | null>(null);
 
@@ -99,5 +103,8 @@ export function useWineryDetailViewModel() {
     address,
     mapQuery,
     refresh,
+    openMaps: () => void openExternalLink(mapsSearchUrl(mapQuery, Platform.OS)),
+    openEmail: (email: string) => void openExternalLink(mailtoUrl(email)),
+    openPhone: (phone: string) => void openExternalLink(telUrl(phone)),
   };
 }

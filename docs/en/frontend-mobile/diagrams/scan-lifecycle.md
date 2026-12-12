@@ -72,7 +72,9 @@ while the previous attempt finishes.
 `retryAnalysis` reuses URI/OCR, clears the error and starts a new generation.
 It does not require another photo. `reset` returns to camera. Manual search and
 submission keep capture in the same workflow; attaching an image to an existing
-wine is a separate mutation. Exit cancels the observed attempt and prevents
+wine is a separate mutation. Cancelling the submission form returns to the top
+of the screen it came from; the manual search then keeps the keyboard down, and
+only opening the search anew focuses its field. Exit cancels the observed attempt and prevents
 an older response from becoming a new capture's result.
 
 ## Evidence

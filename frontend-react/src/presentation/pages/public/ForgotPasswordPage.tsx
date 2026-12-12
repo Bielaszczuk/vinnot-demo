@@ -8,7 +8,7 @@ import { fieldErrorMessage } from '@presentation/feedback/fieldErrorMessage'
 export function ForgotPasswordPage() {
   const { t, status, message, register, handleSubmit, onSubmit, formState: { errors, isSubmitting } } = useForgotPasswordViewModel()
   return (
-    <AuthActionLayout title={t('auth.forgotPasswordTitle')} description={t('auth.forgotPasswordDescription')}>
+    <AuthActionLayout illustration="emailLetter" title={t('auth.forgotPasswordTitle')} description={t('auth.forgotPasswordDescription')}>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <Input label={t('auth.email')} type="email" autoComplete="email" error={fieldErrorMessage(t, errors.email)} {...register('email')} />
         <AuthActionMessage status={status} message={message} />

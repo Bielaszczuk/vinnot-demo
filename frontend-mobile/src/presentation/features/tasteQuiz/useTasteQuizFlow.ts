@@ -35,6 +35,7 @@ export function useTasteQuizFlow() {
   const [step, setStep] = useState(0);
   const [selection, setSelection] = useState<TasteQuizSelection>({});
   const [phase, setPhase] = useState<TasteQuizPhase>("answering");
+  const [saveError, setSaveError] = useState<unknown>(null);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
 
@@ -57,8 +58,10 @@ export function useTasteQuizFlow() {
       setPhase("finishing");
       try {
         await Promise.all([complete.mutateAsync(answers), wait(TASTE_QUIZ_FINISH_MIN_MS)]);
-      } catch {
-        if (mounted.current) setPhase("error");
+      } catch (error) {
+        if (!mounted.current) return;
+        setSaveError(error);
+        setPhase("error");
         return;
       }
       if (!mounted.current) return;
@@ -114,6 +117,7 @@ export function useTasteQuizFlow() {
     selected: selection[question.key] as TasteQuizOptionKey | undefined,
     picks,
     phase,
+    saveError,
     canGoBack: step > 0,
     select,
     back,

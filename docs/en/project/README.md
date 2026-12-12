@@ -111,12 +111,9 @@ in the [technology catalog](../architecture/technologies/README.md).
 
 - **Production.** The first production release was on 29 September 2026. The web, the
   API and the app run in production ([Timeline](../gantt/README.md)).
-- **Functional scope.** 16 modules with use cases and requirements: 117 use cases, 169
-  web requirements, 193 app requirements and 497 traced test cases
-  ([Global traceability matrix](../modules/traceability.md)). Two more modules,
-  [Activity](../modules/activity/README.md) and
-  [Points and seals](../modules/gamification/README.md), are documented without use
-  cases of their own.
+- **Functional scope.** 19 modules with use cases and requirements: 145 use cases, 233
+  web requirements, 239 app requirements and 696 traced test cases
+  ([Global traceability matrix](../modules/traceability.md)).
 - **Ticket sales.** Implemented with Mercado Pago and a 3% platform commission
   ([Payments](../modules/payments/README.md) and
   [Monetization](../business/monetization.md)).

@@ -78,6 +78,7 @@ export const queryOperationKeys = [
   "admin.socialPosts.wineDays",
   "admin.socialPosts.pillars",
   "admin.socialAccounts.list",
+  "admin.catalogSuggestions.list",
   "partner.events",
   "ref.countries",
   "ref.regions",
@@ -155,6 +156,8 @@ export const mutationOperationKeys = [
   "admin.socialPosts.reschedule",
   "admin.socialPosts.publishNow",
   "admin.socialPosts.pillarSwitch",
+  "admin.catalogSuggestions.approve",
+  "admin.catalogSuggestions.reject",
   "partner.event.detail",
   "partner.event.create",
   "partner.event.update",
@@ -244,6 +247,15 @@ function catalogTags(type: "Wines" | "Events", id: unknown): CacheTag[] {
   return [{ type, id: "LIST" }, resourceTag(type, id)];
 }
 
+/**
+ * Queries whose payload the backend localizes from the request language (Accept-Language), such
+ * as wine submission reason texts. A language switch refetches them; other cached data stays.
+ */
+export const requestLanguageTags: readonly CacheTag[] = [
+  "WineSubmissions",
+  { type: "Admin", id: "submissions" },
+];
+
 export function queryTags(
   key: QueryOperationKey,
   params: Record<string, unknown> = {},
@@ -315,6 +327,9 @@ export function mutationTags(
     return [{ type: "Admin", id: "notifications.history" }];
   if (key === "admin.socialPosts.pillarSwitch") return [{ type: "Admin", id: "socialPosts.pillars" }];
   if (key.startsWith("admin.socialPosts.")) return [{ type: "Admin", id: "socialPosts" }];
+  // A decision leaves the queue and may give the wine its grapes, region or country.
+  if (key.startsWith("admin.catalogSuggestions."))
+    return [...adminTags("catalogSuggestions", "wines"), ...catalogTags("Wines", params.wineId)];
   if (key === "admin.aiProfile.update")
     return [
       ...adminTags("wines"),

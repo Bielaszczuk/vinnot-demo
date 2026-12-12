@@ -10,13 +10,13 @@ import { useToast } from "@/presentation/providers/ToastProvider";
  */
 import { useState } from "react";
 import { useAuth } from "@/presentation/hooks/useAuth";
-import { useCountryName } from "@/presentation/hooks/useCountryName";
+import { useCountryName, useSortByCountryName } from "@/presentation/hooks/useCountryName";
 import { ROLES } from "@/shared/config/roles";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
-import { BookOpen, Edit3, Trash2 } from "lucide-react-native";
+import { Edit3, Trash2 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { AppHeader } from "@/presentation/components/layout";
 import { EmptyState, Skeleton } from "@/presentation/components/ui/Feedback";
@@ -36,6 +36,8 @@ import { useDebounce } from "@/presentation/hooks/ui";
 import { editorial, lightTokens, layout, radii, wine } from "@/shared/theme/tokens";
 import { textStyles } from "@/shared/theme/typography";
 import type { AdminWinery } from "@/domain/admin/admin.types";
+import { BrandRefreshControl } from "@/presentation/components/ui/BrandRefreshControl";
+import { useAdminPullRefresh } from "./useAdminPullRefresh";
 
 const PAGE_SIZE = 20;
 
@@ -152,6 +154,7 @@ export function AdminWineriesScreen() {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const countryName = useCountryName();
+  const sortByCountryName = useSortByCountryName();
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState("");
   const [countryId, setCountryId] = useState<string | null>(null);
@@ -172,13 +175,14 @@ export function AdminWineriesScreen() {
   const selectedCountryName = countries.find((country) => country.id === countryId)?.name;
   const selectedRegionName = regions.find((region) => region.id === regionId)?.name;
 
-  const { data, isLoading, isError, refetch } = useAdminWineries(
+  const { data, isLoading, isError, error, refetch } = useAdminWineries(
     page,
     PAGE_SIZE,
     debouncedSearch || undefined,
     selectedCountryName,
     selectedRegionName,
   );
+  const pull = useAdminPullRefresh(refetch);
   const { remove } = useAdminWineryMutations();
 
   const items: AdminWinery[] = data?.items ?? [];
@@ -244,7 +248,7 @@ export function AdminWineriesScreen() {
                 <AdminFilterPicker
                   label={t("admin.wineries.country")}
                   value={countryId}
-                  options={countries.map((country) => ({ ...country, name: countryName(country.name) }))}
+                  options={sortByCountryName(countries, (country) => country.name).map((country) => ({ ...country, name: countryName(country.name) }))}
                   allLabel={t("admin.wineries.allCountries")}
                   searchPlaceholder={t("admin.wineries.countrySearch")}
                   onSelect={(id) => {
@@ -286,12 +290,13 @@ export function AdminWineriesScreen() {
           }
           ListEmptyComponent={
             isError ? (
-              <AdminQueryError retry={refetch} />
+              <AdminQueryError error={error} retry={refetch} />
             ) : !isLoading ? (
               <EmptyState
                 title={t("common.noResults")}
                 description={t("admin.wineries.noWineries")}
-                icon={<BookOpen size={34} color={editorial.brand} />}
+                compact
+                illustration="winery"
               />
             ) : null
           }
@@ -300,6 +305,7 @@ export function AdminWineriesScreen() {
             paddingBottom: insets.bottom + 24,
           }}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
+          refreshControl={<BrandRefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
           showsVerticalScrollIndicator={false}
         />
 

@@ -20,6 +20,11 @@ import {
 } from "@/domain/user/user.validators";
 import { AuthApiError, AuthValidationError, RegisterScreenView } from "@/presentation/features/auth";
 
+const TAKEN_FIELDS: Record<string, keyof RegisterUserInput> = {
+  EMAIL_ALREADY_EXISTS: "email",
+  USERNAME_ALREADY_EXISTS: "username",
+};
+
 export default function RegisterScreen() {
   const router = useRouter();
   const agreement = useLegalAgreement("registration");
@@ -91,7 +96,10 @@ export default function RegisterScreen() {
         }
         setServerError(error.message);
       } else if (error instanceof AuthApiError) {
-        if (error.code === "TERMS_VERSION_CHANGED") agreement.retry();
+        if (error.code === "TERMS_VERSION_CHANGED" || error.code === "LEGAL_LOCALE_INVALID") agreement.retry();
+        // A taken email or username is also marked on its field, not only in the banner above the form.
+        const takenField = TAKEN_FIELDS[error.code ?? ""];
+        if (takenField) setError(takenField, { type: "server", message: error.message });
         setServerError(error.message);
       } else {
         setServerError(t("auth.registerError"));

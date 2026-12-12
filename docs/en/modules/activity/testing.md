@@ -12,6 +12,7 @@ Test cases of the module: one for the main flow of each use case and one for eac
 | `CP-ACT-04` | [`UC-ACT-01`](use-cases/uc-act-01-record-detail-view.md) | Main flow → 4a. The kind is not `WINE`, `ROUTE`, `EVENT` or `WINERY`, or the id is not a UUID | The API answers 400 without reaching the use case. |
 | `CP-ACT-05` | [`UC-ACT-01`](use-cases/uc-act-01-record-detail-view.md) | Main flow → 4b. The request arrives without a session | The API answers 401 and stores nothing. |
 | `CP-ACT-06` | [`UC-ACT-01`](use-cases/uc-act-01-record-detail-view.md) | Main flow → 4c. The account no longer exists | The signal is ignored without an error. |
+| `CP-ACT-16` | [`UC-ACT-01`](use-cases/uc-act-01-record-detail-view.md) | Main flow → 4d. No wine, route, event or winery has that id | The API answers 404 and stores nothing. |
 | `CP-ACT-07` | [`UC-ACT-02`](use-cases/uc-act-02-record-app-open.md) | 1) The person opens the app or brings it back to the foreground. 2) `ActivitySync`, mounted in `RootNavigator`, uses `useAppOpenTracking`, which reports the cold start and every return to the foreground. 3) `activityService.recordAppOpen` sends `POST /users/me/activity/app-open` if it reported no other open in the last 30 minutes. 4) `RecordAppOpenCommandHandler` stores the open and moves the last activity with a conditional upsert that keeps at most one open every 30 minutes (`app.activity.app-open-gap`). 5) The API answers 204. | The open is stored and the person's usual hour takes it into account. |
 | `CP-ACT-08` | [`UC-ACT-02`](use-cases/uc-act-02-record-app-open.md) | Main flow → 3a. The app reported an open less than 30 minutes ago | The app sends nothing. |
 | `CP-ACT-09` | [`UC-ACT-02`](use-cases/uc-act-02-record-app-open.md) | Main flow → 4a. Another open arrives within the 30 minutes, even at the same time | The API answers 204 without storing another open. |
@@ -26,7 +27,7 @@ Test cases of the module: one for the main flow of each use case and one for eac
 
 | Use case | Requirements | Test cases | Backend | Web | App |
 |---|---|---|---|---|---|
-| [`UC-ACT-01`](use-cases/uc-act-01-record-detail-view.md) | RF-APK-ACT-01, RF-APK-ACT-02 | CP-ACT-01, CP-ACT-02, CP-ACT-03, CP-ACT-04, CP-ACT-05, CP-ACT-06 | 4 | n/a | 4 |
+| [`UC-ACT-01`](use-cases/uc-act-01-record-detail-view.md) | RF-APK-ACT-01, RF-APK-ACT-02 | CP-ACT-01, CP-ACT-02, CP-ACT-03, CP-ACT-04, CP-ACT-05, CP-ACT-06, CP-ACT-16 | 4 | n/a | 4 |
 | [`UC-ACT-02`](use-cases/uc-act-02-record-app-open.md) | RF-APK-ACT-03, RF-APK-ACT-04 | CP-ACT-07, CP-ACT-08, CP-ACT-09, CP-ACT-10, CP-ACT-11 | 4 | n/a | 4 |
 | [`UC-ACT-03`](use-cases/uc-act-03-purge-expired-signals.md) | — | CP-ACT-12, CP-ACT-13, CP-ACT-14, CP-ACT-15 | 3 | n/a | n/a |
 
@@ -38,10 +39,10 @@ Each row names the test class or file and the methods or cases that exercise the
 
 | Use case | Platform | Test | Methods or cases |
 |---|---|---|---|
-| `UC-ACT-01` | Backend | [`ActivityControllerTest.java`](../../../../backend/src/test/java/com/vinnot/activity/infrastructure/web/ActivityControllerTest.java) | `recordsAViewOfEachKindOfDetailForTheSignedInUser`; `rejectsAnUnknownKindOrAMissingOrMalformedIdBeforeReachingTheUseCase` |
+| `UC-ACT-01` | Backend | [`ActivityControllerTest.java`](../../../../backend/src/test/java/com/vinnot/activity/infrastructure/web/ActivityControllerTest.java) | `recordsAViewOfEachKindOfDetailForTheSignedInUser`; `rejectsAnUnknownKindOrAMissingOrMalformedIdBeforeReachingTheUseCase`; `aViewOfMissingContentAnswersNotFound` |
 | `UC-ACT-01` | Backend | [`EngagementSignalEndpointsSecurityTest.java`](../../../../backend/src/test/java/com/vinnot/activity/infrastructure/web/EngagementSignalEndpointsSecurityTest.java) | `rejectsAnonymousRequestsWithoutRecordingAnything`; `acceptsASignedInUser` |
-| `UC-ACT-01` | Backend | [`RecordContentViewCommandHandlerTest.java`](../../../../backend/src/test/java/com/vinnot/activity/application/command/handler/RecordContentViewCommandHandlerTest.java) | `recordsOneViewOfTheContentAtTheCurrentTime`; `aViewNeedsItsUserKindAndContent` |
-| `UC-ACT-01` | Backend | [`JdbcActivityPostgresIntegrationTest.java`](../../../../backend/src/test/java/com/vinnot/activity/infrastructure/persistence/JdbcActivityPostgresIntegrationTest.java) | `repeatedViewsOfOneDetailOnOneDayShareARowAndAnotherDayAddsOne`; `signalsOfAnAccountThatNoLongerExistsAreIgnored` |
+| `UC-ACT-01` | Backend | [`RecordContentViewCommandHandlerTest.java`](../../../../backend/src/test/java/com/vinnot/activity/application/command/handler/RecordContentViewCommandHandlerTest.java) | `recordsOneViewOfTheContentAtTheCurrentTime`; `aViewOfMissingContentIsNotFoundAndNotStored`; `aViewNeedsItsUserKindAndContent` |
+| `UC-ACT-01` | Backend | [`JdbcActivityPostgresIntegrationTest.java`](../../../../backend/src/test/java/com/vinnot/activity/infrastructure/persistence/JdbcActivityPostgresIntegrationTest.java) | `repeatedViewsOfOneDetailOnOneDayShareARowAndAnotherDayAddsOne`; `signalsOfAnAccountThatNoLongerExistsAreIgnored`; `viewedContentExistsOnlyForStoredWinesRoutesEventsAndWineries` |
 | `UC-ACT-01` | App | [`useDetailViewTracking.test.ts`](../../../../frontend-mobile/src/presentation/hooks/useDetailViewTracking.test.ts) | `records one view per detail screen mount of a signed-in member`; `records nothing without an id or while signed out` |
 | `UC-ACT-01` | App | [`activity.service.test.ts`](../../../../frontend-mobile/src/application/services/activity.service.test.ts) | `records a detail view without waiting for the server`; `never records a view without an id`; `swallows a failed view and only logs it in development` |
 | `UC-ACT-01` | App | [`activity.client.test.ts`](../../../../frontend-mobile/src/infrastructure/api/clients/activity.client.test.ts) | `records a detail view` |

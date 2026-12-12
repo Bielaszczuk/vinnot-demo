@@ -3,7 +3,10 @@ package com.vinnot.wine.application.port.out;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Read-only catalog lookups used to link a submission to existing countries, regions, wineries and grapes. */
+/**
+ * Read-only catalog lookups used to link a submission, or an AI catalog suggestion, to existing countries, regions,
+ * wineries and grapes.
+ */
 public interface WineSubmissionCatalogLookupPort {
 
     Optional<CatalogEntry> findCountry(UUID countryId);
@@ -17,6 +20,9 @@ public interface WineSubmissionCatalogLookupPort {
 
     /** The single region of that country whose name matches, ignoring case and accents. */
     Optional<RegionEntry> matchRegion(UUID countryId, String name);
+
+    /** The single region of any country whose name matches, ignoring case and accents. */
+    Optional<RegionEntry> matchRegionInAnyCountry(String name);
 
     /** The single winery whose name matches, ignoring case and accents; empty when none or several match. */
     Optional<CatalogEntry> matchWinery(String name);

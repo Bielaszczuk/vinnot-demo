@@ -52,6 +52,9 @@ public class EventRegistrationJpaEntity {
     @Column(name = "companion_names", nullable = false, columnDefinition = "jsonb")
     private List<String> companionNames = new ArrayList<>();
 
+    @Column(name = "notification_language", nullable = false, length = 2)
+    private String notificationLanguage = "es";
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private RegistrationStatusEnum status;
@@ -75,6 +78,9 @@ public class EventRegistrationJpaEntity {
 
     @Column(name = "organizer_note")
     private String organizerNote;
+
+    @Column(name = "organizer_note_code", length = 40)
+    private String organizerNoteCode;
 
     @Column(name = "expires_at")
     private Instant expiresAt;

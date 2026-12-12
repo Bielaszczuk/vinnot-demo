@@ -21,31 +21,31 @@ export function AiProfileLoadingSteps({ wineType }: { wineType?: WineType | null
   const steps: WineProcessStep[] = [
     {
       key: "uncork",
-      label: t("wineDetails.aiLoading.uncork", "Preparando la botella"),
+      label: t("wineDetails.aiLoading.uncork"),
       icon: BottleWine,
       scene: "uncork",
     },
     {
       key: "visual",
-      label: t("wineDetails.aiLoading.visual", "Analizando color y claridad"),
+      label: t("wineDetails.aiLoading.visual"),
       icon: Eye,
       scene: "visual",
     },
     {
       key: "bouquet",
-      label: t("wineDetails.aiLoading.bouquet", "Interpretando el perfil aromático"),
+      label: t("wineDetails.aiLoading.bouquet"),
       icon: ScanFace,
       scene: "bouquet",
     },
     {
       key: "taste",
-      label: t("wineDetails.aiLoading.taste", "Modelando la estructura sensorial"),
+      label: t("wineDetails.aiLoading.taste"),
       icon: Wine,
       scene: "taste",
     },
     {
       key: "report",
-      label: t("wineDetails.aiLoading.report", "Redactando el informe profesional"),
+      label: t("wineDetails.aiLoading.report"),
       icon: ClipboardPenLine,
       scene: "report",
     },
@@ -57,12 +57,9 @@ export function AiProfileLoadingSteps({ wineType }: { wineType?: WineType | null
 
   return (
     <WineProcessJourney
-      eyebrow={t("wineDetails.aiSommelier", "Sommelier Vinnot")}
-      title={t("wineDetails.aiLoading.title", "Analizando tu vino")}
-      subtitle={t(
-        "wineDetails.aiLoading.subtitle",
-        "Estamos interpretando la etiqueta, el perfil sensorial y las mejores formas de disfrutarlo.",
-      )}
+      eyebrow={t("wineDetails.aiSommelier")}
+      title={t("wineDetails.aiLoading.title")}
+      subtitle={t("wineDetails.aiLoading.subtitle")}
       steps={steps}
       activeStep={activeStep}
       looks={wineSceneLooks(wineType)}

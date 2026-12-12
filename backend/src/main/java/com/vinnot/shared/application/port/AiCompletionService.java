@@ -25,6 +25,15 @@ public interface AiCompletionService {
     Map<String, Object> chatCompletion(String prompt, double temperature, int maxTokens);
 
     /**
+     * A text completion for optional work that must never take capacity from profiles or comparisons (#563). A
+     * provider with admission control runs it in its own lowest-priority lane and fails fast when that lane is busy;
+     * one without admission control simply runs the completion.
+     */
+    default Map<String, Object> lowPriorityChatCompletion(String prompt, double temperature, int maxTokens) {
+        return chatCompletion(prompt, temperature, maxTokens);
+    }
+
+    /**
      * Sends a prompt with an image and returns parsed JSON response.
      *
      * @param prompt      the text prompt

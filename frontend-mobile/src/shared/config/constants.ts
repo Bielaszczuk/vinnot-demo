@@ -40,6 +40,9 @@ export const DATE_FORMATS = {
 } as const;
 
 // ─── Image placeholders ────────────────────────────────────────────────────────
+/** Longest search text the API accepts (`INVALID_SEARCH` above it); every search field stops there. */
+export const SEARCH_MAX_LENGTH = 512;
+
 export const PLACEHOLDER_BLUR_HASH = "L6PZfSi_.AyE_3t7t7R*0Ko#DgR4";
 
 // ─── Query / cache settings ────────────────────────────────────────────────────

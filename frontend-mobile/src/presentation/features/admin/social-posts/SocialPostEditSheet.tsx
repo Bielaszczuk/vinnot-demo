@@ -1,5 +1,6 @@
 /**
- * Edits the copy of the selected language only (#497 `PUT` with `language`; mobile #499): hook, slides, caption
+ * Edits the copy of the selected language only (#497 `PUT` with `language`; mobile #499): hook, slides with their
+ * design (#556: layout, spot illustration and mini-chart), caption
  * (the legal line of that language is appended when missing), hashtags, alt text and CTA, with the same limits as
  * the backend. The shared form sheet keeps the actions pinned and reveals the focused field above the keyboard.
  */
@@ -15,6 +16,7 @@ import {
   MIN_SLIDES,
   type SocialPostDraftError,
 } from "@/domain/admin/socialPost";
+import { SlideDesignEditor } from "./SlideDesignEditor";
 import { socialPostStyles as styles } from "./socialPostStyles";
 import type { useAdminSocialPostsViewModel } from "./useAdminSocialPostsViewModel";
 
@@ -22,7 +24,19 @@ type ViewModel = ReturnType<typeof useAdminSocialPostsViewModel>;
 
 const FIELD_ERRORS: Record<"hook" | "slides" | "caption" | "hashtags" | "altText" | "cta", SocialPostDraftError[]> = {
   hook: ["HOOK_REQUIRED", "HOOK_TOO_LONG"],
-  slides: ["SLIDES_COUNT", "SLIDE_INCOMPLETE", "SLIDE_TITLE_TOO_LONG", "SLIDE_BODY_TOO_LONG"],
+  slides: [
+    "SLIDES_COUNT",
+    "SLIDE_INCOMPLETE",
+    "SLIDE_TITLE_TOO_LONG",
+    "SLIDE_BODY_TOO_LONG",
+    "SLIDE_CHART_REQUIRED",
+    "SLIDE_CHART_ROWS",
+    "SLIDE_CHART_SCALE_ENDS",
+    "SLIDE_CHART_LABEL",
+    "SLIDE_CHART_VALUE",
+    "SLIDE_CHART_VERSUS",
+    "SLIDE_VERSUS_SPOTS",
+  ],
   caption: ["CAPTION_REQUIRED", "CAPTION_TOO_LONG"],
   hashtags: ["HASHTAGS_COUNT", "HASHTAGS_VINNOT"],
   altText: ["ALT_TEXT_TOO_LONG"],
@@ -76,6 +90,13 @@ export function SocialPostEditSheet({ vm }: { vm: ViewModel }) {
               onChangeText={(value) => vm.updateSlide(index, "body", value)}
               multiline
               textAlignVertical="top"
+            />
+            <SlideDesignEditor
+              design={slide}
+              slideNumber={index + 1}
+              disabled={vm.working}
+              onLayoutChange={(layout) => vm.setSlideLayout(index, layout)}
+              onChange={(change) => vm.updateSlideDesign(index, change)}
             />
             {draft.slides.length > MIN_SLIDES && (
               <Button size="sm" variant="ghost" onPress={() => vm.removeSlide(index)}>

@@ -1,6 +1,9 @@
 package com.vinnot.shared.infrastructure.storage;
 
+import com.vinnot.shared.domain.exception.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.io.ByteArrayInputStream;
@@ -10,6 +13,8 @@ import java.io.ByteArrayOutputStream;
 import java.awt.image.BufferedImage;
 import java.util.Base64;
 import javax.imageio.ImageIO;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -101,5 +106,42 @@ class FileStorageServiceTest {
         assertThat(FileStorageService.isOwnedAvatarUrl("/api/uploads/avatars/avatar_" + UUID.randomUUID() + "_x.png", user)).isFalse();
         assertThat(FileStorageService.isOwnedAvatarUrl(" ", user)).isFalse();
         assertThat(FileStorageService.isOwnedAvatarUrl(null, user)).isFalse();
+    }
+
+    @Test
+    void reportsAMissingCoverAsNotFound(@TempDir Path root) {
+        FileStorageService storage = localStorage(root);
+        UUID missing = UUID.randomUUID();
+
+        assertThatThrownBy(() -> storage.loadCover(missing))
+                .isInstanceOf(EntityNotFoundException.class)
+                .hasMessage("Image not found");
+    }
+
+    @Test
+    void stillReadsStoredCoversAndKeepsOtherReadFailuresAsInvalidRequests(@TempDir Path root) throws IOException {
+        FileStorageService storage = localStorage(root);
+        UUID stored = UUID.randomUUID();
+        Files.write(root.resolve("covers").resolve(stored + ".webp"), new byte[]{1, 2, 3});
+
+        var file = storage.loadCover(stored);
+        assertThat(file.contentType()).isEqualTo("image/webp");
+        assertThat(file.size()).isEqualTo(3);
+        assertThat(file.content().readAllBytes()).containsExactly(1, 2, 3);
+
+        UUID unreadable = UUID.randomUUID();
+        Files.createDirectories(root.resolve("covers").resolve(unreadable + ".webp"));
+        assertThatThrownBy(() -> storage.loadCover(unreadable))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Cover image not found");
+    }
+
+    private static FileStorageService localStorage(Path root) {
+        FileStorageService storage = new FileStorageService();
+        ReflectionTestUtils.setField(storage, "avatarDir", root.resolve("avatars").toString());
+        ReflectionTestUtils.setField(storage, "wineLabelDir", root.resolve("wine-labels").toString());
+        ReflectionTestUtils.setField(storage, "wineLabelQuarantineDir", root.resolve("quarantine").toString());
+        storage.init();
+        return storage;
     }
 }

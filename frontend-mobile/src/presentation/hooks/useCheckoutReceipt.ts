@@ -6,7 +6,7 @@ import type { PaymentReceiptStatus } from "@/domain/event/eventTicket";
 export function useCheckoutReceipt(token: string | null) {
   const [result, setResult] = useState<{
     token: string | null;
-    status: PaymentReceiptStatus | "UNAVAILABLE";
+    status: PaymentReceiptStatus | "UNAVAILABLE" | "INVALID";
     /** The manual refresh this answer belongs to. */
     refresh: number;
   } | null>(null);
@@ -24,8 +24,10 @@ export function useCheckoutReceipt(token: string | null) {
         if (!active) return;
         receive({ token, status, refresh });
         if (status === "PENDING" && ++attempts < 24) timer = setTimeout(() => void load(), 5000);
-      } catch {
-        if (active) receive({ token, status: "UNAVAILABLE", refresh });
+      } catch (error) {
+        // 400/404: the link holds a receipt that does not exist; refreshing would never help.
+        const status = typeof error === "object" && error !== null && "status" in error ? error.status : undefined;
+        if (active) receive({ token, status: status === 400 || status === 404 ? "INVALID" : "UNAVAILABLE", refresh });
       }
     };
     void load();
@@ -36,7 +38,7 @@ export function useCheckoutReceipt(token: string | null) {
   }, [token, refresh, receive]);
   return {
     status: !token
-      ? ("UNAVAILABLE" as const)
+      ? ("INVALID" as const)
       : result?.token === token
         ? result.status
         : ("PENDING" as const),

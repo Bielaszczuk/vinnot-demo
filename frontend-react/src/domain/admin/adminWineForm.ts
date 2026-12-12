@@ -7,6 +7,8 @@
  */
 
 import type { AdminWine } from './admin.types'
+import { altitudeRangeOf, vineyardAltitudeErrors } from '@domain/wine/wine.altitude'
+import { grapeCompositionError, grapePercentsOf, toGrapeComposition } from '@domain/wine/wine.grapeComposition'
 
 export const MAX_WINE_NAME_LENGTH = 255
 export const MAX_WINE_STYLE_LENGTH = 100
@@ -28,6 +30,11 @@ export interface AdminWineFormValues extends AdminWineTasteScores {
   style: string
   alcoholContent: number | null
   grapes: string[]
+  /** Optional whole percent of each chosen grape, by grape name (#568). */
+  grapePercents: Record<string, number | null>
+  /** Altitude of the wine's own vineyards in meters (#568). */
+  vineyardAltitudeMinMeters: number | null
+  vineyardAltitudeMaxMeters: number | null
   allergens: string[]
   isFeatured: boolean
   isActive: boolean
@@ -49,6 +56,10 @@ export type AdminWineFormErrorCode =
   | 'imageUrlTooLong'
   | 'priceNegative'
   | 'priceOrder'
+  | 'grapePercentRange'
+  | 'grapePercentTotal'
+  | 'altitudeRange'
+  | 'altitudeOrder'
 
 export interface AdminWineFormError {
   field: AdminWineFormField
@@ -70,6 +81,9 @@ export function toAdminWineFormValues(wine: Partial<AdminWine>): AdminWineFormVa
     style: wine.style ?? '',
     alcoholContent: wine.alcoholContent ?? null,
     grapes: [...(wine.grapes ?? [])],
+    grapePercents: grapePercentsOf(wine.grapeComposition),
+    vineyardAltitudeMinMeters: wine.vineyardAltitudeMinMeters ?? null,
+    vineyardAltitudeMaxMeters: wine.vineyardAltitudeMaxMeters ?? null,
     allergens: [...(wine.allergens ?? [])],
     isFeatured: wine.isFeatured ?? false,
     isActive: wine.isActive !== false,
@@ -85,8 +99,12 @@ export function toAdminWineFormValues(wine: Partial<AdminWine>): AdminWineFormVa
   }
 }
 
-/** The wine fields and taste scores the existing save payload builder reads. */
+/**
+ * The wine fields and taste scores the existing save payload builder reads. The composition pairs every chosen grape
+ * with its percent (a percent left behind by a removed grape is dropped); one altitude value stands for both bounds.
+ */
 export function toAdminWineDraft(values: AdminWineFormValues): { wine: Partial<AdminWine>; scores: AdminWineTasteScores } {
+  const altitude = altitudeRangeOf(values.vineyardAltitudeMinMeters, values.vineyardAltitudeMaxMeters)
   return {
     wine: {
       name: values.name.trim(),
@@ -105,6 +123,9 @@ export function toAdminWineDraft(values: AdminWineFormValues): { wine: Partial<A
       imageUrl: values.imageUrl || null,
       priceMin: values.priceMin,
       priceMax: values.priceMax,
+      grapeComposition: toGrapeComposition(values.grapes, values.grapePercents),
+      vineyardAltitudeMinMeters: altitude?.minMeters ?? null,
+      vineyardAltitudeMaxMeters: altitude?.maxMeters ?? null,
     },
     scores: {
       bodyScore: values.bodyScore,
@@ -130,6 +151,11 @@ export function validateAdminWineDraft(values: AdminWineFormValues): AdminWineFo
   if (values.priceMax != null && values.priceMax < 0) errors.push({ field: 'priceMax', code: 'priceNegative' })
   else if (values.priceMin != null && values.priceMax != null && values.priceMin >= 0 && values.priceMax < values.priceMin) {
     errors.push({ field: 'priceMax', code: 'priceOrder' })
+  }
+  const compositionError = grapeCompositionError(toGrapeComposition(values.grapes, values.grapePercents))
+  if (compositionError) errors.push({ field: 'grapePercents', code: compositionError })
+  for (const error of vineyardAltitudeErrors(values.vineyardAltitudeMinMeters, values.vineyardAltitudeMaxMeters)) {
+    errors.push({ field: error.bound === 'min' ? 'vineyardAltitudeMinMeters' : 'vineyardAltitudeMaxMeters', code: error.code })
   }
   return errors
 }

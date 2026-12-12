@@ -13,7 +13,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
-import { Heart, Star, Trash2 } from "lucide-react-native";
+import { Heart, Trash2 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { AppHeader } from "@/presentation/components/layout";
 import { EmptyState, Skeleton } from "@/presentation/components/ui/Feedback";
@@ -30,6 +30,8 @@ import type { AdminReview } from "@/domain/admin/admin.types";
 import { NameBadge } from "@/presentation/features/points/NameBadge";
 import { RatingGlasses } from "@/presentation/features/wine/rating/RatingGlasses";
 import { useFormatters } from "@/presentation/hooks/ui/useFormatters";
+import { BrandRefreshControl } from "@/presentation/components/ui/BrandRefreshControl";
+import { useAdminPullRefresh } from "./useAdminPullRefresh";
 
 const PAGE_SIZE = 20;
 
@@ -48,6 +50,9 @@ function ReviewRow({
   const initials = (item.reviewer?.displayName ?? item.reviewer?.username ?? "?")
     .charAt(0)
     .toUpperCase();
+  const reviewerName = item.reviewer?.displayName ?? item.reviewer?.username ?? t("common.anonymous");
+  // Screen readers tell the rows apart by the reviewed wine (or the reviewer without one).
+  const itemName = item.wine ? `${item.wine.name}${item.wine.vintage ? ` ${item.wine.vintage}` : ""}` : reviewerName;
   const dateStr = new Date(item.createdAt).toLocaleDateString(
     i18n.resolvedLanguage ?? i18n.language,
     { day: "numeric", month: "short", year: "numeric" },
@@ -70,14 +75,14 @@ function ReviewRow({
       )}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t("community.openCase")}
+        accessibilityLabel={`${t("community.openCase")}: ${itemName}`}
         onPress={onOpen}
         style={rowStyles.body}
       >
         <View style={rowStyles.topRow}>
           <View style={rowStyles.nameRow}>
             <Text numberOfLines={1} style={rowStyles.username}>
-              {item.reviewer?.displayName ?? item.reviewer?.username ?? t("common.anonymous")}
+              {reviewerName}
             </Text>
             <NameBadge tier={item.reviewer?.badgeTier} size={18} />
           </View>
@@ -110,7 +115,7 @@ function ReviewRow({
       </Pressable>
       <MotionPressable
         accessibilityRole="button"
-        accessibilityLabel={t("admin.reviews.deleteAction")}
+        accessibilityLabel={`${t("admin.reviews.deleteAction")}: ${itemName}`}
         onPress={onDelete}
         hitSlop={10}
         style={rowStyles.deleteBtn}
@@ -177,11 +182,12 @@ export function AdminReviewsScreen() {
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 350);
 
-  const { data, isLoading, isError, refetch } = useAdminReviews(
+  const { data, isLoading, isError, error, refetch } = useAdminReviews(
     page,
     PAGE_SIZE,
     debouncedSearch || undefined,
   );
+  const pull = useAdminPullRefresh(refetch);
   const { showError, showSuccess } = useToast();
   const { remove } = useAdminReviewMutations();
   const items: AdminReview[] = data?.items ?? [];
@@ -270,12 +276,13 @@ export function AdminReviewsScreen() {
         }
         ListEmptyComponent={
           isError ? (
-            <AdminQueryError retry={refetch} />
+            <AdminQueryError error={error} retry={refetch} />
           ) : !isLoading ? (
             <EmptyState
               title={t("common.noResults")}
               description={t("admin.reviews.noReviews")}
-              icon={<Star size={34} color={editorial.brand} />}
+              compact
+                illustration="noReviews"
             />
           ) : null
         }
@@ -284,6 +291,7 @@ export function AdminReviewsScreen() {
           paddingBottom: insets.bottom + 24,
         }}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
+        refreshControl={<BrandRefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
         showsVerticalScrollIndicator={false}
       />
       <AdminDetailSheet

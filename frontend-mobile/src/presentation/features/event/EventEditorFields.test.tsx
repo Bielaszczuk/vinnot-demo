@@ -24,13 +24,14 @@ jest.mock("@/presentation/hooks/usePaymentAccountSetup", () => ({
   }),
 }));
 jest.mock("./EventDateTimeField", () => ({ EventDateTimeField: "TextInput" }));
-function Harness() {
+function Harness({ currentStatus, status }: { currentStatus?: string; status?: string } = {}) {
   const form = useForm<EventSheetFormValues>({
     defaultValues: {
       ...toDefaultValues(),
       title: "Tasting draft",
       price: "10000",
       pricingMode: "PAID",
+      ...(status ? { status } : {}),
     },
   });
   return (
@@ -44,8 +45,18 @@ function Harness() {
       runGeocode={async () => {}}
       isGeocoding={false}
       onLocationChange={jest.fn()}
+      currentStatus={currentStatus}
     />
   );
+}
+async function renderWithI18n(ui: React.ReactElement) {
+  const i18n = createInstance();
+  await i18n.use(initReactI18next).init({
+    lng: "en-US",
+    resources: { "en-US": { translation: en } },
+    interpolation: { escapeValue: false },
+  });
+  return render(<I18nextProvider i18n={i18n}>{ui}</I18nextProvider>);
 }
 it("shows one section initially, retains draft fields across folds, and hides paid-only fields for a free event", async () => {
   const i18n = createInstance();
@@ -113,4 +124,40 @@ it("chooses the event type from a selector instead of a row of chips", async () 
   fireEvent.press(screen.getByRole("button", { name: en.events.types.WORKSHOP }));
   expect(screen.queryByText(en.events.types.FESTIVAL)).toBeNull();
   expect(screen.getByText(en.events.types.WORKSHOP)).toBeTruthy();
+});
+
+it("does not offer Completed while creating an event", async () => {
+  await renderWithI18n(<Harness />);
+  expect(screen.getByText(en.events.statusLabels.draft)).toBeTruthy();
+  expect(screen.getByText(en.events.statusLabels.published)).toBeTruthy();
+  expect(screen.queryByText(en.events.statusLabels.completed)).toBeNull();
+});
+
+it("keeps a completed event completed and says why", async () => {
+  await renderWithI18n(<Harness currentStatus="COMPLETED" status="COMPLETED" />);
+  expect(screen.getByText(en.events.statusLabels.completed)).toBeTruthy();
+  expect(screen.queryByText(en.events.statusLabels.draft)).toBeNull();
+  expect(screen.queryByText(en.events.statusLabels.published)).toBeNull();
+  expect(screen.getByText(en.eventEditor.statusFinal)).toBeTruthy();
+});
+
+it("still offers Completed for a published event", async () => {
+  await renderWithI18n(<Harness currentStatus="PUBLISHED" status="PUBLISHED" />);
+  expect(screen.getByText(en.events.statusLabels.completed)).toBeTruthy();
+  expect(screen.queryByText(en.eventEditor.statusFinal)).toBeNull();
+});
+
+it("states the reservation hold in days and hours next to the minutes", async () => {
+  await renderWithI18n(<Harness />);
+  fireEvent.press(screen.getByText("Registration"));
+  expect(screen.getByDisplayValue("1440").props.hint).toBe(`${en.eventEditor.holdHelp} That is 1 day.`);
+});
+
+it("turns off spell check and autocorrect on the email and website", async () => {
+  await renderWithI18n(<Harness />);
+  fireEvent.press(screen.getByText("Contact"));
+  for (const label of [en.partner.fields.contactEmail, en.partner.fields.websiteUrl]) {
+    const input = screen.UNSAFE_getByProps({ label });
+    expect(input.props).toMatchObject({ spellCheck: false, autoCorrect: false, autoCapitalize: "none" });
+  }
 });

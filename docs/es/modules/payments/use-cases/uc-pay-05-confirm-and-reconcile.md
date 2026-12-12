@@ -23,14 +23,14 @@
 1. Mercado Pago avisa un cambio con `POST /payments/mercadopago/webhooks/{attemptId}`.
 2. La API verifica la firma del aviso y adelanta la conciliación de ese intento.
 3. La tarea de conciliación toma intentos pendientes y lee sus pagos (hasta 20) desde la API de Mercado Pago con las credenciales del vendedor.
-4. Un pago aprobado antes del vencimiento confirma la inscripción y envía `PAYMENT_RECEIPT`.
+4. Un pago aprobado antes del vencimiento confirma la inscripción y envía `PAYMENT_RECEIPT`, aunque su aviso o la conciliación lleguen después de que venció la reserva.
 5. Si hay devoluciones pendientes, las envía a Mercado Pago con una clave de idempotencia y vuelve a leer el pago.
 6. Programa la próxima revisión del intento.
 
 ## Flujos alternativos
 
 - 2a. La firma no es válida: la API responde 401 y no hace nada.
-- 4a. El pago llega tarde o es un segundo pago de la misma inscripción: se pide su devolución.
+- 4a. El pago se aprobó después del vencimiento, su cupo liberado se ocupó mientras tanto o es un segundo pago de la misma inscripción: se pide su devolución y no se toma cupo.
 - 4b. Un pago acreditado cuya inscripción dejó de estar confirmada, o cuyo evento se canceló, se devuelve automáticamente y se avisa `PAYMENT_REFUND_REQUESTED`.
 - 4c. Hay una devolución parcial, un contracargo o una mediación: la inscripción se cancela, el caso queda en revisión y se avisa `PAYMENT_REFUNDED` o `PAYMENT_CHARGEBACK`.
 - 1a. No llega ningún aviso: la conciliación revisa igual el intento según su calendario.
@@ -41,6 +41,7 @@
 
 - Cada 5 minutos hasta una hora después del vencimiento; ante un error, al minuto; luego cada 30 minutos, 6 horas y 24 horas; se archiva a los 180 días.
 - Cada intento acredita como mucho un pago.
+- Un pago se juzga en el momento en que Mercado Pago lo aprobó, no cuando Vinnot lo procesa. Si la tarea de vencimientos ya liberó la reserva, la inscripción se vuelve a confirmar solo mientras el evento siga teniendo ese cupo libre y quien compra no tenga otra inscripción activa más nueva.
 - Mientras una devolución no se confirma, quien pagó la sigue viendo como pendiente.
 - La firma del aviso es HMAC-SHA256 con un margen de 10 minutos.
 - Los avisos de pago llegan por email y push ([Notificaciones](../../notifications/README.md)).

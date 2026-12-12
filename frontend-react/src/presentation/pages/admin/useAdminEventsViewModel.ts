@@ -1,4 +1,6 @@
 import { eventBookingErrorKey } from '@domain/event/eventBookingError'
+import { useInvalidSortReset, useUrlSort } from '@hooks/useUrlSort'
+import { ADMIN_LIST_SORT_KEYS } from '@domain/admin/adminListSort'
 import { requestedEventStatus } from '@domain/event/eventEditor'
 import { useAdminEditorSession } from '@hooks/queries/admin/useAdminEditorSession'
 import { useState, useCallback } from 'react'
@@ -141,11 +143,15 @@ export function useAdminEventsViewModel() {
   const [editingEvent, setEditingEvent] = useState<Partial<Event> | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
-  const { data, isLoading, isError, refetch } = useAdminEvents(
+  const resetPage = useCallback(() => setPage(0), [])
+  const { sort, toggleSort, clearSort } = useUrlSort(ADMIN_LIST_SORT_KEYS.events, resetPage)
+  const { data, isLoading, isError, error, refetch } = useAdminEvents(
     page,
     PAGE_SIZE,
     activeSearch || undefined,
+    sort,
   )
+  useInvalidSortReset(error, clearSort)
   const eventDetailMutation = useAdminEventDetail()
   const createMutation = useCreateAdminEvent()
   const updateMutation = useUpdateAdminEvent()
@@ -305,8 +311,8 @@ export function useAdminEventsViewModel() {
       await deleteMutation.mutateAsync({ id: confirmDeleteId, cancellation })
       setConfirmDeleteId(null)
       addToast({ type: 'success', message: t('admin.events.toastCancelled') })
-    } catch {
-      addToast({ type: 'error', message: t('admin.feedback.deleteError') })
+    } catch (error) {
+      addToast({ type: 'error', message: t(eventBookingErrorKey(normalizeError(error).code, 'admin.feedback.deleteError')) })
     }
   }, [confirmDeleteId, deleteMutation, addToast, t])
 
@@ -315,6 +321,8 @@ export function useAdminEventsViewModel() {
     isAdmin,
     page,
     setPage,
+    sort,
+    toggleSort,
     search,
     setSearch,
     events,

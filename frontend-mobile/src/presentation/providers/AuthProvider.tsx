@@ -4,17 +4,18 @@
  * Responsibilities:
  *   1. Inject auth handlers into the http client (breaks the circular dep
  *      between http.ts and Redux slices).
- *   2. Restore the session at boot via `initSession()`.
+ *   2. Inject the app language the http client sends as `Accept-Language`.
+ *   3. Restore the session at boot via `initSession()`.
  *
  * Must be a child of ReduxProvider.
  */
 import { useEffect, useRef } from "react";
-import { configureHttpAuth } from "@/infrastructure/api/http";
+import { configureHttpAuth, configureHttpLanguage } from "@/infrastructure/api/http";
 import { appStore } from "@/presentation/store";
 import { initSession, refreshSession } from "@/presentation/store/authSlice";
 import { hydrateUiState } from "@/presentation/store/uiSlice";
 import i18n from "@/shared/i18n";
-import { resolveSupportedLocale } from "@/shared/i18n/language";
+import { resolveAccountLanguage, resolveSupportedLocale } from "@/shared/i18n/language";
 import { reauthenticationService } from "@/application/services/reauthentication.service";
 import { ReauthenticationProvider } from "@/presentation/features/auth/ReauthenticationDialog";
 
@@ -42,6 +43,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return result.accessToken;
       },
     });
+
+    // Read on every request, so a language switch reaches the next call.
+    configureHttpLanguage(() => resolveAccountLanguage(i18n.resolvedLanguage ?? i18n.language));
 
     // Restore persisted UI/auth state (fire-and-forget bootstrapping).
     const deviceLanguage = resolveSupportedLocale(i18n.resolvedLanguage ?? i18n.language);

@@ -10,8 +10,9 @@ import { adminService } from "@/application/services/admin.service";
 import { adminNotificationsService } from "@/application/services/adminNotifications.service";
 import type { AnnouncementDraft } from "@/domain/admin/announcement";
 import { adminSocialPostsService } from "@/application/services/adminSocialPosts.service";
+import { adminCatalogSuggestionsService } from "@/application/services/adminCatalogSuggestions.service";
 import type { SocialPostCopyDraft, SocialPostLanguage } from "@/domain/admin/socialPost";
-import type { PillarSwitch, SocialNetwork } from "@/domain/admin/socialPost";
+import type { PillarSwitch, SocialNetwork, SocialPostRejection } from "@/domain/admin/socialPost";
 import type { AdminUserUpdate } from "@/domain/admin/adminUserDraft";
 import { isSuspensionReason } from "@/domain/admin/suspensionReason";
 import { cellarService } from "@/application/services/cellar.service";
@@ -102,14 +103,11 @@ const mutationHandlers: Record<MutationOperationKey, MutationOperationHandler> =
     await winesService.deleteReview(String(params?.wineId), String(params?.reviewId));
     return null;
   },
-  "wine.review.toggleLike": async (params) => {
-    if (params?.liked) {
-      await winesService.unmarkReviewHelpful(String(params?.wineId), String(params?.reviewId));
-    } else {
-      await winesService.markReviewHelpful(String(params?.wineId), String(params?.reviewId));
-    }
-    return null;
-  },
+  // Both calls are idempotent: a like already undone elsewhere still answers with the settled state.
+  "wine.review.toggleLike": (params) =>
+    params?.liked
+      ? winesService.unmarkReviewHelpful(String(params?.wineId), String(params?.reviewId))
+      : winesService.markReviewHelpful(String(params?.wineId), String(params?.reviewId)),
   "wine.comment.create": (params) =>
     winesService.addReviewComment(
       String(params?.wineId),
@@ -174,6 +172,7 @@ const mutationHandlers: Record<MutationOperationKey, MutationOperationHandler> =
       params?.action as Parameters<typeof eventsService.reviewRegistration>[2],
       params?.paymentMethod as Parameters<typeof eventsService.reviewRegistration>[3],
       params?.organizerNote ? String(params.organizerNote) : undefined,
+      params?.organizerNoteCode ? String(params.organizerNoteCode) : undefined,
     ),
   "event.create": (params) => eventsService.createEvent(getPayload<EventPayload>(params)),
   "event.update": (params) =>
@@ -266,9 +265,12 @@ const mutationHandlers: Record<MutationOperationKey, MutationOperationHandler> =
     adminNotificationsService.testAnnouncement(params?.draft as AnnouncementDraft),
   "admin.notifications.announcement.send": (params) =>
     adminNotificationsService.sendAnnouncement(params?.draft as AnnouncementDraft, String(params?.requestId)),
+  "admin.catalogSuggestions.approve": (params) =>
+    adminCatalogSuggestionsService.approve(String(params?.id), params?.catalogId ? String(params.catalogId) : null),
+  "admin.catalogSuggestions.reject": (params) => adminCatalogSuggestionsService.reject(String(params?.id)),
   "admin.socialPosts.approve": (params) => adminSocialPostsService.approve(String(params?.id)),
   "admin.socialPosts.reject": (params) =>
-    adminSocialPostsService.reject(String(params?.id), String(params?.reason ?? "")),
+    adminSocialPostsService.reject(String(params?.id), (params?.rejection ?? { reason: "OTHER" }) as SocialPostRejection),
   "admin.socialPosts.update": (params) =>
     adminSocialPostsService.updateCopy(
       String(params?.id),

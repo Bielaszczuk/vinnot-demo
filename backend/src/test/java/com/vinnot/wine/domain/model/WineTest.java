@@ -1,7 +1,11 @@
 package com.vinnot.wine.domain.model;
 
 import com.vinnot.shared.domain.exception.DomainException;
+import com.vinnot.shared.domain.valueobject.AltitudeRange;
+import com.vinnot.wine.domain.valueobject.GrapeComposition;
+import com.vinnot.wine.domain.valueobject.GrapeComposition.Share;
 import com.vinnot.wine.domain.valueobject.Rating;
+import com.vinnot.wine.domain.valueobject.VineyardAltitude;
 import com.vinnot.wine.domain.valueobject.WineType;
 import org.junit.jupiter.api.Test;
 
@@ -75,6 +79,64 @@ class WineTest {
                 .isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> wine.updateOrigin(null, null))
                 .isInstanceOf(NullPointerException.class);
+    }
+
+    /** #568 S3: the grape list always follows the composition, highest share first. */
+    @Test
+    void aGrapeCompositionSetsTheGrapesAndRemovingItKeepsThem() {
+        Wine wine = wine();
+        wine.updateGrapeComposition(GrapeComposition.of(List.of(new Share("Pinot Noir", 30), new Share("Merlot", 70))));
+
+        assertThat(wine.getGrapes()).containsExactly("Merlot", "Pinot Noir");
+        assertThat(wine.getGrapeComposition().describe()).isEqualTo("70% Merlot, 30% Pinot Noir");
+
+        wine.updateGrapeComposition(null);
+        assertThat(wine.getGrapeComposition()).isNull();
+        assertThat(wine.getGrapes()).containsExactly("Merlot", "Pinot Noir");
+    }
+
+    @Test
+    void updatingTheGrapesKeepsTheSharesOnlyWhileTheyNameTheSameGrapes() {
+        Wine wine = wine();
+        wine.updateGrapeComposition(GrapeComposition.of(List.of(new Share("Merlot", 70), new Share("Pinot Noir", 30))));
+
+        wine.updateGrapes(List.of("pinot noir", "MERLOT"));
+        assertThat(wine.getGrapes()).as("the composition order wins").containsExactly("Merlot", "Pinot Noir");
+        assertThat(wine.getGrapeComposition()).isNotNull();
+
+        wine.updateGrapes(List.of("Merlot", "Pinot Noir", "Malbec"));
+        assertThat(wine.getGrapes()).containsExactly("Merlot", "Pinot Noir", "Malbec");
+        assertThat(wine.getGrapeComposition()).isNull();
+
+        wine.updateGrapes(null);
+        assertThat(wine.getGrapes()).isEmpty();
+    }
+
+    @Test
+    void storedSharesFillAnEmptyGrapeListAndTheVineyardAltitudeIsKept() {
+        Wine wine = Wine.builder().id(UUID.randomUUID()).name("Blend").wineType(WineType.RED)
+                .grapeComposition(GrapeComposition.ofNames(List.of("Malbec", "Syrah")))
+                .vineyardAltitude(VineyardAltitude.of(900, 1100))
+                .regionAltitudeRange(new AltitudeRange(900, 1700, 1100)).build();
+
+        assertThat(wine.getGrapes()).containsExactly("Malbec", "Syrah");
+        assertThat(wine.getVineyardAltitude()).isEqualTo(VineyardAltitude.of(900, 1100));
+        assertThat(wine.getRegionAltitudeRange()).isEqualTo(new AltitudeRange(900, 1700, 1100));
+
+        wine.updateVineyardAltitude(null);
+        assertThat(wine.getVineyardAltitude()).isNull();
+    }
+
+    @Test
+    void sharesFromAnEditorSetTheGrapesAndAnEmptyListRemovesEveryGrape() {
+        Wine wine = wine();
+        wine.updateGrapeShares(List.of(new Share("Malbec", null), new Share("Syrah", null)));
+        assertThat(wine.getGrapes()).containsExactly("Malbec", "Syrah");
+        assertThat(wine.getGrapeComposition().hasPercentages()).isFalse();
+
+        wine.updateGrapeShares(List.of());
+        assertThat(wine.getGrapes()).isEmpty();
+        assertThat(wine.getGrapeComposition()).isNull();
     }
 
     private Wine wine() {

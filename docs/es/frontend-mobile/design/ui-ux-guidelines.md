@@ -25,6 +25,12 @@
   Android e `interactive` en iOS. Gorhom omite el desplazamiento interactivo con
   `adjustResize` en Android. El scroll compartido vuelve a medir el campo activo
   cuando aparece el teclado y cambia el layout; al ocultarlo se restaura el panel.
+- Los paneles cortos (el pedido de permiso de notificaciones, el menú de acciones
+  de comunidad y su comprobante de denuncia) declaran una fracción de la ventana y
+  pasan `useFitContentSnapPoint` a su scroll: cuando esa fracción cortaría el
+  último botón, como en un iPhone SE de 667 puntos, el panel crece hasta su
+  contenido medido más el asa, con un máximo del 90% de la ventana. El tamaño
+  dinámico de Gorhom sigue apagado porque ubica mal los modales en iOS.
 
 ## Controles
 
@@ -64,7 +70,10 @@ el idioma activo; perfiles y comparaciones bilingües no se traducen en UI.
 
 ## Accesibilidad y QA
 
-- VoiceOver/TalkBack para controles, imágenes informativas y estados.
+- VoiceOver/TalkBack para controles, imágenes informativas y estados. Cada mapa
+  nombra su función: el selector de ubicación dice que selecciona una ubicación,
+  y el mapa de solo lectura del evento dice "Mapa de la ubicación del evento"
+  (`events.locationMapLabel`).
 - Contraste, texto ampliado, orientación y foco.
 - Dispositivos compactos y grandes, iOS y Android.
 - Red lenta/offline, permisos denegados y respuestas tardías.

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { HomePage } from './HomePage'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
-const auth = { isAuthenticated: false }
+const auth = { isAuthenticated: false, isInitializing: false }
 vi.mock('@hooks/useAuth', () => ({ useAuth: () => auth }))
 vi.mock('./HomeSocialSections', () => ({ HomeSocialSections: () => <div data-testid="home-social" /> }))
 
@@ -12,6 +12,7 @@ let reduceMotion = false
 
 beforeEach(() => {
   auth.isAuthenticated = false
+  auth.isInitializing = false
   reduceMotion = false
   vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
     matches: query.includes('reduce') && reduceMotion,
@@ -77,4 +78,25 @@ it('opens each feature from its card: wines, scanner, events and wine routes', (
   expect(screen.getByRole('link', { name: /home\.featureScan\b/ })).toHaveAttribute('href', '/wines/scan')
   expect(screen.getByRole('link', { name: /nav\.events/ })).toHaveAttribute('href', '/events')
   expect(screen.getByRole('link', { name: /nav\.routes/ })).toHaveAttribute('href', '/wine-routes')
+})
+
+it('holds the account calls to action until the session restore finishes', () => {
+  auth.isInitializing = true
+  const view = mount()
+  expect(screen.queryByRole('link', { name: 'home.getStartedFree' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'home.createFreeAccount' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'home.scanWine' })).toBeInTheDocument()
+  auth.isInitializing = false
+  view.rerender(<MemoryRouter><HomePage /></MemoryRouter>)
+  expect(screen.getByRole('link', { name: 'home.getStartedFree' })).toHaveAttribute('href', '/register')
+  expect(screen.getByRole('link', { name: 'home.createFreeAccount' })).toHaveAttribute('href', '/register')
+})
+
+it('speaks of a free start to visitors only', () => {
+  const view = mount()
+  expect(screen.getByText('home.ctaDescription')).toBeInTheDocument()
+  auth.isAuthenticated = true
+  view.rerender(<MemoryRouter><HomePage /></MemoryRouter>)
+  expect(screen.getByText('home.ctaDescriptionMember')).toBeInTheDocument()
+  expect(screen.queryByText('home.ctaDescription')).toBeNull()
 })

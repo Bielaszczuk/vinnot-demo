@@ -24,6 +24,13 @@ method does not imply that every screen exposes it.
 Label recognition is exclusive to mobile.
 The [scanning use case](../../modules/wines/architecture.md) covers capture, OCR, results,
 manual search, forms retaining the image and own submissions.
+In "My submitted wines" a moderator's decision reason is read from
+`decisionReasonCode` and shown with the same translated labels the moderator
+picked from (for example "The label photo is hard to read"); "Other" and older
+decisions without a code show the moderator's own text (`reviewReason`), and an
+automatic review keeps its translated `reasonCode`. Traceability:
+[submissionReason.ts](../../../../frontend-mobile/src/presentation/features/wine/submissionReason.ts),
+[wines.service.ts](../../../../frontend-mobile/src/application/services/wines.service.ts).
 
 ## Cross-cutting reading
 
@@ -39,3 +46,15 @@ coverage. Defects and change proposals remain outside the canonical corpus.
 ## Community and moderation
 
 Reviews and comments provide contextual reports, author reports and confirmed blocking. Events/routes provide reporting. Profile links to personal cases and unblocking; administration supports review and removal of reviews/comments with a required reason. See the [community contract](../../modules/community/architecture.md).
+
+The report sheet has no Back button; while reporting, its Cancel and Send actions stay in a sticky footer, and choosing "Other" shows a hint that a short description is required. A repeated report of the same content returns the same receipt. Blocked users are unblocked with a button whose spoken label names the user.
+
+## Public profile and points
+
+- A public profile that answers 404 shows the not-found state and drops any cached copy; other errors keep the last loaded profile. A suspended account's profile stays visible.
+- The profile carries no roles. Quiz taste traits are owner-only, so another viewer may receive `tasteTraits: null`.
+- Profile counters, community metrics and the points progress bar read a combined label and value to screen readers; a hidden cellar count is read as hidden. The language picker reports the selected language as checked.
+- Aroma family percentages are rounded with the largest-remainder method, so the shown whole percents add up to the rounded total.
+- The bio limit (160) counts characters as code points, so an emoji counts as one character in both the counter and the validator.
+- Follow suggestions show how many reviews each person has written.
+- The taste quiz prompt waits until points have loaded and any points celebration or welcome has closed.

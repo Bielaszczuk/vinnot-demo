@@ -16,15 +16,21 @@
 | entradas | `/my-tickets`, `/my-tickets/[id]`; se abren desde Perfil y no son una tab (siguen siendo cinco tabs) | AuthGuard del shell `(app)` |
 | onboarding de cuenta | complete-profile | usuario autenticado con perfil incompleto |
 | partner | dashboard y eventos propios | PARTNER o ADMIN según layout |
-| admin | dashboard, wines, wineries, events, routes, reviews, submissions, publications, community | ADMIN o MODERATOR |
+| admin | dashboard, wines, wineries, events, routes, reviews, submissions, catalog-suggestions, publications, community | ADMIN o MODERATOR |
 | admin/users, admin/notifications, admin/social-posts | usuarios, roles y bloqueos; notificaciones push; cola de aprobación de publicaciones sociales | sólo ADMIN |
 
 `app/+native-intent.tsx` resuelve primero los regresos de pago mediante
 `presentation/navigation/paymentReturn.ts`: `vinnot://payments/return` se
 normaliza a `/payments/return` (o a `/my-tickets` si el enlace no es válido) y
 `vinnot://payments/connected` vuelve a `/partner/events` o `/admin/events`, según
-la pantalla que inició la vinculación. Los demás intents pasan por
-`safeNativeIntent`.
+la pantalla que inició la vinculación. Cuando el callback web informa una
+vinculación fallida (`vinnot://payments/connected?result=error`) vuelve a la misma
+pantalla y el editor de eventos dice «No pudimos vincular tu cuenta de Mercado
+Pago. Volvé a intentarlo.»; cualquier otro parámetro deja el enlace fuera de esta
+ruta. Los demás intents pasan por
+`safeNativeIntent`. Un enlace de vino, evento o ruta (`vinnot://wines/<id>` o
+`/share/...`) cuyo id no es un UUID abre `/not-found`, la pantalla de no
+encontrado de la app, en lugar de Inicio.
 
 Los route groups no forman parte del path. Los hooks de detalle usan `skipToken`
 cuando no reciben ID; la validación de formato se define por pantalla, no por
@@ -79,42 +85,47 @@ La tab Perfil (`ProfileScreen`) ordena: encabezado con puntos, «Estadísticas»
   `CELLAR_NOT_VISIBLE` también muestra el estado bloqueado. Nunca se muestran
   notas ni precio de compra.
 - La tarjeta del perfil de gustos (`TasteProfileCard`) sigue el estilo acuarela
-  del perfil IA. La rueda de sabores (`TasteWheel`, `expo-image`,
-  `react-native-svg` y Reanimated) es una flor de pétalos de acuarela sobre un
-  escenario crema con un papel tenue y la ilustración del racimo en el centro; gira
-  y crece una vez, y con Reducir movimiento se dibuja quieta. Sin rueda
-  (menos de 5 vinos valorados) la tarjeta explica por qué falta.
+  del perfil IA. La rueda de sabores (`TasteWheel`; las porciones se pintan con
+  `@shopify/react-native-skia` en `TasteWheelCanvas`, las zonas táctiles son
+  `react-native-svg` y el movimiento es Reanimated) es un anillo de porciones de
+  acuarela sobre un escenario crema con un papel tenue y, en el centro, el emblema de
+  la vista abierta (un racimo para uvas, copas para estilos, un viñedo para
+  regiones); gira y crece una vez, y con Reducir movimiento se dibuja quieta. Sin
+  rueda (menos de 5 vinos valorados) la tarjeta explica por qué falta.
 - La rueda muestra un tipo de entrada por vez (S15). Un selector con el `Chip`
   compartido ofrece «Uvas» (por defecto), «Estilos» y «Regiones»; una vista sin
   entradas se oculta, sin uvas abre la primera con entradas y con una sola vista no
   hay selector (`tasteWheelViews`, `tasteWheelSlicesOf` en `socialRules`).
-- Cada entrada es un pétalo (`tasteWheelPetals` en `tasteWheelGeometry.ts`): ángulos
-  iguales de 360/n, el primero arriba y en sentido horario, con la punta hacia el
-  centro y a 4 pt del disco central. La rueda mide hasta 290 pt, o el 88 % del ancho
-  de contenido de la tarjeta si es menor (`tasteWheelSize`, medido con `onLayout`), y
-  el escenario crece con ella (5 % de margen por lado). El disco central nunca baja
-  de 48 pt de radio, así el texto conserva al menos 67 pt de ancho. El largo crece
-  con el puntaje (`largoMax * (0,72 + 0,28 * puntaje/5)`, acotado); el ancho llega
-  hasta 1,15 veces la proporción del arte (213x280) y nunca pasa la separación
-  angular en el radio medio del pétalo menos 3 pt, así hasta 8 pétalos los vecinos
-  casi se tocan y con 2 a 4 no se vuelven manchas. Las tres formas `profile-art/taste/petal-wash-{1,2,3}.webp`
-  (`TASTE_PETAL_WASHES` en `shared/profileArt.ts`, grises con alfa) se alternan por
-  índice, con una inclinación fija de hasta ±4°. Cada pétalo son dos `Image` de
-  `expo-image` del mismo lavado: abajo con `tintColor` del color de la entrada a
-  0,88 de opacidad (la silueta) y arriba, dentro de una vista con
-  `mixBlendMode: "multiply"`, la textura que devuelve el pigmento y los bordes más
-  oscuros. Las muestras de la leyenda son pétalos chiquitos pintados igual.
-- `useTasteWheel` guarda la vista y la selección: tocar el sector de un pétalo (un
+- Cada entrada es una porción (`tasteWheelWedges` en `tasteWheelGeometry.ts`):
+  ángulos iguales de 360/n, la primera centrada a las doce y en sentido horario,
+  todas sobre el mismo anillo. La rueda mide hasta 290 pt, o el 88 % del ancho de
+  contenido de la tarjeta si es menor (`tasteWheelSize`, medido con `onLayout`), y el
+  escenario crece con ella (5 % de margen por lado). El radio exterior del anillo es
+  el 90 % de media rueda y el interior el 42 % del exterior, nunca dentro del disco
+  central (35 % del radio, al menos 48 pt, así el texto del centro conserva el mismo
+  espacio). El largo de una porción sigue su puntaje dentro de la vista: la mejor
+  llega al borde y la más baja igual ocupa el 65 % del anillo (`WEDGE_MIN_REACH`);
+  con puntajes iguales todas llegan al borde. Cada porción tiene un contorno
+  orgánico, apenas ondulado y siempre igual (`wedgeOutline`, escalado desde un dibujo
+  de 600 pt), que deja una franja crema fina con sus vecinas. Las tres texturas
+  `profile-art/taste/wedge-wash-{1,2,3}.webp` (`TASTE_WEDGE_WASHES` en
+  `shared/profileArt.ts`) se alternan por índice y giran con su porción. Recortada a
+  su contorno, cada porción recibe un lavado claro de su color (`lightWash`), después
+  un lavado oscuro visible solo donde la textura tiene pigmento (`darkWash`, `srcIn`
+  de Skia) y después una línea de marea más oscura sobre el borde a 0,4 de opacidad.
+  Las muestras de la leyenda son discos chicos pintados con los mismos lavados.
+- `useTasteWheel` guarda la vista y la selección: tocar el sector de una porción (un
   `Path` SVG invisible con `accessible`, todo su rango de ángulo hasta el borde,
-  encima del arte) o su fila de la leyenda lo selecciona con un toque háptico
-  liviano; el pétalo crece un 8 % y sale 6 pt a opacidad plena, el resto baja a
-  0,35 (Reanimated, `withTiming` de 220 ms) y el centro cambia el racimo por el
-  nombre, el puntaje con un decimal y «N vinos» (sin vinos en payloads viejos, solo
-  nombre y puntaje). El texto del centro se limita al ancho inscripto del disco: el
-  nombre usa hasta 2 líneas, arranca más chico si es largo (12, 11 o 10 pt según
-  `centreLabelFontSize`) y se achica hasta 0,6 para entrar, así nunca toca los
-  pétalos. Tocarlo otra vez o cambiar de vista lo suelta; con Reducir movimiento la
-  selección cambia sin animación. Los colores salen de
+  encima del arte) o su fila de la leyenda la selecciona con un toque háptico
+  liviano; el borde exterior de la porción crece un 3,5 % (`WEDGE_SELECTED_GROWTH`) a
+  opacidad plena, el resto baja a 0,3 (`WEDGE_DIM_OPACITY`; Reanimated, `withTiming`
+  de 220 ms) y el centro cambia el emblema por el nombre, el puntaje con un decimal y
+  «N vinos» (sin vinos en payloads viejos, solo nombre y puntaje). El texto del
+  centro se limita al ancho inscripto del disco: el nombre usa hasta 2 líneas,
+  arranca más chico si es largo (12, 11 o 10 pt según `centreLabelFontSize`) y se
+  achica hasta 0,6 para entrar, así nunca toca las porciones. Tocarlo otra vez o
+  cambiar de vista lo suelta; con Reducir movimiento la selección cambia sin
+  animación. Los colores salen de
   `tasteWheelPalette.ts` con los valores de `tasteWheelPalette` en
   `shared/theme/tokens.ts`, iguales a los de la web: las uvas se agrupan por `tone`
   (tintas, rosadas, blancas, resto) y alternan tonos de su familia para que dos
@@ -308,6 +319,10 @@ muestra una espera neutral; no monta títulos, texto ni controles de consentimie
 hasta confirmar que falta aceptar. Una cuenta ya aceptada pasa directamente al
 Stack. Un fallo mantiene el contenido bloqueado, ofrece reintento y conserva acceso
 a legales/contacto y cierre de sesión. No se usa storage como prueba de aceptación.
+La pantalla no tiene Volver: aceptar o cerrar sesión son las salidas. Al cambiar el
+idioma, una cuenta que ya aceptó sigue en su pantalla mientras se vuelve a verificar
+el acuerdo en el idioma nuevo; solo una versión nueva requerida muestra la pantalla
+otra vez.
 
 El gesto de refresco en perfil llama `refreshUser` desde `useAuth`, que delega a
 `refreshAuthenticatedUser` y al servicio de aplicación de autenticación. Actualiza
@@ -325,7 +340,10 @@ submissions. Dos reglas evitan ciclos históricos:
 
 - tocar la tab Vinos navega/reemplaza al índice, no reabre el último child;
 - abrir scan guarda un `origin`; volver usa ese origen y no un `router.back()`
-  ambiguo.
+  ambiguo;
+- la ruta inicial del stack es el listado (`unstable_settings`), así que el
+  escáner abierto desde Inicio nunca es la primera pantalla y siempre se presenta
+  como modal de pantalla completa sobre la barra de tabs.
 
 Desde un resultado de scan se puede abrir detalle. Volver desde detalle debe
 regresar al resultado/scan cuando ése es el origen, mientras tocar la tab Vinos
@@ -350,10 +368,40 @@ de refresh; los siguientes se suscriben. Al resolver, cada request se reconstruy
 con el nuevo token. Al fallar, se rechaza toda la cola, se limpia estado y se
 navega a autenticación una sola vez.
 
+## Idioma de las requests
+
+Toda request a la API lleva `Accept-Language` con el idioma de la app, `es` o
+`en`. `AuthProvider` inyecta el lector con `configureHttpLanguage` al iniciar y
+el interceptor lo lee en cada request, así un cambio de idioma se aplica a la
+siguiente llamada; una request que fija su propio `Accept-Language` lo conserva.
+El backend localiza algunos textos de motivos a partir de ese encabezado. La
+consulta anónima del comprobante de pago (solo estado) y la geocodificación de
+Google no usan el cliente compartido.
+
+Las respuestas en caché conservan el idioma con el que se pidieron, así que un cambio
+de idioma (`es` a `en` o al revés) hace que `LocalizedQueryRefresh` invalide las
+queries que el backend localiza, listadas en `requestLanguageTags`: los envíos de
+vinos de la persona (`WineSubmissions`) y la cola, el detalle y la imagen de envíos
+de administración (`Admin:submissions`). Las montadas se vuelven a pedir con el
+idioma nuevo; el resto de la caché queda igual. Elegir el mismo idioma no vuelve a
+pedir nada.
+
 ## Invalidación y cambio de identidad
 
 Al login/logout o cambio de cuenta se limpia query cache para impedir que datos
 de cava, perfil o submissions de un usuario aparezcan durante la nueva sesión.
+
+El cierre de sesión es local primero: la sesión y la cache se limpian enseguida
+mientras el botón muestra que está en curso, y la revocación en el servidor
+(refresh token y token push de este dispositivo) termina en segundo plano sin
+demorarlo. Un inicio de sesión que empieza antes de esa revocación conserva el
+registro push del dispositivo. Una salida deliberada (cerrar sesión, «Ahora no ·
+cerrar sesión» en la pantalla del acuerdo, desactivar o eliminar la cuenta) olvida
+el destino recordado y lleva a la bienvenida pública; la eliminación lo confirma con
+un mensaje. Un fallo al eliminar se muestra dentro del diálogo de confirmación, y
+cerrar el pedido de identidad es una cancelación, no un error. Cambiar la propia
+contraseña cierra todas las sesiones, así que la app lo avisa, cierra esta y abre
+el inicio de sesión, conservando la pantalla a la que volver.
 Las mutaciones invalidan tags por familia: cava invalida `Cellar` y `User`;
 vinos invalida `Wines`. La matriz exacta está en
 [estado remoto](remote-state-and-transport.md).
@@ -393,10 +441,38 @@ un perfil, se ignora.
 
 ## Casos de error
 
-- permiso de cámara: CTA a solicitar y acción Volver;
+- permiso de cámara: CTA a solicitar (Abrir ajustes cuando el permiso quedó
+  bloqueado) y acción Volver. El bloqueo sólo reemplaza el visor: al agregar un
+  vino mantiene Cargar sin foto, y el escáner ofrece la búsqueda manual. El
+  "¿No encontrás tu vino? Agregar vino" de la búsqueda manual funciona con o sin
+  foto: sin foto, el resultado vacío avisa que un administrador revisa el vino
+  antes de publicarlo, y cancelar el formulario vuelve a la búsqueda. Con el
+  teclado abierto, un resultado vacío muestra sólo su título para que Agregar vino
+  quede sobre el teclado en un iPhone SE de 667 puntos; la ilustración y la
+  explicación vuelven al ocultarlo. El estado
+  se vuelve a leer cuando la app vuelve al primer plano, así un permiso concedido
+  en los ajustes del dispositivo habilita el escáner sin reiniciar la app;
+- ubicación del dispositivo: `useGeolocation`
+  (`presentation/hooks/ui/useGeolocation.ts`) es un único estado compartido por
+  Inicio, Vinos y Eventos. Al montarse sólo lee el permiso; con el permiso
+  concedido resuelve una posición que `locationService` comparte entre pedidos
+  simultáneos y reutiliza durante cinco minutos, así las tres pestañas ya no
+  piden tres posiciones GPS. Mientras el permiso nunca se pidió, Inicio y Eventos
+  lo explican y ofrecen Activar ubicación (`useLocationPermissionAction`); tras
+  una negativa la acción vuelve a pedirlo mientras el sistema lo permita y
+  después abre los ajustes. Un permiso concedido en los ajustes se aplica cuando
+  la app vuelve al primer plano. Sin ubicación, Vinos muestra el catálogo global
+  de inmediato y Eventos muestra todos los eventos;
+- acceso a fotos o cámara denegado para el avatar: un diálogo que lo explica y
+  ofrece Abrir ajustes;
 - sesión expirada: renovación y, si falla, login con intención preservada cuando
   sea seguro;
-- acceso prohibido: `/403`, sin ocultar el rechazo como 404;
+- acceso prohibido: el estado prohibido, sin ocultar el rechazo como 404.
+  `RoleGuard` lo muestra en lugar de la sección protegida (`/admin`, `/partner`) sin
+  navegar, así la pila de la app queda intacta y un deep link posterior abre como
+  siempre. La ruta `/403` es una pantalla común, no un modal nativo (un modal dejaba
+  adentro las rutas siguientes y los bottom sheets);
+- un enlace de perfil cuyo id no es un UUID (`isUserId`): no encontrado, sin request;
 - recurso inexistente: empty/not-found del módulo;
 - offline: feedback persistente y retry explícito;
 - request cancelada por navegación: no mostrar error tardío.
@@ -415,13 +491,34 @@ Para alcance automatizado y comandos, ver [pruebas](../testing/strategy.md).
 funcional para retornar después de login/registro y completar perfil. La
 validación pura `returnPath.ts` admite sólo rutas de producto (`/wines`,
 `/wineries`, `/events`, `/wine-routes`, `/routes`, `/cellar`, `/profile`,
-`/community`, `/home`, `/partner`, `/admin` y `/my-tickets`, incluida la entrada
-`/my-tickets/<id>` que abre "ver entrada" tras el checkout) y descarta rutas
-externas, escapes codificados y segmentos inválidos. Un pathname de auth, onboarding
+`/community`, `/home`, `/partner`, `/admin`, `/my-tickets`, `/points`, `/feed` y
+`/users`, incluida la entrada `/my-tickets/<id>` que abre "ver entrada" tras el
+checkout) y descarta rutas externas, escapes codificados y segmentos inválidos.
+Toda pantalla que abre un push (`pushRoute.ts`) es un destino válido, y un test ata
+las dos listas, así un push tocado sin sesión vuelve a abrir su pantalla después de
+iniciar sesión. Mientras hay un destino esperando, la pantalla de login explica por
+qué hace falta iniciar sesión («Iniciá sesión para seguir adonde ibas.»). Un pathname de auth, onboarding
 o rechazado (por ejemplo `/login`, que el guard todavía montado ve tras la
 redirección) nunca reemplaza un destino de producto ya recordado. La intención vive en memoria del
-estado auth, se consume al navegar y se limpia al cerrar sesión; no se persiste
+estado auth, se consume al navegar y se limpia en una salida deliberada; no se persiste
 entre reinicios ni conserva query/hash. Legales/contacto siguen fuera del shell.
+
+Un enlace de `/verify-email` inválido, usado o vencido lo explica y ofrece reenviar
+la verificación al correo que la persona ingresa; un enlace verificado ofrece
+iniciar sesión, y un restablecimiento de contraseña completado también.
+`/verify-email` y `/reset-password` actúan sobre el `token` del enlace que las abrió.
+Un segundo enlace abierto con la pantalla montada se procesa con su propio token, la
+pantalla arranca de nuevo y la respuesta del token anterior se ignora.
+
+Iniciar sesión con una cuenta sin verificar abre el aviso de verificación. Si se
+ingresó con un email, lo nombra y reenvía ahí; si se ingresó con un usuario, el aviso
+pide el email de la cuenta en vez de tratar el usuario como si fuera uno.
+
+Las dos rutas siguen siendo cáscaras de navegación: leen los parámetros del enlace y la
+navegación, y renderizan `VerifyEmailStatusScreen` o `RegistrationPendingStatusScreen`
+de `src/presentation/features/auth`. El hook compartido `useResendVerification` maneja
+el formulario de reenvío (campo de email, validación, el pedido y su resultado); tocar
+de nuevo mientras un pedido sigue en curso no envía nada.
 
 ## Historial de bienvenida
 

@@ -10,6 +10,7 @@ import { vinnotColors } from "@/shared/theme/vinnotTheme";
 import { grapeGradient } from "./grapeColors";
 import { Skeleton } from "@/presentation/components/ui/Feedback";
 import { MotionPressable } from "@/presentation/components/ui/MotionPressable";
+import { Button } from "@/presentation/components/ui/Button";
 import { EventCard } from "@/presentation/features/event";
 import { WineCard } from "@/presentation/features/wine";
 import { WineRouteCard } from "@/presentation/features/wineRoute";
@@ -259,6 +260,7 @@ export function HomeEventsSection({
   onRetry,
   onSeeAll,
   onEventPress,
+  locationAction,
 }: {
   title: string;
   actionLabel: string;
@@ -268,6 +270,8 @@ export function HomeEventsSection({
   onRetry?: () => void;
   onSeeAll: () => void;
   onEventPress: (id: string) => void;
+  /** Present while the location is unknown and can be turned on: explain it instead of "nothing nearby". */
+  locationAction?: { label: string; onPress: () => void } | null;
 }) {
   const { t } = useTranslation();
 
@@ -287,23 +291,23 @@ export function HomeEventsSection({
               <MapPin size={20} color={vinnotColors.brand} strokeWidth={iconStrokes.thin} />
             </View>
             <Text style={styles.nearbyEventsEmptyTitle}>
-              {t("home.events.emptyTitle", {
-                defaultValue: "No hay eventos cerca por ahora",
-              })}
+              {t(locationAction ? "home.events.locationTitle" : "home.events.emptyTitle")}
             </Text>
             <Text style={styles.nearbyEventsEmptyBody}>
-              {t("home.events.emptyBody", {
-                defaultValue:
-                  "Explorá todos los eventos disponibles y elegí tu próxima experiencia.",
-              })}
+              {t(locationAction ? "home.events.locationBody" : "home.events.emptyBody")}
             </Text>
+            {locationAction && (
+              <Button variant="outline" onPress={locationAction.onPress} style={styles.nearbyEventsLocationAction}>
+                {locationAction.label}
+              </Button>
+            )}
             <MotionPressable
               onPress={onSeeAll}
               accessibilityRole="button"
               style={styles.nearbyEventsEmptyAction}
             >
               <Text style={styles.nearbyEventsEmptyActionText}>
-                {t("home.events.explore", { defaultValue: "Explorar eventos" })}
+                {t("home.events.explore")}
               </Text>
               <ArrowRight size={17} color={vinnotColors.white} strokeWidth={iconStrokes.regular} />
             </MotionPressable>

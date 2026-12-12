@@ -67,8 +67,11 @@ public class SharedLinkHtmlRenderer {
                 Map.entry("lang", english ? "en" : "es"), Map.entry("locale", english ? "en_US" : "es_AR"),
                 Map.entry("title", title), Map.entry("pageTitle", pageTitle), Map.entry("description", description),
                 Map.entry("canonical", origin + sharePath), Map.entry("origin", origin),
-                Map.entry("image", image.equals(fallback) ? origin + "/share-assets/vinnot-logo.png" : image),
+                // An unavailable link shows the 404 watercolor the apps use; it is decorative next to its heading.
+                Map.entry("image", missing ? origin + "/share-assets/404.webp"
+                        : image.equals(fallback) ? origin + "/share-assets/vinnot-logo.png" : image),
                 Map.entry("imageClass", image.equals(fallback) ? "brand-image" : "content-image"),
+                Map.entry("imageAlt", missing ? "" : title),
                 // Link previews (WhatsApp, social networks) show the shared photo, or the brand preview without one.
                 Map.entry("ogImage", image),
                 Map.entry("ogImageAlt", image.equals(fallback) ? "Vinnot" : title),

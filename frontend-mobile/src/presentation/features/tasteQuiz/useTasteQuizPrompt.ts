@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { useRouter, type Href } from "expo-router";
 import { useAuth } from "@/presentation/hooks/useAuth";
 import { useTasteQuiz } from "@/presentation/hooks/queries/social";
+import { usePointsSummary } from "@/presentation/hooks/queries/user";
 import { TASTE_QUIZ_ROUTE } from "@/presentation/navigation/discoveryNavigation";
 
 /** Lets Home settle before the quiz slides in. */
@@ -22,7 +23,12 @@ export function useTasteQuizPrompt() {
   // A member still completing the profile is on the onboarding screen: wait for it.
   const enabled = isAuthenticated && !!userId && user?.onboardingCompleted !== false;
   const { data } = useTasteQuiz(enabled);
-  const shouldPrompt = enabled && data?.shouldPrompt === true;
+  // The tier celebration and the points welcome card (PointsHost) come first: the quiz waits
+  // until the points summary has loaded and neither is pending, so they never stack.
+  const points = usePointsSummary(enabled);
+  const pointsBusy = points.isLoading
+    || !!points.data?.pendingCelebration || points.data?.showWelcome === true;
+  const shouldPrompt = enabled && data?.shouldPrompt === true && !pointsBusy;
 
   useEffect(() => {
     if (!shouldPrompt || !userId || offeredThisSession.has(userId)) return;

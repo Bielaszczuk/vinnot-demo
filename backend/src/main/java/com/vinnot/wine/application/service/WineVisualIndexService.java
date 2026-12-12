@@ -48,6 +48,7 @@ public class WineVisualIndexService {
     private final double minSimilarity;
     private final AtomicBoolean loaded = new AtomicBoolean();
     private UUID backfillCursor;
+    private boolean passEnded;
 
     public WineVisualIndexService(WineImageEmbeddingPort embeddings, WineImageEmbeddingRepositoryPort repository,
             CatalogImageSourcePort images, WineVisualIndexPort index,
@@ -96,7 +97,8 @@ public class WineVisualIndexService {
         load();
         List<WineImageEmbeddingRepositoryPort.PendingImage> pending = repository.findPending(
                 embeddings.modelId(), embeddings.dimensions(), backfillCursor, limit);
-        if (pending.isEmpty()) {
+        passEnded = pending.isEmpty();
+        if (passEnded) {
             backfillCursor = null;
             return 0;
         }
@@ -106,6 +108,14 @@ public class WineVisualIndexService {
             embedded += embedBatch(pending.subList(start, Math.min(pending.size(), start + EMBEDDING_BATCH)));
         }
         return embedded;
+    }
+
+    /**
+     * Whether the last {@link #backfill} call reached the end of the catalog: every pending image has been tried
+     * once in this pass, and the next call starts over with the images that could not be read.
+     */
+    public synchronized boolean passEnded() {
+        return passEnded;
     }
 
     private int embedBatch(List<WineImageEmbeddingRepositoryPort.PendingImage> batch) {

@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import '@i18n/index'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { i18nReady } from '@i18n/index'
 import { CompleteProfilePage } from '@pages/user/CompleteProfilePage'
 
 const mocks = vi.hoisted(() => ({
@@ -35,6 +35,8 @@ vi.mock('@hooks/queries/user/useCompleteOnboarding', () => ({
 }))
 
 describe('Social onboarding flow', () => {
+  beforeAll(() => i18nReady)
+
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.mutateAsync.mockResolvedValue({
@@ -92,7 +94,7 @@ describe('Social onboarding flow', () => {
 
     expect(mocks.mutateAsync).not.toHaveBeenCalled()
     expect(screen.getByText(
-      'Ingresá un nombre de usuario válido de 3 a 40 caracteres.',
+      'El nombre de usuario debe tener al menos 3 caracteres',
     )).toBeInTheDocument()
   })
 })

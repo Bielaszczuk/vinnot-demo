@@ -2,6 +2,7 @@ package com.vinnot.winery.domain.model;
 
 import com.vinnot.shared.domain.base.AggregateRoot;
 import com.vinnot.shared.domain.exception.DomainException;
+import com.vinnot.shared.domain.valueobject.AltitudeRange;
 import com.vinnot.winery.domain.valueobject.ContactInfo;
 import com.vinnot.winery.domain.valueobject.Location;
 
@@ -36,6 +37,8 @@ public class Winery extends AggregateRoot<UUID> {
     private String countryCode;
     private String countryName;
     private String regionName;
+    private Integer regionAverageAltitudeMeters;
+    private AltitudeRange regionAltitudeRange;
     private Integer ratingsCount;
     private BigDecimal ratingsAverage;
     private Integer winesCount;
@@ -66,6 +69,8 @@ public class Winery extends AggregateRoot<UUID> {
         this.countryCode = builder.countryCode;
         this.countryName = builder.countryName;
         this.regionName = builder.regionName;
+        this.regionAverageAltitudeMeters = builder.regionAverageAltitudeMeters;
+        this.regionAltitudeRange = builder.regionAltitudeRange;
         this.ratingsCount = builder.ratingsCount;
         this.ratingsAverage = builder.ratingsAverage;
         this.winesCount = builder.winesCount;
@@ -273,6 +278,16 @@ public class Winery extends AggregateRoot<UUID> {
         return regionName;
     }
 
+    /** Average vineyard altitude of the winery's catalog region in meters, a regional reference; null when unknown. */
+    public Integer getRegionAverageAltitudeMeters() {
+        return regionAverageAltitudeMeters;
+    }
+
+    /** Vineyard altitude range of the winery's catalog region (#567); null when the region has none. */
+    public AltitudeRange getRegionAltitudeRange() {
+        return regionAltitudeRange;
+    }
+
     public Integer getRatingsCount() {
         return ratingsCount;
     }
@@ -409,6 +424,8 @@ public class Winery extends AggregateRoot<UUID> {
         private String countryCode;
         private String countryName;
         private String regionName;
+        private Integer regionAverageAltitudeMeters;
+        private AltitudeRange regionAltitudeRange;
         private Integer ratingsCount;
         private BigDecimal ratingsAverage;
         private Integer winesCount;
@@ -615,6 +632,16 @@ public class Winery extends AggregateRoot<UUID> {
 
         public Builder regionName(String regionName) {
             this.regionName = regionName;
+            return this;
+        }
+
+        public Builder regionAverageAltitudeMeters(Integer regionAverageAltitudeMeters) {
+            this.regionAverageAltitudeMeters = regionAverageAltitudeMeters;
+            return this;
+        }
+
+        public Builder regionAltitudeRange(AltitudeRange regionAltitudeRange) {
+            this.regionAltitudeRange = regionAltitudeRange;
             return this;
         }
 

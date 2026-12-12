@@ -181,7 +181,9 @@ stores that value separately; it does not make it secret once the web is built.
 `GEMINI_API_KEY` is an optional backend credential in the runtime secret for Google
 embeddings (visual label search). Restrict it to the Generative Language API and the
 server; it is never included in web or mobile builds. Without it the backend starts
-normally and scans use text retrieval only.
+normally and scans use text retrieval only. The same key runs the #568 catalog research
+with Google Search; without it no catalog suggestion is looked up. Its settings
+(`GEMINI_RESEARCH_*`, `CATALOG_SOURCES_*`) are not secrets and have defaults.
 
 Application restrictions must match the consumer: domain for web, IP for server,
 and application/signature for native SDKs. Before connecting a native key to a
@@ -267,6 +269,7 @@ configured. Step by step per network: [Social networks setup](../guides/social-n
 | `MARKETING_PUBLISHING_DRAFT_SYNC_INITIAL_DELAY_MS`, `MARKETING_PUBLISHING_DRAFT_SYNC_DELAY_MS` | `120000`, `900000` | No | Cadence of the sweep that marks TikTok drafts the creator posted as `PUBLISHED` (#516) |
 | `MARKETING_PUBLISHING_DRAFT_SYNC_WINDOW_DAYS`, `MARKETING_PUBLISHING_DRAFT_SYNC_MAX_PER_SWEEP` | `14`, `20` | No | Days a draft is still checked, and drafts checked per run (TikTok allows 30 status checks per minute) |
 | `MARKETING_PUBLISHING_MEDIA_GRACE` | `PT6H` | No | Wait for the slides; the publishing window is twice that |
+| `MARKETING_PUBLISHING_INSTAGRAM_NOT_BEFORE`, `MARKETING_PUBLISHING_FACEBOOK_NOT_BEFORE`, `MARKETING_PUBLISHING_THREADS_NOT_BEFORE`, `MARKETING_PUBLISHING_TIKTOK_NOT_BEFORE` | empty, empty, empty, `19:30` | No | Local time (`HH:mm`, planner zone) before which that network does not publish on the post's day; empty publishes at the post time; "Publish now" ignores it |
 | `MARKETING_METRICS_ENABLED` | `false` | No | Turns the daily metrics reading on |
 | `MARKETING_METRICS_CRON`, `MARKETING_METRICS_WINDOW_DAYS` | `0 0 6 * * *`, `30` | No | Time (planner zone) and days measured |
 | `MARKETING_WEIGHTING_WINDOW_DAYS` | `90` | No | Days of metrics the planner weighs |
@@ -311,6 +314,23 @@ ID, bucket and public domain identify resources. Never include private keys in
 reads through R2 bindings without embedding these backend keys.
 [Variables, rotation and limits](../operations/user-images-r2.md).
 
+Production also holds `CATALOG_IMAGES_R2_ACCESS_KEY_ID` and
+`CATALOG_IMAGES_R2_SECRET_ACCESS_KEY` in the same runtime secret: the S3 keys of the
+account API token `vinnot-prod-backend-catalog-read` (Object Read only, bucket
+`vinnot-catalog-images` alone, created on 2026-11-20). The visual label index reads
+catalog images with them instead of through the Worker
+([External services](external-services.md#google-gemini)). To rotate it, create a new
+token with the same scope, replace both values and refresh the runtime file
+([release guide, 7.5](../guides/release-step-by-step.md)), then delete the old token.
+
+## Event image hosts
+
+`EVENT_IMAGE_HOSTS` (optional, empty by default) lists extra `https` hosts, separated
+by commas, that an event cover image URL may point to. The storage public host
+(`APP_STORAGE_R2_PUBLIC_BASE_URL`) and managed cover uploads are always allowed; any
+other host is rejected with 400 `EVENT_IMAGE_HOST_NOT_ALLOWED`. It is not a secret.
+See [Events architecture](../../modules/events/architecture.md).
+
 ## Event payment and webhook preparation
 
 The `vinnot/dev/backend` and `vinnot/prod/backend` secrets hold their respective backend configuration. The webhook signing secret is shared only because both destinations belong to the same Mercado Pago application. Credential encryption keys and organizer tokens are not copied between environments.
@@ -333,7 +353,7 @@ Joint release sequence:
 4. Enable only the approved execution policy and operational components, check health and receiver signatures; then switch the general URL in Mercado Pago and simulate a notification. Verify valid/tampered signatures, durable reconciliation and absence of private data in the public return.
 5. Record public and email acceptance evidence before considering the flow accepted. Keep reconciliation and retries for delayed notifications. Preparing secrets or deploying code does not enable sales.
 
-The code supports `SANDBOX`, `LIVE_PILOT` and `LIVE`. `LIVE_PILOT` restricts the seller to one permitted account and the total to ARS 50. `LIVE` admits verified real organizers, distinct from the platform account, with positive ARS amounts. The policy is selected with `EVENT_PAYMENTS_ENVIRONMENT`; a code deployment does not change it. See [Event discovery and registration](../../modules/payments/architecture.md#backend).
+The code supports `SANDBOX`, `LIVE_PILOT` and `LIVE`. `LIVE_PILOT` restricts the seller to one permitted account and the total to ARS 50. `LIVE` admits verified real organizers, distinct from the platform account, with positive ARS amounts. The policy is selected with `EVENT_PAYMENTS_ENVIRONMENT`; a code deployment does not change it. `EVENT_PAYMENTS_PLATFORM_OWNER_ID` (empty by default) is the Mercado Pago user ID of the Vinnot platform account: `LIVE` and `LIVE_PILOT` refuse to start without a numeric value, and `LIVE` rejects linking that account as a seller (`PAYMENT_SELLER_IS_PLATFORM`). `EVENT_PAYMENTS_PILOT_SELLER_ID` (empty by default) is the only seller `LIVE_PILOT` accepts; it must be numeric and different from the platform owner. `SANDBOX` ignores both. See [Event discovery and registration](../../modules/payments/architecture.md#backend).
 
 ### History: joint release preparation and pilot (2026-10-15)
 

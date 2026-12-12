@@ -17,7 +17,7 @@ sends no signals. They are never shown to other people or shared with third part
 
 ## Endpoints
 
-All three need a session, answer `204` and use the general request limit.
+All three need a session, answer `204` and use the general request limit. A view of a wine, route, event or winery that does not exist answers `404` and stores nothing.
 
 | Endpoint | Body | What it stores |
 |---|---|---|

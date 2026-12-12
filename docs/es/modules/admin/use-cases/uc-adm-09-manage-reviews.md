@@ -21,14 +21,14 @@
 ## Flujo principal
 
 1. La persona abre «Reseñas» en administración.
-2. El cliente lista las reseñas y permite buscarlas por título, comentario, usuario de quien la escribió o nombre del vino, y abrir el detalle.
-3. La persona elige eliminar y confirma.
+2. El cliente lista las reseñas y permite buscarlas por título, comentario, usuario de quien la escribió o nombre del vino. En la app una reseña se abre en una hoja de detalle; la web no tiene vista de detalle: cada fila muestra la reseña y enlaza a su vino.
+3. La persona elige eliminar (en la web desde la fila, en la app desde la fila o el detalle) y confirma.
 4. El cliente envía `DELETE /admin/reviews/{id}` y la API borra la reseña.
 
 ## Flujos alternativos
 
 - 3a. La persona cancela: no se envía nada.
-- 4a. La eliminación falla: el detalle sigue abierto y se puede reintentar.
+- 4a. La eliminación falla: la confirmación (web) o la hoja de detalle (app) sigue abierta y se puede reintentar.
 
 ## Reglas de negocio
 

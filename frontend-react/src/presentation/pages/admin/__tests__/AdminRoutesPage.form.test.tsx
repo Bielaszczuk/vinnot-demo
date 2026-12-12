@@ -338,6 +338,13 @@ it('maps backend error codes to messages and flags the rejected fields', async (
   expect(mocks.toast).toHaveBeenLastCalledWith({ type: 'error', message: forms.errors.rejectedFields })
   expect(field(en.admin.routes.subregion)).toHaveAccessibleDescription(forms.validation.rejected)
 
+  vi.mocked(adminService.updateRoute).mockRejectedValueOnce({
+    status: 422, code: 'ROUTE_STOP_COORDINATES_REQUIRED', message: 'Every stop needs coordinates',
+  })
+  await save(en.admin.routes.saveChanges)
+  expect(mocks.toast).toHaveBeenLastCalledWith({ type: 'error', message: forms.errors.stopCoordinatesRequired })
+  expect(sectionButton(forms.sections.stops).closest('section')).toHaveClass('border-red-400')
+
   vi.mocked(adminService.updateRoute).mockRejectedValueOnce({ status: 400, code: 'INVALID_ROUTE_NAME', message: 'Route name cannot be empty' })
   await save(en.admin.routes.saveChanges)
   expect(mocks.toast).toHaveBeenLastCalledWith({ type: 'error', message: forms.validation.nameRequired })

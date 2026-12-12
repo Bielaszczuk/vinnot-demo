@@ -8,6 +8,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft } from "lucide-react-native";
 import { Button } from "@/presentation/components/ui/Button";
+import { EmptyState } from "@/presentation/components/ui/Feedback";
+import { illustrationForState, resolveIllustratedState } from "@/presentation/feedback/illustratedState";
 import { TASTE_QUIZ_ART } from "@/shared/profileArt";
 import { editorial, layout, radii } from "@/shared/theme/tokens";
 import { vinnotColors, vinnotFonts } from "@/shared/theme/vinnotTheme";
@@ -31,16 +33,15 @@ export function TasteQuizScreen() {
           <TasteQuizLoadingSteps picks={flow.picks} />
         ) : (
           <View style={styles.errorCard} accessibilityLiveRegion="polite">
-            <Text accessibilityRole="header" style={styles.errorTitle}>
-              {t("tasteQuiz.error.title")}
-            </Text>
-            <Text style={styles.errorBody}>{t("tasteQuiz.error.body")}</Text>
-            <Button fullWidth onPress={flow.retry}>
-              {t("tasteQuiz.error.retry")}
-            </Button>
-            <Button variant="ghost" fullWidth onPress={flow.leave}>
-              {t("tasteQuiz.error.later")}
-            </Button>
+            <EmptyState
+              compact
+              illustration={illustrationForState(resolveIllustratedState(flow.saveError))}
+              title={t("tasteQuiz.error.title")}
+              description={t("tasteQuiz.error.body")}
+              action={{ label: t("tasteQuiz.error.retry"), onPress: flow.retry, variant: "primary" }}
+              secondaryAction={{ label: t("tasteQuiz.error.later"), onPress: flow.leave }}
+              style={styles.errorState}
+            />
           </View>
         )}
       </View>
@@ -165,16 +166,5 @@ const styles = StyleSheet.create({
     borderColor: editorial.creamMuted,
     backgroundColor: editorial.cream,
   },
-  errorTitle: {
-    fontFamily: vinnotFonts.semibold,
-    fontSize: fontSizes.xl,
-    lineHeight: 26,
-    color: vinnotColors.ink,
-  },
-  errorBody: {
-    fontFamily: vinnotFonts.regular,
-    fontSize: fontSizes.ui,
-    lineHeight: 21,
-    color: vinnotColors.ink,
-  },
+  errorState: { flex: 0, padding: 0 },
 });

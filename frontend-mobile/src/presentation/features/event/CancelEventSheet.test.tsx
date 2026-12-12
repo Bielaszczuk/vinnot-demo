@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
 import { CancelEventSheet } from "./CancelEventSheet";
 import { EVENT_CANCELLATION_REASONS } from "@/domain/event/eventCancellation";
 import enUS from "@/shared/i18n/locales/en-US.json";
@@ -16,10 +16,18 @@ jest.mock("@/presentation/components/ui/BottomSheet", () => {
   return {
     BottomSheetBackdrop: () => null,
     BottomSheetScrollView: ({ children }: { children: ReactNode }) => children,
+    BottomSheetStickyFooter: ({ children }: { children: ReactNode }) => {
+      const { View } = jest.requireActual("react-native");
+      return <View testID="sheet-footer">{children}</View>;
+    },
     BottomSheetModal: forwardRef(
-      ({ children, onDismiss }: { children: ReactNode; onDismiss?: () => void }, ref: unknown) => {
+      (
+        { children, onDismiss, footerComponent: Footer }:
+          { children: ReactNode; onDismiss?: () => void; footerComponent?: (props: object) => ReactNode },
+        ref: unknown,
+      ) => {
         useImperativeHandle(ref, () => ({ present: jest.fn(), dismiss: () => onDismiss?.() }));
-        return children;
+        return <>{children}{Footer ? <Footer /> : null}</>;
       },
     ),
   };
@@ -143,4 +151,13 @@ it.each([
   ["en-US", enUS, "Cancelling is final: the event cannot be published again. Attendees get an email with the reason, and online payments are refunded automatically through Mercado Pago. This cannot be undone."],
 ])("warns the organizer in %s that cancelling is final and refunds online payments", (_locale, messages, notice) => {
   expect(messages.events.cancellation.consequence).toBe(notice);
+});
+
+// The actions stay pinned above the keyboard, even with the "Other" note open (QM3-11, QM5-5).
+it("keeps confirm and keep in the pinned footer", () => {
+  renderSheet();
+  fireEvent.press(screen.getByRole("button", { name: reason("OTHER") }));
+  const footer = within(screen.getByTestId("sheet-footer"));
+  expect(footer.getByRole("button", { name: "events.cancellation.confirm" })).toBeTruthy();
+  expect(footer.getByRole("button", { name: "events.cancellation.keep" })).toBeTruthy();
 });

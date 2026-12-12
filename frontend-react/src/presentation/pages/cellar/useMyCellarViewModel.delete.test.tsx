@@ -28,3 +28,19 @@ it('does not remove anything when the person keeps the wine', async () => {
   expect(mocks.remove).not.toHaveBeenCalled()
   expect(mocks.toast).not.toHaveBeenCalled()
 })
+
+it('says the wine was already gone when another device removed it first', async () => {
+  mocks.confirm.mockResolvedValue(true)
+  mocks.remove.mockImplementation((_id: string, options: { onError: (error: unknown) => void }) => options.onError({ status: 404, code: 'NOT_FOUND', message: '' }))
+  const { result } = renderHook(useMyCellarViewModel)
+  await act(() => result.current.handleDelete('c1'))
+  expect(mocks.toast).toHaveBeenCalledWith({ type: 'info', message: 'cellar.alreadyRemoved' })
+})
+
+it('keeps an error toast for any other failed removal', async () => {
+  mocks.confirm.mockResolvedValue(true)
+  mocks.remove.mockImplementation((_id: string, options: { onError: (error: unknown) => void }) => options.onError({ status: 500, code: 'INTERNAL_ERROR', message: '' }))
+  const { result } = renderHook(useMyCellarViewModel)
+  await act(() => result.current.handleDelete('c1'))
+  expect(mocks.toast).toHaveBeenCalledWith({ type: 'error', message: 'errors.generic' })
+})

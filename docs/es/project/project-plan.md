@@ -18,7 +18,7 @@ sus entradas.
 |---|---|---|---|---|
 | O1 | Publicar un catálogo de vinos con búsqueda y filtros en la web y en la app | Búsqueda por tipo, región, país, bodega, cepa y puntaje en ambas plataformas | Implementado | [Vinos](../modules/wines/README.md) |
 | O2 | Identificar un vino desde la foto de su etiqueta | Escaneo con OCR en el dispositivo y búsqueda en el catálogo | Implementado en la app | [Escaneo de etiquetas](../modules/wines/README.md) |
-| O3 | Cubrir el producto con requisitos trazables | 117 casos de uso, 169 requisitos web y 193 de la app, cada uno con casos de prueba | Verificado | [Matriz de trazabilidad](../modules/traceability.md) |
+| O3 | Cubrir el producto con requisitos trazables | 145 casos de uso, 233 requisitos web y 239 de la app, cada uno con casos de prueba | Verificado | [Matriz de trazabilidad](../modules/traceability.md) |
 | O4 | Vender entradas a eventos | Checkout con Mercado Pago, entrada en el teléfono, devoluciones y comisión del 3 % | Implementado | [Pagos](../modules/payments/README.md) |
 | O5 | Publicar la app en las dos tiendas | Versión 0.2.2 disponible en el App Store y en Google Play | Implementado | [Accesos al producto](deliverables-and-access.md) |
 | O6 | Operar con un costo mensual bajo | Un host por entorno y desarrollo apagado de noche | Implementado | [Desarrollo de bajo costo](../infra/operations/low-cost-dev.md) y [Costos](../business/README.md) |
@@ -124,6 +124,7 @@ timeline
 | Sitio de documentación publicado | 21 de octubre de 2026 | Verificado |
 | App 0.2.0 con Expo SDK 58 enviada a las tiendas | 25 de octubre de 2026 | Verificado |
 | App 0.2.2 con los parches nativos de Expo SDK 58.0.21 | Versión fijada el 28 de octubre de 2026 | Implementado |
+| App 0.2.3 con React Native 0.88.1, los parches de Expo SDK 58.0.25 y los avisos de permisos de iOS traducidos | Versión fijada el 14 de noviembre de 2026 | Implementado |
 | Comisión de entradas al 8 % | Con más usuarios, sin fecha fija | Planificado |
 | Comisión de entradas al 12 % | En un año, hacia octubre de 2027 | Planificado |
 | Suscripción para bodegas | Lanzamiento objetivo el 01-03-2027, según la [hoja de ruta de negocio](../gantt/README.md) | Planificado |

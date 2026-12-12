@@ -98,7 +98,7 @@ describe('authService session lifecycle', () => {
     await expect(authService.register('', '', '')).rejects.toBeInstanceOf(AuthValidationError)
     const response = {
       accessToken: 'access', refreshToken: 'refresh', expiresIn: 3600,
-      user: { id: 'user-1', username: 'ana', email: 'ana@vinnot.com', name: 'Ana', roles: ['ROLE_USER'], emailVerified: true },
+      user: { id: 'user-1', username: 'ana', email: 'ana@vinnot.com', name: 'Ana', roles: ['ROLE_USER'], emailVerified: true, phoneNumber: '+5491100000000' },
     } as never
     vi.mocked(authClient.login).mockResolvedValue(response)
     vi.mocked(authClient.register).mockResolvedValue({
@@ -106,7 +106,7 @@ describe('authService session lifecycle', () => {
     })
 
     await expect(authService.login('ana', 'Password1!')).resolves.toMatchObject({
-      user: { id: 'user-1' }, tokens: { accessToken: 'access' },
+      user: { id: 'user-1', phoneNumber: '+5491100000000' }, tokens: { accessToken: 'access' },
     })
     expect(authClient.login).toHaveBeenLastCalledWith({ usernameOrEmail: 'ana', password: 'Password1!' })
     await authService.login('ana', 'Password1!', true)
@@ -217,10 +217,11 @@ describe('authService session lifecycle', () => {
     vi.mocked(authClient.getCurrentUser).mockResolvedValue({
       id: 'user-1', username: 'ana', email: 'ana@vinnot.com', name: 'Ana',
       roles: ['ROLE_USER'], emailVerified: true, hasSocialIdentity: true, hasPassword: true, socialProviders: ['GOOGLE'],
+      phoneNumber: '+5491123456789', preferredLanguage: 'en', timezone: 'Europe/Madrid',
     } as never)
     await expect(authService.getCurrentUser()).resolves.toMatchObject({
       id: 'user-1', socialProviders: ['GOOGLE'], hasSocialIdentity: true, hasPassword: true,
-      bio: null, cellarVisibility: 'PUBLIC',
+      bio: null, cellarVisibility: 'PUBLIC', phoneNumber: '+5491123456789', preferredLanguage: 'en', timezone: 'Europe/Madrid',
     })
     vi.mocked(authClient.getCurrentUser).mockResolvedValueOnce({
       id: 'user-1', username: 'ana', email: 'ana@vinnot.com', name: 'Ana', roles: ['ROLE_USER'], emailVerified: true,
@@ -229,7 +230,7 @@ describe('authService session lifecycle', () => {
     await expect(authService.getCurrentUser()).resolves.toMatchObject({ bio: 'Malbec lover', cellarVisibility: 'FOLLOWERS' })
 
     vi.mocked(authClient.getCurrentUser).mockRejectedValueOnce(
-      new HttpError(400, 'ACCOUNT_DISABLED', 'disabled'),
+      new HttpError(403, 'ACCOUNT_DEACTIVATED', 'deactivated'),
     )
     await expect(authService.getCurrentUser()).rejects.toMatchObject({ isSessionExpired: true })
     vi.mocked(authClient.getCurrentUser).mockRejectedValueOnce(new HttpError(500, 'FAILED', 'failed'))

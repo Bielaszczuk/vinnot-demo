@@ -5,6 +5,7 @@
  * The editor is a dialog of collapsible sections (react-hook-form + Zod) with
  * geocoding and a map pick, logo and cover upload, and an unsaved-changes guard.
  */
+import { EmptyState } from '@components/ui/EmptyState'
 
 import { AdminTableScroll } from '@components/features/admin/AdminTableScroll'
 import { AdminQueryError } from '@components/features/admin/AdminQueryError'
@@ -16,6 +17,7 @@ import { AdminSearchBar } from '@components/features/admin/AdminSearchBar'
 import { AdminPagination } from '@components/features/admin/AdminPagination'
 import { AdminDeleteConfirm } from '@components/features/admin/AdminDeleteConfirm'
 import { Spinner } from '@components/ui/Spinner'
+import { SortableHeader } from '@components/features/admin/SortableHeader'
 import { AdminWineryFormDialog } from '@components/features/admin/winery-form/AdminWineryFormDialog'
 import { useAdminWineriesViewModel } from './useAdminWineriesViewModel'
 import { useCountryName } from '@hooks/useCountryName'
@@ -27,6 +29,8 @@ export function AdminWineriesPage() {
     isAdmin,
     page,
     setPage,
+    sort,
+    toggleSort,
     search,
     setSearch,
     filterCountryId,
@@ -114,12 +118,12 @@ export function AdminWineriesPage() {
       </div>
 
       <div className="bg-white rounded-xl border border-gray-200/60 shadow-sm overflow-hidden">
-        {isError ? <AdminQueryError retry={refetch} /> : isLoading ? <div className="p-12 text-center"><Spinner /></div> : wineries.length === 0 ? <div className="p-12 text-center"><p className="text-sm text-gray-500">{t('admin.wineries.noWineries')}</p></div> : (
+        {isError ? <AdminQueryError retry={refetch} /> : isLoading ? <div className="p-12 text-center"><Spinner /></div> : wineries.length === 0 ? <EmptyState compact illustration="winery" title={t('admin.wineries.noWineries')} /> : (
           <AdminTableScroll><table className="w-full min-w-[720px] text-sm">
             <thead><tr className="border-b border-gray-100">
-              <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('admin.wineries.name')}</th>
+              <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider" label={t('admin.wineries.name')} sortKey="name" sort={sort} onSort={toggleSort} />
               <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('admin.wineries.countryRegion')}</th>
-              <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('admin.wineries.established')}</th>
+              <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider" label={t('admin.wineries.established')} sortKey="establishedYear" sort={sort} onSort={toggleSort} />
               <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('admin.wineries.wines')}</th>
               <th className="px-5 py-3.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('admin.common.actions')}</th>
             </tr></thead>

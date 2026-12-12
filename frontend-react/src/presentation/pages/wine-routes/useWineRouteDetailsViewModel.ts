@@ -2,7 +2,8 @@ import redgrapes from '@assets/routes/redgrapes.webp'
 import wineriecavabar from '@assets/routes/wineriecavabar.webp'
 import winewithmap from '@assets/routes/winewithmap.webp'
 import wineyard from '@assets/routes/wineyard.webp'
-import { hasCoordinates } from '@domain/location/coordinates'
+import { routeDirectionsUrl, routeStopPoint } from '@domain/location/mapsLinks'
+import { externalLinksService } from '@services/externalLinks.service'
 import { useMemo, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -46,10 +47,7 @@ export function useWineRouteDetailsViewModel() {
     return wineRoute.duration > 0 ? wineRoute.duration : 0
   }, [wineRoute])
 
-  const totalDistanceKm = useMemo(() => {
-    if (!wineRoute) return 0
-    return wineRoute.distance || 0
-  }, [wineRoute])
+  const totalDistanceKm = wineRoute?.distance ?? null
 
   const routeMapQuery = useMemo(() => {
     if (!wineRoute || !wineRoute.stops || wineRoute.stops.length === 0) return null
@@ -58,13 +56,7 @@ export function useWineRouteDetailsViewModel() {
     if (stops.length === 1) {
       const stop = stops[0]
       if (!stop) return null
-      if (hasCoordinates(stop.location)) {
-        return {
-          mode: 'place' as const,
-          query: `${stop.location.latitude},${stop.location.longitude}`,
-        }
-      }
-      return { mode: 'place' as const, query: stop.name }
+      return { mode: 'place' as const, query: routeStopPoint(stop) }
     }
 
     const origin = stops[0]
@@ -74,19 +66,9 @@ export function useWineRouteDetailsViewModel() {
 
     return {
       mode: 'directions' as const,
-      origin:
-        hasCoordinates(origin.location)
-          ? `${origin.location.latitude},${origin.location.longitude}`
-          : origin.name,
-      destination:
-        hasCoordinates(destination.location)
-          ? `${destination.location.latitude},${destination.location.longitude}`
-          : destination.name,
-      waypoints: middleStops.map((stop) =>
-        hasCoordinates(stop.location)
-          ? `${stop.location.latitude},${stop.location.longitude}`
-          : stop.name,
-      ),
+      origin: routeStopPoint(origin),
+      destination: routeStopPoint(destination),
+      waypoints: middleStops.map(routeStopPoint),
     }
   }, [wineRoute])
 
@@ -98,37 +80,10 @@ export function useWineRouteDetailsViewModel() {
     navigate('/wine-routes')
   }, [navigate])
 
+  // Opened straight from the click (no await before it), so popup blockers let the new tab through.
   const startNavigation = useCallback(() => {
-    if (!wineRoute || !wineRoute.stops || wineRoute.stops.length === 0) return
-
-    const stops = wineRoute.stops
-    const origin = stops[0]
-    const destination = stops[stops.length - 1]
-    if (!origin || !destination) return
-
-    const waypoints = stops.slice(1, -1).map((stop) => {
-      if (hasCoordinates(stop.location)) {
-        return `${stop.location.latitude},${stop.location.longitude}`
-      }
-      return encodeURIComponent(stop.name)
-    })
-
-    let url = 'https://www.google.com/maps/dir/?api=1'
-    if (hasCoordinates(origin.location)) {
-      url += `&origin=${origin.location.latitude},${origin.location.longitude}`
-    } else {
-      url += `&origin=${encodeURIComponent(origin.name)}`
-    }
-    if (hasCoordinates(destination.location)) {
-      url += `&destination=${destination.location.latitude},${destination.location.longitude}`
-    } else {
-      url += `&destination=${encodeURIComponent(destination.name)}`
-    }
-    if (waypoints.length > 0) {
-      url += `&waypoints=${waypoints.join('|')}`
-    }
-    url += '&travelmode=driving'
-    window.open(url, '_blank')
+    const url = wineRoute ? routeDirectionsUrl(wineRoute.stops) : null
+    if (url) externalLinksService.openInNewTab(url)
   }, [wineRoute])
 
   const shareRoute = useCallback(() => {

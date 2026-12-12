@@ -53,6 +53,12 @@ Construye un `to_tsquery('simple', 'token:* & ...')` contra
 peso B. La relevancia agrega un bonus cuando el nombre completo coincide. El GIN
 de vector produce candidatos antes de cargar filas anchas.
 
+Este tier y el de containment suman 10 a la relevancia del candidato cuyo texto de
+vino o bodega contiene la búsqueda completa como palabras consecutivas
+(`phraseto_tsquery`), más que cualquier ranking de nombre, así "val de flores" lista
+los vinos Val de Flores antes que "Campo de Flores" o "Quinta de Valflores" (#556). La
+comprobación corre solo sobre los candidatos que el tier ya leyó.
+
 ### Tier containment
 
 Usa `search_text LIKE '%token%'` por cada palabra. Es importante para fragmentos
@@ -245,9 +251,32 @@ construye dentro del adapter/handler transaccional.
 
 La policy del controller de vinos valida página/tamaño y limita la ventana pública; `PageQuery` transporta parámetros y `PageMapper` construye Pageable. No se deduce una validación universal de todos los módulos por usar esos tipos.
 
-Browse y búsqueda filtrada sin texto ordenan por nombre. Los tiers textuales ordenan la salida por relevancia, nombre e ID. PREFIX/CONTAINMENT limitan candidatos antes del orden externo; FUZZY ordena también sus ramas. El primer tier con contenido en la página solicitada determina la respuesta. Estas consultas no mantienen un snapshot entre requests ni unen todos los tiers.
+`PageMapper` agrega `id ASC` a toda consulta JPA paginada (al orden pedido y a cualquier `ORDER BY` de la consulta del repositorio), así las filas empatadas en las columnas de orden conservan un único orden entre páginas por offset. La auditoría de sus 28 llamadores (#556) no encontró consultas que necesiten un índice nuevo:
+
+| Tabla (filas en la copia del catálogo) | Páginas ordenadas por | Índice que sirve la página |
+|---|---|---|
+| `wines` (1,72M) | columnas de ranking, `id` | los índices de ranking de V100 terminan en `id` |
+| `wines` | `name`, `id` (browse, listado de staff) | `idx_wines_active_name_page` y los índices de nombre por filtro incluyen `id` |
+| `wineries` (195K) | `name`, `id` (directorio, filtro por país/región) | `idx_wineries_active_name_order`, luego un orden incremental de las filas con el mismo nombre |
+| `reviews` | `created_at`/`rating`/`likes_count` por vino, `created_at` en admin | `idx_reviews_wine_*`, `idx_reviews_created_at`, orden incremental |
+| `cellar_wines` | `id` por usuario | las filas de un usuario, luego un sort |
+| `users`, `events`, `event_registrations`, `wine_routes` | columna de orden única o tabla chica | índice único o de clave primaria, o un sort top-N |
+| `wines`, lista del panel (#556) | `name`, `wine_type`+`name`, `rating_average`, `is_active`+`name`, después `id` | los primeros `pageWindow` vinos activos por `idx_wines_active_name_page`, `idx_wines_active_type_name_page` o `idx_wines_active_rating_page` (leído al revés para rating ascendente), combinados con los primeros `pageWindow` inactivos |
+| `wineries`, lista del panel (#556) | `established_year` con los años vacíos al final, `id` | `idx_wineries_active_established_asc` / `_desc` (V102, uno por dirección: un orden descendente `NULLS LAST` no es la lectura al revés de un índice ascendente) |
+| `users`, `reviews`, `events`, `wine_routes`, `wine_submissions`, órdenes de las listas del panel (#556) | la columna pedida, `id` | tablas chicas: un sort top-N; `username` y `email` tienen índice propio |
+
+Cuando la primera columna de orden está indexada, PostgreSQL lee el índice en orden y solo ordena por `id` cada grupo de valores iguales (`Incremental Sort` con `Presorted Key`), así una página sigue cortando después de sus filas. `WinePageOrderPlanPostgresIntegrationTest` y `WineryDirectoryPagePlanPostgresIntegrationTest` fijan esos planes con `ExecutedPlanCapture`.
+
+Browse y búsqueda filtrada sin texto ordenan por nombre y luego por ID. Los tiers textuales ordenan la salida por relevancia, nombre e ID. PREFIX/CONTAINMENT toman las primeras coincidencias en el orden de la tabla antes del orden externo; antes de cada uno, la transacción desactiva los scans sincronizados (`synchronize_seqscans`, que permite que el scan de una tabla mayor que un cuarto de `shared_buffers` empiece donde terminó el anterior) y los workers paralelos, así requests idénticos rankean los mismos candidatos. Todas las páginas dentro de los primeros 500 resultados rankean los mismos candidatos (`max(500, offset + size) + 1`; la fila extra detecta si hay página siguiente), así esas páginas nunca repiten ni saltean un vino. FUZZY ordena también sus ramas y conserva el paralelismo configurado. El primer tier con contenido en la página solicitada determina la respuesta. Estas consultas no mantienen un snapshot frente a escrituras concurrentes ni unen todos los tiers.
 
 La lectura de size+1 produce un total mínimo para navegación; browse usa estimación reltuples con fallback COUNT. La API pública recorta ese total a 500. Interpretar el campo como estimación/ventana, no como conteo exacto global. Véase [contrato de búsqueda](../../modules/wines/architecture.md).
+
+Las listas de mejor puntuados, recientes, populares y recomendados leen un `Slice`
+(size+1 filas) y estiman su total igual, sin contar todos los vinos activos: en el host
+de desarrollo de 2 GB el conteo tardaba unos 4 s por pedido mientras la página es una
+lectura de índice (#556). Los vinos similares leen una página del tipo ordenada por
+puntaje y cantidad de puntajes, el orden de `idx_wines_active_type_rating` (V15); la
+consulta no tenía límite y cargaba todos los vinos activos del tipo.
 
 ## Timeouts y degradación
 
@@ -359,7 +388,7 @@ optimizaciones, índices ni cambios de ranking o conteos.
 | orden frontend | Web transforma precio/rating a nombres backend; mobile omite `createdAt`. El handler no aplica esos órdenes |
 | texto sólo no latino o puntuación | `parseSearchWords` descarta tokens sin caracteres ASCII aceptados por `\p{Alnum}`; sin tokens consulta como browse, conservando filtros |
 | acentos | Prefix elimina caracteres fuera de ese patrón; containment conserva el token original. El caso `Éxito` recupera la coincidencia por fallback, sin garantizar normalización Unicode uniforme |
-| candidatos y páginas | PREFIX/CONTAINMENT limitan antes de ordenar; browse empata sólo por nombre. No se garantiza estabilidad entre requests ni exhaustividad por el desempate externo |
+| candidatos y páginas | PREFIX/CONTAINMENT toman las primeras coincidencias en el orden de la tabla, así que la selección de candidatos no es exhaustiva; requests idénticos rankean los mismos candidatos y todo orden termina en el ID del vino, así las páginas dentro de los primeros 500 resultados son estables mientras el catálogo no cambie |
 | totales | size+1 es un mínimo para navegación; reltuples estima toda la tabla y puede incluir inactivos. La ventana del controller sigue limitada a 500 |
 
 **Bug corregido con autorización:** PREFIX concatenaba el último predicado con
@@ -368,7 +397,13 @@ separador. `WinePersistenceAdapterPostgresIntegrationTest` reproduce texto +
 bodega, dos páginas, IDs distintos y total del fixture; también caracteriza
 acentos, puntuación y texto no latino en PostgreSQL real local.
 
-Los campos aceptados pero ignorados son una discrepancia del contrato backend,
+Desde #556 las filas de añada, precio, rating, destacados y orden ya no valen: `SearchWinesQueryHandler`
+transmite al puerto la añada, el rango de precio, el rating mínimo, destacados y el
+orden pedido (`name`, `vintage`, `price`/`priceMin`, `priceMax`, `rating`,
+`createdAt`) mediante `WineSearchRefinement`, y V100 indexa los filtros de precio y
+las páginas de ranking (ver [Paginación y orden determinista](#paginación-y-orden-determinista)).
+
+Los campos aceptados pero ignorados eran una discrepancia del contrato backend,
 no evidencia de un control visible roto en los browse actuales. Parser, orden,
 totales y URL parcial son limitaciones verificadas que requieren una decisión
 separada antes de cambiar comportamiento. Los tests de índices y EXPLAIN locales

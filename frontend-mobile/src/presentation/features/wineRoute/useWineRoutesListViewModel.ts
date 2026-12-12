@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWineRoutes } from "@/presentation/hooks/queries/wineRoute";
 import { useCountries, useRegions } from "@/presentation/hooks/queries/wine";
 import { useDebounce } from "@/presentation/hooks/ui";
-import { useCountryName } from "@/presentation/hooks/useCountryName";
+import { useCountryName, useSortByCountryName } from "@/presentation/hooks/useCountryName";
 import type { RouteDifficulty, WineRoute } from "@/domain/route/route.types";
 
 const PAGE_SIZE = 20;
 
 export function useWineRoutesListViewModel() {
   const countryName = useCountryName();
+  const sortByCountryName = useSortByCountryName();
   const [search, setSearch] = useState("");
   const [selectedDifficulty, setSelectedDifficulty] = useState<RouteDifficulty | "ALL">("ALL");
   const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
@@ -51,7 +52,10 @@ export function useWineRoutesListViewModel() {
     void refetchFirstPage();
   }, [page, refetchFirstPage]);
 
-  const countryOptions = useMemo(() => countries.map((country) => country.name), [countries]);
+  const countryOptions = useMemo(
+    () => sortByCountryName(countries, (country) => country.name).map((country) => country.name),
+    [countries, sortByCountryName],
+  );
   const selectedCountryEntity = countries.find(
     (country) => country.name === selectedCountry || country.id === selectedCountry,
   );

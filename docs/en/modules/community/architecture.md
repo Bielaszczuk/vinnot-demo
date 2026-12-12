@@ -54,7 +54,9 @@ and published routes. Drafts cannot be reported through this public flow.
 
 Descriptions allow up to 2000 characters and are required for `OTHER`. Self-reports
 are rejected. An existing open report by the same person for the same target returns
-its original receipt, even after the content becomes unavailable. A per-reporter
+its original receipt, even after the content becomes unavailable; the new reason and
+description replace the stored ones (validated like a new report, locked with the report
+row so a moderator decision never interleaves) without recording a moderation action. A per-reporter
 lock serializes creation and enforces ten new cases per rolling 24 hours. The HTTP
 filter adds its own `report` request limit (10 per hour), separate from support. Reports do not each send email.
 
@@ -178,7 +180,7 @@ own transaction and takes back their follower points.
 
 A new follow stores the row, awards the followed member one `FOLLOWER_GAINED`
 point when the follower has a verified email and at least one approved review
-(key: the follower id, limit 10 per day inside the global 40) and queues the
+(key: the follower id, once per follower ever, limit 10 per day inside the global 40) and queues the
 `NEW_FOLLOWER` push (key: follower, followed member and UTC day). Unfollowing
 revokes the point. All of it joins the follow's transaction.
 
@@ -195,10 +197,35 @@ type, wineryName}}`; `displayName` is the first and last name, or the username.
 |---|---|
 | Cellar | `PUBLIC` for every member, `FOLLOWERS` for followers, `PRIVATE` for nobody; the owner always sees it. The public listing never carries notes or purchase prices |
 | Taste wheel | Up to eight `GRAPE`, eight `TYPE` and eight `REGION` slices (`{kind, value, label, score, tone, ratedWines}`), each kind best score first (ties: more rated wines, then label), computed on request from the member's own ratings by `TasteWheel`; `null` below five rated wines. Clients show one kind at a time |
-| Rated wines | Sum of the member's `TYPE` rows in `user_taste_affinities`: each rated wine has exactly one type |
+| Rated wines | Sum of the member's `TYPE` rows in `user_taste_affinities`: each rated wine has exactly one type. The quiz prompt, the profile and the suggestions refresh those rows first when they are stale (below) |
 | Affinity | Cosine similarity of both score vectors over `(kind, value)`, rounded to 0–100; `null` for oneself or when either member rated fewer than five wines |
 | Suggestions | Active members with at least five rated wines, not oneself, not followed and not blocked either way; ranked by affinity (when the viewer rated five wines) and then by approved reviews |
-| Taste traits | The structure and aroma families of the wines the member liked (see below), filled by a completed taste quiz where that data is missing and overridden per trait by the member's manual values; `null` below five rated wines without a completed quiz or a manual value |
+| Taste traits | The structure and aroma families of the wines the member liked (see below), filled by a completed taste quiz where that data is missing (on the own profile only) and overridden per trait by the member's manual values; `null` below five rated wines without a completed quiz or a manual value |
+
+Those rows are recomputed every night, and also on demand (#556): before the own
+quiz status (`GET /users/me/taste-quiz`, when no quiz is stored), a profile
+(the member and, on someone else's profile, the viewer) and the suggestions
+(the viewer), `TasteAffinityRefreshPort.refreshIfStale` recomputes a member's
+rows when one of their reviews or cellar entries changed after the rows were
+computed, or when they have no rows yet and an entry that yields one (a review
+that is not rejected or a rated cellar entry; unrated entries alone never trigger
+a write). `JdbcTasteAffinityRefresher`
+(in the Wines recommendation adapters) computes only that member's rows with the
+nightly definition, in its own short transaction. The reads that ask for it
+(`GetTasteQuizQueryHandler`, the profile and suggestions of
+`GetSocialQueryHandler`, and the users module's `GetPublicUserProfileQueryHandler`
+that composes the profile) run without a transaction of their own, so a read never
+holds a pooled connection while the refresh waits for a second one; when nothing changed the read
+costs one probe of the `(user_id, updated_at)` indexes of reviews and cellar
+entries (V97) and writes nothing. It skips, leaving the stored rows,
+while the nightly recompute holds the write lock or another refresh of the same
+member runs, and a failure, including a transaction that cannot start, never
+fails the read. Two cases wait for the nightly recompute: a deleted review or
+cellar entry moves no timestamp, and a review committed with an `updated_at`
+earlier than the refresh's `computed_at` but after the refresh read its ratings
+keeps the rows stale until that run. So a new member is offered the
+quiz only while they rated fewer than five wines (RF-WEB-COM-19, RF-APK-COM-19)
+and the wheel unlocks as soon as the fifth rating is saved.
 
 The taste wheel (#541 S15) has no table of its own. The five-wine gate
 still reads `user_taste_affinities`, like the affinity. Once it passes,
@@ -316,8 +343,8 @@ answer; a family's percent is its weight over the total, rounded, a percent of
 | `ROSES_VIOLETS` | — | `FLORAL` (weight 2) |
 | `CUT_GRASS` | acidity +10 | `HERBAL` (weight 2) |
 
-The profile blends the seed into `tasteTraits` with `TasteTraits.blend`; the
-wheel and the affinity keep reading real ratings only.
+The member's own profile blends the seed into `tasteTraits` with
+`TasteTraits.blend`; the wheel and the affinity keep reading real ratings only.
 
 | Case | `tasteTraits` |
 |---|---|
@@ -325,7 +352,10 @@ wheel and the affinity keep reading real ratings only.
 | Completed quiz, below five rated wines | The seed; `fromQuiz: true` |
 | Completed quiz, five or more rated wines | Each structure trait keeps its real score and takes the seed's when it has none; families keep the real list unless it is empty. `fromQuiz` is true when any value came from the seed |
 
-The public profile carries the blended traits and never the answers.
+Only the owner sees the blend (#556, UC-COM-12): for any other viewer,
+anonymous included, `GetSocialQueryHandler` blends without the seed, so they get
+the real and manual traits only, `null` when there are none, and `fromQuiz`
+false. The answers are never part of any profile.
 
 The users module composes the public profile: `GetPublicUserProfileQueryHandler`
 reads the account and asks `SocialProfilePort`, implemented by

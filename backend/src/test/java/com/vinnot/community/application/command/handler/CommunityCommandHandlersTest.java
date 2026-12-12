@@ -31,7 +31,19 @@ class CommunityCommandHandlersTest {
         reset(targets);
         assertThat(handler.execute(command).target()).isEqualTo(target);
         verifyNoInteractions(targets);
+        verify(reports,never()).restate(any());
         new CreateReportCommandHandler(reports,targets).execute(command);
+    }
+    @Test void aRepeatedOpenReportStoresTheNewReasonAndDescriptionUnderTheSameReceipt() {
+        var handler=new CreateReportCommandHandler(reports,targets,clock);var open=report();
+        when(reports.findOpen(reporter,target)).thenReturn(Optional.of(open));
+        var receipt=handler.execute(new CreateReportCommand(reporter,target,CommunityReport.Reason.HATE," slurs "));
+        assertThat(receipt.id()).isEqualTo(open.id());
+        verify(reports).restate(argThat(r->r.id().equals(open.id())&&r.reason()==CommunityReport.Reason.HATE
+                &&r.description().equals("slurs")&&r.updatedAt().equals(now)&&r.status()==CommunityReport.Status.OPEN));
+        assertThatThrownBy(()->handler.execute(new CreateReportCommand(reporter,target,CommunityReport.Reason.OTHER,"")))
+                .hasMessageContaining("OTHER requires details");
+        verify(reports,never()).save(any());verify(reports,never()).countSince(any(),any());verifyNoInteractions(targets);
     }
     @Test void rejectsQuotaAndUnavailableTarget() {
         var handler=new CreateReportCommandHandler(reports,targets,clock);

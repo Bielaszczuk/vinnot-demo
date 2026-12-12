@@ -1,6 +1,8 @@
 import { useOrganizerPayments, useRequestPaymentRefund } from '@/presentation/hooks/queries/event/useOrganizerPayments';
 import { refundCanBeRetried, type OrganizerPayment } from '@/domain/event/organizerPayment';
-import { allowedRegistrationActions as allowedActions } from '@domain/event/eventRegistrationActions';
+import { allowedRegistrationActions as allowedActions, organizerNoteKey } from '@domain/event/eventRegistrationActions';
+import { eventManagementErrorKey } from "@/domain/event/eventManagementError";
+import { getMutationErrorCode } from "@/presentation/store/mutationAdapter";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import { BottomSheetBackdrop, BottomSheetModal, BottomSheetScrollView } from "@/presentation/components/ui/BottomSheet";
@@ -14,8 +16,8 @@ import { ReasonPicker } from "@/presentation/components/forms";
 import {
   MAX_ORGANIZER_NOTE_LENGTH,
   defaultRegistrationReason,
+  registrationDecisionNote,
   registrationReasonsFor,
-  resolveReasonText,
   type RegistrationReason,
 } from "@/domain/admin/moderationReasons";
 import {
@@ -110,26 +112,22 @@ export function EventRegistrationsManagerSheet({ eventId, eventTitle, onClose }:
 
   const submitReview = async (registration: EventRegistration, action: EventRegistrationAction) => {
     if (pendingIds.includes(registration.id)) return;
-    const organizerNote =
-      (registrationReasonsFor(action)
-        ? resolveReasonText(
-            reasonCode,
-            note,
-            (code) => t(`events.registrationManager.reasons.${action}.${code}`),
-            MAX_ORGANIZER_NOTE_LENGTH,
-          )
-        : note.trim()) || undefined;
+    // Presets travel as codes, so each attendee reads the reason in their own language.
+    const decision = registrationDecisionNote(action, reasonCode, note, MAX_ORGANIZER_NOTE_LENGTH);
     setPendingIds((current) => [...current, registration.id]);
     try {
-      await reviewMutation.mutateAsync({ eventId, registrationId: registration.id, action, organizerNote });
+      await reviewMutation.mutateAsync({ eventId, registrationId: registration.id, action, ...decision });
       setConfirming((current) => (current?.id === registration.id ? null : current));
       setNote("");
       setReasonCode(defaultRegistrationReason);
       showSuccess(t("events.registrationManager.updateSuccess"));
       await query.refetch();
-    } catch {
+    } catch (error) {
+      const code = getMutationErrorCode(error);
       // The confirmation and its note stay open so the organizer can retry.
-      showError(t("events.registrationManager.updateError"));
+      showError(t(eventManagementErrorKey(code, "events.registrationManager.updateError")));
+      // Someone else already decided this registration: show its current status.
+      if (code === "INVALID_REGISTRATION_TRANSITION") void query.refetch();
     } finally {
       setPendingIds((current) => current.filter((id) => id !== registration.id));
     }
@@ -189,7 +187,7 @@ export function EventRegistrationsManagerSheet({ eventId, eventTitle, onClose }:
         {registrations.some(r => r.externallyManagedPayment) && <Button size="sm" variant="outline" disabled={payments.isFetching} onPress={() => void payments.refetch()}>{t('events.refund.refresh')}</Button>}
 
         {query.isError ? (
-          <AdminQueryError retry={query.refetch} />
+          <AdminQueryError compact error={query.error} retry={query.refetch} />
         ) : query.isLoading ? (
           <View style={styles.list}>
             {Array.from({ length: 3 }).map((_, index) => (
@@ -278,6 +276,8 @@ function RegistrationCard({
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const actions = allowedActions(registration);
   const reasons = confirmingAction ? registrationReasonsFor(confirmingAction) : null;
+  const noteKey = organizerNoteKey(registration);
+  const previousNote = noteKey ? t(noteKey) : registration.organizerNote;
   const name =
     registration.contactName ||
     registration.contactEmail ||
@@ -338,11 +338,9 @@ function RegistrationCard({
           {t("events.registrationManager.message", { message: registration.note })}
         </Text>
       ) : null}
-      {registration.organizerNote ? (
+      {previousNote ? (
         <Text style={styles.organizerNote}>
-          {t("events.registrationManager.previousNote", {
-            note: registration.organizerNote,
-          })}
+          {t("events.registrationManager.previousNote", { note: previousNote })}
         </Text>
       ) : null}
 
@@ -378,6 +376,9 @@ function RegistrationCard({
               onChangeText={onNoteChange}
               placeholder={t("events.registrationManager.organizerNotePlaceholder")}
               multiline
+              // A short note: Done hides the keyboard and uncovers the confirm button below.
+              returnKeyType="done"
+              submitBehavior="blurAndSubmit"
               maxLength={MAX_ORGANIZER_NOTE_LENGTH}
               editable={!pending}
               style={styles.noteInput}

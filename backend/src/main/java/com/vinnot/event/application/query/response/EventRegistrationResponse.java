@@ -24,6 +24,8 @@ public record EventRegistrationResponse(
         BigDecimal totalAmount,
         String currency,
         String organizerNote,
+        /** The organizer's preset reason, translated by the client; {@code organizerNote} keeps free or legacy text. */
+        String organizerNoteCode,
         Instant expiresAt,
         Instant approvedAt,
         Instant confirmedAt,
@@ -32,7 +34,12 @@ public record EventRegistrationResponse(
         Instant createdAt,
         Instant updatedAt,
         String contactActionUrl,
-        boolean externallyManagedPayment
+        boolean externallyManagedPayment,
+        /**
+         * Provider status of the latest observed payment ({@code REJECTED} after a declined card); {@code null} when no
+         * payment was observed or the endpoint does not report it.
+         */
+        String lastPaymentAttemptStatus
 ) {
 
     public static EventRegistrationResponse fromDomain(EventRegistration registration) {
@@ -60,6 +67,9 @@ public record EventRegistrationResponse(
                 registration.getTotalAmount(),
                 registration.getCurrency(),
                 registration.getOrganizerNote(),
+                Objects.nonNull(registration.getOrganizerNoteCode())
+                        ? registration.getOrganizerNoteCode().name()
+                        : null,
                 registration.getExpiresAt(),
                 registration.getApprovedAt(),
                 registration.getConfirmedAt(),
@@ -68,6 +78,15 @@ public record EventRegistrationResponse(
                 registration.getCreatedAt(),
                 registration.getUpdatedAt(),
                 contactActionUrl,
-                registration.isExternallyManagedPayment());
+                registration.isExternallyManagedPayment(),
+                null);
+    }
+
+    /** The same registration, carrying the provider status of its latest payment attempt. */
+    public EventRegistrationResponse withLastPaymentAttemptStatus(String attemptStatus) {
+        return new EventRegistrationResponse(id, eventId, userId, attendeeCount, contactName, contactEmail, contactPhone,
+                note, companionNames, status, paymentStatus, paymentMethod, totalAmount, currency, organizerNote,
+                organizerNoteCode, expiresAt, approvedAt, confirmedAt, rejectedAt, cancelledAt, createdAt, updatedAt,
+                contactActionUrl, externallyManagedPayment, attemptStatus);
     }
 }

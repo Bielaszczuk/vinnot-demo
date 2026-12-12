@@ -26,4 +26,15 @@ class EventCancellationTest {
         assertThatThrownBy(() -> new EventCancellation(EventCancellationReason.OTHER, "a".repeat(281)))
                 .isInstanceOf(DomainException.class).extracting("code").isEqualTo("CANCELLATION_NOTE_TOO_LONG");
     }
+
+    @Test
+    void aCodeIsParsedIgnoringCaseAndSpacesAndTheFallbackIsReadOnlyWithoutIt() {
+        assertThat(EventCancellation.fromCode(" weather ", "OTHER", "Lluvia"))
+                .isEqualTo(new EventCancellation(EventCancellationReason.WEATHER, null));
+        assertThat(EventCancellation.fromCode("  ", "other", " Obra ")).isEqualTo(
+                new EventCancellation(EventCancellationReason.OTHER, "Obra"));
+        assertThat(EventCancellation.fromCode(null, null, null)).isEqualTo(EventCancellation.unspecified());
+        assertThatThrownBy(() -> EventCancellation.fromCode("STORM", null, null))
+                .isInstanceOf(DomainException.class).extracting("code").isEqualTo("INVALID_CANCELLATION_REASON");
+    }
 }

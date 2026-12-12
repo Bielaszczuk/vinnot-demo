@@ -12,20 +12,34 @@ import { PageBanner } from "@/presentation/components/ui/PageBanner";
 import { PageLoader } from "@/presentation/components/ui/PageLoader";
 import { Pagination } from "@/presentation/components/ui/Pagination";
 import { illustrations } from "@/shared/illustrations";
+import { resolveIllustratedState, stateIllustration } from "@/presentation/feedback/illustratedState";
 import { formatDate, formatDateTime, formatEventDate, formatTime } from "@/shared/utils/date";
 import { formatPrice } from "@/shared/utils/format";
 import { CoverImage } from "@/presentation/components/features/media/CoverImage";
 import type { EventTicket } from "@/domain/event/eventTicket";
+import { declinedPaymentAttempt } from "@/domain/event/eventRegistrationActions";
+import { EventStateNotice } from "@/presentation/components/features/event/EventStateNotice";
 
 function TicketStatus({ ticket }: { ticket: EventTicket }) {
   const { t } = useTranslation();
+  const declined = declinedPaymentAttempt(ticket);
   return (
     <span
       className={`inline-block rounded-full px-3 py-1 text-xs font-medium ${ticket.status === "CONFIRMED" ? "bg-success-soft text-success" : "bg-wine-50 text-wine-700"}`}
     >
-      {t(`events.registration.statuses.${ticket.status}`)}
+      {declined
+        ? t(`events.registration.paymentAttempt.${declined}`)
+        : t(`events.registration.statuses.${ticket.status}`)}
     </span>
   );
+}
+/** The payment state of a ticket; a declined last attempt reads as such instead of "Pending". */
+function TicketPaymentStatus({ ticket }: { ticket: EventTicket }) {
+  const { t } = useTranslation();
+  const declined = declinedPaymentAttempt(ticket);
+  return declined
+    ? t(`events.registration.paymentAttempt.${declined}`)
+    : t(`events.registrationManager.paymentStatuses.${ticket.paymentStatus}`);
 }
 export function MyTicketsPage() {
   const { t, i18n } = useTranslation();
@@ -39,11 +53,16 @@ export function MyTicketsPage() {
       {query.isLoading ? (
         <PageLoader compact />
       ) : query.isError ? (
-        <div role="alert" className="py-8">
-          <p>{t("tickets.error")}</p>
-          <Button variant="outline" onClick={() => void query.refetch()}>
-            {t("tickets.refresh")}
-          </Button>
+        <div role="alert">
+          <EmptyState
+            illustration={stateIllustration[resolveIllustratedState(query.error)]}
+            title={t("tickets.error")}
+            action={
+              <Button variant="outline" onClick={() => void query.refetch()}>
+                {t("common.retry")}
+              </Button>
+            }
+          />
         </div>
       ) : (
         <>
@@ -92,7 +111,7 @@ export function MyTicketsPage() {
 export function MyTicketDetailsPage() {
   const { id } = useParams();
   const { t, i18n } = useTranslation();
-  const { ticket, isLoading, notFound, loadFailed, retry } =
+  const { ticket, isLoading, notFound, loadFailed, loadError, retry, pay, payPending } =
     useMyTicketDetailsViewModel(id);
   return (
     <div className="mx-auto max-w-3xl">
@@ -107,14 +126,21 @@ export function MyTicketDetailsPage() {
       {isLoading ? (
         <PageLoader compact />
       ) : loadFailed ? (
-        <div role="alert" className="space-y-4">
-          <p>{t("tickets.loadError")}</p>
-          <Button variant="outline" onClick={retry}>
-            {t("common.retry")}
-          </Button>
+        <div role="alert">
+          <EmptyState
+            illustration={stateIllustration[resolveIllustratedState(loadError)]}
+            title={t("tickets.loadError")}
+            action={
+              <Button variant="outline" onClick={retry}>
+                {t("common.retry")}
+              </Button>
+            }
+          />
         </div>
       ) : notFound || !ticket ? (
-        <p role="alert">{t("tickets.unavailable")}</p>
+        <div role="alert">
+          <EmptyState illustration="notFound" title={t("tickets.unavailable")} />
+        </div>
       ) : (
         <article className="rounded-3xl border border-border bg-surface p-6 shadow-sm sm:p-9">
           <CoverImage
@@ -126,9 +152,9 @@ export function MyTicketDetailsPage() {
           <TicketStatus ticket={ticket} />
           <h1 className="mt-4 text-3xl font-semibold tracking-tight text-ink">{ticket.title}</h1>
           {ticket.eventStatus === "CANCELLED" && (
-            <p role="status" className="mt-4 rounded-lg bg-wine-50 p-3">
+            <EventStateNotice illustration="eventCancelled" tone="danger" className="mt-4">
               {t("tickets.eventCancelled")}
-            </p>
+            </EventStateNotice>
           )}
           <dl className="mt-8 grid gap-6 sm:grid-cols-2">
             <div>
@@ -157,9 +183,7 @@ export function MyTicketDetailsPage() {
             <div>
               <dt className="text-sm text-gray-500">{t("tickets.payment")}</dt>
               <dd className="mt-1">
-                {t(
-                  `events.registrationManager.paymentStatuses.${ticket.paymentStatus}`,
-                )}{" "}
+                <TicketPaymentStatus ticket={ticket} />{" "}
                 ·{" "}
                 {ticket.totalAmount
                   ? formatPrice(ticket.totalAmount, ticket.currency, i18n.language)
@@ -167,6 +191,11 @@ export function MyTicketDetailsPage() {
               </dd>
             </div>
           </dl>
+          {pay && (
+            <Button onClick={pay} disabled={payPending} isLoading={payPending} className="mt-6 w-full sm:w-auto">
+              {t("eventBooking.payNow")}
+            </Button>
+          )}
           {ticket.expiresAt && (
             <p className="mt-6 text-sm text-gray-600">
               {t("events.registrationManager.reservationUntil", {

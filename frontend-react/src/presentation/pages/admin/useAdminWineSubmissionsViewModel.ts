@@ -1,4 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
+import { useInvalidSortReset, useUrlSort } from '@hooks/useUrlSort'
+import { ADMIN_LIST_SORT_KEYS } from '@domain/admin/adminListSort'
 import { useTranslation } from 'react-i18next'
 import type {
   AdminWine,
@@ -7,9 +9,9 @@ import type {
 } from '@domain/admin/admin.types'
 import { submissionCatalogValues } from '@domain/admin/adminSubmissionCatalog'
 import {
-  MAX_SUBMISSION_REASON_LENGTH,
   SUBMISSION_DECISION_REASONS,
-  presetReasonText,
+  submissionDecisionReasonText,
+  submissionDecisionReasons,
   type SubmissionDecisionReason,
 } from '@domain/admin/moderationReasons'
 import { useAdminSubmissionImage } from '@hooks/queries/admin/useAdminSubmissionImage'
@@ -21,6 +23,7 @@ import {
 import { useDecideAdminWineSubmission } from '@hooks/queries/admin/useAdminWineSubmissionMutations'
 import {
   EMPTY_SUBMISSION_OVERRIDES,
+  isReasonCodeRefusal,
   submissionDecisionErrorKey,
   toSubmissionDecisionInput,
   validateSubmissionDecision,
@@ -43,13 +46,16 @@ export function useAdminWineSubmissionsViewModel() {
   const [activeSearch, setActiveSearch] = useState('')
   const [selectedId, setSelectedId] = useState<string>()
   const [decision, setDecisionState] = useState<AdminWineSubmissionDecision>(DEFAULT_DECISION)
-  const [reasonCode, setReasonCodeState] = useState<SubmissionDecisionReason>(firstReason(DEFAULT_DECISION))
+  const [chosenReason, setReasonCodeState] = useState<SubmissionDecisionReason>(firstReason(DEFAULT_DECISION))
   const [reasonNote, setReasonNoteState] = useState('')
   const [targetWine, setTargetWineState] = useState<AdminWine | null>(null)
   const [catalogOverrides, setCatalogOverrides] = useState<SubmissionCatalogOverrides>(EMPTY_SUBMISSION_OVERRIDES)
   const [errors, setErrors] = useState<SubmissionDecisionErrors>({})
   const submitting = useRef(false)
-  const listQuery = useAdminWineSubmissions(page, PAGE_SIZE, status, activeSearch || undefined)
+  const resetPage = useCallback(() => setPage(0), [])
+  const { sort, toggleSort, clearSort } = useUrlSort(ADMIN_LIST_SORT_KEYS.wineSubmissions, resetPage)
+  const listQuery = useAdminWineSubmissions(page, PAGE_SIZE, status, activeSearch || undefined, sort)
+  useInvalidSortReset(listQuery.error, clearSort)
   const detailQuery = useAdminWineSubmission(selectedId)
   const decisionMutation = useDecideAdminWineSubmission()
   const image = useAdminSubmissionImage(selectedId, !!detailQuery.data?.imageAvailable)
@@ -81,12 +87,13 @@ export function useAdminWineSubmissionsViewModel() {
     setActiveSearch(search.trim())
   }, [search])
 
+  // A reason chosen before the detail said there is no photo falls back to the first preset that applies.
+  const decisionReasons = submissionDecisionReasons(decision, detailQuery.data?.imageAvailable !== false)
+  const reasonCode = decisionReasons.includes(chosenReason) ? chosenReason : decisionReasons[0]!
+
   const submitDecision = useCallback(async () => {
     if (!selectedId || submitting.current) return
-    const reason = presetReasonText(
-      reasonCode, t(`admin.submissions.reasons.${reasonCode}`), reasonNote, MAX_SUBMISSION_REASON_LENGTH,
-    )
-    const draft = { decision, reason, targetWineId: targetWine?.id ?? null, overrides: catalogOverrides }
+    const draft = { decision, reasonCode, note: reasonNote, targetWineId: targetWine?.id ?? null, overrides: catalogOverrides }
     const found = validateSubmissionDecision(draft)
     setErrors(found)
     if (Object.keys(found).length > 0) return
@@ -96,16 +103,26 @@ export function useAdminWineSubmissionsViewModel() {
       addToast({ type: 'success', message: t('admin.submissions.decisionSaved') })
       setSelectedId(undefined)
     } catch (error) {
+      if (isReasonCodeRefusal(error)) setErrors((current) => ({ ...current, reason: 'admin.submissions.errors.reasonInvalid' }))
       addToast({ type: 'error', message: t(submissionDecisionErrorKey(error)) })
     } finally {
       submitting.current = false
     }
   }, [addToast, catalogOverrides, decision, decisionMutation, reasonCode, reasonNote, selectedId, t, targetWine])
 
+  // The administrator's reason for a reviewed submission: the translated preset (with the note of Other), or the text
+  // stored before reason codes existed.
+  const reviewed = detailQuery.data
+  const decisionReasonText = reviewed?.reviewedBy
+    ? submissionDecisionReasonText(reviewed.decisionReasonCode, reviewed.reviewReason, (code) => t(`admin.submissions.reasons.${code}`))
+    : null
+
   return {
     t,
     page,
     setPage,
+    sort,
+    toggleSort,
     status,
     setStatus: (value: AdminWineSubmissionStatus) => { setStatus(value); setPage(0) },
     search,
@@ -126,9 +143,10 @@ export function useAdminWineSubmissionsViewModel() {
     isDetailError: detailQuery.isError,
     refetchDetail: detailQuery.refetch,
     image,
+    decisionReasonText,
     decision,
     setDecision,
-    decisionReasons: SUBMISSION_DECISION_REASONS[decision] as readonly SubmissionDecisionReason[],
+    decisionReasons,
     reasonCode,
     setReasonCode: (value: SubmissionDecisionReason) => { setReasonCodeState(value); clearError('reason') },
     reasonNote,

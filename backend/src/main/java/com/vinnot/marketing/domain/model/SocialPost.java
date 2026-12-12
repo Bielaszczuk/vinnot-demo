@@ -131,9 +131,20 @@ public final class SocialPost {
         this.updatedAt = now;
     }
 
+    /** {@link #reject(UUID, String, String, Instant)} without a detail. */
     public void reject(UUID reviewer, String reason, Instant now) {
+        reject(reviewer, reason, null, now);
+    }
+
+    /**
+     * Rejects the post with an optional reason (#556): a {@link RejectReason} code, with a detail only for {@code OTHER};
+     * see {@link RejectReason#choose}.
+     */
+    public void reject(UUID reviewer, String reason, String detail, Instant now) {
         require(REJECTABLE, "reject");
-        this.review = new PostReview(Objects.requireNonNull(reviewer, "reviewer"), now, blankToNull(reason), null);
+        RejectReason.Choice choice = RejectReason.choose(reason, detail);
+        this.review = new PostReview(Objects.requireNonNull(reviewer, "reviewer"), now,
+                Objects.isNull(choice) ? null : choice.reason().name(), null, Objects.isNull(choice) ? null : choice.detail());
         this.status = SocialPostStatus.REJECTED;
         this.updatedAt = now;
     }
@@ -288,10 +299,6 @@ public final class SocialPost {
         if (!allowed.contains(status)) {
             throw new InvalidPostTransitionException(status, action);
         }
-    }
-
-    private static String blankToNull(String value) {
-        return Objects.isNull(value) || value.isBlank() ? null : value.strip();
     }
 
     public UUID id() {

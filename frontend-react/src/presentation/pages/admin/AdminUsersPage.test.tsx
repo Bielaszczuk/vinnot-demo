@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { illustrations } from '@shared/illustrations'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminUsersPage } from './AdminUsersPage'
@@ -46,6 +47,14 @@ describe('admin user ban reason', () => {
     expect(actions.setBanNote).toHaveBeenCalledWith('Repeated fake events')
     fireEvent.click(within(dialog).getByRole('button', { name: 'admin.users.ban' }))
     expect(actions.confirmAndAct).toHaveBeenCalled()
+  })
+
+  it('warns that deleting an account is permanent, and only for a deletion', () => {
+    const dialog = renderPage({ confirmAction: { type: 'delete', user } })
+    expect(within(dialog).getByText('admin.users.deletePermanent')).toBeInTheDocument()
+    cleanup()
+    const unban = renderPage({ confirmAction: { type: 'unban', user } })
+    expect(within(unban).queryByText('admin.users.deletePermanent')).not.toBeInTheDocument()
   })
 
   it.each(['unban', 'delete'])('tells the admin the person is notified by email when confirming %s', (type) => {
@@ -214,5 +223,40 @@ describe('admin user photos', () => {
     fireEvent.error(photo!)
     expect(anaAvatar.querySelector('img')).toBeNull()
     expect(anaAvatar).toHaveTextContent('A')
+  })
+})
+
+it('shows the compact community illustration when no user matches', () => {
+  viewModel.mockReturnValue({
+    t: (key: string) => key, page: 0, setPage: vi.fn(), search: '', setSearch: vi.fn(),
+    isLoading: false, isError: false, refetch: vi.fn(), users: [], totalItems: 0, totalPages: 0,
+    banReason: 'SPAM', banNote: '', showBanNote: false, working: false, confirmAction: null,
+    handleSearch: vi.fn(), resolveUserRole: () => 'ROLE_USER', handleRoleChange: vi.fn(), openConfirmAction: vi.fn(),
+    ...actions,
+  })
+  render(<MemoryRouter><AdminUsersPage /></MemoryRouter>)
+  expect(screen.getByRole('heading', { name: 'admin.users.noUsers' }).parentElement?.querySelector('img')).toHaveAttribute('src', illustrations.community)
+})
+
+describe('admin user list order', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('orders by the sortable columns and leaves computed ones plain', () => {
+    const toggleSort = vi.fn()
+    viewModel.mockReturnValue({
+      t: (key: string) => key, page: 0, setPage: vi.fn(), search: '', setSearch: vi.fn(),
+      isLoading: false, isError: false, refetch: vi.fn(), users: [user], totalItems: 1, totalPages: 1,
+      sort: { sortBy: 'lastLoginAt', sortDirection: 'desc' }, toggleSort,
+      banReason: 'SPAM', banNote: '', showBanNote: false, working: false, confirmAction: null,
+      handleSearch: vi.fn(), resolveUserRole: () => 'ROLE_USER', handleRoleChange: vi.fn(), openConfirmAction: vi.fn(),
+      ...actions,
+    })
+    render(<MemoryRouter><AdminUsersPage /></MemoryRouter>)
+    expect(screen.getByRole('columnheader', { name: 'admin.users.lastAccess' })).toHaveAttribute('aria-sort', 'descending')
+    expect(screen.getByRole('columnheader', { name: 'admin.users.username' })).toHaveAttribute('aria-sort', 'none')
+    expect(screen.getByRole('columnheader', { name: 'admin.users.role' })).not.toHaveAttribute('aria-sort')
+    expect(screen.queryByRole('button', { name: 'admin.users.role' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'admin.users.username' }))
+    expect(toggleSort).toHaveBeenCalledWith('username')
   })
 })

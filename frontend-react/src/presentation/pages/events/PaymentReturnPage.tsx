@@ -6,10 +6,23 @@ import { Button } from '@/presentation/components/ui/Button'
 import { Icon } from '@/presentation/components/ui/Icon'
 import { LinkButton } from '@/presentation/components/ui/LinkButton'
 import { PageBanner } from '@/presentation/components/ui/PageBanner'
-import { illustrations } from '@/shared/illustrations'
+import { illustrations, type IllustrationKey } from '@/shared/illustrations'
+import type { PaymentReceiptStatus } from '@/domain/event/eventTicket'
 import { usePaymentReceipt } from '@/presentation/hooks/queries/event/useMyTickets'
 
 import { useCheckoutReturn } from '@/presentation/hooks/useCheckoutReturn'
+import { useAuth } from '@/presentation/hooks/useAuth'
+
+/** Each receipt outcome has its own scene; waiting states share the clock, an unreadable receipt the 500 scene. */
+const RECEIPT_ART: Record<PaymentReceiptStatus | 'UNAVAILABLE', IllustrationKey> = {
+  CONFIRMED: 'paymentConfirmed',
+  PENDING: 'timeout',
+  REVIEW: 'timeout',
+  NOT_COMPLETED: 'paymentNotCompleted',
+  REFUND_PENDING: 'refund',
+  REFUNDED: 'refund',
+  UNAVAILABLE: 'server',
+}
 
 /** Public landing. Only authenticated provider evidence can produce a confirmed state. */
 export function PaymentReturnPage() {
@@ -17,6 +30,7 @@ export function PaymentReturnPage() {
   const [params] = useSearchParams()
   const { appUrl, startedInApp } = useCheckoutReturn(params.toString())
   const receipt = usePaymentReceipt(params.get('receipt'))
+  const { isAuthenticated } = useAuth()
   const status =
     receipt.data ??
     (receipt.isError || !params.get('receipt') ? 'UNAVAILABLE' : 'PENDING')
@@ -37,7 +51,7 @@ export function PaymentReturnPage() {
         <PageBanner title={t(`tickets.receipt.${status}.title`)} icon={StatusIcon} />
         <section className="rounded-3xl border border-border bg-surface p-8 text-center shadow-sm sm:p-10">
           <img
-            src={illustrations.noTickets}
+            src={illustrations[RECEIPT_ART[status]]}
             alt=""
             width={240}
             height={180}
@@ -62,7 +76,7 @@ export function PaymentReturnPage() {
               {t(appUrl ? 'tickets.continueWeb' : 'tickets.title')}
             </LinkButton>
           </div>
-          <p className="mt-4 text-sm text-gray-500">{t('tickets.privateHint')}</p>
+          {!isAuthenticated && <p className="mt-4 text-sm text-gray-500">{t('tickets.privateHint')}</p>}
           {status === 'PENDING' && (
             <Button
               variant="link"

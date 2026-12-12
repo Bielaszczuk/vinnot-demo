@@ -18,6 +18,8 @@ import type { AdminUser } from "@/domain/admin/admin.types";
 import { NameBadge } from "@/presentation/features/points/NameBadge";
 import type { AdminUserUpdate } from "@/domain/admin/adminUserDraft";
 import { AdminUserAccountFields } from "./users/AdminUserAccountFields";
+import { AdminUserStatusBlock } from "./users/AdminUserStatusBlock";
+import { isIdentityConfirmationCancelled } from "@/application/services/reauthentication.service";
 import {
   DEFAULT_SUSPENSION_REASON,
   MAX_SUSPENSION_NOTE_LENGTH,
@@ -108,7 +110,10 @@ export function AdminUserActionSheet({ visible, user, onClose }: AdminUserAction
         showSuccess(t("admin.users.actionSuccess"));
         onClose();
       },
-      onError: () => showError(t("admin.users.actionError")),
+      // Closing the identity prompt cancels the action: nothing changed, so no error.
+      onError: (error: unknown) => {
+        if (!isIdentityConfirmationCancelled(error)) showError(t("admin.users.actionError"));
+      },
     };
     if (confirmType === "ban")
       ban.mutate(
@@ -132,6 +137,8 @@ export function AdminUserActionSheet({ visible, user, onClose }: AdminUserAction
       subtitle={user.email}
       busy={busy}
       onClose={onClose}
+      // The ban, unban and delete confirmations open at the bottom of the sheet.
+      revealEndKey={confirmType}
     >
       <View style={styles.content}>
         <View style={styles.userRow}>
@@ -149,6 +156,8 @@ export function AdminUserActionSheet({ visible, user, onClose }: AdminUserAction
             </Text>
           </View>
         </View>
+
+        <AdminUserStatusBlock user={user} />
 
         <AdminUserAccountFields
           key={user.id}
@@ -280,7 +289,9 @@ export function AdminUserActionSheet({ visible, user, onClose }: AdminUserAction
                 )}
               </View>
             ) : (
-              <Text style={styles.confirmDesc}>{t("admin.users.notifiedByEmail")}</Text>
+              <Text style={styles.confirmDesc}>
+                {t(confirmType === "delete" ? "admin.users.deletePermanent" : "admin.users.notifiedByEmail")}
+              </Text>
             )}
             <View style={styles.confirmActions}>
               <Button

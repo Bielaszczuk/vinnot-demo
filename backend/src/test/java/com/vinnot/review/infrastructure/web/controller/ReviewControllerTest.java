@@ -1,5 +1,9 @@
 package com.vinnot.review.infrastructure.web.controller;
 
+import com.vinnot.review.application.command.model.LikeReviewCommand;
+import com.vinnot.review.application.command.model.UnlikeReviewCommand;
+import com.vinnot.review.application.query.response.ReviewLikeStateResponse;
+import com.vinnot.review.infrastructure.web.response.ReviewLikeResponse;
 import com.vinnot.review.application.command.model.CreateReviewCommand;
 import com.vinnot.review.application.command.model.UpdateReviewCommand;
 import com.vinnot.review.application.port.in.AddReviewCommentUseCase;
@@ -67,6 +71,22 @@ class ReviewControllerTest {
             checkUserReviewUseCase,
             getReviewCommentsUseCase
     );
+
+    @Test
+    void likeAndUnlikeAnswerTheResultingLikeState() {
+        UUID wineId = UUID.randomUUID();
+        UUID reviewId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        when(likeReviewUseCase.execute(new LikeReviewCommand(reviewId, userId)))
+                .thenReturn(new ReviewLikeStateResponse(true, 4));
+        when(unlikeReviewUseCase.execute(new UnlikeReviewCommand(reviewId, userId)))
+                .thenReturn(new ReviewLikeStateResponse(false, 3));
+
+        assertThat(controller.like(wineId, reviewId, userId.toString()).getBody())
+                .isEqualTo(new ReviewLikeResponse("Review liked successfully", true, 4));
+        assertThat(controller.unlike(wineId, reviewId, userId.toString()).getBody())
+                .isEqualTo(new ReviewLikeResponse("Review unliked successfully", false, 3));
+    }
 
     @Test
     void getByWineTreatsAnonymousPrincipalAsPublicRead() {

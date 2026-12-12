@@ -6,6 +6,7 @@
  * - Token refresh on 401 with request queuing
  * - Only one refresh request at a time (concurrent requests wait)
  * - Delegated session-expiration policy through the injected refresh handler
+ * - Accept-Language from the injected app language (see acceptLanguage.ts)
  */
 
 import axios, {
@@ -15,6 +16,7 @@ import axios, {
   type AxiosResponse,
 } from 'axios'
 import { isHttpError, mapAxiosError } from './errors'
+import { withAcceptLanguage } from './acceptLanguage'
 
 const defaultApiBaseUrl = '/api'
 const defaultApiTimeout = 30000
@@ -125,6 +127,18 @@ export const http: AxiosInstance = axios.create({
     Accept: 'application/json',
   },
 })
+
+http.interceptors.request.use(withAcceptLanguage)
+
+/**
+ * A bare API client for public calls that must not carry the session (payment callback, receipts):
+ * same base URL and Accept-Language, no Authorization or refresh handling.
+ */
+export function createPublicApiHttp(timeout: number): AxiosInstance {
+  const client = axios.create({ baseURL: http.defaults.baseURL, timeout })
+  client.interceptors.request.use(withAcceptLanguage)
+  return client
+}
 
 http.interceptors.request.use(
   (config: InternalAxiosRequestConfig): InternalAxiosRequestConfig => {

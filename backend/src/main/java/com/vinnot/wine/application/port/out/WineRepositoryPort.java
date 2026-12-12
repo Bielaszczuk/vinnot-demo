@@ -71,10 +71,25 @@ public interface WineRepositoryPort {
      * @param includeInactive whether inactive wines are listed too (staff listings only)
      * @return page of matching wines
      */
+    default PageResult<Wine> searchAdvanced(String searchTerm, String wineType, UUID wineryId,
+                                            String country, String region,
+                                            String grapeVariety, PageQuery pageQuery,
+                                            boolean includeInactive) {
+        return searchAdvanced(searchTerm, wineType, wineryId, country, region, grapeVariety,
+                pageQuery, includeInactive, WineSearchRefinement.none());
+    }
+
+    /**
+     * Same search with optional vintage, price, rating and featured filters and an
+     * explicit order. {@link WineSearchRefinement#none()} keeps the default search.
+     *
+     * @param refinement the extra filters and order
+     * @return page of matching wines
+     */
     PageResult<Wine> searchAdvanced(String searchTerm, String wineType, UUID wineryId,
                                     String country, String region,
                                     String grapeVariety, PageQuery pageQuery,
-                                    boolean includeInactive);
+                                    boolean includeInactive, WineSearchRefinement refinement);
 
     /**
      * Gets wines by winery ID.

@@ -6,7 +6,8 @@
  */
 
 import { adminClient } from '@api/clients/admin.client'
-import { toCancellationRequest, type EventCancellation } from '@domain/event/eventCancellation'
+import type { EventCancellation } from '@domain/event/eventCancellation'
+import { mapEventCancellationToRequest } from '@domain/event/event.mappers'
 import { toBanUserPayload, type SuspensionReason } from '@domain/admin/suspensionReason'
 import { isAdminUserUpdateEmpty, type AdminUserUpdate } from '@domain/admin/adminUserDraft'
 import type {
@@ -32,6 +33,17 @@ import type {
   AdminWineSubmissionDecisionInput,
   AdminWineSubmissionStatus,
 } from '@domain/admin/admin.types'
+import {
+  toListSortParams,
+  type AdminEventSortKey,
+  type AdminReviewSortKey,
+  type AdminRouteSortKey,
+  type AdminUserSortKey,
+  type AdminWinerySortKey,
+  type AdminWineSortKey,
+  type AdminWineSubmissionSortKey,
+  type ListSort,
+} from '@domain/admin/adminListSort'
 import { mapAdminReviewFromRaw, mapAdminWineryFromRaw, mapAdminStatsFromRaw, mapAdminUserFromRaw, mapAdminWineFromRaw } from '@domain/admin/admin.mappers'
 
 function mapPaginated<TIn, TOut>(
@@ -62,6 +74,7 @@ function mapWineSubmission(submission: AdminWineSubmissionDto): AdminWineSubmiss
     imageAvailable: submission.imageAvailable,
     status: submission.status,
     reviewReason: submission.reviewReason ?? null,
+    decisionReasonCode: submission.decisionReasonCode ?? null,
     reviewConfidence: submission.reviewConfidence ?? null,
     matchedWineId: submission.matchedWineId ?? null,
     createdWineId: submission.createdWineId ?? null,
@@ -84,8 +97,8 @@ export const adminService = {
   },
 
   // ── Wines ─────────────────────────────────────────────────────
-  async getWines(page: number, size: number, search?: string): Promise<AdminPaginatedResult<AdminWine>> {
-    const result = await adminClient.getWines({ page, size, search })
+  async getWines(page: number, size: number, search?: string, sort?: ListSort<AdminWineSortKey>): Promise<AdminPaginatedResult<AdminWine>> {
+    const result = await adminClient.getWines({ page, size, search, ...toListSortParams(sort) })
     return mapPaginated(result, (wine) => mapAdminWineFromRaw(wine as unknown as Record<string, unknown>))
   },
 
@@ -115,8 +128,9 @@ export const adminService = {
     search?: string,
     country?: string,
     region?: string,
+    sort?: ListSort<AdminWinerySortKey>,
   ): Promise<AdminPaginatedResult<AdminWinery>> {
-    return mapPaginated(await adminClient.getWineries({ page, size, search, country, region }), (winery) => mapAdminWineryFromRaw(winery as unknown as Record<string, unknown>))
+    return mapPaginated(await adminClient.getWineries({ page, size, search, country, region, ...toListSortParams(sort) }), (winery) => mapAdminWineryFromRaw(winery as unknown as Record<string, unknown>))
   },
 
   async getWinery(id: string): Promise<AdminWinery> {
@@ -136,8 +150,8 @@ export const adminService = {
   },
 
   // ── Events ────────────────────────────────────────────────────
-  async getEvents(page: number, size: number, search?: string): Promise<AdminPaginatedResult<AdminEvent>> {
-    return mapPaginated(await adminClient.getEvents({ page, size, search }), (event) => event as unknown as AdminEvent)
+  async getEvents(page: number, size: number, search?: string, sort?: ListSort<AdminEventSortKey>): Promise<AdminPaginatedResult<AdminEvent>> {
+    return mapPaginated(await adminClient.getEvents({ page, size, search, ...toListSortParams(sort) }), (event) => event as unknown as AdminEvent)
   },
 
   async getEvent(id: string): Promise<AdminEvent> {
@@ -154,12 +168,12 @@ export const adminService = {
 
   /** Cancels an event; without a cancellation the backend applies its default reason. */
   async deleteEvent(id: string, cancellation?: EventCancellation): Promise<void> {
-    return adminClient.deleteEvent(id, cancellation && toCancellationRequest(cancellation.reason, cancellation.note))
+    return adminClient.deleteEvent(id, cancellation && mapEventCancellationToRequest(cancellation))
   },
 
   // ── Routes ────────────────────────────────────────────────────
-  async getRoutes(page: number, size: number, search?: string): Promise<AdminPaginatedResult<AdminRoute>> {
-    return mapPaginated(await adminClient.getRoutes({ page, size, search }), (route) => route as unknown as AdminRoute)
+  async getRoutes(page: number, size: number, search?: string, sort?: ListSort<AdminRouteSortKey>): Promise<AdminPaginatedResult<AdminRoute>> {
+    return mapPaginated(await adminClient.getRoutes({ page, size, search, ...toListSortParams(sort) }), (route) => route as unknown as AdminRoute)
   },
 
   async getRoute(id: string): Promise<AdminRoute> {
@@ -179,8 +193,8 @@ export const adminService = {
   },
 
   // ── Users ─────────────────────────────────────────────────────
-  async getUsers(page: number, size: number, search?: string): Promise<AdminPaginatedResult<AdminUser>> {
-    const result = await adminClient.getUsers({ page, size, search })
+  async getUsers(page: number, size: number, search?: string, sort?: ListSort<AdminUserSortKey>): Promise<AdminPaginatedResult<AdminUser>> {
+    const result = await adminClient.getUsers({ page, size, search, ...toListSortParams(sort) })
     return mapPaginated(result, (user) => mapAdminUserFromRaw(user as unknown as Record<string, unknown>))
   },
 
@@ -209,8 +223,8 @@ export const adminService = {
   },
 
   // ── Reviews ───────────────────────────────────────────────────
-  async getReviews(page: number, size: number, search?: string): Promise<AdminPaginatedResult<AdminReview>> {
-    return mapPaginated(await adminClient.getReviews({ page, size, search }), (review) => mapAdminReviewFromRaw(review as unknown as Record<string, unknown>))
+  async getReviews(page: number, size: number, search?: string, sort?: ListSort<AdminReviewSortKey>): Promise<AdminPaginatedResult<AdminReview>> {
+    return mapPaginated(await adminClient.getReviews({ page, size, search, ...toListSortParams(sort) }), (review) => mapAdminReviewFromRaw(review as unknown as Record<string, unknown>))
   },
 
   async deleteReview(id: string): Promise<void> {
@@ -241,8 +255,9 @@ export const adminService = {
     size: number,
     status?: AdminWineSubmissionStatus,
     search?: string,
+    sort?: ListSort<AdminWineSubmissionSortKey>,
   ): Promise<AdminPaginatedResult<AdminWineSubmission>> {
-    const result = await adminClient.getWineSubmissions({ page, size, status, search })
+    const result = await adminClient.getWineSubmissions({ page, size, status, search, ...toListSortParams(sort) })
     return mapPaginated(result, mapWineSubmission)
   },
 

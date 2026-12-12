@@ -4,15 +4,15 @@ import { useRef, useState } from "react";
 export function useSingleAction() {
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
-  const run = async (action: () => Promise<unknown>, succeeded: () => void, failed: () => void) => {
+  const run = async (action: () => Promise<unknown>, succeeded: () => void, failed: (error: unknown) => void) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setPending(true);
     try {
       await action();
       succeeded();
-    } catch {
-      failed();
+    } catch (error) {
+      failed(error);
     } finally {
       inFlight.current = false;
       setPending(false);

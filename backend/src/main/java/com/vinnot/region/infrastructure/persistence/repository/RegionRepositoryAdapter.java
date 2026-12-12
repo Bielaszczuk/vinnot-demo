@@ -2,6 +2,7 @@ package com.vinnot.region.infrastructure.persistence.repository;
 
 import com.vinnot.region.domain.model.Region;
 import com.vinnot.region.domain.repository.RegionRepository;
+import com.vinnot.shared.domain.valueobject.AltitudeRange;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -42,7 +43,10 @@ public class RegionRepositoryAdapter implements RegionRepository {
                 entity.getCountry().getId(),
                 entity.getCountry().getCode(),
                 entity.getCountry().getName(),
-                entity.getCreatedAt()
+                entity.getCreatedAt(),
+                entity.getAverageAltitudeMeters(),
+                AltitudeRange.ofNullable(entity.getAltitudeMinMeters(), entity.getAltitudeMaxMeters(),
+                        entity.getAltitudeTypicalMeters())
         );
     }
 }

@@ -35,7 +35,7 @@
 
 ## Reglas de negocio
 
-- Por defecto: 3 llamadas simultáneas y 10 USD por mes; el límite diario está apagado.
+- Por defecto: 3 llamadas simultáneas, 10 USD por mes y un tope de seguridad diario de 2 USD (`AI_DAILY_LIMIT_USD=0` apaga el límite diario).
 - Un mismo perfil o una misma comparación se genera una sola vez a la vez; los demás pedidos esperan ese resultado.
 - Con el proveedor `mock` (el de desarrollo local) los perfiles usan un generador de prueba y las comparaciones no están disponibles; sin proveedor, ambos responden 503.
 

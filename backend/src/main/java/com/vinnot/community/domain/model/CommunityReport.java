@@ -62,12 +62,7 @@ public record CommunityReport(
             throw new BusinessRuleViolationException(
                     "SELF_REPORT", "You cannot report your own content");
         }
-        String text = Objects.isNull(description) ? "" : description.strip();
-        if (text.length() > MAX_TEXT_LENGTH || (reason == Reason.OTHER && text.isEmpty())) {
-            throw new BusinessRuleViolationException(
-                    "INVALID_REPORT_DESCRIPTION",
-                    "Provide up to 2000 characters; OTHER requires details");
-        }
+        String text = validDescription(reason, description);
         return new CommunityReport(
                 UUID.randomUUID(),
                 reporter,
@@ -82,6 +77,32 @@ public record CommunityReport(
                 now,
                 now,
                 null);
+    }
+
+    /**
+     * The reporter sent the same open report again: the new reason and description replace the earlier ones, under the
+     * same rules as a new report, and the case keeps its id, status and moderation history.
+     *
+     * @return this report when nothing changed, otherwise a copy with the new reason and description
+     */
+    public CommunityReport restated(Reason newReason, String newDescription, Instant now) {
+        requireMemberReportable(target, newReason);
+        String text = validDescription(newReason, newDescription);
+        if (newReason == reason && text.equals(description)) {
+            return this;
+        }
+        return new CommunityReport(id, reporterId, target, authorId, newReason, text, excerpt, status, reviewerId,
+                decision, createdAt, now, relatedTargetId);
+    }
+
+    private static String validDescription(Reason reason, String description) {
+        String text = Objects.isNull(description) ? "" : description.strip();
+        if (text.length() > MAX_TEXT_LENGTH || (reason == Reason.OTHER && text.isEmpty())) {
+            throw new BusinessRuleViolationException(
+                    "INVALID_REPORT_DESCRIPTION",
+                    "Provide up to 2000 characters; OTHER requires details");
+        }
+        return text;
     }
 
     /** Wines and the catalog quality reason are reserved for reports Vinnot files itself. */

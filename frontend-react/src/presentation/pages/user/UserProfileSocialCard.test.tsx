@@ -26,7 +26,8 @@ describe('UserProfileSocialCard', () => {
     mount()
     const bio = screen.getByLabelText('social.publicProfile.bio')
     expect(bio).toHaveValue('Malbec lover')
-    expect(bio).toHaveAttribute('maxLength', '160')
+    // The limit is counted in characters as the server does, not in UTF-16 units, so no native maxLength.
+    expect(bio).not.toHaveAttribute('maxLength')
     expect(screen.getByText('social.publicProfile.bioCounter:12|160')).toBeInTheDocument()
     expect(screen.getByLabelText('social.publicProfile.cellarVisibility')).toHaveValue('PUBLIC')
     expect(screen.getByRole('option', { name: 'social.publicProfile.visibility.FOLLOWERS' })).toBeInTheDocument()
@@ -38,6 +39,16 @@ describe('UserProfileSocialCard', () => {
     mount()
     fireEvent.change(screen.getByLabelText('social.publicProfile.bio'), { target: { value: 'Tintos' } })
     expect(screen.getByText('social.publicProfile.bioCounter:6|160')).toBeInTheDocument()
+  })
+
+  it('counts an emoji as one character and stops typing at 160 of them', () => {
+    mount()
+    const wine = '\u{1F377}'
+    fireEvent.change(screen.getByLabelText('social.publicProfile.bio'), { target: { value: wine.repeat(100) } })
+    expect(screen.getByText('social.publicProfile.bioCounter:100|160')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('social.publicProfile.bio'), { target: { value: wine.repeat(170) } })
+    expect(screen.getByLabelText('social.publicProfile.bio')).toHaveValue(wine.repeat(160))
+    expect(screen.getByText('social.publicProfile.bioCounter:160|160')).toBeInTheDocument()
   })
 
   it('saves the bio and the cellar visibility with PATCH /users/me and syncs the session', async () => {

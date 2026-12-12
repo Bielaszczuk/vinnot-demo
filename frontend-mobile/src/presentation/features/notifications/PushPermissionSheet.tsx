@@ -2,9 +2,8 @@
  * PushPermissionSheet — a short ask to turn notifications on: a title, one line and two buttons. It appears before
  * the system prompt, and reminds a member whose notifications are off (with the way to turn them back on).
  */
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { BellOff, BellRing } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import {
   BottomSheetBackdrop,
@@ -12,7 +11,10 @@ import {
   BottomSheetScrollView,
 } from "@/presentation/components/ui/BottomSheet";
 import { Button } from "@/presentation/components/ui/Button";
-import { lightTokens, radii } from "@/shared/theme/tokens";
+import { useFitContentSnapPoint } from "@/presentation/components/ui/useFitContentSnapPoint";
+import { ImageWithFallback } from "@/presentation/components/ui/ImageWithFallback";
+import { illustrations } from "@/shared/illustrations";
+import { lightTokens } from "@/shared/theme/tokens";
 import { textStyles } from "@/shared/theme/typography";
 
 /**
@@ -69,8 +71,9 @@ export function PushPermissionSheet({
   const { t } = useTranslation();
   const sheetRef = useRef<BottomSheetModal>(null);
   const copy = COPY[variant];
-  // Fixed height: the content is short. The shared sheet reaches the bottom edge and pads above the home indicator.
-  const snapPoints = useMemo(() => ["50%"], []);
+  // Half height, grown to the content when that would cut Not now (a 667-point iPhone SE). The shared
+  // sheet reaches the bottom edge and pads above the home indicator.
+  const { snapPoints, onContentSizeChange } = useFitContentSnapPoint(0.5);
 
   useEffect(() => {
     if (visible) sheetRef.current?.present();
@@ -90,13 +93,15 @@ export function PushPermissionSheet({
       backgroundStyle={styles.sheetBackground}
       handleIndicatorStyle={styles.handle}
     >
-      <BottomSheetScrollView contentContainerStyle={styles.content}>
-        <View style={styles.icon}>
-          {variant === "settings" ? (
-            <BellOff size={26} color={lightTokens.brandPrimary} />
-          ) : (
-            <BellRing size={26} color={lightTokens.brandPrimary} />
-          )}
+      <BottomSheetScrollView contentContainerStyle={styles.content} onContentSizeChange={onContentSizeChange}>
+        {/* Decorative: the heading carries the meaning. Small, so the sheet stays short. */}
+        <View
+          style={styles.art}
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <ImageWithFallback fallbackSource={illustrations.notifications} style={styles.artImage} />
         </View>
         <View style={styles.copy}>
           <Text style={styles.title} accessibilityRole="header">
@@ -127,15 +132,8 @@ const styles = StyleSheet.create({
   sheetBackground: { backgroundColor: lightTokens.surfaceDefault },
   handle: { backgroundColor: lightTokens.borderStrong },
   content: { gap: 20, paddingHorizontal: 20, paddingTop: 12 },
-  icon: {
-    width: 56,
-    height: 56,
-    alignSelf: "center",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radii.full,
-    backgroundColor: lightTokens.brandSecondary,
-  },
+  art: { width: "100%", alignItems: "center" },
+  artImage: { width: 96, height: 72 },
   copy: { gap: 8, alignItems: "center" },
   title: { ...textStyles.headingSmall, color: lightTokens.textPrimary, textAlign: "center" },
   body: { ...textStyles.bodyMedium, color: lightTokens.textTertiary, textAlign: "center" },

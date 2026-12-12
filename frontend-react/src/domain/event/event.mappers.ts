@@ -1,9 +1,11 @@
 import type {
   Event,
+  EventPaymentAttemptStatus,
   EventRegistration,
   EventType,
   EventStatus,
 } from './event.types'
+import { toCancellationRequest, type EventCancellation, type EventCancellationReason } from './eventCancellation'
 
 type EventSummaryInput = {
   id: string
@@ -25,6 +27,7 @@ type EventSummaryInput = {
   maxAttendees?: number | null
   currentAttendees?: number | null
   availableSpots?: number | null
+  heldAttendees?: number | null
   status?: string | null
   distanceKm?: number | null
 }
@@ -36,7 +39,7 @@ type EventDetailsInput = EventSummaryInput & {
   contactPhone?: string | null
   createdAt?: string | null
   updatedAt?: string | null
-  heldAttendees?: number | null
+  websiteUrl?: string | null
   currency?: string | null
   registrationDeadline?: string | null
   maxTicketsPerRegistration?: number | null
@@ -124,7 +127,7 @@ export function mapEventSummaryFromDto(dto: EventSummaryInput): Event {
     price: dto.price ? Number(dto.price) : null,
     maxAttendees: dto.maxAttendees ?? null,
     currentAttendees: dto.currentAttendees ?? 0,
-    heldAttendees: 0,
+    heldAttendees: dto.heldAttendees ?? 0,
     availableSpots: dto.availableSpots ?? null,
     registration: defaultRegistrationSettings(),
     tags: [],
@@ -162,6 +165,7 @@ export function mapEventFromDto(dto: EventDetailsInput): Event {
       email: dto.contactEmail ?? '',
       phone: dto.contactPhone ?? null,
     },
+    websiteUrl: dto.websiteUrl ?? null,
     imageUrl: dto.imageUrl ?? null,
     mapEmbedUrl: dto.mapEmbedUrl ?? null,
     price: dto.price ? Number(dto.price) : null,
@@ -190,6 +194,15 @@ export function mapEventFromDto(dto: EventDetailsInput): Event {
   }
 }
 
+const PAYMENT_ATTEMPT_STATUSES: readonly EventPaymentAttemptStatus[] = [
+  'PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'REFUNDED', 'CHARGED_BACK', 'IN_MEDIATION',
+]
+
+/** The latest payment attempt status the backend reports; an absent or unknown value means none was observed. */
+export function toPaymentAttemptStatus(value: string | null | undefined): EventPaymentAttemptStatus | null {
+  return PAYMENT_ATTEMPT_STATUSES.find((status) => status === value) ?? null
+}
+
 /**
  * Map Event attendee DTO to domain model
  */
@@ -209,6 +222,7 @@ export function mapEventRegistrationFromDto(dto: {
   totalAmount?: number | null
   currency: string
   organizerNote?: string | null
+  organizerNoteCode?: string | null
   expiresAt?: string | null
   approvedAt?: string | null
   confirmedAt?: string | null
@@ -218,6 +232,7 @@ export function mapEventRegistrationFromDto(dto: {
   updatedAt: string
   externallyManagedPayment?: boolean;
   contactActionUrl?: string | null
+  lastPaymentAttemptStatus?: string | null
 }): EventRegistration {
   return {
     id: dto.id,
@@ -235,6 +250,7 @@ export function mapEventRegistrationFromDto(dto: {
     totalAmount: dto.totalAmount ?? null,
     currency: dto.currency,
     organizerNote: dto.organizerNote ?? null,
+    organizerNoteCode: dto.organizerNoteCode ?? null,
     expiresAt: toNullableDate(dto.expiresAt),
     approvedAt: toNullableDate(dto.approvedAt),
     confirmedAt: toNullableDate(dto.confirmedAt),
@@ -244,6 +260,7 @@ export function mapEventRegistrationFromDto(dto: {
     updatedAt: new Date(dto.updatedAt),
     externallyManagedPayment: dto.externallyManagedPayment ?? false,
     contactActionUrl: dto.contactActionUrl ?? null,
+    lastPaymentAttemptStatus: toPaymentAttemptStatus(dto.lastPaymentAttemptStatus),
   }
 }
 
@@ -295,4 +312,17 @@ function defaultRegistrationSettings(): Event['registration'] {
 
 function toNullableDate(value?: string | null): Date | null {
   return value ? new Date(value) : null
+}
+
+/**
+ * Request body that cancels an event: the reason travels as a code (`reasonCode`, also under the older
+ * `reason` field), and the note only for `OTHER`, trimmed.
+ */
+export function mapEventCancellationToRequest(cancellation: EventCancellation): {
+  reasonCode: EventCancellationReason
+  reason: EventCancellationReason
+  note?: string
+} {
+  const { reason, note } = toCancellationRequest(cancellation.reason, cancellation.note)
+  return note ? { reasonCode: reason, reason, note } : { reasonCode: reason, reason }
 }

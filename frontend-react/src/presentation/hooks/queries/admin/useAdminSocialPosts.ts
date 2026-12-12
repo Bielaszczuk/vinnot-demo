@@ -3,11 +3,13 @@
  * wine-day calendar; the selected post is polled while its slides render (#492); the publication retry and the
  * pillar switches (#510); the reschedule and the publish now (#513).
  */
+import { useEffect, useRef } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@hooks/queries/queryKeys'
 import { adminSocialPostsService } from '@services/adminSocialPosts.service'
 import {
   isMediaPending,
+  isPublishingInProgress,
   type ContentPillarSettings,
   type SocialLanguage,
   type SocialNetwork,
@@ -16,14 +18,16 @@ import {
   type SocialPostStatus,
   type ZonedDateTime,
 } from '@domain/admin/socialPost'
+import type { SocialPostRejection } from '@domain/admin/socialPostRejection'
 
-/** How often the selected post is asked for again while its slides render. */
+/** How often the selected post is asked for again while its slides render or it publishes. */
 export const MEDIA_POLL_INTERVAL_MS = 4000
 
 export const socialPostKeys = {
   all: () => [...queryKeys.admin.all, 'social-posts'] as const,
+  lists: () => [...socialPostKeys.all(), 'list'] as const,
   list: (params: { page: number; size: number; status?: SocialPostStatus }) =>
-    [...socialPostKeys.all(), 'list', params] as const,
+    [...socialPostKeys.lists(), params] as const,
   detail: (id: string) => [...socialPostKeys.all(), 'detail', id] as const,
   wineDays: (year: number) => [...socialPostKeys.all(), 'wine-days', year] as const,
   pillars: () => [...socialPostKeys.all(), 'pillars'] as const,
@@ -39,13 +43,26 @@ export function useAdminSocialPosts(page: number, size: number, status?: SocialP
   })
 }
 
+/**
+ * One post, polled while its slides render or it publishes; when publishing ends the queue is read again, so the
+ * list and the detail never show different statuses.
+ */
 export function useAdminSocialPost(id?: string) {
-  return useQuery({
+  const qc = useQueryClient()
+  const query = useQuery({
     queryKey: socialPostKeys.detail(id ?? ''),
     queryFn: () => adminSocialPostsService.getPost(id!),
     enabled: Boolean(id),
-    refetchInterval: (query) => (isMediaPending(query.state.data) ? MEDIA_POLL_INTERVAL_MS : false),
+    refetchInterval: (current) =>
+      (isMediaPending(current.state.data) || isPublishingInProgress(current.state.data) ? MEDIA_POLL_INTERVAL_MS : false),
   })
+  const wasPublishing = useRef(false)
+  const publishing = isPublishingInProgress(query.data)
+  useEffect(() => {
+    if (wasPublishing.current && !publishing) void qc.invalidateQueries({ queryKey: socialPostKeys.lists() })
+    wasPublishing.current = publishing
+  }, [publishing, qc])
+  return query
 }
 
 export function useAdminWineDays(year: number, enabled = true) {
@@ -72,7 +89,7 @@ function useReviewMutation<TVariables>(mutationFn: (variables: TVariables) => Pr
     mutationFn,
     onSuccess: (post) => {
       qc.setQueryData(socialPostKeys.detail(post.id), post)
-      return qc.invalidateQueries({ queryKey: [...socialPostKeys.all(), 'list'] })
+      return qc.invalidateQueries({ queryKey: socialPostKeys.lists() })
     },
   })
 }
@@ -82,7 +99,8 @@ export function useApproveSocialPost() {
 }
 
 export function useRejectSocialPost() {
-  return useReviewMutation(({ id, reason }: { id: string; reason: string }) => adminSocialPostsService.reject(id, reason))
+  return useReviewMutation(({ id, rejection }: { id: string; rejection: SocialPostRejection }) =>
+    adminSocialPostsService.reject(id, rejection))
 }
 
 /** Saves the copy of one language (#497). */
@@ -124,7 +142,7 @@ export function useRetrySocialPublication() {
     mutationFn: ({ id, network }: { id: string; network: SocialNetwork }) => adminSocialPostsService.retryPublication(id, network),
     onSuccess: (_result, { id }) => Promise.all([
       qc.invalidateQueries({ queryKey: socialPostKeys.detail(id) }),
-      qc.invalidateQueries({ queryKey: [...socialPostKeys.all(), 'list'] }),
+      qc.invalidateQueries({ queryKey: socialPostKeys.lists() }),
     ]),
   })
 }

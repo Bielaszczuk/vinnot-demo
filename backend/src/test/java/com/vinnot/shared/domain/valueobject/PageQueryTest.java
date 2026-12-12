@@ -31,5 +31,7 @@ class PageQueryTest {
         assertThat(simple).isEqualTo(new PageQuery(2, 25, null, null));
         assertThat(sorted.sortBy()).isEqualTo("createdAt");
         assertThat(sorted.sortDirection()).isEqualTo(PageQuery.SortDirection.DESC);
+        assertThat(sorted.nullsLast()).isFalse();
+        assertThat(PageQuery.sorted(0, 10, "lastLoginAt", PageQuery.SortDirection.ASC, true).nullsLast()).isTrue();
     }
 }

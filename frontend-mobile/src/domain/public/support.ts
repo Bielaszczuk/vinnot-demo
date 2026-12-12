@@ -10,6 +10,19 @@ export interface SupportSubmission extends SupportMessage {
   requestId: string;
   language: SupportLanguage;
 }
+export type SupportField = "name" | "email" | "message";
+
+/** The visible fields a message cannot be sent with, so the form can point at each one. */
+export function supportMessageFieldErrors(value: SupportMessage): SupportField[] {
+  const fields: SupportField[] = [];
+  if (!value.name.trim() || value.name.length > 100 || /[\r\n]/.test(value.name) || value.name.includes("\u0000"))
+    fields.push("name");
+  if (value.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.email) || value.email.includes("\u0000"))
+    fields.push("email");
+  if (!value.message.trim() || value.message.length > 4000 || value.message.includes("\u0000")) fields.push("message");
+  return fields;
+}
+
 export function isSupportMessageValid(value: SupportMessage): boolean {
   return (
     value.name.trim().length > 0 &&

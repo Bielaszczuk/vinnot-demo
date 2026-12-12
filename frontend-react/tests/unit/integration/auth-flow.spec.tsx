@@ -3,12 +3,19 @@
  *
  * Verifies that after login, the user can reach protected routes.
  */
-import { render, screen, waitFor } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest'
 import { App } from '@app/App'
+import { i18nReady } from '@i18n/index'
 import { useAuthStore } from '@stores/auth.store'
 import { authService } from '@services/auth.service'
 import type { UserRole } from '@domain/user/user.types'
+import { http } from '@infrastructure/http/http'
+
+// Pages are lazy chunks: the first visit imports and transforms the page, which takes over a second when the
+// whole suite runs with coverage on a busy machine, beyond Testing Library's default 1 s wait.
+const LAZY_ROUTE = { timeout: 10_000 }
 
 vi.mock('@/application/services/legal.service', () => ({
   legalService: { status: vi.fn().mockResolvedValue({ required: false, acceptedAt: "2026-09-27", document: { version: "v1", acceptanceRevision: "r1", locale: "es", contentHash: "a".repeat(64), title: "Terms", summary: "", sections: [] } }) },
@@ -61,7 +68,20 @@ vi.mock('@services/auth.service', () => ({
 }))
 
 describe('Login → Authenticated Navigation', () => {
+  // The pages also ask the API for data. Without a stub jsdom sends those requests to http://localhost:3000,
+  // so a local dev server there decided their timing. They fail at once as offline, as in CI.
+  const originalAdapter = http.defaults.adapter
+  beforeAll(async () => {
+    http.defaults.adapter = (config: InternalAxiosRequestConfig) =>
+      Promise.reject(new AxiosError('Network Error', AxiosError.ERR_NETWORK, config))
+    await i18nReady
+  })
+  afterAll(() => {
+    http.defaults.adapter = originalAdapter
+  })
+
   beforeEach(() => {
+    vi.mocked(authService.getCurrentUser).mockReset().mockRejectedValue(new Error('no session'))
     useAuthStore.setState({
       user: null,
       accessToken: null,
@@ -71,10 +91,10 @@ describe('Login → Authenticated Navigation', () => {
     })
   })
 
-  it('shows login page at /login route', () => {
+  it('shows login page at /login route', async () => {
     window.history.pushState({}, '', '/login')
     render(<App />)
-    expect(screen.getByText(/Bienvenido a/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Bienvenido a/i, {}, LAZY_ROUTE)).toBeInTheDocument()
   })
 
   it('redirects unauthenticated users from /cellar to /login', async () => {
@@ -82,9 +102,7 @@ describe('Login → Authenticated Navigation', () => {
     render(<App />)
 
     // Should redirect to login (ProtectedRoute)
-    await waitFor(() => {
-      expect(screen.getByText(/Bienvenido a/i)).toBeInTheDocument()
-    })
+    expect(await screen.findByText(/Bienvenido a/i, {}, LAZY_ROUTE)).toBeInTheDocument()
   })
 
   it('allows authenticated users to access /cellar', async () => {
@@ -129,9 +147,7 @@ describe('Login → Authenticated Navigation', () => {
     render(<App />)
 
     // Should see the cellar page (not login)
-    await waitFor(() => {
-      expect(screen.getByText(/colección personal de vinos/i)).toBeInTheDocument()
-    })
+    expect(await screen.findByText(/colección personal de vinos/i, {}, LAZY_ROUTE)).toBeInTheDocument()
   })
 
   it('redirects non-admin users from /admin to /forbidden', async () => {
@@ -171,8 +187,6 @@ describe('Login → Authenticated Navigation', () => {
     render(<App />)
 
     // Should redirect to forbidden
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'No tenés acceso a esta sección' })).toBeInTheDocument()
-    })
+    expect(await screen.findByRole('heading', { name: 'No tenés acceso a esta sección' }, LAZY_ROUTE)).toBeInTheDocument()
   })
 })

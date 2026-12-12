@@ -14,7 +14,8 @@ export interface WineRoute {
   duration: number
   /** Estimated days, when the route is measured in days. */
   days: number | null
-  distance: number
+  /** Kilometres; null when the route does not say how far it is (the screens hide it). */
+  distance: number | null
   stops: RouteStop[]
   /** Server count for list responses, whose stop details are not loaded. */
   stopCount?: number

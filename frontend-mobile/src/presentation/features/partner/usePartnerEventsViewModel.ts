@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import type { PartnerEvent } from "@/domain/partner/partner.types";
+import { eventManagementErrorKey } from "@/domain/event/eventManagementError";
 import { useEventCancellation } from "@/presentation/features/event/useEventCancellation";
+import { getMutationErrorCode } from "@/presentation/store/mutationAdapter";
 import {
   usePartnerEventDetail,
   usePartnerEventMutations,
@@ -33,7 +35,7 @@ export function usePartnerEventsViewModel() {
   const cancellation = useEventCancellation({
     cancel: (input) => remove.mutateAsync(input),
     onSuccess: () => showSuccess(t("partner.deleteSuccess")),
-    onError: () => showError(t("partner.deleteError")),
+    onError: (error) => showError(t(eventManagementErrorKey(getMutationErrorCode(error), "partner.deleteError"))),
   });
   const totalItems = query.data?.totalItems ?? 0;
 

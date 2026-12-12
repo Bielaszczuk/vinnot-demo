@@ -29,7 +29,7 @@
 ## Alternative flows
 
 - 4a. The hold expired: the API answers 400 `REGISTRATION_HOLD_EXPIRED`.
-- 4b. The registration is in another status: the API answers 400 `INVALID_REGISTRATION_TRANSITION`.
+- 4b. The registration is in another status (already confirmed, cancelled, rejected or expired): the API answers 400 `INVALID_REGISTRATION_TRANSITION` and no spot changes.
 - 4c. The registration belongs to someone else: the API rejects it.
 
 ## Business rules

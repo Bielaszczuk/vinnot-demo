@@ -1,5 +1,7 @@
 package com.vinnot.marketing.infrastructure.render;
 
+import com.vinnot.marketing.domain.model.SpotKey;
+
 import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -19,6 +21,10 @@ final class SyntheticAssets {
     static final Color VIGNETTE = new Color(0, 0, 255);
     static final Color ILLUSTRATION = new Color(0, 200, 0);
     static final Color SECOND_VIGNETTE = new Color(255, 140, 0);
+    /** Every spot of the synthetic library except {@link #OTHER_SPOT_KEY}. */
+    static final Color SPOT = new Color(220, 0, 180);
+    static final SpotKey OTHER_SPOT_KEY = SpotKey.STEEL_TANK;
+    static final Color OTHER_SPOT = new Color(0, 190, 210);
 
     private SyntheticAssets() {
     }
@@ -37,6 +43,9 @@ final class SyntheticAssets {
             files.put("marketing/render/vignettes/" + code + "-1.png", png(disc(400, 400, VIGNETTE)));
             files.put("marketing/render/vignettes/" + code + "-2.png", png(disc(400, 400, SECOND_VIGNETTE)));
         });
+        for (SpotKey spot : SpotKey.values()) {
+            files.put(RenderAssets.spotPath(spot), png(disc(500, 500, spot == OTHER_SPOT_KEY ? OTHER_SPOT : SPOT)));
+        }
         return new RenderAssets(path -> files.containsKey(path) ? new ByteArrayInputStream(files.get(path)) : null);
     }
 

@@ -7,6 +7,14 @@
  * an approved post publishes itself on every enabled network, one publication per network with its latest metrics.
  */
 
+import {
+  NO_SLIDE_DESIGN,
+  slideDesignErrors,
+  toSlideDesignPayload,
+  type SlideDesign,
+  type SlideDesignError,
+} from "./socialSlideDesign";
+
 export const SOCIAL_POST_STATUSES = [
   "DRAFT",
   "PENDING_APPROVAL",
@@ -46,22 +54,41 @@ export const LEGAL_LINES: Record<SocialPostLanguage, string> = {
 };
 
 /**
- * One-tap reasons to reject a post. The backend stores the reason as free text, so a preset travels as its
- * translated label and only OTHER sends the administrator's own note.
+ * One-tap reasons to reject a post (#556): the code travels as is (`reason`) and is translated where it is shown;
+ * only OTHER carries the administrator's optional detail (`detail`, up to 500 characters). @contract backend
+ * RejectReason.
  */
 export const SOCIAL_POST_REJECT_REASONS = [
-  "OFF_BRAND_TONE",
-  "FACTUAL_ERROR",
-  "WEAK_HOOK",
-  "WRONG_DATE",
-  "POOR_SLIDES",
+  "FACT_ERROR",
+  "CONFUSING",
+  "OFF_TONE",
+  "REPETITIVE",
+  "WEAK_VISUALS",
+  "WRONG_TIMING",
   "OTHER",
 ] as const;
 export type SocialPostRejectReason = (typeof SOCIAL_POST_REJECT_REASONS)[number];
-export const DEFAULT_REJECT_REASON: SocialPostRejectReason = "OFF_BRAND_TONE";
+export const DEFAULT_REJECT_REASON: SocialPostRejectReason = "FACT_ERROR";
 export const MAX_REJECT_NOTE_LENGTH = 500;
 
-export interface SocialPostSlide {
+export interface SocialPostRejection {
+  reason: SocialPostRejectReason;
+  /** Only with OTHER, trimmed; left out when empty. */
+  detail?: string;
+}
+
+/** The body of a rejection: the code, and the detail only under OTHER. */
+export function toRejection(reason: SocialPostRejectReason, note: string): SocialPostRejection {
+  const detail = reason === "OTHER" ? note.trim().slice(0, MAX_REJECT_NOTE_LENGTH) : "";
+  return detail ? { reason, detail } : { reason };
+}
+
+export function isRejectReason(value: unknown): value is SocialPostRejectReason {
+  return typeof value === "string" && (SOCIAL_POST_REJECT_REASONS as readonly string[]).includes(value);
+}
+
+/** A content slide: its headline (`title`), the caption strip (`body`) and its optional design (#556). */
+export interface SocialPostSlide extends SlideDesign {
   title: string;
   body: string;
 }
@@ -142,13 +169,16 @@ export interface SocialPostGeneration {
 }
 
 export interface SocialPostReview {
-  /** Who reviewed it, by email; the account id when the email is unknown. */
+  /** Who reviewed it, by username; the email when there is no username, and the account id when both are unknown. */
   reviewedBy: string | null;
   /** True when the system approved it on behalf of its pillar (#510), so there is no reviewer. */
   automatic: boolean;
   reviewedAt: string | null;
+  /** A rejection's `SocialPostRejectReason` code; older rejections arrive as OTHER with their text as the detail. */
   reason: string | null;
-  /** Who last edited the copy, by email; the account id when the email is unknown. */
+  /** The administrator's detail of an OTHER rejection. */
+  reasonDetail: string | null;
+  /** Who last edited the copy, by username; the email when there is no username, and the account id when both are unknown. */
   editedBy: string | null;
 }
 
@@ -287,7 +317,8 @@ export type SocialPostDraftError =
   | "HASHTAGS_COUNT"
   | "HASHTAGS_VINNOT"
   | "ALT_TEXT_TOO_LONG"
-  | "CTA_REQUIRED";
+  | "CTA_REQUIRED"
+  | SlideDesignError;
 
 /** The language of the copy shown first: the app language, Spanish unless it is English. */
 export function toSocialPostLanguage(value: string | null | undefined): SocialPostLanguage {
@@ -322,10 +353,15 @@ export function parseHashtags(text: string): string[] {
     .map((tag) => (tag.startsWith("#") ? tag : `#${tag}`));
 }
 
+/** A new slide: empty text and no design, the plain card. */
+export function emptySlide(): SocialPostSlide {
+  return { title: "", body: "", ...NO_SLIDE_DESIGN };
+}
+
 export function emptyCopyDraft(): SocialPostCopyDraft {
   return {
     hook: "",
-    slides: Array.from({ length: MIN_SLIDES }, () => ({ title: "", body: "" })),
+    slides: Array.from({ length: MIN_SLIDES }, () => emptySlide()),
     caption: "",
     hashtags: "",
     altText: "",
@@ -336,7 +372,10 @@ export function emptyCopyDraft(): SocialPostCopyDraft {
 export function draftFromCopy(copy: SocialPostCopy): SocialPostCopyDraft {
   return {
     hook: copy.hook,
-    slides: copy.slides.map((slide) => ({ ...slide })),
+    slides: copy.slides.map((slide) => ({
+      ...slide,
+      chart: slide.chart ? { ...slide.chart, rows: slide.chart.rows.map((row) => ({ ...row })) } : null,
+    })),
     caption: copy.caption,
     hashtags: copy.hashtags.join(" "),
     altText: copy.altText,
@@ -349,7 +388,12 @@ export function copyFromDraft(draft: SocialPostCopyDraft, language: SocialPostLa
   const caption = draft.caption.trim();
   return {
     hook: draft.hook.trim(),
-    slides: draft.slides.map((slide) => ({ title: slide.title.trim(), body: slide.body.trim() })),
+    // The design travels with every slide: an edit that left it out would turn the slide back into a plain card.
+    slides: draft.slides.map((slide) => ({
+      title: slide.title.trim(),
+      body: slide.body.trim(),
+      ...toSlideDesignPayload(slide),
+    })),
     caption: captionHasLegalLine(caption, language) ? caption : `${caption}\n\n${LEGAL_LINES[language]}`,
     hashtags: parseHashtags(draft.hashtags),
     altText: draft.altText.trim(),
@@ -367,6 +411,7 @@ export function copyDraftErrors(draft: SocialPostCopyDraft, language: SocialPost
   if (copy.slides.some((slide) => !slide.title || !slide.body)) errors.push("SLIDE_INCOMPLETE");
   if (copy.slides.some((slide) => slide.title.length > MAX_SLIDE_TITLE_LENGTH)) errors.push("SLIDE_TITLE_TOO_LONG");
   if (copy.slides.some((slide) => slide.body.length > MAX_SLIDE_BODY_LENGTH)) errors.push("SLIDE_BODY_TOO_LONG");
+  for (const error of draft.slides.flatMap(slideDesignErrors)) if (!errors.includes(error)) errors.push(error);
   if (!draft.caption.trim()) errors.push("CAPTION_REQUIRED");
   else if (copy.caption.length > MAX_CAPTION_LENGTH) errors.push("CAPTION_TOO_LONG");
   if (copy.hashtags.length < MIN_HASHTAGS || copy.hashtags.length > MAX_HASHTAGS) errors.push("HASHTAGS_COUNT");
@@ -393,6 +438,16 @@ export function wineDaysOfCurrentAndNextMonth(days: WineDay[], today: Date): Win
   return days
     .filter((day) => day.date.startsWith(current) || day.date.startsWith(next))
     .sort((left, right) => left.date.localeCompare(right.date));
+}
+
+/**
+ * The detail subtitle: "Scheduled for" while the post can still go out on its date; a rejected, failed or
+ * published post only had that date planned.
+ */
+export function scheduleSubtitleKey(status: SocialPostStatus): string {
+  return status === "REJECTED" || status === "FAILED" || status === "PUBLISHED"
+    ? "admin.socialPosts.detail.plannedFor"
+    : "admin.socialPosts.detail.scheduledFor";
 }
 
 export type SocialPostAction = "approve" | "reject" | "edit" | "regenerate";
@@ -472,7 +527,14 @@ export interface AdminContentPillar extends ContentPillar {
   active: boolean;
   /** Its pending posts are approved by the system before their slot. */
   autoApprove: boolean;
+  /** False while auto-approval is off for the whole platform: `autoApprove` is kept but approves nothing. */
+  autoApproveGloballyEnabled: boolean;
   performance: PillarPerformance;
+}
+
+/** True when the server reports auto-approval off for the whole platform, so the pillar switches approve nothing. */
+export function isAutoApproveGloballyOff(pillars: readonly Pick<AdminContentPillar, "autoApproveGloballyEnabled">[]): boolean {
+  return pillars.some((pillar) => !pillar.autoApproveGloballyEnabled);
 }
 
 export type PillarSwitch = "active" | "autoApprove";

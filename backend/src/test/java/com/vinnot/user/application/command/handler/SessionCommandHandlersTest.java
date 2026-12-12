@@ -10,6 +10,7 @@ import com.vinnot.user.application.port.out.UserRepositoryPort;
 import com.vinnot.user.application.service.AuthSessionResponseFactory;
 import com.vinnot.user.application.service.RefreshTokenHasher;
 import com.vinnot.user.application.service.RefreshTokenReuseResponder;
+import com.vinnot.user.domain.exception.RefreshSessionEndedException;
 import com.vinnot.user.domain.model.User;
 import com.vinnot.user.domain.valueobject.Email;
 import com.vinnot.user.domain.valueobject.Password;
@@ -306,7 +307,10 @@ class SessionCommandHandlersTest {
         }
 
         assertThatThrownBy(() -> refreshHandler().execute(new RefreshTokenCommand(RAW_REFRESH_TOKEN, operation)))
-                .isInstanceOf(BusinessRuleViolationException.class).extracting("code").isEqualTo("INVALID_TOKEN");
+                .isInstanceOf(BusinessRuleViolationException.class)
+                .as("a parallel refresh that lost the race must not drop the winner's cookie")
+                .isNotInstanceOf(RefreshSessionEndedException.class)
+                .extracting("code").isEqualTo("INVALID_TOKEN");
 
         verify(reuse).replayed(rotated);
         verify(refreshTokenRepository, never()).save(any(), any(), any(), anyLong());
@@ -326,6 +330,41 @@ class SessionCommandHandlersTest {
                 .isInstanceOf(BusinessRuleViolationException.class).extracting("code").isEqualTo("INVALID_TOKEN");
 
         verify(reuse, never()).replayed(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"unknown", "password-changed", "session-version", "logout", "expired", "locked"})
+    void aTokenThatCanNeverRefreshAgainEndsTheSession(String scenario) {
+        String hash = sha256(RAW_REFRESH_TOKEN);
+        Instant future = Instant.now().plusSeconds(300);
+        switch (scenario) {
+            case "unknown" -> when(refreshTokenRepository.findByTokenHash(hash)).thenReturn(Optional.empty());
+            case "password-changed" -> when(refreshTokenRepository.findByTokenHash(hash)).thenReturn(Optional.of(
+                    new RefreshTokenRepositoryPort.RefreshTokenData(user.getId(), hash, future, Instant.now(),
+                            "password_changed", false, 0, null)));
+            case "session-version" -> {
+                when(refreshTokenRepository.findByTokenHash(hash)).thenReturn(Optional.of(
+                        new RefreshTokenRepositoryPort.RefreshTokenData(user.getId(), hash, future, null, null, true,
+                                user.getSessionVersion() + 1, null)));
+                when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+            }
+            case "logout" -> when(refreshTokenRepository.findByTokenHash(hash)).thenReturn(Optional.of(
+                    new RefreshTokenRepositoryPort.RefreshTokenData(user.getId(), hash, future, Instant.now(),
+                            "logout", false, 0, null)));
+            case "expired" -> when(refreshTokenRepository.findByTokenHash(hash))
+                    .thenReturn(Optional.of(storedToken(hash, false)));
+            default -> {
+                user.lock("Security review");
+                when(refreshTokenRepository.findByTokenHash(hash)).thenReturn(Optional.of(storedToken(hash, true)));
+                when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+            }
+        }
+
+        assertThatThrownBy(() -> refreshHandler().execute(new RefreshTokenCommand(RAW_REFRESH_TOKEN)))
+                .as("QW1-15: the browser may drop a refresh cookie that can never work again")
+                .isInstanceOf(RefreshSessionEndedException.class)
+                .extracting("code").isEqualTo(scenario.equals("locked") ? "ACCOUNT_LOCKED" : "INVALID_TOKEN");
+        verify(refreshTokenRepository, never()).save(any(), any(), any(), anyLong());
     }
 
     private RefreshTokenCommandHandler refreshHandler() {

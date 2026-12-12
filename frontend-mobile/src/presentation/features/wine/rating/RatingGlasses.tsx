@@ -65,13 +65,16 @@ interface RatingGlassesProps {
   rating: number | null | undefined;
   /** Glass, wine and bubbles follow the wine type; red when unknown. */
   wineType?: WineType | null;
+  /** The rating scale, read in the accessibility label. */
   max?: number;
+  /** Glasses drawn; the scale by default. The comparison draws one, still read out of five. */
+  glasses?: number;
   /** Glass height in points. */
   size?: number;
   showLabel?: boolean;
 }
 
-export function RatingGlasses({ rating, wineType, max = 5, size = 28, showLabel = false }: RatingGlassesProps) {
+export function RatingGlasses({ rating, wineType, max = 5, glasses = max, size = 28, showLabel = false }: RatingGlassesProps) {
   const { t } = useTranslation();
   const { formatRating } = useFormatters();
   const reduceMotion = useReducedMotion();
@@ -80,7 +83,7 @@ export function RatingGlasses({ rating, wineType, max = 5, size = 28, showLabel 
   return (
     <View style={styles.row} accessible accessibilityRole="image"
       accessibilityLabel={t("reviews.ratingOutOf", { value: formatRating(value), max })}>
-      {ratingGlassFills(value, max).map((fill, index) => (
+      {ratingGlassFills(value, glasses).map((fill, index) => (
         <RatingGlass key={index} fill={fill} art={art} height={size}
           bubbles={art.bubbles && !reduceMotion && size >= BUBBLE_MIN_HEIGHT} />
       ))}

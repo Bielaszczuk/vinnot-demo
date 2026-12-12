@@ -19,7 +19,9 @@ import java.time.Instant;
  * Loads the stored label vectors after startup and embeds catalog images that have none yet, a bounded batch at
  * a time. A failed run is logged and retried on the next one; scans keep working with text retrieval meanwhile.
  * When the provider refuses for quota or rate limits, the backfill pauses (5 minutes, doubling up to 6 hours)
- * instead of calling it again every run; a successful run ends the pause.
+ * instead of calling it again every run; a successful run ends the pause. Once a pass reaches the end of the
+ * catalog, the next one waits {@code app.wine-label.visual-index.pass-interval} (24 hours by default), so images
+ * that cannot be read are retried once per interval instead of every run.
  */
 @Component
 public class WineVisualIndexScheduler {
@@ -31,6 +33,7 @@ public class WineVisualIndexScheduler {
     private final WineVisualIndexService service;
     private final boolean enabled;
     private final int batchSize;
+    private final Duration passInterval;
     private final Clock clock;
     private Duration pause = Duration.ZERO;
     private Instant resumeAt = Instant.MIN;
@@ -38,14 +41,24 @@ public class WineVisualIndexScheduler {
     @Autowired
     public WineVisualIndexScheduler(WineVisualIndexService service,
             @Value("${app.wine-label.visual-index.enabled:true}") boolean enabled,
-            @Value("${app.wine-label.visual-index.backfill-batch:200}") int batchSize) {
-        this(service, enabled, batchSize, Clock.systemUTC());
+            @Value("${app.wine-label.visual-index.backfill-batch:200}") int batchSize,
+            @Value("${app.wine-label.visual-index.pass-interval:24h}") Duration passInterval) {
+        this(service, enabled, batchSize, passInterval, Clock.systemUTC());
     }
 
     WineVisualIndexScheduler(WineVisualIndexService service, boolean enabled, int batchSize, Clock clock) {
+        this(service, enabled, batchSize, Duration.ZERO, clock);
+    }
+
+    WineVisualIndexScheduler(WineVisualIndexService service, boolean enabled, int batchSize, Duration passInterval,
+            Clock clock) {
         if (batchSize < 1) {
             throw new IllegalArgumentException("app.wine-label.visual-index.backfill-batch must be positive");
         }
+        if (passInterval.isNegative()) {
+            throw new IllegalArgumentException("app.wine-label.visual-index.pass-interval must not be negative");
+        }
+        this.passInterval = passInterval;
         this.service = service;
         this.enabled = enabled;
         this.batchSize = batchSize;
@@ -67,6 +80,10 @@ public class WineVisualIndexScheduler {
             resumeAt = Instant.MIN;
             if (embedded > 0) {
                 LOGGER.info("Embedded {} catalog label image(s) for visual search", embedded);
+            }
+            if (service.passEnded() && !passInterval.isZero()) {
+                resumeAt = now.plus(passInterval);
+                LOGGER.info("Visual index pass complete; the next one starts in {} h", passInterval.toHours());
             }
             return embedded;
         } catch (ExternalServiceUnavailableException exception) {

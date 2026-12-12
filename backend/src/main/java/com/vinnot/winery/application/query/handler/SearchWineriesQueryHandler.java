@@ -10,6 +10,7 @@ import com.vinnot.winery.application.query.response.WinerySummaryResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
+import java.util.Objects;
 
 /**
  * Handler for SearchWineriesQuery.
@@ -26,11 +27,15 @@ public class SearchWineriesQueryHandler implements SearchWineriesUseCase {
     @Override
     @Transactional(readOnly = true)
     public PageResult<WinerySummaryResponse> execute(SearchWineriesQuery query) {
+        PageQuery bounded = PageQuery.bounded(query.page(), query.size(), MAX_PAGE_SIZE);
+        PageQuery pageQuery = Objects.isNull(query.sort())
+                ? bounded
+                : query.sort().toPageQuery(bounded.page(), bounded.size());
         var wineries = wineryRepository.search(
                 query.searchTerm(),
                 query.country(),
                 query.region(),
-                PageQuery.bounded(query.page(), query.size(), MAX_PAGE_SIZE)
+                pageQuery
         );
         var counts = wineryRepository.countActiveWinesByWineryIds(wineries.content().stream()
                 .map(Winery::getId).toList());

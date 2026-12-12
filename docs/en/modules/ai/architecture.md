@@ -173,9 +173,25 @@ The prompt includes only known aggregate and winery data:
 - winery, region, and country (the wine's own region and country first, the
   winery's as fallback), winery subregion, founding year and a profile excerpt
   of at most 400 characters;
+- one vineyard altitude fact, the first one known (#563, #568):
+  1. the altitude range of the wine's own vineyards (`wines.vineyard_altitude_min_m`
+     and `_max_m`): "Vineyard altitude: between 900 and 1100 m (this wine's own
+     vineyards)";
+  2. else the region's range (`regions.altitude_min_m`, `_max_m`,
+     `_typical_m`, #567): "vineyards between MIN and MAX m, typically TYPICAL m
+     (regional range, not this wine's own vineyard)";
+  3. else the region's average (`regions.average_altitude_m`), labelled as a
+     regional average.
+
+  The region is the one the facts name (a wine with its own region never
+  borrows the altitude of its winery's region). Comparisons keep the shared
+  facts without it, and the color cues keep reading the regional average;
 - existing descriptions;
-- grapes, alcohol, food pairing, catalog price range, catalog serving
-  temperature and the natural-wine flag;
+- grapes, with each grape's share when the catalog knows it ("Grapes: 70%
+  Merlot, 30% Pinot Noir", from `wines.grape_composition`; the plain list
+  otherwise, so prompts of wines without shares do not change), alcohol, food
+  pairing, catalog price range, catalog serving temperature and the natural-wine
+  flag. Comparisons read the same grapes fact;
 - acidity, tannin, body, and sweetness scores.
 
 The Vinnot user rating and its count are not sent (#496): a rating from a
@@ -193,7 +209,9 @@ It gives typical intensity ranges per grape and style for scores missing from
 the catalog instead of habitual midpoints, discourages stock pairings that fit
 any wine of the type, and ties serving temperature, decanting and aging to the
 wine's structure. The context fingerprint carries the prompt version
-(`profile-v13`), so stored profiles from earlier prompts count as stale: they are
+(`profile-v14`, kept by #568: grape shares and vineyard altitude change only the
+catalog facts, which the fingerprint already carries, so only the wines that gain
+them go stale), so stored profiles from earlier prompts count as stale: they are
 regenerated on the next non-forced generation request and by the
 [background refresh](#background-refresh-of-stale-profiles); reads keep serving
 the stored profile until then. The profile uses
@@ -209,7 +227,20 @@ complete narrative fields, lists and all four scores. Catalog data is the primar
 context, but analysis also uses model knowledge of the wine, grapes, style and
 origin. Actual uncertainty is expressed locally in natural language, without
 repeated prefixes such as “Estimated:” or “Indicative analysis:”. The prompt does not request a
-missing-fields report or fill sections with “Not documented”.
+missing-fields report or fill sections with “Not documented”. Since `profile-v14`
+(#563) it asks the model to write from its knowledge of this specific wine
+(producer, cuvée and tier) and forbids mentioning that the grape, region,
+country or any other information is missing, unspecified or unknown, referring
+to the catalog or to the data it was or was not given, or explaining how the
+profile was derived; the earlier instruction to frame a style-based reading for
+unfamiliar wines is gone, and for a wine the model knows little about it now
+describes the profile its type, style and tier make likely as a plain
+description, never saying what is unknown or how it arrived at it (the rules
+against inventing history, origin, exact alcohol, allergens, awards, vineyard
+age or barrel durations stay). A sparse production wine (“Gran Reserva”, Famiglia
+Furfaro, without grapes, region or country) had received “Como no se especifican
+la variedad ni la región más allá de Argentina, su perfil se lee desde esa
+estructura” in its summary.
 The visual analysis color line is a free, complete description of the color
 that bottle shows in the glass: the hue of the core, its depth, the change toward
 the rim, the reflections, the brightness and the tears. Since `profile-v12` the
@@ -224,6 +255,9 @@ this wine's own facts support, derived in the domain by `WineColorEvidence`:
   1,700-3,100 m, the Uco Valley, Luján de Cuyo or Patagonia, and the main world
   regions coarser): altitude and UV-B build skin pigment, heat breaks it down, a
   cool climate keeps color lighter and brighter;
+- the regional average vineyard altitude, when the region records one (#563):
+  very high from 1,500 m, high from 900 m, low below; a regional reference, not
+  the wine's own vineyard;
 - the age from the vintage;
 - what the name or style states: legal aging terms (Rioja Crianza, Reserva and
   Gran Reserva; Argentine Reserva and Gran Reserva under INV resolutions), oak or
@@ -316,6 +350,81 @@ A prompt, a well-formed URL or valid JSON does not establish factual evidence.
 ES/EN bundle. It does not call `WineRepositoryPort.save`. The HTTP
 `enrichedFields` field remains for compatibility and is null.
 Existing catalog data and historical profiles are not retroactively modified or purged.
+
+### Catalog suggestions for missing data
+
+When a wine lacks grapes, region, country or the altitude of its own vineyards,
+a researcher with Google Search looks them up after the profile is saved, and
+Vinnot proposes only the values it could verify on the web pages the researcher
+cites (#563, #568). A suggestion never changes the catalog by itself, so the
+rule above holds: only an admin or moderator's approval applies a value to the
+wine.
+
+Flow: profile saved → `BackgroundWineCatalogSuggestionQueue` →
+`SuggestMissingWineCatalogDataCommandHandler` → Gemini research (values and
+`source_urls`) → fetch of every cited page → value with its verified sources in
+`wine_catalog_suggestions` → admin review.
+
+| Step | Rule |
+|------|------|
+| Missing fields | `SuggestMissingWineCatalogDataCommandHandler` (wine module) treats grapes, region and country as missing only when neither the wine nor its winery has a value, and the altitude when the wine has no range of its own. Grapes that hold a placeholder such as `Blend`, `Red Blend` or `Corte` also count as missing: only the real grapes are sent to the researcher, and approving the suggestion replaces the placeholder (#571). |
+| Research | `GeminiWineCatalogResearchAdapter` asks Gemini (`services.google.gemini.research-model`, default `gemini-3.8-flash`) with the `google_search` tool, the wine's facts and, when Vinnot hosts it, the label image inline. The answer is strict JSON: `grapes` (name and integer `percent` or null), `region`, `country`, `vineyard_altitude` (`min_m`, `max_m`), `label_says_blend` and `source_urls`. |
+| Verification | The handler fetches every cited https page through `CatalogSourcePagePort` (at most 6 per value and 10 per lookup, each once). The domain service `CatalogSourceEvidence` keeps a page only when its text names the wine or its winery and states the value: every grape name; the shares only when a page gives every percentage; the region or country name; for an altitude, each number followed by a unit (m, msnm, masl, metros, meters, or feet converted). Comparisons ignore case, accents and punctuation. |
+| Blends | A wine whose name says blend, red blend, white blend, corte, assemblage, ensamblaje or coupage, or whose label the researcher reads as a blend, never gets a single grape: that proposal is discarded. |
+| Storage | A suggestion is stored only with at least one verified source; confidence is `HIGH` with pages on two or more registrable domains, `MEDIUM` with one. Sources (url and page title) are stored and shown to the reviewer. |
+| No fallback | Without `GEMINI_API_KEY` nothing is asked: there is no knowledge-only lookup. A failed, refused or unreadable answer yields no suggestion, never an error. |
+
+- **Never in the profile's way.** `AiProfileService` hands the wine to
+  `WineCatalogSuggestionQueue` only after the bundle is published, and catches
+  any failure of that hand-off. `BackgroundWineCatalogSuggestionQueue` runs the
+  lookup, the page fetches included, on its own virtual thread after the
+  commit, one lookup at a time, with a wine already waiting queued once; every
+  failure is logged and swallowed. The profile response never waits on the
+  lookup, and nothing is durable: a lost or skipped lookup runs again the next
+  time that wine's profile is generated.
+- **Never takes a profile's capacity.** The Gemini call takes the admission's
+  dedicated lowest-priority lane (`AiProviderAdmissionPort.acquireLowPriority`,
+  lease `provider-capacity:low-priority`), outside the background and
+  interactive slots, so a lookup in flight never makes a profile, comparison or
+  scan fail with `AI_CAPACITY_EXCEEDED`. When the lane is busy the lookup is
+  skipped at once. The lane shares the monthly and daily spending limits; the
+  call is priced by `GeminiResearchPricingPolicy` (see
+  [external services](../../infra/architecture/external-services.md)).
+- **Not asked again too soon.** No lookup runs for a field with a pending or a
+  rejected suggestion, nor, for 7 days, for a field the last lookup produced no
+  verified value for. That last memory is kept in the instance, bounded to
+  10,000 entries and lost on restart; a lookup that got no answer at all (busy
+  lane, failure, unreadable response) is retried on the next generation. No
+  transaction spans the Gemini call or the page fetches.
+- **Safe fetches.** `SafeCatalogSourcePageFetcher` reads only public https
+  pages and checks every redirect hop; see
+  [resource protection](../../backend/architecture/resource-protection.md).
+- **Storage.** `wine_catalog_suggestions` (V107, V109) holds the field, the
+  proposed value (grapes comma-separated highest share first, countries in their
+  catalog name, an altitude as `900-1100 m`), the grape shares
+  (`proposed_composition`), the altitude range (`proposed_altitude_min_m`,
+  `_max_m`), the verified `sources`, the confidence and the review trail. A
+  partial unique index keeps at most one pending suggestion per wine and field;
+  the insert is `ON CONFLICT DO NOTHING`. V109 deleted the pending suggestions of
+  the earlier knowledge-only lookups, which had no source.
+- **Review.** `GET /admin/wine-catalog-suggestions` lists pending suggestions,
+  oldest first, with the wine and winery names, the `sources`, the grape shares
+  (`proposedComposition`), the altitude (`proposedAltitude`) and, for a region
+  or country, the single catalog entry its name matches today (`catalogMatch`).
+  `POST /{id}/approve` applies the value through the `Wine` aggregate only while
+  the field is still empty (otherwise `422 CATALOG_SUGGESTION_OUTDATED`): grapes
+  take their catalog spelling and write both the composition and the grape list;
+  an altitude writes the wine's vineyard range; a region or country must resolve
+  to an existing catalog entry, either the matched one or the one sent as
+  `catalogId`. A name that matches no single entry returns
+  `422 CATALOG_SUGGESTION_UNRESOLVED` and can only be approved with an explicit
+  `catalogId`, or rejected; nothing is created in the catalog. Grapes and
+  altitudes take no `catalogId` (`400 INVALID_CATALOG_SUGGESTION_CHOICE`).
+  Approving a region also sets its country when the wine had none, and a region
+  of another country than the wine is refused. `POST /{id}/reject` discards the
+  value. Approval locks the suggestion first and then the wine; rejection locks
+  only the suggestion. An approval changes the catalog facts, so the wine's
+  profile becomes stale and the background refresh regenerates it.
 
 ### Wine comparison
 
@@ -548,9 +657,10 @@ Wait exhaustion returns `AI_GENERATION_BUSY`; interruption returns
 Global admission complements single-flight: before each chat/vision attempt
 it acquires a capacity lease and a durable monetary reservation. Defaults are
 three simultaneous attempts and USD 10 per calendar month per DB/environment,
-without an additional daily limit. With three or more slots the last one is kept
+with a USD 2 daily backstop (`AI_DAILY_LIMIT_USD`; 0 turns it off). With three or more slots the last one is kept
 for label scans, which wait up to 4 s for a slot; profiles and comparisons fail
-fast when the other slots are busy. Valid cached reads bypass this admission.
+fast when the other slots are busy. Catalog suggestion lookups (#563) use their
+own single low-priority lane and never take one of these slots. Valid cached reads bypass this admission.
 Billing, capacity, or ledger failure returns an operational error; it does not
 replace stored results or generate simulated content. Deadlines, prices, error
 codes, and settlement are described in
@@ -559,7 +669,7 @@ codes, and settlement are described in
 ### Background refresh of stale profiles
 
 Every change to the profile prompt bumps the fingerprint version in
-`AiProfilePromptBuilder.contextFingerprint` (currently `profile-v13`). Stored
+`AiProfilePromptBuilder.contextFingerprint` (currently `profile-v14`). Stored
 profiles with an older version, or generated from catalog facts that have since
 changed, become stale. `AiProfileRefreshScheduler` calls
 `AiProfileRefreshService` at a fixed delay; each run walks the profiled wines in
@@ -623,7 +733,11 @@ is the final defense against races.
   multiply retries above that layer.
 
 Logs record IDs, cache/generation decisions, and failure type; never full
-prompts, raw responses, tokens, or secrets.
+prompts, raw responses, tokens, or secrets. A failed OpenAI attempt logs one
+warning `OpenAI <operation> attempt <n>/<total> failed: HTTP <status> <error code>`
+(for example `HTTP 429 organization_spend_limit_exceeded`); the error code is
+kept only when it is a short identifier and the response body is never logged.
+Other failures log the exception type.
 
 ### Tests
 
@@ -675,7 +789,9 @@ prompts, raw responses, tokens, or secrets.
 The backend stamps _generation.source and a context/model fingerprint.
 Comparisons require a current fingerprint and reusable structure in both
 languages. Historical rows without metadata cause a cache miss only when that
-pair is requested. There is no bulk regeneration.
+pair is requested. Comparisons have no bulk regeneration; profiles do, through the
+[background refresh](#background-refresh-of-stale-profiles), which regenerates stale
+profiles a few per run.
 
 AiProfilePublicationService locks the wine and checks its revision after the
 remote call. Bundle translations commit or roll back together without changing
@@ -723,7 +839,7 @@ known catalog scores take precedence over generated numbers. Zero is displayed
 as 0/100; an unknown descriptor with a known score is replaced with that /100
 value. This does not modify the catalog or add corrective calls.
 
-Fingerprints include prompt policy: `profile-v13:wine-description:`
+Fingerprints include prompt policy: `profile-v14:wine-description:`
 and `comparison-v10:wine-focused:`, plus context and provider
 configuration. Comparisons generated under earlier policies are refreshed on
 demand per pair, not through mass regeneration or a migration; stale profiles
@@ -757,7 +873,9 @@ Detail GET includes `profileOverview`, an optional ES/EN map with the saved
 profile's summary, four scores and pairings. `GetWineByIdQueryHandler` uses
 `WineProfileOverviewPort`; `StoredWineProfileOverviewAdapter` reads existing
 profiles without invoking the provider or writing to the catalog. This map
-keeps AI provenance separate from original editable fields. Quick information
+keeps AI provenance separate from original editable fields. The catalog's
+free-text `foodPairing` is Spanish only and travels with `foodPairingLanguage`
+(`"es"`), so clients read pairings in other languages from this map. Quick information
 selects the language and supplements missing fields with saved summary/scores;
 manual values, including zero, take precedence. Estimates are not published
 as alcohol, allergens or other verified aggregate information.

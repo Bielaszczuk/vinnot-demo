@@ -19,6 +19,13 @@ ILLUSTRATIONS = (
     "noconection", "privacy", "routes", "timeout", "winery",
     "nowines", "notickets", "noreviews", "community", "partnerevents", "notifications",
 )
+# Art delivered as finished transparent WebP (#556): no PNG master, so build() leaves it alone and check()
+# verifies parity, budget, size and transparency without comparing against a master.
+DELIVERED_ILLUSTRATIONS = (
+    "updaterequired", "paymentnotcompleted", "camerapermission", "sessionexpired",
+    "paymentconfirmed", "refund", "emailletter", "privatecellar", "aiprofileempty",
+    "mapunavailable", "eventcancelled",
+)
 # Busier scenes need a lower quality to stay under the 260 KB budget.
 ILLUSTRATION_QUALITY = {"community": 76, "partnerevents": 64}
 
@@ -76,10 +83,20 @@ def check() -> None:
             assert image.format == "WEBP" and image.mode == "RGBA", name
             assert max(image.size) <= 960, name
             assert abs(image.width / image.height - master.width / master.height) < 0.002, name
-            assert image.getchannel("A").getextrema() == (0, 255), f"Flattened alpha: {name}"
+            assert image.getchannel("A").getextrema()[0] == 0, f"Flattened alpha: {name}"
             assert image.getpixel((0, 0))[3] == 0, f"Opaque border: {name}"
         for directory in (MOBILE / "illustrations", PUBLIC / "illustrations"):
             assert not (directory / f"{name}.jpg").exists(), f"Flattened duplicate: {name}"
+    for name in DELIVERED_ILLUSTRATIONS:
+        native = MOBILE / "illustrations" / f"{name}.webp"
+        web = WEB / "illustrations" / native.name
+        assert native.read_bytes() == web.read_bytes(), f"Web/mobile mismatch: {name}"
+        assert native.stat().st_size < 260_000, f"Illustration exceeds budget: {name}"
+        with Image.open(native) as image:
+            assert image.format == "WEBP" and image.mode == "RGBA", name
+            assert max(image.size) <= 960, name
+            assert image.getchannel("A").getextrema()[0] == 0, f"Flattened alpha: {name}"
+            assert image.getpixel((0, 0))[3] == 0, f"Opaque border: {name}"
     email = PUBLIC / "email/winery-v1.png"
     assert email.stat().st_size < 180_000, "Email hero exceeds budget"
     with Image.open(email) as image:

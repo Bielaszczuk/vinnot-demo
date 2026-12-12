@@ -17,6 +17,7 @@ import {
   emptyCopyDraft,
   instantFromPlannerTime,
   isMediaPending,
+  isPublishingInProgress,
   localizedName,
   parseHashtags,
   performanceFactorLabel,
@@ -70,6 +71,26 @@ describe('copy draft round trip', () => {
     expect(draft.hashtags).toBe('#vinnot #malbec #vino #mendoza #datocurioso')
     expect(copyFromDraft(draft, 'es')).toEqual(editable)
     expect(copyFromDraft(draft, 'es')).not.toHaveProperty('illustration')
+  })
+
+  it('keeps each slide design through the draft, trimmed, and leaves plain slides plain', () => {
+    const design = {
+      layout: 'CHART' as const, spot: 'soil-clay' as const, versusSpot: null,
+      chart: { kind: 'SCALE' as const, from: ' Ligero ', to: 'Intenso', rows: [{ label: ' Cuerpo ', value: 4, versus: null }] },
+    }
+    const designed = { ...copy, slides: [{ ...copy.slides[0]!, design }, ...copy.slides.slice(1)] }
+    const draft = draftFromCopy(designed)
+    expect(draft.slides[0]!.design).toEqual(design)
+    expect(draft.slides[0]!.design).not.toBe(design)
+    const sent = copyFromDraft(draft, 'es')
+    expect(sent.slides[0]!.design).toEqual({ ...design, chart: { ...design.chart, from: 'Ligero', rows: [{ label: 'Cuerpo', value: 4, versus: null }] } })
+    expect(sent.slides[1]).not.toHaveProperty('design')
+  })
+
+  it('blocks saving a slide design the backend would refuse', () => {
+    const draft = draftFromCopy(copy)
+    draft.slides[0] = { ...draft.slides[0]!, design: { layout: 'CHART', spot: null, versusSpot: null, chart: { kind: 'SCALE', from: null, to: null, rows: [{ label: '', value: 3, versus: null }] } } }
+    expect(copyDraftErrors(draft, 'es')).toEqual(['SLIDE_CHART_LABEL', 'SLIDE_CHART_ENDS'])
   })
 
   it('starts an empty draft with three blank slides', () => {
@@ -237,6 +258,13 @@ describe('rendered media', () => {
     expect(isMediaPending({ media: { ...ready, status: 'FAILED', error: 'TEXT_DOES_NOT_FIT' } })).toBe(false)
     expect(isMediaPending({ media: null })).toBe(false)
     expect(isMediaPending(undefined)).toBe(false)
+  })
+
+  it('is publishing only while the post is scheduled', () => {
+    expect(isPublishingInProgress({ status: 'SCHEDULED' })).toBe(true)
+    expect(isPublishingInProgress({ status: 'FAILED' })).toBe(false)
+    expect(isPublishingInProgress({ status: 'APPROVED' })).toBe(false)
+    expect(isPublishingInProgress(undefined)).toBe(false)
   })
 
   it.each([

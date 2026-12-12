@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next"
+import { useLocalizedMessage } from '@hooks/useLocalizedMessage'
 import { hasCoordinates } from '@domain/location/coordinates'
 /**
  * MapView — interactive Google Maps component
@@ -11,8 +12,7 @@ import { hasCoordinates } from '@domain/location/coordinates'
 import { useRef, useState, useEffect, useCallback } from 'react'
 
 import { ExternalMapGate } from './ExternalMapGate'
-import { Map } from 'lucide-react'
-import { Icon } from './Icon'
+import { illustrations } from '@shared/illustrations'
 import { Spinner } from './Spinner'
 
 interface MapViewProps {
@@ -83,13 +83,13 @@ function LoadedMapView({
   useEffect(() => { callbackRef.current = onLocationChanged }, [onLocationChanged])
 
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useLocalizedMessage()
 
   const initMap = useCallback(async () => {
     if (initializedRef.current) return
 
     if (!API_KEY) {
-      setError(t('eventEditor.mapUnavailable'))
+      setError((translate) => translate('eventEditor.mapUnavailable'))
       setLoading(false)
       return
     }
@@ -152,10 +152,10 @@ function LoadedMapView({
     } catch {
       if (!mapRef.current) return
       initializedRef.current = false
-      setError(t('eventEditor.mapUnavailable'))
+      setError((translate) => translate('eventEditor.mapUnavailable'))
       setLoading(false)
     }
-  }, [interactive, markerTitle, onLocationChanged, t])
+  }, [interactive, markerTitle, onLocationChanged, setError])
 
   // Init on mount
   useEffect(() => {
@@ -213,7 +213,7 @@ function LoadedMapView({
           style={{ height }}
         >
           <div className="text-center p-6">
-            <Icon icon={Map} size="xl" className="mx-auto mb-2 text-gray-400" />
+            <img src={illustrations.mapUnavailable} alt="" width={96} height={96} className="mx-auto mb-2 h-24 w-24 object-contain" />
             <p role="alert" className="text-sm text-gray-600">{error}</p>
             <button type="button" className="mt-3 text-sm font-medium text-wine-700" onClick={() => { setError(null); void initMap() }}>{t("common.retry")}</button>
           </div>

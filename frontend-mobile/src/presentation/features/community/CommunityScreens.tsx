@@ -206,6 +206,7 @@ export function MyCommunityScreen() {
                     size="sm"
                     disabled={unblock.isPending}
                     onPress={() => unblock.mutate(item.userId)}
+                    accessibilityLabel={t("community.unblockUser", { name: item.username })}
                   >
                     {t("community.unblock")}
                   </Button>
@@ -293,6 +294,7 @@ function ModerationContent() {
               <ModerationRow
                 key={report.id}
                 title={t(`community.reasons.${report.reason}`)}
+                itemName={report.targetLabel}
                 subtitle={`${t(`community.targets.${report.target.type}`)} · ${report.createdAt.toLocaleDateString(locale)}`}
                 preview={report.excerpt || report.description}
                 badge={<ReportStatusBadge status={report.status} />}

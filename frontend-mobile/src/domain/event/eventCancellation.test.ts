@@ -3,6 +3,7 @@ import {
   DEFAULT_CANCELLATION_REASON,
   EVENT_CANCELLATION_REASONS,
   MAX_CANCELLATION_NOTE_LENGTH,
+  toCancellationBody,
   toCancellationRequest,
 } from "./eventCancellation";
 
@@ -41,4 +42,9 @@ describe("event cancellation", () => {
     const note = toCancellationRequest("OTHER", "a".repeat(400)).note;
     expect(note).toHaveLength(MAX_CANCELLATION_NOTE_LENGTH);
   });
+});
+
+it("sends the reason as reasonCode, with the note only when there is one", () => {
+  expect(toCancellationBody({ reason: "WEATHER" })).toEqual({ reasonCode: "WEATHER" });
+  expect(toCancellationBody({ reason: "OTHER", note: "Moved" })).toEqual({ reasonCode: "OTHER", note: "Moved" });
 });

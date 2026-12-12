@@ -1,4 +1,7 @@
 import { useState, useCallback } from 'react'
+import { useInvalidSortReset, useUrlSort } from '@hooks/useUrlSort'
+import { ADMIN_LIST_SORT_KEYS } from '@domain/admin/adminListSort'
+import { useLocalizedMessage } from '@hooks/useLocalizedMessage'
 import { useTranslation } from 'react-i18next'
 import { useToast } from '@hooks/useToast'
 import { useAdminUsers } from '@hooks/queries/admin/useAdminUsers'
@@ -27,10 +30,13 @@ export function useAdminUsersViewModel() {
   const [banReason, setBanReason] = useState<SuspensionReason>(DEFAULT_SUSPENSION_REASON)
   const [banNote, setBanNote] = useState('')
   const [accountUser, setAccountUser] = useState<AdminUser | null>(null)
-  const [accountError, setAccountError] = useState<string | null>(null)
+  const [accountError, setAccountError] = useLocalizedMessage()
   const showBanNote = allowsSuspensionNote(banReason)
 
-  const { data, isLoading, isError, refetch } = useAdminUsers(page, PAGE_SIZE, activeSearch || undefined)
+  const resetPage = useCallback(() => setPage(0), [])
+  const { sort, toggleSort, clearSort } = useUrlSort(ADMIN_LIST_SORT_KEYS.users, resetPage)
+  const { data, isLoading, isError, error, refetch } = useAdminUsers(page, PAGE_SIZE, activeSearch || undefined, sort)
+  useInvalidSortReset(error, clearSort)
   const updateRoleMutation = useUpdateUserRole()
   const banMutation = useBanUser()
   const unbanMutation = useUnbanUser()
@@ -105,12 +111,12 @@ export function useAdminUsersViewModel() {
   const openAccountEdit = useCallback((user: AdminUser) => {
     setAccountError(null)
     setAccountUser(user)
-  }, [])
+  }, [setAccountError])
 
   const closeAccountEdit = useCallback(() => {
     setAccountUser(null)
     setAccountError(null)
-  }, [])
+  }, [setAccountError])
 
   /** Saves the names; on failure the dialog stays open with the error so nothing typed is lost. */
   const saveAccount = useCallback(async (update: AdminUserUpdate) => {
@@ -121,14 +127,16 @@ export function useAdminUsersViewModel() {
       addToast({ type: 'success', message: t('admin.users.accountUpdated') })
       closeAccountEdit()
     } catch {
-      setAccountError(t('admin.users.accountError'))
+      setAccountError((translate) => translate('admin.users.accountError'))
     }
-  }, [accountMutation, accountUser, addToast, closeAccountEdit, t])
+  }, [accountMutation, accountUser, addToast, closeAccountEdit, t, setAccountError])
 
   return {
     t,
     page,
     setPage,
+    sort,
+    toggleSort,
     search,
     setSearch,
     isLoading,

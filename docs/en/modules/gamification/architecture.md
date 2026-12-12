@@ -17,11 +17,13 @@ flowchart LR
     WIN["Wines: WineContributionPointsPort"] --> WA["GamificationWineContributionPointsAdapter"]
     EVT["Events: EventRegistrationPointsPort"] --> EA["GamificationEventRegistrationPointsAdapter"]
     USR["Users: ProfilePointsPort"] --> UA["GamificationProfilePointsAdapter"]
+    COM["Community: FollowerPointsPort"] --> FA["GamificationFollowerPointsAdapter"]
     RA --> AW["AwardPointsUseCase"]
     CA --> AW
     WA --> AW
     EA --> AW
     UA --> AW
+    FA --> AW
     AW --> H["AwardPointsCommandHandler"]
     H --> DOM["PointSource and PointsAccount"]
     H --> LED["PointsLedgerPort"]
@@ -32,7 +34,7 @@ flowchart LR
     PUSH --> Q["Durable effects queue"]
 ```
 
-[View the full “Flow of an award” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-gamification-architecture-c83a6eee4252.svg)
+[View the full “Flow of an award” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-gamification-architecture-a807c3defa66.svg)
 
 ## Backend
 
@@ -46,7 +48,7 @@ flowchart LR
 | Domain | [`PointSource`](../../../../backend/src/main/java/com/vinnot/gamification/domain/model/PointSource.java) (points and limits), [`PointRules`](../../../../backend/src/main/java/com/vinnot/gamification/domain/model/PointRules.java) (cap of 40, 80-character note, keys), [`PointsAccount`](../../../../backend/src/main/java/com/vinnot/gamification/domain/model/PointsAccount.java) (tier, celebration, welcome card and the day in the person's zone) and [`Tier`](../../../../backend/src/main/java/com/vinnot/gamification/domain/model/Tier.java) |
 | Output ports | [`PointsLedgerPort`](../../../../backend/src/main/java/com/vinnot/gamification/application/port/out/PointsLedgerPort.java) and [`TierReachedNotifier`](../../../../backend/src/main/java/com/vinnot/gamification/application/port/out/TierReachedNotifier.java) |
 | Adapters | [`JdbcPointsLedger`](../../../../backend/src/main/java/com/vinnot/gamification/infrastructure/persistence/JdbcPointsLedger.java) and [`PushTierReachedNotifier`](../../../../backend/src/main/java/com/vinnot/gamification/infrastructure/notification/PushTierReachedNotifier.java) |
-| Readers in other modules | [`GamificationReviewerBadgeAdapter`](../../../../backend/src/main/java/com/vinnot/review/infrastructure/gamification/GamificationReviewerBadgeAdapter.java) (seal of review and comment authors) and [`GamificationUserPointsAdapter`](../../../../backend/src/main/java/com/vinnot/admin/infrastructure/gamification/GamificationUserPointsAdapter.java) (points and seal in the administration user list) |
+| Readers in other modules | [`GamificationReviewerBadgeAdapter`](../../../../backend/src/main/java/com/vinnot/review/infrastructure/gamification/GamificationReviewerBadgeAdapter.java) (seal of review and comment authors), [`GamificationMemberBadgeAdapter`](../../../../backend/src/main/java/com/vinnot/community/infrastructure/gamification/GamificationMemberBadgeAdapter.java) (seal on community profiles, follow lists, suggestions and the following feed, through `MemberBadgePort`) and [`GamificationUserPointsAdapter`](../../../../backend/src/main/java/com/vinnot/admin/infrastructure/gamification/GamificationUserPointsAdapter.java) (points and seal in the administration user list) |
 
 ### Concurrency and idempotency
 

@@ -27,7 +27,7 @@
 
 ## Alternative flows
 
-- 4a. The person already liked it, or unlikes without a like: the API answers 422 and the client reverts the change with an error notice.
+- 4a. The person already liked it (for example from another device), or unlikes without a like: the API keeps the like as it is and answers 200 with `liked` and `likesCount`, and the client shows that state.
 - 4b. The review is not approved or there is a block between the accounts: the API answers 404.
 - 1a. The review is pending or rejected: the like appears disabled.
 
@@ -36,6 +36,7 @@
 - One like per person and review.
 - A person can like their own review.
 - The count never goes below zero.
+- A like does not mark the review as edited.
 - The review's author gets likes in a summary, not one by one ([UC-REV-07](uc-rev-07-activity-notices.md)).
 
 ## Diagram

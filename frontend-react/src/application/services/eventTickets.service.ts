@@ -1,14 +1,16 @@
 import { mapEventPagination } from "./eventPagination";
+import { toPaymentAttemptStatus } from "@/domain/event/event.mappers";
 import { eventTicketsClient } from "@/infrastructure/api/clients/eventTickets.client";
 import type {
   EventTicket,
   TicketPage,
   PaymentReceiptStatus,
 } from "@/domain/event/eventTicket";
-type TicketInput = Omit<EventTicket, "startDate" | "endDate" | "expiresAt"> & {
+type TicketInput = Omit<EventTicket, "startDate" | "endDate" | "expiresAt" | "lastPaymentAttemptStatus"> & {
   startDate: string;
   endDate: string;
   expiresAt: string | null;
+  lastPaymentAttemptStatus?: string | null;
 };
 export interface EventTicketsPort {
   list(
@@ -28,6 +30,7 @@ function mapTicket(value: TicketInput): EventTicket {
     startDate: new Date(value.startDate),
     endDate: new Date(value.endDate),
     expiresAt: value.expiresAt ? new Date(value.expiresAt) : null,
+    lastPaymentAttemptStatus: toPaymentAttemptStatus(value.lastPaymentAttemptStatus),
   };
 }
 export function createEventTicketsService(client: EventTicketsPort) {

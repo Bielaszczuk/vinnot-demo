@@ -21,10 +21,11 @@ it("reads the rating with one decimal in the person's language", () => {
   expect(screen.getByRole("image").props.accessibilityLabel).toBe("3.6 out of 5 glasses");
 });
 
-it("shows a single glass with its label in the comparison", () => {
-  render(<RatingGlasses rating={4.2} max={1} showLabel wineType="sparkling" />);
+it("shows a single glass with its label in the comparison, still read out of five", () => {
+  render(<RatingGlasses rating={4.2} glasses={1} showLabel wineType="sparkling" />);
   expect(screen.getAllByTestId("rating-glass-1")).toHaveLength(1);
   expect(screen.getByText("4.2")).toBeTruthy();
+  expect(screen.getByRole("image").props.accessibilityLabel).toBe("4.2 out of 5 glasses");
 });
 
 it("draws the glass art at the glass size, never at the image's own size", () => {

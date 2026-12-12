@@ -6,6 +6,7 @@ import com.vinnot.wine.application.query.model.SearchWinesQuery;
 import com.vinnot.wine.application.query.response.WineSummaryResponse;
 import com.vinnot.wine.application.port.in.SearchWinesUseCase;
 import com.vinnot.wine.application.port.out.WineRepositoryPort;
+import com.vinnot.wine.application.port.out.WineSearchRefinement;
 import com.vinnot.wine.application.port.out.WineryQueryPort;
 import com.vinnot.wine.domain.model.Wine;
 import org.springframework.stereotype.Service;
@@ -42,7 +43,10 @@ public class SearchWinesQueryHandler implements SearchWinesUseCase {
                 query.region(),
                 query.grapeVariety(),
                 pageQuery,
-                query.includeInactive()
+                query.includeInactive(),
+                WineSearchRefinement.of(
+                        query.vintage(), query.minPrice(), query.maxPrice(), query.minRating(),
+                        query.featured(), query.sortBy(), query.sortDirection())
         );
 
         // Collect all winery IDs and fetch them in one batch query

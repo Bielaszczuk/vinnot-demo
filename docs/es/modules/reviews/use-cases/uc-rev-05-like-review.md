@@ -27,7 +27,7 @@
 
 ## Flujos alternativos
 
-- 4a. La persona ya dio like, o lo quita sin haberlo dado: la API responde 422 y el cliente revierte el cambio con un aviso de error.
+- 4a. La persona ya dio like (por ejemplo desde otro dispositivo), o lo quita sin haberlo dado: la API deja el like como está y responde 200 con `liked` y `likesCount`, y el cliente muestra ese estado.
 - 4b. La reseña no está aprobada o hay un bloqueo entre las cuentas: la API responde 404.
 - 1a. La reseña está pendiente o rechazada: el like aparece deshabilitado.
 
@@ -36,6 +36,7 @@
 - Un like por persona y reseña.
 - Se puede dar like a la reseña propia.
 - El contador nunca baja de cero.
+- Un like no marca la reseña como editada.
 - Quien escribió la reseña recibe los likes en un resumen, no uno por uno ([UC-REV-07](uc-rev-07-activity-notices.md)).
 
 ## Diagrama

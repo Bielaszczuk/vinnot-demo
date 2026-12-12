@@ -18,9 +18,9 @@ import java.util.List;
  *                        wines
  * @param tasteWheel      up to eight grapes, eight wine types and eight regions of the member's rated wines, best
  *                        score first; {@code null} while the member rated fewer than five wines
- * @param tasteTraits     structure and aroma families of the liked wines, filled by a completed taste quiz where
- *                        data is missing and overridden per trait by the member's manual values; {@code null} while
- *                        the member rated fewer than five wines, has no completed quiz and adjusted nothing
+ * @param tasteTraits     structure and aroma families of the liked wines, overridden per trait by the member's manual
+ *                        values; on the member's own profile only, a completed taste quiz fills missing data (#556).
+ *                        {@code null} when there is nothing to show
  */
 public record SocialProfileSummary(String tier, long followersCount, long followingCount, long reviewsCount,
         Long cellarCount, boolean cellarVisible, boolean following, boolean followsYou, Integer affinityPercent,

@@ -117,6 +117,12 @@ overages, so account-wide usage must remain within the budget. Reassess before
 paid plans, direct public R2, additional buckets or external upload jobs. This
 setup adds no AWS services and uses no GitHub Actions or EAS builds.
 
+Bulk backend reads never go through the Worker: the visual label index reads
+catalog objects with a read-only R2 key scoped to `vinnot-catalog-images`
+(account API token `vinnot-prod-backend-catalog-read`, Object Read only), under
+its own monthly allowance of Class B reads. See
+[External services](../architecture/external-services.md#google-gemini).
+
 Sources: [R2 pricing](https://developers.cloudflare.com/r2/pricing/),
 [Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
 [Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/).

@@ -42,9 +42,9 @@ export function CellarFilterSheet({
   return (
     <FilterSheet
       visible={visible}
-      title={t("common.filters", { defaultValue: "Filtros" })}
+      title={t("common.filters")}
       activeCount={value === "all" ? 0 : 1}
-      clearLabel={t("common.clear", { defaultValue: "Limpiar" })}
+      clearLabel={t("common.clear")}
       onClear={() => onChange("all")}
       onClose={onClose}
     >

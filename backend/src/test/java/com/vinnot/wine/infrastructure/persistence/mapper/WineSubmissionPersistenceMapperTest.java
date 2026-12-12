@@ -2,6 +2,8 @@ package com.vinnot.wine.infrastructure.persistence.mapper;
 
 import com.vinnot.wine.domain.model.WineSubmission;
 import com.vinnot.wine.domain.model.WineSubmissionCatalogReferences;
+import com.vinnot.wine.domain.model.WineSubmissionReviewReason;
+import com.vinnot.wine.domain.model.WineSubmissionReviewReasonCode;
 import com.vinnot.wine.domain.model.WineSubmissionStatus;
 import com.vinnot.wine.infrastructure.persistence.entity.WineSubmissionJpaEntity;
 import jakarta.persistence.Column;
@@ -29,6 +31,22 @@ class WineSubmissionPersistenceMapperTest {
         assertThat(entity.getReviewConfidence())
                 .isEqualByComparingTo(new BigDecimal("0.9123"));
         assertThat(restored.getReviewConfidence()).isEqualTo(0.9123);
+    }
+
+    @Test
+    void roundTripsTheModeratorReasonCodeAndNote() {
+        WineSubmission submission = WineSubmission.create(
+                UUID.randomUUID(), "Reserva", "Bodega", "RED", 2020, List.of("Malbec"), "Argentina", null, null, null);
+        submission.requireReview("Manual review", 0.5, "quarantine://label.jpg");
+        submission.requestCorrections(UUID.randomUUID(), WineSubmissionReviewReason.other("Falta la añada"));
+
+        WineSubmissionJpaEntity entity = WineSubmissionPersistenceMapper.toEntity(submission);
+        WineSubmission restored = WineSubmissionPersistenceMapper.toDomain(entity);
+
+        assertThat(entity.getReviewReasonCode()).isEqualTo(WineSubmissionReviewReasonCode.OTHER);
+        assertThat(entity.getReviewReason()).isEqualTo("Falta la añada");
+        assertThat(restored.getReviewReasonCode()).isEqualTo(WineSubmissionReviewReasonCode.OTHER);
+        assertThat(restored.getReviewReason()).isEqualTo("Falta la añada");
     }
 
     @Test

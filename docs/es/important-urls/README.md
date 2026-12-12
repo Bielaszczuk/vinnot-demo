@@ -9,7 +9,7 @@ proyecto. Las consolas piden la cuenta de cada servicio.
 |---|---|---|---|
 | Producción | [vinnot.com](https://vinnot.com) | `https://api.vinnot.com/api` | `https://images.vinnot.com` |
 | Desarrollo | [dev.vinnot.com](https://dev.vinnot.com) | `https://api-dev.vinnot.com/api` | `https://images.vinnot.com` |
-| Local | `http://localhost:5173` | `http://localhost:8080/api` | — |
+| Local | `http://localhost:3000` | `http://localhost:8080/api` | — |
 
 - Enlaces públicos para compartir: `https://vinnot.com/share/{tipo}/{id}` ([Compartir](../modules/sharing/README.md)).
 - Salud del backend: `/api/actuator/health`, la que revisa Caddy cada 30 segundos.

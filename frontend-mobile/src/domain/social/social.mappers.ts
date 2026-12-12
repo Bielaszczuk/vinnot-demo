@@ -55,7 +55,6 @@ type PublicProfileInput = {
   username: string;
   fullName?: string | null;
   avatarUrl?: string | null;
-  roles?: string[];
   createdAt: string;
   bio?: string | null;
   tier?: string | null;

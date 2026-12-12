@@ -78,10 +78,10 @@ it('closes from Cancel when idle', async () => {
   expect(onClose).toHaveBeenCalled()
 })
 
-it('speaks to the administrator with usted in Spanish', async () => {
+it('speaks to the administrator with voseo in Spanish', async () => {
   const { dialog } = await mount({ error: null }, 'es-AR')
   fireEvent.change(within(dialog).getByLabelText('Nombre'), { target: { value: 'a'.repeat(101) } })
-  expect(within(dialog).getByText('Use hasta 100 caracteres.')).toBeInTheDocument()
+  expect(within(dialog).getByText('Usá hasta 100 caracteres.')).toBeInTheDocument()
   expect(within(dialog).getByRole('button', { name: 'Guardar datos' })).toBeInTheDocument()
 })
 

@@ -3,11 +3,13 @@ package com.vinnot.event.application.command.handler;
 import com.vinnot.event.application.command.model.ReviewEventRegistrationCommand;
 import com.vinnot.event.application.port.out.EventRegistrationRepositoryPort;
 import com.vinnot.event.application.port.out.EventRepositoryPort;
+import com.vinnot.event.application.query.response.EventRegistrationResponse;
 import com.vinnot.event.domain.model.Event;
 import com.vinnot.event.domain.model.EventRegistration;
 import com.vinnot.event.domain.valueobject.EventDateRange;
 import com.vinnot.event.domain.valueobject.EventPaymentMethod;
 import com.vinnot.event.domain.valueobject.EventRegistrationAction;
+import com.vinnot.event.domain.valueobject.EventRegistrationNoteCode;
 import com.vinnot.event.domain.valueobject.EventRegistrationStatus;
 import com.vinnot.event.domain.valueobject.EventType;
 import com.vinnot.shared.domain.exception.BusinessRuleViolationException;
@@ -204,6 +206,57 @@ class ReviewEventRegistrationCommandHandlerTest {
     }
 
     @Test
+    void presetReasonsAreStoredAsCodesNextToAnOptionalNote() {
+        Event rejectedEvent = event(5);
+        EventRegistration rejected = registration(rejectedEvent, BigDecimal.ZERO);
+        var rejectedResponse = review(rejectedEvent, rejected, EventRegistrationAction.REJECT,
+                EventRegistrationNoteCode.REQUIREMENTS_NOT_MET, null);
+        assertThat(rejected.getStatus()).isEqualTo(EventRegistrationStatus.REJECTED);
+        assertThat(rejectedResponse.organizerNoteCode()).isEqualTo("REQUIREMENTS_NOT_MET");
+        assertThat(rejectedResponse.organizerNote()).isNull();
+
+        Event waitlistedEvent = event(5);
+        EventRegistration waitlisted = registration(waitlistedEvent, BigDecimal.ZERO);
+        var waitlistedResponse = review(waitlistedEvent, waitlisted, EventRegistrationAction.WAITLIST,
+                EventRegistrationNoteCode.CONFIRMING_AVAILABILITY, "Te avisamos el lunes");
+        assertThat(waitlistedResponse.organizerNoteCode()).isEqualTo("CONFIRMING_AVAILABILITY");
+        assertThat(waitlistedResponse.organizerNote()).isEqualTo("Te avisamos el lunes");
+    }
+
+    @Test
+    void aCodeThatDoesNotExplainTheActionIsRejectedWithoutChangingTheRegistration() {
+        Event event = event(5);
+        EventRegistration rejected = registration(event, BigDecimal.ZERO);
+        EventRegistration waitlisted = registration(event, BigDecimal.ZERO);
+        EventRegistration approved = registration(event, BigDecimal.ZERO);
+
+        assertThatThrownBy(() -> review(event, rejected, EventRegistrationAction.REJECT,
+                EventRegistrationNoteCode.CONFIRMING_AVAILABILITY, null))
+                .extracting("code").isEqualTo("INVALID_ORGANIZER_NOTE_CODE");
+        assertThatThrownBy(() -> review(event, waitlisted, EventRegistrationAction.WAITLIST,
+                EventRegistrationNoteCode.DUPLICATE_REGISTRATION, null))
+                .extracting("code").isEqualTo("INVALID_ORGANIZER_NOTE_CODE");
+        assertThatThrownBy(() -> review(event, approved, EventRegistrationAction.APPROVE,
+                EventRegistrationNoteCode.EVENT_FULL, null))
+                .extracting("code").isEqualTo("INVALID_ORGANIZER_NOTE_CODE");
+        assertThat(List.of(rejected.getStatus(), waitlisted.getStatus(), approved.getStatus()))
+                .containsOnly(EventRegistrationStatus.REQUESTED);
+        assertThat(event.getCapacity().getHeldAttendees()).isZero();
+    }
+
+    @Test
+    void approvingAWaitlistedRegistrationClearsItsReasonCode() {
+        Event event = event(5);
+        EventRegistration registration = registration(event, BigDecimal.ZERO);
+        registration.waitlist(EventRegistrationNoteCode.EVENT_FULL, null);
+
+        var response = review(event, registration, EventRegistrationAction.APPROVE, null, "Se liberó un lugar");
+
+        assertThat(response.organizerNoteCode()).isNull();
+        assertThat(response.organizerNote()).isEqualTo("Se liberó un lugar");
+    }
+
+    @Test
     void reportsMissingRegistration() {
         Event event = event(5);
         UUID registrationId = UUID.randomUUID();
@@ -225,6 +278,16 @@ class ReviewEventRegistrationCommandHandlerTest {
                 .thenReturn(Optional.of(registration));
         handler().execute(new ReviewEventRegistrationCommand(
                 event.getId(), registration.getId(), null, true, action, paymentMethod, note));
+    }
+
+    private EventRegistrationResponse review(
+            Event event, EventRegistration registration, EventRegistrationAction action,
+            EventRegistrationNoteCode code, String note) {
+        when(eventRepository.findByIdForUpdate(event.getId())).thenReturn(Optional.of(event));
+        when(registrationRepository.findByIdForUpdate(registration.getId()))
+                .thenReturn(Optional.of(registration));
+        return handler().execute(new ReviewEventRegistrationCommand(
+                event.getId(), registration.getId(), null, true, action, null, code, note));
     }
 
     private ReviewEventRegistrationCommandHandler handler() {

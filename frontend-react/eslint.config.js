@@ -5,6 +5,24 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
+/**
+ * Import paths that reach each source layer: its dedicated aliases, the generic
+ * `@/` alias, and relative paths that climb out of the importing layer.
+ */
+const layerAliases = {
+  infrastructure: ['@infrastructure/**', '@api/**', '@mocks/**'],
+  presentation: ['@presentation/**', '@stores/**', '@hooks/**', '@components/**', '@pages/**'],
+  application: ['@application/**', '@services/**'],
+  domain: ['@domain/**'],
+  app: ['@app/**'],
+  'app/providers': ['@app/providers/**'],
+}
+
+const forbidLayers = (layers, message) => layers.flatMap(layer => [
+  { group: [...layerAliases[layer], `@/${layer}`, `@/${layer}/**`], message },
+  { regex: `^(\\.\\./)+${layer}(/|$)`, message },
+])
+
 export default defineConfig([
   globalIgnores(['dist', 'coverage']),
   {
@@ -34,65 +52,39 @@ export default defineConfig([
   {
     files: ['src/presentation/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['@infrastructure/**', '@api/**'],
-              message: 'Presentation cannot import infrastructure directly.',
-            },
-          ],
-        },
-      ],
+      'no-restricted-imports': ['error', {
+        patterns: forbidLayers(['infrastructure'], 'Presentation cannot import infrastructure directly; go through an application service.'),
+      }],
     },
   },
   {
     files: ['src/domain/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['@infrastructure/**', '@api/**', '@presentation/**', '@application/**', '@app/**'],
-              message: 'Domain must stay framework/infrastructure agnostic.',
-            },
-          ],
-        },
-      ],
+      'no-restricted-imports': ['error', {
+        patterns: [
+          ...forbidLayers(['infrastructure', 'presentation', 'application', 'app'], 'Domain must stay framework/infrastructure agnostic.'),
+          {
+            group: ['react', 'react/**', 'react-*', 'react-*/**', '@tanstack/**'],
+            message: 'Domain must stay framework agnostic: no React or TanStack.',
+          },
+        ],
+      }],
     },
   },
   {
     files: ['src/application/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['@presentation/**', '@app/**'],
-              message: 'Application layer cannot depend on presentation/app.',
-            },
-          ],
-        },
-      ],
+      'no-restricted-imports': ['error', {
+        patterns: forbidLayers(['presentation', 'app'], 'Application layer cannot depend on presentation/app.'),
+      }],
     },
   },
   {
     files: ['src/infrastructure/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['@presentation/**', '@app/providers/**', '@domain/**'],
-              message: 'Infrastructure cannot depend on presentation/app providers/domain.',
-            },
-          ],
-        },
-      ],
+      'no-restricted-imports': ['error', {
+        patterns: forbidLayers(['presentation', 'app/providers', 'domain'], 'Infrastructure cannot depend on presentation/app providers/domain.'),
+      }],
     },
   },
 ])

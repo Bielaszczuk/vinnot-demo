@@ -11,11 +11,15 @@ import com.vinnot.marketing.application.port.out.SocialPublicationRepository;
 import com.vinnot.marketing.application.port.out.WineDayCatalog;
 import com.vinnot.marketing.domain.exception.InvalidPostCopyException;
 import com.vinnot.marketing.domain.exception.InvalidPostTransitionException;
+import com.vinnot.marketing.domain.model.MiniChart;
+import com.vinnot.marketing.domain.model.PostCopy;
 import com.vinnot.marketing.domain.model.PostLanguage;
 import com.vinnot.marketing.domain.model.PostCopies;
+import com.vinnot.marketing.domain.model.SlideLayout;
 import com.vinnot.marketing.domain.model.SocialPost;
 import com.vinnot.marketing.domain.model.SocialPostMedia;
 import com.vinnot.marketing.domain.model.SocialPostStatus;
+import com.vinnot.marketing.domain.model.SpotKey;
 import com.vinnot.marketing.domain.service.WeeklyPlanner;
 import com.vinnot.shared.domain.exception.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
@@ -78,10 +82,11 @@ class SocialPostReviewServiceTest {
         SocialPost post = MarketingFixtures.pending(TUESDAY_SLOT, "CURIOUS_FACT", null);
         when(posts.findById(post.id())).thenReturn(Optional.of(post));
 
-        SocialPostAdminResponse response = service.reject(post.id(), reviewer, "Muy largo", NOW);
+        SocialPostAdminResponse response = service.reject(post.id(), reviewer, "OTHER", "Muy largo", NOW);
 
         assertThat(response.status()).isEqualTo(SocialPostStatus.REJECTED);
-        assertThat(response.review().reason()).isEqualTo("Muy largo");
+        assertThat(response.review().reason()).isEqualTo("OTHER");
+        assertThat(response.review().reasonDetail()).isEqualTo("Muy largo");
         verify(posts).saveIfStatus(post, SocialPostStatus.PENDING_APPROVAL);
     }
 
@@ -158,6 +163,60 @@ class SocialPostReviewServiceTest {
     }
 
     @Test
+    void anEditKeepsEachSlideDesignAndItsRenderFollowsTheDesign() {
+        SocialPost post = MarketingFixtures.pending(TUESDAY_SLOT, "CURIOUS_FACT", null);
+        when(posts.findById(post.id())).thenReturn(Optional.of(post));
+        MiniChart dots = new MiniChart(MiniChart.Kind.DOTS, null, null, List.of(new MiniChart.Row("Cuerpo", 3)));
+        EditSocialPostCommand command = new EditSocialPostCommand(PostLanguage.ES, "Nuevo hook", List.of(
+                new EditSocialPostCommand.Slide("El suelo", "guarda el agua.", SlideLayout.SPOT, SpotKey.SOIL_CLAY, null, null),
+                new EditSocialPostCommand.Slide("El Merlot", "cuerpo medio.", SlideLayout.CHART, null, null, dots),
+                new EditSocialPostCommand.Slide("C", "c")), "Caption editado", TAGS, "Alt", "¿Qué opinas?");
+
+        service.edit(post.id(), command, reviewer, NOW);
+
+        assertThat(post.copies().es().slides()).containsExactly(
+                new PostCopy.Slide("El suelo", "guarda el agua.", SlideLayout.SPOT, SpotKey.SOIL_CLAY, null, null),
+                new PostCopy.Slide("El Merlot", "cuerpo medio.", SlideLayout.CHART, null, null, dots), new PostCopy.Slide("C", "c"));
+        assertThat(post.media().copyHashes().get(PostLanguage.ES)).isEqualTo(post.copies().es().mediaHash());
+
+        EditSocialPostCommand chartless = new EditSocialPostCommand(PostLanguage.ES, "Nuevo hook", List.of(
+                new EditSocialPostCommand.Slide("A", "a", SlideLayout.CHART, null, null, null), new EditSocialPostCommand.Slide("B", "b"),
+                new EditSocialPostCommand.Slide("C", "c")), "Caption", TAGS, "Alt", "¿Qué opinas?");
+        assertThatThrownBy(() -> service.edit(post.id(), chartless, reviewer, NOW)).isInstanceOf(InvalidPostCopyException.class)
+                .hasMessageContaining("CHART slide requires a chart");
+    }
+
+    @Test
+    void anEditRejectsAVersusSlideWithoutBothSpotsNamingTheSlideAndTheReason() {
+        SocialPost post = MarketingFixtures.pending(TUESDAY_SLOT, "CURIOUS_FACT", null);
+        when(posts.findById(post.id())).thenReturn(Optional.of(post));
+        for (SpotKey[] spots : new SpotKey[][] {{SpotKey.GRAPE_MERLOT, null}, {null, SpotKey.GRAPE_CABERNET_SAUVIGNON}, {null, null}}) {
+            EditSocialPostCommand command = new EditSocialPostCommand(PostLanguage.ES, "Nuevo hook", List.of(
+                    new EditSocialPostCommand.Slide("A", "a"),
+                    new EditSocialPostCommand.Slide("Merlot vs Cabernet", "otro cuerpo.", SlideLayout.VERSUS, spots[0], spots[1], null),
+                    new EditSocialPostCommand.Slide("C", "c")), "Caption", TAGS, "Alt", "¿Qué opinas?");
+            assertThatThrownBy(() -> service.edit(post.id(), command, reviewer, NOW))
+                    .isInstanceOfSatisfying(InvalidPostCopyException.class, exception -> {
+                        assertThat(exception.getCode()).isEqualTo("INVALID_POST_COPY");
+                        assertThat(exception.getMessage()).isEqualTo("slides[1]: a VERSUS slide requires spot and versusSpot");
+                        assertThat(exception.getDetails()).containsExactly(Map.of("field", "slides[1]",
+                                "reason", InvalidPostCopyException.SLIDE_VERSUS_SPOTS,
+                                "message", "a VERSUS slide requires spot and versusSpot"));
+                    });
+        }
+        assertThat(post.copies()).as("nothing was saved").isEqualTo(MarketingFixtures.COPIES);
+        verify(posts, never()).saveIfStatus(any(), any());
+
+        EditSocialPostCommand both = new EditSocialPostCommand(PostLanguage.ES, "Nuevo hook", List.of(
+                new EditSocialPostCommand.Slide("A", "a"),
+                new EditSocialPostCommand.Slide("Merlot vs Cabernet", "otro cuerpo.", SlideLayout.VERSUS, SpotKey.GRAPE_MERLOT,
+                        SpotKey.GRAPE_CABERNET_SAUVIGNON, null),
+                new EditSocialPostCommand.Slide("C", "c")), "Caption", TAGS, "Alt", "¿Qué opinas?");
+        service.edit(post.id(), both, reviewer, NOW);
+        assertThat(post.copies().es().slides().get(1).versusSpot()).isEqualTo(SpotKey.GRAPE_CABERNET_SAUVIGNON);
+    }
+
+    @Test
     void anEditQueuesTheRenderOfTheNewCopy() {
         SocialPost post = MarketingFixtures.pending(TUESDAY_SLOT, "CURIOUS_FACT", null);
         when(posts.findById(post.id())).thenReturn(Optional.of(post));
@@ -209,6 +268,6 @@ class SocialPostReviewServiceTest {
         other.approve(reviewer, NOW);
         when(posts.findById(other.id())).thenReturn(Optional.of(other));
         when(posts.saveIfStatus(other, SocialPostStatus.APPROVED)).thenReturn(false);
-        assertThatThrownBy(() -> service.reject(other.id(), reviewer, null, NOW)).isInstanceOf(InvalidPostTransitionException.class);
+        assertThatThrownBy(() -> service.reject(other.id(), reviewer, null, null, NOW)).isInstanceOf(InvalidPostTransitionException.class);
     }
 }

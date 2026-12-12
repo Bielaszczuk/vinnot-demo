@@ -1,6 +1,7 @@
 package com.vinnot.wine.application.query.handler;
 
 import com.vinnot.shared.domain.exception.DomainException;
+import com.vinnot.wine.application.port.out.WineSubmissionReasonCopyPort;
 import com.vinnot.wine.application.port.out.WineSubmissionRepositoryPort;
 import com.vinnot.wine.application.query.model.GetWineSubmissionQuery;
 import com.vinnot.wine.domain.model.WineSubmission;
@@ -24,7 +25,7 @@ class GetWineSubmissionQueryHandlerTest {
     private final WineSubmissionAuthorQueryPort authors =
             mock(WineSubmissionAuthorQueryPort.class);
     private final GetWineSubmissionQueryHandler handler =
-            new GetWineSubmissionQueryHandler(repository, authors);
+            new GetWineSubmissionQueryHandler(repository, mock(WineSubmissionReasonCopyPort.class), authors);
 
     @Test
     void rejectsAUserReadingAnotherUsersSubmission() {

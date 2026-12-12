@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Event, EventOrganizer } from '@domain/event/event.types'
 import { EventDetailsPage } from './EventDetailsPage'
+import { illustrations } from '@shared/illustrations'
 
 const viewModel = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 
@@ -57,6 +58,7 @@ describe('EventDetailsPage organizer card', () => {
 
     expect(screen.getByText('events.organizer')).toBeInTheDocument()
     expect(screen.getByText('org@vinnot.com')).toBeInTheDocument()
+    expect(document.querySelectorAll('svg.lucide-map-pin')).toHaveLength(1)
   })
 
   it('leaves the organizer card out when there is nothing to show', () => {
@@ -91,9 +93,38 @@ describe('EventDetailsPage organizer card', () => {
   })
 
   it('shows the not-found state with a way back to the events list', () => {
-    viewModel.current = { t: (key: string) => key, event: null, isLoading: false, isError: false, registrationModalOpen: false }
+    // A nonexistent id (malformed or a 404 for a well-formed UUID) gets the same page, not the generic error.
+    viewModel.current = { t: (key: string) => key, event: null, isLoading: false, isError: false, notFound: true, registrationModalOpen: false }
     render(<MemoryRouter><EventDetailsPage /></MemoryRouter>)
     expect(screen.getByRole('heading', { name: 'events.notFound' })).toBeInTheDocument()
+    expect(document.querySelector(`img[src="${illustrations.notFound}"]`)).not.toBeNull()
     expect(screen.getByRole('link', { name: /events.backToEvents/ })).toHaveAttribute('href', '/events')
+    expect(screen.queryByRole('button', { name: /common.retry/ })).toBeNull()
+  })
+
+  it('links the organizer email, phone and the event website', () => {
+    viewModel.current = {
+      t: (key: string) => key,
+      event: { ...eventWith({ id: 'org', name: 'Bodega Sol', email: 'org@vinnot.com', phone: '+54 9 261 555-0101' }), websiteUrl: 'https://sol.example' },
+      isLoading: false, isError: false, registrationModalOpen: false,
+    }
+    render(<EventDetailsPage />)
+    expect(screen.getByText('Bodega Sol')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'events.organizerEmail' })).toHaveAttribute('href', 'mailto:org@vinnot.com')
+    expect(screen.getByRole('link', { name: 'events.organizerPhone' })).toHaveAttribute('href', 'tel:+5492615550101')
+    const website = screen.getByRole('link', { name: /events.organizerWebsite/ })
+    expect(website).toHaveAttribute('href', 'https://sol.example')
+    expect(website).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  it('shows no empty place line for an event without a location', () => {
+    viewModel.current = {
+      t: (key: string) => key,
+      event: { ...eventWith({ id: 'org', name: '', email: '', phone: null }), location: { name: '', address: '', city: '', region: '', country: '', latitude: null, longitude: null } },
+      isLoading: false, isError: false, registrationModalOpen: false,
+    }
+    render(<EventDetailsPage />)
+    expect(screen.queryByRole('button', { name: /events.openMaps/ })).toBeNull()
+    expect(document.querySelectorAll('svg.lucide-map-pin')).toHaveLength(0)
   })
 })

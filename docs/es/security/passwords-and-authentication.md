@@ -120,7 +120,7 @@ cuenta concreta, aunque el atacante reparta los intentos entre muchas IP
 | Respuesta | 423 `ACCOUNT_TEMPORARILY_LOCKED` con `Retry-After` en segundos, sea cual sea la contraseña, así que la respuesta no dice si la contraseña era correcta ([LoginLockoutExceptionHandler.java](../../../backend/src/main/java/com/vinnot/user/infrastructure/web/error/LoginLockoutExceptionHandler.java)) |
 | Aviso | Un correo de seguridad `ACCOUNT_LOGIN_LOCKED` por bloqueo |
 | Reinicio | Una contraseña correcta pone el contador en cero; restablecer la contraseña borra el bloqueo y el contador |
-| Alcance | Inicio de sesión y reautenticación con contraseña. El login con Google o Apple no se ve afectado |
+| Alcance | Inicio de sesión, reautenticación con contraseña y el ingreso del navegador a la documentación de la API (Swagger/OpenAPI). El login con Google o Apple no se ve afectado |
 | Cuentas inexistentes | Comparan contra un hash BCrypt ficticio, así que tardan lo mismo que una contraseña incorrecta y el tiempo no revela qué cuentas existen |
 | Datos | `users.failed_login_attempts` y `users.login_locked_until` ([V72__login_lockout.sql](../../../backend/src/main/resources/db/migration/V72__login_lockout.sql)); es independiente de la suspensión administrativa `users.locked` |
 | Eventos | `LOGIN_FAILED`, `LOGIN_LOCKED` y `LOGIN_SUCCEEDED` en el [registro de eventos de seguridad](privacy-and-data-protection.md#registro-de-eventos-de-seguridad) |
@@ -301,7 +301,12 @@ La prueba puede reutilizarse dentro de sus 5 minutos; ver
   resto de `/admin/**` admite ADMIN o MODERATOR; las lecturas del catálogo exigen
   sesión; todo lo no listado como público exige autenticación.
 - Swagger/OpenAPI tiene su propia cadena con HTTP Basic y rol ADMIN
-  ([ApiDocumentationSecurityConfig.java](../../../backend/src/main/java/com/vinnot/shared/infrastructure/config/ApiDocumentationSecurityConfig.java)).
+  ([ApiDocumentationSecurityConfig.java](../../../backend/src/main/java/com/vinnot/shared/infrastructure/config/ApiDocumentationSecurityConfig.java));
+  su verificación de contraseña pasa por el bloqueo temporal del inicio de sesión: una
+  contraseña incorrecta registra `LOGIN_FAILED` (y `LOGIN_LOCKED` cuando bloquea la
+  cuenta), mientras que una verificación correcta no registra `LOGIN_SUCCEEDED` porque
+  no abre una sesión
+  ([ApiDocumentationAccessService.java](../../../backend/src/main/java/com/vinnot/user/application/service/ApiDocumentationAccessService.java)).
 
 La matriz completa de permisos y propiedad está en
 [roles, permisos y propiedad](../backend/architecture/security-and-authorization.md#roles-permisos-y-propiedad).

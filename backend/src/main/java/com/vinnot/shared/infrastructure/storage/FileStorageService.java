@@ -1,6 +1,7 @@
 package com.vinnot.shared.infrastructure.storage;
 
 import com.vinnot.shared.application.port.FileStoragePort;
+import com.vinnot.shared.domain.exception.EntityNotFoundException;
 import com.vinnot.shared.infrastructure.image.ImageResourceLimits;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Arrays;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.NoSuchFileException;
 
 /**
  * Service for storing uploaded files on the local filesystem.
@@ -103,6 +105,8 @@ public class FileStorageService implements FileStoragePort {
         try {
             byte[] bytes = Files.readAllBytes(coverStoragePath.resolve(id + ".webp"));
             return new StoredFile(new ByteArrayInputStream(bytes), "image/webp", bytes.length);
+        } catch (NoSuchFileException exception) {
+            throw new EntityNotFoundException("Image not found");
         } catch (IOException exception) { throw new IllegalArgumentException("Cover image not found", exception); }
     }
 

@@ -9,7 +9,7 @@ consoles ask for each service's account.
 |---|---|---|---|
 | Production | [vinnot.com](https://vinnot.com) | `https://api.vinnot.com/api` | `https://images.vinnot.com` |
 | Development | [dev.vinnot.com](https://dev.vinnot.com) | `https://api-dev.vinnot.com/api` | `https://images.vinnot.com` |
-| Local | `http://localhost:5173` | `http://localhost:8080/api` | — |
+| Local | `http://localhost:3000` | `http://localhost:8080/api` | — |
 
 - Public share links: `https://vinnot.com/share/{kind}/{id}` ([Sharing](../modules/sharing/README.md)).
 - Backend health: `/api/actuator/health`, which Caddy checks every 30 seconds.

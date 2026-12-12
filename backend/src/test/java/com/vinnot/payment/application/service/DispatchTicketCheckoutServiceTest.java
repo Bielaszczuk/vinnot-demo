@@ -1,5 +1,11 @@
 package com.vinnot.payment.application.service;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
+
 import com.vinnot.payment.application.port.out.CheckoutAttemptStore;
 import com.vinnot.payment.application.port.out.CheckoutEligibility;
 import com.vinnot.payment.application.port.out.SellerCredentialReader;
@@ -111,8 +117,14 @@ class DispatchTicketCheckoutServiceTest {
     @Test
     void providerTimeoutOrPersistenceFailureStaysUncertainWithoutLeakingSecrets() {
         when(gateway.create(any(), any())).thenThrow(new IllegalStateException("secret provider response"));
-        assertUncertain();
+        var logs = capture(this::assertUncertain);
         verify(store).markUncertain(snapshot.id());
+        assertThat(logs.list).extracting(ILoggingEvent::getFormattedMessage).containsExactly(
+                "Checkout " + snapshot.id() + " creation outcome unknown (IllegalStateException); marking it uncertain");
+        assertThat(logs.list).allSatisfy(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getThrowableProxy()).as("provider bodies never reach the log").isNull();
+        });
         doReturn(new TicketCheckoutGateway.Checkout("preference", url)).when(gateway).create(any(), any());
         when(store.complete(any())).thenThrow(new IllegalStateException("database unavailable"));
         assertUncertain();
@@ -121,8 +133,11 @@ class DispatchTicketCheckoutServiceTest {
     @Test
     void failedAcknowledgementAndUnavailableDatabaseRemainRecoverable() {
         when(store.complete(any())).thenReturn(false);
-        doThrow(new IllegalStateException("database unavailable")).when(store).markUncertain(snapshot.id());
-        assertUncertain();
+        doThrow(new IllegalStateException("secret database response")).when(store).markUncertain(snapshot.id());
+        var logs = capture(this::assertUncertain);
+        assertThat(logs.list).extracting(ILoggingEvent::getFormattedMessage).containsExactly(
+                "Checkout " + snapshot.id() + " could not be marked uncertain (IllegalStateException); reconciliation keeps its claim");
+        assertThat(logs.list).allSatisfy(event -> assertThat(event.getThrowableProxy()).isNull());
     }
 
     @Test
@@ -133,18 +148,33 @@ class DispatchTicketCheckoutServiceTest {
     }
 
     @Test
-    void cancellationAfterClaimOrProviderResponseNeverReturnsCheckoutLink() {
+    void cancellationAfterTheClaimNeverReachesTheProvider() {
         doNothing().doThrow(new BusinessRuleViolationException("PAYMENT_RESERVATION_UNAVAILABLE", "Cancelled"))
                 .when(eligibility).verify(snapshot);
         assertUncertain();
         verifyNoInteractions(gateway);
-        doNothing().doNothing().doThrow(new BusinessRuleViolationException("PAYMENT_RESERVATION_UNAVAILABLE", "Cancelled"))
-                .when(eligibility).verify(snapshot);
-        assertUncertain();
-        verify(store).complete(any());
+    }
+
+    @Test
+    void aPersistedLinkIsReturnedWithoutCheckingTheReservationAgain() {
+        assertThat(execute()).contains(url);
+        verify(eligibility, times(2)).verify(snapshot);
+        verify(store, never()).markUncertain(any());
     }
 
     private Optional<URI> execute() { return service.execute(snapshot.id(), snapshot.buyerId()); }
+    private ListAppender<ILoggingEvent> capture(Runnable action) {
+        Logger logger = (Logger) LoggerFactory.getLogger(DispatchTicketCheckoutService.class);
+        var logs = new ListAppender<ILoggingEvent>();
+        logs.start();
+        logger.addAppender(logs);
+        try {
+            action.run();
+        } finally {
+            logger.detachAppender(logs);
+        }
+        return logs;
+    }
     private CheckoutAttempt attempt(CheckoutAttempt.Status state) { return new CheckoutAttempt(snapshot, state, null, null); }
     private void assertUncertain() {
         assertThatThrownBy(this::execute).isInstanceOf(ExternalServiceUnavailableException.class)

@@ -116,7 +116,7 @@ rutas exigen sesión.
 | `/auth/*` de ingreso, registro, renovación, recuperación y verificación | Público |
 | `GET /share/**`, `POST /support/requests`, `GET /legal/terms/current`, `GET /app-versions/minimum` | Público |
 | Webhooks y callback de Mercado Pago, `GET /payments/receipt` | Público, con validación propia de firma o token |
-| `/health`, `/version`, `/actuator/health`, `/uploads/**` | Público |
+| `/health`, `/version`, `/actuator/health`, `GET` y `HEAD` `/uploads/**` | Público; los demás métodos sobre `/uploads/**` requieren sesión |
 | `GET /wines/**`, `/wineries/**`, `/events/**`, `/wine-routes/**`, `/grape-types/**`, `/regions/**`, `/reference/**` | Sesión iniciada |
 | `/admin/users/**`, `/admin/notifications/**`, `/admin/app-versions/**`, `/actuator/**` | `ADMIN` |
 | Resto de `/admin/**` | `ADMIN` o `MODERATOR` |

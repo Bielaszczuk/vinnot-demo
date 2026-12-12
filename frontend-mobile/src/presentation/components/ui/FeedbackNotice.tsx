@@ -9,15 +9,18 @@ import { iconStrokes, radii } from "@/shared/theme/tokens";
 export type FeedbackVariant = "success" | "error" | "warning" | "info";
 const icons = { success: Check, error: CircleAlert, warning: TriangleAlert, info: Info };
 
-/** Passive inline notice, also used by the transient notification host. */
-export function FeedbackNotice({ message, variant = "info", onDismiss }: {
-  message: string; variant?: FeedbackVariant; onDismiss?: () => void;
+/**
+ * Passive inline notice, also used by the transient notification host. `compact` trims the
+ * padding for short screens where the notice shares the window with a form.
+ */
+export function FeedbackNotice({ message, variant = "info", onDismiss, compact = false }: {
+  message: string; variant?: FeedbackVariant; onDismiss?: () => void; compact?: boolean;
 }) {
   const { t } = useTranslation();
   const Icon = icons[variant];
   const urgent = variant === "error" || variant === "warning";
   return (
-    <View style={styles.notice}>
+    <View style={[styles.notice, compact && styles.compact]}>
       <View style={styles.icon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Icon size={20} color={variant === "error" ? vinnotColors.brandDeep : vinnotColors.brand} strokeWidth={iconStrokes.thin} />
       </View>
@@ -33,6 +36,7 @@ export function FeedbackNotice({ message, variant = "info", onDismiss }: {
 const styles = StyleSheet.create({
   notice: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: radii["2xl"],
     borderWidth: 1, borderColor: vinnotColors.brandTint, backgroundColor: vinnotColors.surface },
+  compact: { paddingVertical: 10, paddingHorizontal: 12 },
   icon: { width: 36, height: 36, flexShrink: 0, borderRadius: radii.lg, backgroundColor: vinnotColors.brandSoft,
     alignItems: "center", justifyContent: "center" },
   message: { flex: 1, fontFamily: vinnotFonts.regular, fontSize: fontSizes.ui, lineHeight: 22, color: vinnotColors.ink },

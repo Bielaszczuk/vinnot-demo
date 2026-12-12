@@ -28,6 +28,7 @@ unsubscriptions.
 | Wine submissions, support, moderation | Mandatory, hidden | No | — |
 | Events near you | Optional | Yes; starts on | Push only, 1 a day |
 | Community | Optional | Yes; starts on | Comments, like summaries, new seal (`TIER_REACHED`) and new follower (`NEW_FOLLOWER`) |
+| Reminders | Optional | Yes; starts on | Push only: wines to rate, cellar check-ins, onboarding steps, come-back and after-event suggestions; no cap of its own, the engagement budget decides |
 | Recommendations | Promotional | Yes; starts on | Push only, 1 every 7 days |
 | News | Promotional | Yes; starts on | — |
 
@@ -90,6 +91,7 @@ erDiagram
         uuid user_id FK
         varchar platform
         varchar locale
+        boolean channels
         timestamptz created_at
         timestamptz last_seen_at
     }
@@ -104,11 +106,12 @@ erDiagram
         varchar ticket_id PK
         varchar token
         varchar notification_type
+        uuid announcement_id
         timestamptz created_at
     }
 ```
 
-[View the full “Notifications · Data” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-notifications-readme-159fbcb6f664.svg)
+[View the full “Notifications · Data” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-notifications-readme-50e9ae6c8683.svg)
 
 `notification_preferences` only stores the choices for optional and promotional
 categories; mandatory ones are not stored because they are always sent.

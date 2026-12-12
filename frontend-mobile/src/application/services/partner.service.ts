@@ -3,7 +3,7 @@
  * @architecture: Capa 3 — Aplicación
  */
 import { partnerApiClient } from "@/infrastructure/api/clients/partner.client";
-import type { EventCancellationRequest } from "@/domain/event/eventCancellation";
+import { toCancellationBody, type EventCancellationRequest } from "@/domain/event/eventCancellation";
 import { mapPartnerEventFromRaw } from "@/domain/partner/partner.mappers";
 import type { PartnerEvent, PartnerEventPayload, PartnerPaginatedResult } from "@/domain/partner/partner.types";
 
@@ -29,5 +29,7 @@ export const partnerService = {
     partnerApiClient.updateEvent(id, payload).then((event) => mapPartnerEventFromRaw(event)),
 
   deleteEvent: (id: string, cancellation?: EventCancellationRequest): Promise<void> =>
-    cancellation ? partnerApiClient.deleteEvent(id, cancellation) : partnerApiClient.deleteEvent(id),
+    cancellation
+      ? partnerApiClient.deleteEvent(id, toCancellationBody(cancellation))
+      : partnerApiClient.deleteEvent(id),
 };

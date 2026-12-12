@@ -65,7 +65,7 @@ deletion. Queries project its data and other modules' statistics through ports.
 | `GET /users/me/stats` | authenticated | principal's statistics |
 | `GET /auth/me` | authenticated | current session/profile |
 
-Public profile includes `id`, `username`, `fullName`, `avatarUrl`, `roles`, and
+Public profile includes `id`, `username`, `fullName`, `avatarUrl` and
 `createdAt`, followed by the social fields of #541: `bio`, `tier` (the seal key),
 `followersCount`, `followingCount`, `reviewsCount`, `cellarCount` (`null` when the
 cellar is not visible to the viewer), `cellarVisible`, `following` (the viewer
@@ -81,10 +81,12 @@ adjusted}` rows for `ACIDITY`, `BODY`, `TANNIN` and `SWEETNESS`, scored 0–100,
 where `adjusted` is true when the score is the member's manual value,
 `families` holds `{family, percent}` rows for `FRUIT`, `FLORAL`, `HERBAL`,
 `SPICE`, `OAK` and `MINERAL`, most shared first, and `fromQuiz` is true when any
-shown value came from the taste quiz because real data was missing; quiz scores
+shown value came from the taste quiz because real data was missing; quiz values
+only fill the member's own profile, so for any other viewer `tasteTraits` holds
+only the real and adjusted values (or `null`) and `fromQuiz` is false; quiz scores
 report `wines: 0`; see [Community](../community/architecture.md#taste-quiz) and
 [Adjustable palate](../community/architecture.md#adjustable-palate)). It excludes email, phone,
-account flags, the cellar setting, the taste quiz answers and tokens. `GetPublicUserProfileQueryHandler` loads the account (404 when it is
+roles (removed in #556: they listed the staff accounts), account flags, the cellar setting, the taste quiz answers and tokens. `GetPublicUserProfileQueryHandler` loads the account (404 when it is
 missing or inactive) and reads the social fields through `SocialProfilePort`,
 implemented by `CommunitySocialProfileAdapter` over the community module; the
 controller first applies the block check of `CheckCommunityProfileUseCase`.
@@ -283,7 +285,9 @@ every login without bumping the row revision. The response is the updated
 `UserResponse` wrapper. Users without a stored choice read `es` and
 `America/Argentina/Buenos_Aires` (V39 defaults). Web and mobile send the active
 UI language and device time zone after each login or session restore and when
-the user switches language; a failed sync never blocks either flow. These
+the user switches language; the web skips the update on a restored session
+when the account already stores that language and time zone. A failed sync
+never blocks either flow. These
 values are the recipient locale and time zone for notifications.
 
 ### Notification preferences

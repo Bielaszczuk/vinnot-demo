@@ -38,10 +38,14 @@ public class CreateReportCommandHandler implements CreateReportUseCase {
         CommunityReport.requireMemberReportable(command.target(), command.reason());
         reports.lockReporter(command.reporterId());
         var existing = reports.findOpen(command.reporterId(), command.target());
-        if (existing.isPresent()) {
-            return ReportReceipt.from(existing.get());
-        }
         Instant now = clock.instant();
+        if (existing.isPresent()) {
+            CommunityReport restated = existing.get().restated(command.reason(), command.description(), now);
+            if (restated != existing.get()) {
+                reports.restate(restated);
+            }
+            return ReportReceipt.from(restated);
+        }
         if (reports.countSince(command.reporterId(), now.minus(Duration.ofDays(1))) >= 10) {
             throw new BusinessRuleViolationException("REPORT_LIMIT", "Daily report limit reached");
         }

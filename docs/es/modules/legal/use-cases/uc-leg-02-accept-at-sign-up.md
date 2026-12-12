@@ -8,7 +8,7 @@
 | Actores | Visitante |
 | IDs en Lucidchart | [WEB UC-LEGAL-01](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [APK UC-AUTH-02](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit) |
 | Requisitos | [`RF-WEB-LEG-02`](../requirements.md), [`RF-APK-LEG-02`](../requirements.md) |
-| Casos de prueba | [`CP-LEG-03`](../testing.md), [`CP-LEG-04`](../testing.md), [`CP-LEG-05`](../testing.md), [`CP-LEG-06`](../testing.md), [`CP-LEG-07`](../testing.md) |
+| Casos de prueba | [`CP-LEG-03`](../testing.md), [`CP-LEG-04`](../testing.md), [`CP-LEG-05`](../testing.md), [`CP-LEG-06`](../testing.md), [`CP-LEG-07`](../testing.md), [`CP-LEG-28`](../testing.md) |
 
 ## Precondiciones
 
@@ -34,6 +34,7 @@
 - 1a. Los términos no cargan: se avisa con «Volver a cargar términos» y el registro no se puede enviar.
 - 3a. La casilla no está marcada: el formulario no se envía.
 - 5a. La versión o el hash ya no son los vigentes: la API responde 422 `TERMS_VERSION_CHANGED`, no crea la cuenta, y el cliente muestra un mensaje traducido, recarga los términos y desmarca la casilla.
+- 5b. El idioma no es `es` ni `en`: la API responde 422 `LEGAL_LOCALE_INVALID` y no crea la cuenta.
 - 1b. La persona se registra con Google o Apple desde esa pantalla: no se envían términos y se piden después del ingreso ([UC-LEG-04](uc-leg-04-accept-current-version.md)).
 
 ## Reglas de negocio

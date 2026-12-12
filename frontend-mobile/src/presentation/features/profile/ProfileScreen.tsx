@@ -33,6 +33,8 @@ import {
   Wine,
 } from "lucide-react-native";
 import { useAuth } from "@/presentation/hooks/useAuth";
+import { useSignOut } from "@/presentation/hooks/useSignOut";
+import { emailActionSchema } from "@/domain/user/user.validators";
 import { useAccountActions } from "@/presentation/hooks/useAccountActions";
 import { useLanguagePreference } from "@/presentation/hooks/useLanguagePreference";
 import {
@@ -70,7 +72,8 @@ function ProfileScreenContent() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const haptics = useHaptics();
-  const { user, logout, hasRole, refreshUser, clearSession, syncUser } = useAuth();
+  const { user, hasRole, refreshUser, syncUser } = useAuth();
+  const { signOut, signingOut, leaveClosedAccount } = useSignOut();
   const canChangePassword = user?.hasPassword ?? true;
   const { forgotPassword } = useAccountActions();
   const { language, changeLanguage } = useLanguagePreference();
@@ -92,9 +95,8 @@ function ProfileScreenContent() {
   const [languageOpen, setLanguageOpen] = useState(false);
   const [passwordSetupPending, setPasswordSetupPending] = useState(false);
 
-  const handleLogout = async () => {
-    await logout();
-    router.replace("/(auth)/login");
+  const handleLogout = () => {
+    void signOut();
   };
 
   const refreshProfile = () => {
@@ -142,7 +144,7 @@ function ProfileScreenContent() {
               onSuccess: () => {
                 setAccountOpen(false);
                 showSuccess(t("profile.toastAccountDeactivated"));
-                void clearSession().finally(() => router.replace("/(auth)/login"));
+                void leaveClosedAccount();
               },
               onError: () => showError(t("profile.toastAccountDeactivationError")),
             });
@@ -154,7 +156,8 @@ function ProfileScreenContent() {
 
   const handleRequestEmailChange = (value: string) => {
     const newEmail = value.trim().toLowerCase();
-    if (!newEmail || !newEmail.includes("@")) {
+    // The same email rule as registration, so an incomplete address never reaches the server.
+    if (!emailActionSchema.safeParse({ email: newEmail }).success) {
       showError(t("profile.emailChangeInvalid"));
       return;
     }
@@ -376,6 +379,8 @@ function ProfileScreenContent() {
           size="md"
           fullWidth
           onPress={handleLogout}
+          loading={signingOut}
+          testID="logout-button"
           leftIcon={<LogOut size={17} color={lightTokens.danger} />}
           style={styles.logoutButton}
           textStyle={styles.logoutText}

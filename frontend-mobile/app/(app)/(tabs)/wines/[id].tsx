@@ -4,6 +4,7 @@ import { CELLAR_ROUTE, createWineryDetailRoute } from "@/presentation/navigation
  */
 import { useState } from "react";
 import { hasTasteScores, wineQuickInfo } from "@/domain/wine/wine.quick-info";
+import { formatVineyardAltitude, grapeLine } from "@/domain/wine/grapeComposition";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,6 +19,7 @@ import {
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { useFormatters } from "@/presentation/hooks/ui/useFormatters";
+import { AppHeader } from "@/presentation/components/layout";
 import { Badge } from "@/presentation/components/ui/Atoms";
 import { RatingGlasses } from "@/presentation/features/wine/rating/RatingGlasses";
 import { ModalScreenSheetHost } from "@/presentation/components/ui/BottomSheet";
@@ -35,6 +37,7 @@ import type { WineReview } from "@/domain/wine/wine.types";
 import {
   useAiProfileStatus,
   useAiWineProfile,
+  useRefetchWineReviews,
   useWineDetail,
 } from "@/presentation/hooks/queries/wine/useWines";
 import { useCellar } from "@/presentation/hooks/queries/cellar";
@@ -69,19 +72,23 @@ export default function WineDetailScreen() {
   const insets = useSafeAreaInsets();
   const { t, i18n } = useTranslation();
   const countryName = useCountryName();
-  const { formatRating } = useFormatters();
+  const { formatRating, formatNumber } = useFormatters();
   const { tab, setTab, focusOwnReview, scrollRef, onSectionLayout, onOwnReviewLayout, focusReviews } =
     useWineReviewFocus(id, review === "mine", opensWineReviewsTab(tabParam));
   // The review sheet writes a new review (review null) or edits the reader's own one.
   const [reviewSheet, setReviewSheet] = useState<{ review: WineReview | null } | null>(null);
-  const reviewShortcut = useWineReviewShortcut(id, focusReviews, () => setReviewSheet({ review: null }));
   const [cellarSheetOpen, setCellarSheetOpen] = useState(false);
   const { isAuthenticated } = useAuth();
   const wineQuery = useWineDetail(id);
-  useDetailViewTracking("WINE", id);
+  // Everything else about the wine waits for the wine itself: a missing or malformed id
+  // asks nothing more and records no view.
+  const loadedWineId = wineQuery.data ? id : undefined;
+  const reviewShortcut = useWineReviewShortcut(loadedWineId, focusReviews, () => setReviewSheet({ review: null }));
+  useDetailViewTracking("WINE", loadedWineId);
   const cellarQuery = useCellar({ enabled: isAuthenticated });
-  const aiProfileStatusQuery = useAiProfileStatus(id);
+  const aiProfileStatusQuery = useAiProfileStatus(id, !!loadedWineId);
   const aiProfileQuery = useAiWineProfile(id, tab === "ai");
+  const refetchWineReviews = useRefetchWineReviews();
   const wine = wineQuickInfo(wineQuery.data, i18n.language);
   const cellarEntries = cellarQuery.data ?? [];
   const aiProfileStatus = aiProfileStatusQuery.data;
@@ -106,6 +113,7 @@ export default function WineDetailScreen() {
       ...(isAuthenticated ? [cellarQuery.refetch()] : []),
       ...(tab === "ai" ? [aiProfileQuery.refetch()] : []),
     ]);
+    if (id) refetchWineReviews(id);
   };
 
   const goBack = () => exitWineDetail(router, { returnTo, scanReturnTo });
@@ -121,7 +129,8 @@ export default function WineDetailScreen() {
   if (!wine) {
     const loadError = retryableLoadError(wineQuery.isError, wineQuery.error);
     return (
-      <View style={styles.centered}>
+      <View style={styles.screen}>
+        <AppHeader title={t("wines.title")} showBack onBack={goBack} />
         {loadError ? (
           <>
             <QueryErrorState error={loadError} onRetry={() => void wineQuery.refetch()} />
@@ -129,7 +138,7 @@ export default function WineDetailScreen() {
           </>
         ) : (
           <EmptyState
-            illustration="noWines"
+            illustration="notFound"
             title={t("wineDetails.notFound")}
             action={{ label: t("common.back"), onPress: goBack }}
           />
@@ -167,7 +176,7 @@ export default function WineDetailScreen() {
             </View>
             <Text style={styles.name}>{wine.name}</Text>
             {!!wine.grapeVarieties.length && (
-              <Text style={styles.grapes}>{wine.grapeVarieties.join(" · ")}</Text>
+              <Text style={styles.grapes}>{grapeLine(wine.grapeComposition, wine.grapeVarieties, " · ")}</Text>
             )}
             {wine.wineryId ? (
               <Text
@@ -287,7 +296,7 @@ export default function WineDetailScreen() {
           >
             {aiProfileExists
               ? t("wineDetails.viewProfile")
-              : t("wineDetails.generateProfile", "Generar perfil")}
+              : t("wineDetails.generateProfile")}
           </Button>
         </Card>
 
@@ -320,14 +329,25 @@ export default function WineDetailScreen() {
                 value={wine.winery}
                 onPress={wine.wineryId ? () => openWinery(wine.wineryId) : undefined}
               />
-              <InfoLine label={t("wines.grapeVariety")} value={wine.grapeVarieties.join(", ")} />
+              <InfoLine
+                label={t("wines.grapeVariety")}
+                value={grapeLine(wine.grapeComposition, wine.grapeVarieties, ", ")}
+              />
               <InfoLine
                 label={t("wines.region")}
                 value={[countryName(wine.country), wine.region].filter(Boolean).join(" / ")}
               />
               <InfoLine
+                label={t("wineDetails.vineyardAltitude")}
+                value={formatVineyardAltitude(
+                  wine.vineyardAltitudeMinMeters,
+                  wine.vineyardAltitudeMaxMeters,
+                  formatNumber,
+                )}
+              />
+              <InfoLine
                 label={t("wineDetails.alcohol")}
-                value={wine.alcoholContent ? `${wine.alcoholContent}%` : ""}
+                value={wine.alcoholContent ? `${formatNumber(wine.alcoholContent)}%` : ""}
               />
             </Card>
             {hasTasteScores(wine) && (

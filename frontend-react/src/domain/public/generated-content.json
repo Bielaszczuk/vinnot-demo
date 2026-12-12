@@ -1,5 +1,5 @@
 {
-  "version": "2026-10-29",
+  "version": "2026-11-13",
   "pages": [
     {
       "slug": "about",
@@ -21,7 +21,7 @@
             "en": "Discover and decide"
           },
           "body": {
-            "es": "Vinnot reúne vinos, bodegas, experiencias y rutas en un mismo lugar. Podés explorar el catálogo, consultar reseñas y organizar tu cava para recordar qué probaste y qué te gustaría descubrir.",
+            "es": "Vinnot reúne vinos, bodegas, experiencias y rutas en un mismo lugar. Podés explorar el catálogo, consultar reseñas y organizar tu bodega para recordar qué probaste y qué te gustaría descubrir.",
             "en": "Vinnot brings wines, wineries, experiences and routes together. Explore the catalogue, read reviews and organise your cellar to remember what you have tried and what you would like to discover."
           }
         },
@@ -108,11 +108,11 @@
         {
           "id": "cellar",
           "title": {
-            "es": "¿Cómo organizo mi cava?",
+            "es": "¿Cómo organizo mi bodega?",
             "en": "How do I organise my cellar?"
           },
           "body": {
-            "es": "Iniciá sesión y agregá vinos desde el catálogo o tu cava. Podés gestionar las entradas y sus datos desde esa sección. Una cava vacía no significa que falten vinos en el catálogo.",
+            "es": "Iniciá sesión y agregá vinos desde el catálogo o tu bodega. Podés gestionar las entradas y sus datos desde esa sección. Una bodega vacía no significa que falten vinos en el catálogo.",
             "en": "Sign in and add wines from the catalogue or your cellar. Manage entries and their details in that section. An empty cellar does not mean there are no wines in the catalogue."
           }
         },
@@ -376,7 +376,7 @@
             "en": "Data you use in Vinnot"
           },
           "body": {
-            "es": "El servicio procesa los datos de registro y perfil que suministrás, información necesaria para autenticar tu sesión, aportes como reseñas y propuestas, entradas de tu cava, inscripciones a eventos y compras de entradas. Los datos de contacto de una inscripción se utilizan para su gestión. No incluyas información sensible innecesaria en textos o imágenes. Para acreditar tu aceptación de los términos guardamos la versión, el idioma, la huella del documento y la fecha del servidor asociados a tu cuenta. Esta aceptación no activa permisos opcionales ni publicidad.",
+            "es": "El servicio procesa los datos de registro y perfil que suministrás, información necesaria para autenticar tu sesión, aportes como reseñas y propuestas, entradas de tu bodega, inscripciones a eventos y compras de entradas. Los datos de contacto de una inscripción se utilizan para su gestión. No incluyas información sensible innecesaria en textos o imágenes. Para acreditar tu aceptación de los términos guardamos la versión, el idioma, la huella del documento y la fecha del servidor asociados a tu cuenta. Esta aceptación no activa permisos opcionales ni publicidad.",
             "en": "The service processes the registration and profile details you provide, information needed to authenticate your session, contributions such as reviews and proposals, cellar entries, event registrations and ticket purchases. Registration contact details are used to manage the registration. Do not include unnecessary sensitive information in text or images. To evidence your terms acceptance we store the version, language, document hash and server timestamp linked to your account. Acceptance does not enable optional permissions or advertising."
           }
         },
@@ -420,8 +420,19 @@
             "en": "Recommendations based on your taste"
           },
           "body": {
-            "es": "Cada noche calculamos, a partir de las puntuaciones que diste en tus reseñas y en tu cava, qué uvas y tipos de vino te gustan más. Ese perfil de gusto no se muestra a otras personas y se recalcula entero cada vez, así que refleja tus puntuaciones actuales. Junto con lo que abrís en la app (ver Actividad en la app), lo usamos para elegir las sugerencias que te enviamos por la app, como un vino, una ruta o una bodega para vos, dentro del máximo de dos avisos por semana. Nunca te recomendamos un vino que ya está en tu cava o que ya reseñaste. Las recomendaciones vienen activadas y podés desactivarlas desde tus preferencias de notificaciones; el perfil se elimina junto con tu cuenta.",
-            "en": "Every night we work out, from the ratings you gave in your reviews and your cellar, which grapes and wine types you like most. This taste profile is never shown to other people and is fully recomputed each time, so it reflects your current ratings. Together with what you open in the app (see Activity in the app), we use it to choose the suggestions we send you in the app, such as a wine, a route or a winery for you, within the limit of two a week. We never recommend a wine that is already in your cellar or that you reviewed. Recommendations start switched on and you can turn them off from your notification preferences; the profile is deleted with your account."
+            "es": "Cada noche calculamos, a partir de las puntuaciones que diste en tus reseñas y en tu bodega, qué uvas y tipos de vino te gustan más. Ese perfil de gusto se recalcula entero cada vez, así que refleja tus puntuaciones actuales. Junto con lo que abrís en la app (ver Actividad en la app), lo usamos para elegir las sugerencias que te enviamos por la app, como un vino, una ruta o una bodega para vos, dentro del máximo de dos avisos por semana. Nunca te recomendamos un vino que ya está en tu bodega o que ya reseñaste. Las recomendaciones vienen activadas y podés desactivarlas desde tus preferencias de notificaciones; el perfil se elimina junto con tu cuenta. Qué parte de tu gusto ven otras personas se explica en Tu perfil público.",
+            "en": "Every night we work out, from the ratings you gave in your reviews and your cellar, which grapes and wine types you like most. This taste profile is fully recomputed each time, so it reflects your current ratings. Together with what you open in the app (see Activity in the app), we use it to choose the suggestions we send you in the app, such as a wine, a route or a winery for you, within the limit of two a week. We never recommend a wine that is already in your cellar or that you reviewed. Recommendations start switched on and you can turn them off from your notification preferences; the profile is deleted with your account. Your public profile explains which part of your taste other people see."
+          }
+        },
+        {
+          "id": "public-profile",
+          "title": {
+            "es": "Tu perfil público",
+            "en": "Your public profile"
+          },
+          "body": {
+            "es": "Quienes iniciaron sesión en Vinnot pueden ver tu perfil: nombre de usuario, nombre, foto, biografía, sello, fecha de alta, tus reseñas aprobadas y cuántas son, quiénes te siguen y a quiénes seguís, y si se siguen entre ustedes. Cuando calificaste al menos cinco vinos, también ven un resumen de tu gusto calculado con las puntuaciones de tus reseñas y tu bodega: la rueda de gusto por uva, tipo de vino y región, la estructura y las familias de aromas de los vinos que te gustaron, y el porcentaje de afinidad entre tu gusto y el suyo. Los valores de estructura que ajustes a mano también se ven, aunque hayas calificado menos vinos. Tu bodega se ve solo según la visibilidad que elijas. Las respuestas del cuestionario de gusto y lo que sugieren nunca se muestran a otras personas: solo vos lo ves en tu propio perfil. Tu correo, tu teléfono y tus roles en Vinnot no forman parte del perfil. Si bloqueás a alguien, ninguno de los dos ve el perfil del otro.",
+            "en": "People signed in to Vinnot can see your profile: username, name, photo, bio, seal, join date, your approved reviews and how many there are, who follows you and whom you follow, and whether you follow each other. Once you have rated at least five wines, they also see a summary of your taste worked out from the ratings in your reviews and your cellar: the taste wheel by grape, wine type and region, the structure and aroma families of the wines you liked, and the taste affinity percentage between you and them. Structure values you adjust by hand are shown too, even if you have rated fewer wines. Your cellar is shown only as the visibility you choose allows. Your taste quiz answers, and what they suggest, are never shown to other people: only you see them on your own profile. Your email, phone number and roles in Vinnot are not part of the profile. If you block someone, neither of you sees the other's profile."
           }
         },
         {

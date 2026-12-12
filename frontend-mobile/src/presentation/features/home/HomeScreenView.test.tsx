@@ -132,3 +132,12 @@ describe("HomeScreenView social sections", () => {
     expect(screen.queryByText(/social sections/)).toBeNull();
   });
 });
+
+describe("HomeScreenView closing invitation", () => {
+  it("does not tell a signed-in member that it is free to get started", () => {
+    const { screen } = renderHome();
+    expect(screen.queryByText("home.ctaDescription")).toBeNull();
+    expect(screen.getByText("home.ctaDescriptionSignedIn")).toBeTruthy();
+    expect(screen.getByText("home.startExploring")).toBeTruthy();
+  });
+});

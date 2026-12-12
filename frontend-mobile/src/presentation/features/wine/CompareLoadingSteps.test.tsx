@@ -3,9 +3,7 @@ import { WINE_COMPARISON_STAGE_INTERVAL_MS } from "./wineProcessTiming";
 import { CompareLoadingSteps } from "./CompareLoadingSteps";
 
 jest.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (_key: string, fallback?: string) => fallback,
-  }),
+  useTranslation: () => ({ t: (key: string) => key }),
 }));
 
 jest.mock("./WineProcessJourney", () => {
@@ -43,7 +41,7 @@ describe("CompareLoadingSteps", () => {
     render(<CompareLoadingSteps />);
 
     expect(screen.getByTestId("comparison-stage").props.children.join("")).toBe(
-      "0:compare:Leyendo identidad y perfil sensorial",
+      "0:compare:compare.loading.tasteProfiles",
     );
 
     act(() => jest.advanceTimersByTime(WINE_COMPARISON_STAGE_INTERVAL_MS));
@@ -51,7 +49,7 @@ describe("CompareLoadingSteps", () => {
     act(() => jest.advanceTimersByTime(WINE_COMPARISON_STAGE_INTERVAL_MS));
 
     expect(screen.getByTestId("comparison-stage").props.children.join("")).toBe(
-      "3:recommendation:Preparando la recomendación final",
+      "3:recommendation:compare.loading.recommendation",
     );
   });
 

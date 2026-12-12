@@ -11,7 +11,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   DEFAULT_REJECT_REASON,
-  MAX_REJECT_NOTE_LENGTH,
   allowedActions,
   argentinaInstant,
   argentinaTime,
@@ -19,6 +18,8 @@ import {
   copyDraftErrors,
   draftFromCopy,
   emptyCopyDraft,
+  emptySlide,
+  toRejection,
   isLanguagePending,
   localizedName,
   slidesFor,
@@ -30,18 +31,19 @@ import {
   type PlanResult,
   type SocialFormat,
   type SocialPostCopyDraft,
+  type SocialPostDraftError,
   type SocialPostLanguage,
   type SocialPostRejectReason,
-  type SocialPostSlide,
   type SocialPostStatus,
   type SocialNetwork,
 } from "@/domain/admin/socialPost";
-import { resolveReasonText } from "@/domain/admin/moderationReasons";
+import { withLayout, type SlideDesign, type SlideLayout } from "@/domain/admin/socialSlideDesign";
 import {
   adminSocialPostsService,
   isPublishingOffError,
   isSocialPostConflict,
   socialPostActionError,
+  socialPostCopyError,
 } from "@/application/services/adminSocialPosts.service";
 import {
   useAdminSocialPost,
@@ -58,6 +60,7 @@ import {
   useUpdateSocialPostCopy,
 } from "@/presentation/hooks/queries/admin";
 import { useExternalLink } from "@/presentation/hooks/useExternalLink";
+import { getMutationErrorCode } from "@/presentation/store/mutationAdapter";
 import { useToast } from "@/presentation/providers/ToastProvider";
 
 export const SOCIAL_POSTS_PAGE_SIZE = 20;
@@ -66,6 +69,9 @@ export const COPY_REFRESH_MS = 10_000;
 export const COPY_WAIT_MS = 5 * 60_000;
 
 type DraftTextField = Exclude<keyof SocialPostCopyDraft, "slides">;
+
+/** Refusals with their own message: a reject reason or a slide design the backend does not accept (#556). */
+const EXPLAINED_ERRORS = ["INVALID_REJECT_REASON", "INVALID_POST_COPY"] as const;
 
 export function useAdminSocialPostsViewModel(today: Date = new Date()) {
   const { t, i18n } = useTranslation();
@@ -84,7 +90,6 @@ export function useAdminSocialPostsViewModel(today: Date = new Date()) {
   const [rejecting, setRejecting] = useState(false);
   const [rejectReason, setRejectReason] = useState<SocialPostRejectReason>(DEFAULT_REJECT_REASON);
   const [rejectNote, setRejectNoteState] = useState("");
-  const [rejectAttempted, setRejectAttempted] = useState(false);
   const [rescheduling, setRescheduling] = useState(false);
   const [scheduleDraft, setScheduleDraft] = useState<ArgentinaDateTime>({ date: "", time: "" });
   const [confirmingPublishNow, setConfirmingPublishNow] = useState(false);
@@ -114,7 +119,13 @@ export function useAdminSocialPostsViewModel(today: Date = new Date()) {
 
   const post = selectedId ? detail.data : undefined;
   const actions = useMemo(() => (post ? allowedActions(post, language) : []), [language, post]);
-  const draftErrors = useMemo(() => copyDraftErrors(draft, language), [draft, language]);
+  // A copy the backend refused keeps its editor error until the draft changes (any edit makes a new draft).
+  const [refusedDraft, setRefusedDraft] = useState<{ draft: SocialPostCopyDraft; error: SocialPostDraftError } | null>(null);
+  const draftErrors = useMemo(() => {
+    const errors = copyDraftErrors(draft, language);
+    const refused = refusedDraft?.draft === draft ? refusedDraft.error : null;
+    return refused && !errors.includes(refused) ? [...errors, refused] : errors;
+  }, [draft, language, refusedDraft]);
   const wineDays = useMemo(
     () =>
       wineDaysOfCurrentAndNextMonth(
@@ -144,7 +155,6 @@ export function useAdminSocialPostsViewModel(today: Date = new Date()) {
     setRejecting(false);
     setRejectReason(DEFAULT_REJECT_REASON);
     setRejectNoteState("");
-    setRejectAttempted(false);
   }, []);
 
   const closeScheduleActions = useCallback(() => {
@@ -167,14 +177,25 @@ export function useAdminSocialPostsViewModel(today: Date = new Date()) {
     setPage(0);
   }, []);
 
+  // `handled` takes a failure it shows itself (an editor error) instead of the toast.
   const run = useCallback(
-    async (action: () => Promise<unknown>, successKey: string) => {
+    async (action: () => Promise<unknown>, successKey: string, handled?: (error: unknown) => boolean) => {
       try {
         await action();
         showSuccess(t(successKey));
         return true;
       } catch (error) {
-        showError(t(isSocialPostConflict(error) ? "admin.socialPosts.actions.conflict" : "admin.socialPosts.actions.error"));
+        if (handled?.(error)) return false;
+        const code = getMutationErrorCode(error);
+        showError(
+          t(
+            code && (EXPLAINED_ERRORS as readonly string[]).includes(code)
+              ? `admin.socialPosts.actions.errors.${code}`
+              : isSocialPostConflict(error)
+                ? "admin.socialPosts.actions.conflict"
+                : "admin.socialPosts.actions.error",
+          ),
+        );
         return false;
       }
     },
@@ -261,23 +282,16 @@ export function useAdminSocialPostsViewModel(today: Date = new Date()) {
     if (done) setConfirmingPublishNow(false);
   }, [publishNowMutation, runScheduleAction, selectedId]);
 
-  const rejectNoteMissing = rejectReason === "OTHER" && !rejectNote.trim();
+  // The code travels as is; the detail is optional and only goes with OTHER.
   const confirmReject = useCallback(async () => {
     if (!selectedId) return;
-    setRejectAttempted(true);
-    if (rejectNoteMissing) return;
-    const reason = resolveReasonText(
-      rejectReason,
-      rejectNote,
-      (code) => t(`admin.socialPosts.rejectReasons.${code}`),
-      MAX_REJECT_NOTE_LENGTH,
-    );
+    const rejection = toRejection(rejectReason, rejectNote);
     const done = await run(
-      () => rejectMutation.mutateAsync({ id: selectedId, reason }),
+      () => rejectMutation.mutateAsync({ id: selectedId, rejection }),
       "admin.socialPosts.actions.rejected",
     );
     if (done) resetReject();
-  }, [rejectMutation, rejectNote, rejectNoteMissing, rejectReason, resetReject, run, selectedId, t]);
+  }, [rejectMutation, rejectNote, rejectReason, resetReject, run, selectedId]);
 
   const startEdit = useCallback(() => {
     const copy = post?.copies[language];
@@ -298,6 +312,13 @@ export function useAdminSocialPostsViewModel(today: Date = new Date()) {
     const done = await run(
       () => updateMutation.mutateAsync({ id: selectedId, language, draft }),
       "admin.socialPosts.actions.saved",
+      (error) => {
+        const refused = socialPostCopyError(error);
+        if (!refused) return false;
+        setRefusedDraft({ draft, error: refused });
+        setShowDraftErrors(true);
+        return true;
+      },
     );
     if (done) setEditing(false);
   }, [draft, draftErrors.length, language, run, selectedId, updateMutation]);
@@ -319,7 +340,19 @@ export function useAdminSocialPostsViewModel(today: Date = new Date()) {
     setDraft((current) => ({ ...current, [field]: value }));
   }, []);
 
-  const updateSlide = useCallback((index: number, field: keyof SocialPostSlide, value: string) => {
+  const updateSlideDesign = useCallback((index: number, change: (design: SlideDesign) => SlideDesign) => {
+    setDraft((current) => ({
+      ...current,
+      slides: current.slides.map((slide, position) => (position === index ? { ...slide, ...change(slide) } : slide)),
+    }));
+  }, []);
+
+  const setSlideLayout = useCallback(
+    (index: number, layout: SlideLayout | null) => updateSlideDesign(index, (design) => withLayout(design, layout)),
+    [updateSlideDesign],
+  );
+
+  const updateSlide = useCallback((index: number, field: "title" | "body", value: string) => {
     setDraft((current) => ({
       ...current,
       slides: current.slides.map((slide, position) => (position === index ? { ...slide, [field]: value } : slide)),
@@ -327,7 +360,7 @@ export function useAdminSocialPostsViewModel(today: Date = new Date()) {
   }, []);
 
   const addSlide = useCallback(() => {
-    setDraft((current) => ({ ...current, slides: [...current.slides, { title: "", body: "" }] }));
+    setDraft((current) => ({ ...current, slides: [...current.slides, emptySlide()] }));
   }, []);
 
   const removeSlide = useCallback((index: number) => {
@@ -394,7 +427,6 @@ export function useAdminSocialPostsViewModel(today: Date = new Date()) {
     setRejectReason,
     rejectNote,
     setRejectNote: (note: string) => setRejectNoteState(note),
-    rejectNoteError: rejectAttempted && rejectNoteMissing ? t("admin.socialPosts.reject.noteRequired") : undefined,
     startReject: () => {
       closeScheduleActions();
       setRejecting(true);
@@ -412,6 +444,8 @@ export function useAdminSocialPostsViewModel(today: Date = new Date()) {
     saveEdit,
     updateDraft,
     updateSlide,
+    updateSlideDesign,
+    setSlideLayout,
     addSlide,
     removeSlide,
     planNow,

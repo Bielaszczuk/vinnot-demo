@@ -119,6 +119,23 @@ public class RouteStop extends Entity<UUID> {
         this.address = address;
     }
 
+    /**
+     * Whether {@code other} describes the same stop: name, description, type, address, coordinates and duration.
+     * The ID and the position in the route do not count, so a reordered or resent stop still matches.
+     *
+     * @param other the stop to compare with
+     * @return {@code true} when every described value is equal
+     */
+    public boolean describesSameStopAs(RouteStop other) {
+        return Objects.nonNull(other)
+                && Objects.equals(name, other.name)
+                && Objects.equals(description, other.description)
+                && Objects.equals(type, other.type)
+                && Objects.equals(address, other.address)
+                && Objects.equals(coordinates, other.coordinates)
+                && Objects.equals(estimatedDurationMinutes, other.estimatedDurationMinutes);
+    }
+
     public void updateCoordinates(Coordinates coordinates) {
         this.coordinates = coordinates;
     }

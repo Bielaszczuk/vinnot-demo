@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { useAdminEventsViewModel } from './useAdminEventsViewModel'
 import { EVENT_FORM_DEFAULT_VALUES, type EventFormData } from '@components/features/event/EventFormConfig'
@@ -25,7 +26,7 @@ beforeEach(() => {
 })
 
 it('cancels the selected event with the chosen reason and closes the dialog', async () => {
-  const { result } = renderHook(useAdminEventsViewModel)
+  const { result } = renderHook(useAdminEventsViewModel, { wrapper: MemoryRouter })
   act(() => result.current.setConfirmDeleteId('event'))
   expect(result.current.confirmDeleteTitle).toBe('Harvest dinner')
   await act(async () => { await result.current.handleDelete(cancellation) })
@@ -36,15 +37,23 @@ it('cancels the selected event with the chosen reason and closes the dialog', as
 
 it('keeps the dialog open and reports an error when the cancellation fails', async () => {
   mocks.remove.mockRejectedValueOnce(new Error('network'))
-  const { result } = renderHook(useAdminEventsViewModel)
+  const { result } = renderHook(useAdminEventsViewModel, { wrapper: MemoryRouter })
   act(() => result.current.setConfirmDeleteId('event'))
   await act(async () => { await result.current.handleDelete(cancellation) })
   expect(result.current.confirmDeleteId).toBe('event')
   expect(mocks.toast).toHaveBeenCalledWith({ type: 'error', message: 'admin.feedback.deleteError' })
 })
 
+it('explains that a completed event cannot be cancelled', async () => {
+  mocks.remove.mockRejectedValueOnce({ status: 400, code: 'CANNOT_CANCEL', message: 'x' })
+  const { result } = renderHook(useAdminEventsViewModel, { wrapper: MemoryRouter })
+  act(() => result.current.setConfirmDeleteId('event'))
+  await act(async () => { await result.current.handleDelete(cancellation) })
+  expect(mocks.toast).toHaveBeenCalledWith({ type: 'error', message: 'eventEditor.errors.cannotCancel' })
+})
+
 it('closes without cancelling, but not while a cancellation is in flight', async () => {
-  const { result, rerender } = renderHook(useAdminEventsViewModel)
+  const { result, rerender } = renderHook(useAdminEventsViewModel, { wrapper: MemoryRouter })
   act(() => result.current.setConfirmDeleteId('event'))
   mocks.pending = true
   rerender()
@@ -60,7 +69,7 @@ it('closes without cancelling, but not while a cancellation is in flight', async
 })
 
 it('ignores a confirmation without a selected event', async () => {
-  const { result } = renderHook(useAdminEventsViewModel)
+  const { result } = renderHook(useAdminEventsViewModel, { wrapper: MemoryRouter })
   await act(async () => { await result.current.handleDelete(cancellation) })
   expect(mocks.remove).not.toHaveBeenCalled()
 })
@@ -73,7 +82,7 @@ const form = (status: string): EventFormData => ({
 async function editing(status: string) {
   mocks.detail.mockResolvedValue({ id: 'event', title: 'Cata', type: 'TASTING', status, startDate: '2027-02-10T21:00:00Z', endDate: '2027-02-10T23:00:00Z', currency: 'ARS' })
   mocks.update.mockResolvedValue({})
-  const view = renderHook(useAdminEventsViewModel)
+  const view = renderHook(useAdminEventsViewModel, { wrapper: MemoryRouter })
   await act(async () => { await view.result.current.openEdit({ id: 'event' } as never) })
   return view
 }

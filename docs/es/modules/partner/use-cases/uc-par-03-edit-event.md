@@ -22,7 +22,7 @@
 
 1. La persona elige editar un evento.
 2. El cliente carga el detalle completo con `GET /events/{id}` y abre el editor.
-3. La persona cambia datos o el estado: borrador, publicado o completado. El editor no ofrece «Cancelado»: para cancelar el evento se usa la acción «Cancelar evento» ([UC-PAR-04](uc-par-04-cancel-event.md)).
+3. La persona cambia datos o el estado: borrador, publicado o completado (este último solo para un evento publicado, agotado o postergado). El editor no ofrece «Cancelado»: para cancelar el evento se usa la acción «Cancelar evento» ([UC-PAR-04](uc-par-04-cancel-event.md)).
 4. El cliente envía `PUT /partner/events/{id}`, con el estado solo si cambió y con `clearFields` nombrando cada campo opcional que la persona vació.
 5. La API comprueba que el evento sea de la persona, aplica solo los campos enviados, vacía los campos opcionales indicados en `clearFields` y aplica la transición de estado.
 
@@ -34,16 +34,19 @@
 - 5b. La transición no está permitida, como volver a borrador un evento cancelado: la API responde 400.
 - 5c. El evento es pago, queda publicado o agotado y falta la cuenta de Mercado Pago: la API lo rechaza.
 - 5d. La solicitud pide pasar el evento a cancelado: la API responde 400 `USE_CANCEL_ENDPOINT`.
+- 5e. Un enlace modificado del sitio web o del QR de pago no es `https`, o una imagen modificada está en un host no permitido: la API responde 400 `EVENT_URL_NOT_HTTPS` o `EVENT_IMAGE_HOST_NOT_ALLOWED` y no guarda nada.
 
 ## Reglas de negocio
 
 - Un evento cancelado no cambia más de estado.
-- Un evento completado puede volver a publicado o borrador, pero no cancelarse ni posponerse.
+- Un evento completado es final: no se puede volver a publicar, pasar a borrador, posponer ni cancelar.
+- Solo un evento publicado, agotado o postergado se puede completar: los editores no ofrecen «Completado» para un borrador, y la API responde 400 `CANNOT_COMPLETE` si se pide.
 - Los editores de la web y la app no ofrecen el estado pospuesto; la API lo acepta en `PUT /partner/events/{id}`.
 - «Agotado» lo calcula el sistema según el cupo; no se elige. Reenviar el estado actual, incluido agotado, no es un cambio de estado.
 - Un evento solo se cancela con la acción «Cancelar evento», que pide el motivo y avisa a las personas inscriptas.
 - Los campos que no se envían conservan su valor; vaciar un campo opcional en el editor y guardar lo borra, porque el cliente lo nombra en `clearFields`.
 - El editor de la app no envía el alias, el QR ni las instrucciones de pago, que no muestra, así que guardar desde la app nunca los borra.
+- Las reglas de enlaces solo se aplican a valores modificados: un enlace guardado antes de ellas, incluido `http`, se puede reenviar sin cambios.
 
 ## Diagrama
 

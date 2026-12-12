@@ -7,8 +7,10 @@ import com.vinnot.event.application.port.out.EventRepositoryPort;
 import com.vinnot.event.application.query.response.EventRegistrationResponse;
 import com.vinnot.event.domain.model.Event;
 import com.vinnot.event.domain.model.EventRegistration;
+import com.vinnot.event.domain.valueobject.EventRegistrationNoteCode;
 import com.vinnot.event.domain.valueobject.EventRegistrationSettings;
 import com.vinnot.shared.domain.exception.BusinessRuleViolationException;
+import com.vinnot.shared.domain.exception.DomainException;
 import com.vinnot.shared.domain.exception.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -44,9 +46,9 @@ public class ReviewEventRegistrationCommandHandler
         }
 
         switch (command.action()) {
-            case APPROVE -> approve(event, registration, command.organizerNote());
-            case REJECT -> reject(event, registration, command.organizerNote());
-            case WAITLIST -> waitlist(event, registration, command.organizerNote());
+            case APPROVE -> approve(event, registration, command.organizerNoteCode(), command.organizerNote());
+            case REJECT -> reject(event, registration, command.organizerNoteCode(), command.organizerNote());
+            case WAITLIST -> waitlist(event, registration, command.organizerNoteCode(), command.organizerNote());
             case APPROVE_PAYMENT, CONFIRM_PAY_AT_VENUE -> throw new BusinessRuleViolationException(
                     "PAYMENT_PROVIDER_VERIFICATION_REQUIRED",
                     "The payment is confirmed automatically once Mercado Pago verifies it.");
@@ -57,7 +59,11 @@ public class ReviewEventRegistrationCommandHandler
                 registrationRepository.save(registration, command.requestingUserId()));
     }
 
-    private void approve(Event event, EventRegistration registration, String organizerNote) {
+    private void approve(
+            Event event, EventRegistration registration, EventRegistrationNoteCode code, String organizerNote) {
+        if (Objects.nonNull(code)) {
+            throw new DomainException("INVALID_ORGANIZER_NOTE_CODE", "Approving takes a note, not a reason code");
+        }
         if (!event.hasAvailableCapacity(registration.getAttendeeCount())) {
             registration.waitlist(organizerNote);
             return;
@@ -85,18 +91,21 @@ public class ReviewEventRegistrationCommandHandler
                 organizerNote);
     }
 
-    private void reject(Event event, EventRegistration registration, String reason) {
-        releaseCapacity(event, registration);
-        registration.reject(reason);
+    private void reject(Event event, EventRegistration registration, EventRegistrationNoteCode code, String note) {
+        boolean heldCapacity = registration.holdsCapacity();
+        registration.reject(code, note);
+        releaseCapacity(event, registration, heldCapacity);
     }
 
-    private void waitlist(Event event, EventRegistration registration, String reason) {
-        releaseCapacity(event, registration);
-        registration.waitlist(reason);
+    private void waitlist(Event event, EventRegistration registration, EventRegistrationNoteCode code, String note) {
+        boolean heldCapacity = registration.holdsCapacity();
+        registration.waitlist(code, note);
+        releaseCapacity(event, registration, heldCapacity);
     }
 
-    private void releaseCapacity(Event event, EventRegistration registration) {
-        if (registration.holdsCapacity()) {
+    /** Runs after the registration accepted the transition, so a refused review never touches the event. */
+    private void releaseCapacity(Event event, EventRegistration registration, boolean heldCapacity) {
+        if (heldCapacity) {
             event.releaseHeldAttendees(registration.getAttendeeCount());
         }
     }

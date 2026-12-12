@@ -30,7 +30,7 @@
 ## Flujos alternativos
 
 - 3a. El motivo es «Otro» y falta la descripción: no se puede enviar y la API responde 422 `INVALID_REPORT_DESCRIPTION`.
-- 5a. La persona ya tiene una denuncia abierta sobre ese contenido: la API devuelve ese mismo comprobante sin crear otra.
+- 5a. La persona ya tiene una denuncia abierta sobre ese contenido (`OPEN` o `IN_REVIEW`): el nuevo motivo y la nueva descripción reemplazan a los anteriores, con las mismas reglas de los pasos 2 y 3, y la API devuelve ese mismo comprobante sin crear otra; el estado y el historial de moderación no cambian.
 - 5b. La persona superó 10 denuncias en 24 horas: la API responde 422 `REPORT_LIMIT` y el cliente explica que llegó al límite diario y que podrá volver a denunciar más tarde.
 - 5c. El contenido es propio: la API responde 422 `SELF_REPORT` y el cliente avisa que no se puede denunciar el propio contenido.
 - 5d. El contenido ya no es público: la API responde 404 y el cliente avisa que el contenido ya no está disponible.

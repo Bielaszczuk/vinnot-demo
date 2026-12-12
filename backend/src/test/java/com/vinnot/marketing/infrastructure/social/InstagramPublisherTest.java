@@ -71,6 +71,20 @@ class InstagramPublisherTest {
     }
 
     @Test
+    void eachCarouselImageCarriesItsOwnAltTextWhenTheRequestHasOne() {
+        happyPath();
+        server.on("GET", "/v27.0/c9", 200, "{\"status_code\":\"FINISHED\"}");
+
+        publisher(true).publish(new PublishRequest(UUID.randomUUID(), SocialNetwork.INSTAGRAM, IMAGES, "Slides about Malbec", CAPTION,
+                List.of("Cover with a glass", "«Malbec». Dot chart: Body 4 of 5.")));
+
+        var items = server.all("POST", "/v27.0/1789/media").stream().filter(r -> r.form().containsKey("image_url")).toList();
+        assertThat(items).hasSize(2);
+        assertThat(items.get(0).form()).containsEntry("alt_text", "Cover with a glass");
+        assertThat(items.get(1).form()).containsEntry("alt_text", "«Malbec». Dot chart: Body 4 of 5.");
+    }
+
+    @Test
     void altTextCanBeSwitchedOffAndIsSkippedWhenBlank() {
         happyPath();
         server.on("GET", "/v27.0/c9", 200, "{\"status_code\":\"FINISHED\"}");

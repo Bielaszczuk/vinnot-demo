@@ -1,6 +1,9 @@
 package com.vinnot.partner.infrastructure.web.controller;
 
+import com.vinnot.event.application.command.model.CancelEventCommand;
 import com.vinnot.event.application.command.model.UpdateEventCommand;
+import com.vinnot.event.domain.valueobject.EventCancellation;
+import com.vinnot.event.domain.valueobject.EventCancellationReason;
 import com.vinnot.event.application.port.in.CancelEventUseCase;
 import com.vinnot.event.application.port.in.CreateEventUseCase;
 import com.vinnot.event.application.port.in.GetMyEventsUseCase;
@@ -26,10 +29,13 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class PartnerEventControllerTest {
@@ -37,8 +43,9 @@ class PartnerEventControllerTest {
     private final UUID partner = UUID.randomUUID();
     private final UpdateEventUseCase updates = mock(UpdateEventUseCase.class);
     private final GetMyEventsUseCase myEvents = mock(GetMyEventsUseCase.class);
+    private final CancelEventUseCase cancellations = mock(CancelEventUseCase.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new PartnerEventController(
-                    mock(CreateEventUseCase.class), updates, mock(CancelEventUseCase.class), myEvents))
+                    mock(CreateEventUseCase.class), updates, cancellations, myEvents))
             .setCustomArgumentResolvers(principal())
             .setControllerAdvice(new GlobalExceptionHandler()).build();
 
@@ -89,6 +96,38 @@ class PartnerEventControllerTest {
 
         assertThat(sentQuery()).isEqualTo(new GetMyEventsQuery(partner, 0, 20));
         assertThat(sentQuery().searchTerm()).isNull();
+    }
+
+    @Test
+    void cancellingTakesTheReasonAsReasonCodeOrItsEarlierName() throws Exception {
+        UUID eventId = UUID.randomUUID();
+
+        mvc.perform(delete("/partner/events/{id}", eventId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reasonCode\":\"WEATHER\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/partner/events/{id}", eventId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"OTHER\",\"note\":\"Obra en el salón\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/partner/events/{id}", eventId)).andExpect(status().isNoContent());
+
+        verify(cancellations).execute(new CancelEventCommand(eventId, partner, false,
+                new EventCancellation(EventCancellationReason.WEATHER, null)));
+        verify(cancellations).execute(new CancelEventCommand(eventId, partner, false,
+                new EventCancellation(EventCancellationReason.OTHER, "Obra en el salón")));
+        verify(cancellations).execute(new CancelEventCommand(eventId, partner, false, EventCancellation.unspecified()));
+    }
+
+    @Test
+    void anUnknownCancellationReasonAnswersWithTheFieldInTheDetails() throws Exception {
+        mvc.perform(delete("/partner/events/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reasonCode\":\"STORM\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("E1001"))
+                .andExpect(jsonPath("$.details[0].field").value("reasonCode"))
+                .andExpect(jsonPath("$.details[0].message").value(
+                        "must be one of " + EventCancellationReason.CODES));
+
+        verify(cancellations, never()).execute(any());
     }
 
     private GetMyEventsQuery sentQuery() {

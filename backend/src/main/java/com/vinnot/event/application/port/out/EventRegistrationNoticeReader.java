@@ -13,6 +13,9 @@ public interface EventRegistrationNoticeReader {
     /** Registrations an event cancellation cancels: requested, awaiting payment or confirmation, confirmed, waitlisted. */
     List<EventAttendeeNotice> findActiveAttendees(UUID eventId);
 
-    /** Confirmed registrations, the ones told about a change of date, time or venue. */
-    List<EventAttendeeNotice> findConfirmedAttendees(UUID eventId);
+    /**
+     * Registrations holding a spot, the ones told about a change of date, time or venue: confirmed, awaiting payment
+     * or awaiting the attendee's confirmation.
+     */
+    List<EventAttendeeNotice> findAttendeesHoldingSpots(UUID eventId);
 }

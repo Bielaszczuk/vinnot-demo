@@ -176,9 +176,9 @@ export default function WineCompareScreen() {
           <GitCompareArrows size={22} color={vinnotColors.brand} />
         </View>
         <View style={styles.headerText}>
-          <Text style={styles.title}>{t("compare.title", "Comparar vinos")}</Text>
+          <Text style={styles.title}>{t("compare.title")}</Text>
           <Text style={styles.subtitle}>
-            {t("compare.subtitle", "Seleccioná dos vinos para comparar lado a lado")}
+            {t("compare.subtitle")}
           </Text>
         </View>
         {(resolvedWineAId || resolvedWineBId) && (
@@ -191,23 +191,23 @@ export default function WineCompareScreen() {
       <View style={styles.selectedGrid}>
         <SelectedWineCard
           slot="A"
-          label={t("compare.wineA", "Vino A")}
+          label={t("compare.wineA")}
           wine={wineA}
           selected={!!resolvedWineAId}
           active={selectingFor === "A" && !resolvedWineAId}
           onSelect={() => setSelectingFor("A")}
           onClear={() => clearSelectedWine("A")}
-          emptyText={t("compare.selectFirstWine", "Seleccioná el primer vino")}
+          emptyText={t("compare.selectFirstWine")}
         />
         <SelectedWineCard
           slot="B"
-          label={t("compare.wineB", "Vino B")}
+          label={t("compare.wineB")}
           wine={wineB}
           selected={!!resolvedWineBId}
           active={selectingFor === "B" && !resolvedWineBId}
           onSelect={() => setSelectingFor("B")}
           onClear={() => clearSelectedWine("B")}
-          emptyText={t("compare.selectSecondWine", "Seleccioná el segundo vino")}
+          emptyText={t("compare.selectSecondWine")}
           disabled={!resolvedWineAId && !resolvedWineBId}
         />
       </View>
@@ -216,8 +216,8 @@ export default function WineCompareScreen() {
         <Card radius={radii["2xl"]} style={styles.searchCard}>
           <Text style={styles.searchLabel}>
             {selectingFor === "A"
-              ? t("compare.searchWineA", "Buscar vino A")
-              : t("compare.searchWineB", "Buscar vino B")}
+              ? t("compare.searchWineA")
+              : t("compare.searchWineB")}
           </Text>
           <SearchField
             value={search}
@@ -259,7 +259,7 @@ export default function WineCompareScreen() {
         <View style={styles.compareAction}>
           {!hasDistinctWines && (
             <Text style={styles.compareHint}>
-              {t("compare.sameWine", "Elegí dos vinos diferentes para compararlos.")}
+              {t("compare.sameWine")}
             </Text>
           )}
           <Button
@@ -268,7 +268,7 @@ export default function WineCompareScreen() {
             loading={(isComparing || comparisonJourneyVisible) && isCurrentComparison}
             onPress={compareSelectedWines}
           >
-            {t("compare.action", "Comparar")}
+            {t("compare.action")}
           </Button>
         </View>
       )}
@@ -293,13 +293,13 @@ export default function WineCompareScreen() {
       {!isComparing && !comparisonJourneyVisible && isCurrentComparison && comparison && (
         <View style={styles.comparisonStack}>
           {comparison.fromCache && (
-            <Badge label={t("compare.cached", "Resultado en cache")} variant="info" />
+            <Badge label={t("compare.cached")} variant="info" />
           )}
 
           <ComparisonResults
             comparison={comparison}
-            wineAName={wineA?.name ?? t("compare.wineA", "Vino A")}
-            wineBName={wineB?.name ?? t("compare.wineB", "Vino B")}
+            wineAName={wineA?.name ?? t("compare.wineA")}
+            wineBName={wineB?.name ?? t("compare.wineB")}
           />
         </View>
       )}
@@ -368,7 +368,7 @@ function SelectedWineCard({
             <Text numberOfLines={1} style={styles.selectedMeta}>
               {wine.winery}
             </Text>
-            {!!wine.rating && <RatingGlasses rating={wine.rating} wineType={wine.type} max={1} size={24} showLabel />}
+            {!!wine.rating && <RatingGlasses rating={wine.rating} wineType={wine.type} glasses={1} size={24} showLabel />}
           </View>
         </View>
       ) : (

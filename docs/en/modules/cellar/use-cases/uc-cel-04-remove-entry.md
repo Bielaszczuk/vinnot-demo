@@ -30,7 +30,7 @@
 
 - 2a. The person cancels: nothing is deleted.
 - 4a. The entry belongs to someone else: the API answers 422 `CELLAR_ENTRY_OWNERSHIP`.
-- 4b. The entry no longer exists: the API answers 404.
+- 4b. The entry no longer exists: the API answers 404; the web says the wine was no longer in the cellar and the app counts it as removed; the cellar refreshes.
 
 ## Business rules
 

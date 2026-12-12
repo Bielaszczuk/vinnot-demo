@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle } from 'lucide-react'
 import { Modal } from '@components/ui/Modal'
+import { isIdentityConfirmationCancelled } from '@services/reauthentication.service'
 
 interface AdminDeleteConfirmProps {
   open: boolean
@@ -35,8 +36,9 @@ export function AdminDeleteConfirm({
     setFailed(false)
     try {
       await onConfirm()
-    } catch {
-      setFailed(true)
+    } catch (error) {
+      // Closing the identity confirmation is a choice, not a failed deletion.
+      setFailed(!isIdentityConfirmationCancelled(error))
     } finally {
       inFlight.current = false
       setPending(false)

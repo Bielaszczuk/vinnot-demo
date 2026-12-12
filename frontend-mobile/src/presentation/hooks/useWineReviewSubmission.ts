@@ -26,7 +26,7 @@ export function useWineReviewSubmission(wineId: string, review?: WineReview | nu
       } else {
         await create.mutateAsync({ ...values, ...(draft.vintage != null ? { vintage: draft.vintage } : {}) });
       }
-      showSuccess(t("community.reviewPublished"));
+      showSuccess(t(review ? "wines.reviewUpdated" : "community.reviewPublished"));
       onSuccess?.();
       return true;
     } catch {

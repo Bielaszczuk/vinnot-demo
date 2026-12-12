@@ -35,7 +35,7 @@ export function SocialAccountList({ accounts, loading, failed, retry, formatDate
       </Text>
       <Text style={styles.help}>{t("admin.socialPosts.accounts.webHint")}</Text>
       {failed ? (
-        <AdminQueryError retry={retry} />
+        <AdminQueryError compact retry={retry} />
       ) : loading ? (
         <Skeleton height={96} />
       ) : accounts.length === 0 ? (
@@ -51,7 +51,14 @@ export function SocialAccountList({ accounts, loading, failed, retry, formatDate
                 <Badge label={t(`admin.socialPosts.accounts.state.${state}`)} variant={STATE_VARIANT[state]} />
               </View>
               {name && <Text style={styles.help}>{t("admin.socialPosts.accounts.account", { name })}</Text>}
-              <Text style={styles.help}>{t(`admin.socialPosts.accounts.mode.${account.mode}`)}</Text>
+              <Text style={styles.help}>
+                {/* "Connected from the web admin" only when it is connected; otherwise say where to connect it. */}
+                {t(
+                  account.mode === "OAUTH" && state !== "CONNECTED"
+                    ? "admin.socialPosts.accounts.mode.OAUTH_PENDING"
+                    : `admin.socialPosts.accounts.mode.${account.mode}`,
+                )}
+              </Text>
               {account.expiresAt && (
                 <Text style={styles.help}>
                   {t("admin.socialPosts.accounts.expiresAt", { date: formatDate(account.expiresAt) })}

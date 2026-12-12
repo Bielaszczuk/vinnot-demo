@@ -84,7 +84,7 @@ export function useAnnouncementHistory() {
  */
 export function useAnnouncementDetail(id: string | null) {
   return useQuery({
-    queryKey: [...queryKeys.admin.notifications.all(), 'announcement', id] as const,
+    queryKey: queryKeys.admin.notifications.announcement(id),
     queryFn: () => adminNotificationsService.getAnnouncement(id!),
     enabled: id !== null,
     refetchInterval: (query) => (query.state.data?.completedAt === null ? HISTORY_POLL_MS : false),

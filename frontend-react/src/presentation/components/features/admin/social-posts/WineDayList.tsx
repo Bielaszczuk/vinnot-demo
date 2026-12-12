@@ -30,7 +30,7 @@ export function WineDayList({ days, loading, failed, formatDay, onRetry }: WineD
       {days.map((day) => (
         <li key={day.code} className="flex items-center gap-3 px-4 py-2.5 text-sm">
           <span className="w-20 shrink-0 text-xs text-gray-500">{formatDay(day.date)}</span>
-          <span className="min-w-0 flex-1 truncate text-gray-900">{localizedName(day, language)}</span>
+          <span className="min-w-0 flex-1 break-words text-gray-900">{localizedName(day, language)}</span>
           <span
             className={`rounded-full px-2 py-0.5 text-2xs font-medium ${PRIORITY_STYLES[day.priority] ?? 'bg-gray-100 text-gray-600'}`}
             aria-label={t('admin.socialPosts.wineDays.priority', { priority: day.priority })}

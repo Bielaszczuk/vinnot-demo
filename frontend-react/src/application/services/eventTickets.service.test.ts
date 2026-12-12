@@ -49,6 +49,14 @@ it("maps private ticket dates and preserves pagination and payment state", async
   expect(page.tickets[0]!.startDate).toBeInstanceOf(Date);
   expect(page.tickets[0]!.expiresAt).toBeNull();
   expect((await service.get(id)).paymentStatus).toBe("APPROVED");
+  expect(page.tickets[0]!.lastPaymentAttemptStatus).toBeNull();
+});
+it("maps the last payment attempt status of a ticket, dropping unknown values", async () => {
+  const { service, client } = setup();
+  vi.mocked(client.get).mockResolvedValueOnce({ ...ticket, lastPaymentAttemptStatus: "REJECTED" });
+  expect((await service.get(id)).lastPaymentAttemptStatus).toBe("REJECTED");
+  vi.mocked(client.get).mockResolvedValueOnce({ ...ticket, lastPaymentAttemptStatus: "SOMETHING" });
+  expect((await service.get(id)).lastPaymentAttemptStatus).toBeNull();
 });
 it("rejects invalid identifiers and pagination before requesting private data", async () => {
   const { service, client } = setup();

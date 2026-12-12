@@ -7,8 +7,11 @@ jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush, navigate: 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 const mockAuth = { isAuthenticated: true };
 jest.mock("@/presentation/hooks/useAuth", () => ({ useAuth: () => mockAuth }));
+const mockRequestLocation = jest.fn(async () => undefined);
+let mockGeolocation: Record<string, unknown> = { latitude: undefined, longitude: undefined };
+jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock("@/presentation/hooks/ui", () => ({
-  useGeolocation: () => ({ latitude: undefined, longitude: undefined }),
+  useGeolocation: () => mockGeolocation,
   useHaptics: () => ({ selection: jest.fn() }),
 }));
 const mockIdleQuery = { isLoading: false, isFetching: false, isError: false, data: undefined, refetch: jest.fn() };
@@ -31,13 +34,17 @@ jest.mock("@/presentation/hooks/queries/social", () => ({
 jest.mock("@/presentation/features/home", () => {
   const { Text } = jest.requireActual("react-native");
   return {
-    HomeScreenView: ({ onWinePress, onWineReviewsPress, social }: {
+    HomeScreenView: ({ onWinePress, onWineReviewsPress, social, eventsLocationAction }: {
       onWinePress: (id: string) => void; onWineReviewsPress?: (id: string) => void;
+      eventsLocationAction?: { label: string; onPress: () => void } | null;
       social?: { feed: unknown[]; onSeeAllFeed: () => void; onUserPress: (id: string) => void; onWinePress: (id: string) => void };
     }) => (
       <>
         <Text onPress={() => onWinePress("wine-1")}>card wine-1</Text>
         <Text onPress={() => onWineReviewsPress?.("wine-1")}>count wine-1</Text>
+        {eventsLocationAction ? (
+          <Text onPress={eventsLocationAction.onPress}>{eventsLocationAction.label}</Text>
+        ) : null}
         {social ? (
           <>
             <Text>{`feed ${social.feed.length}`}</Text>
@@ -54,6 +61,18 @@ jest.mock("@/presentation/features/home", () => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockAuth.isAuthenticated = true;
+  mockGeolocation = { latitude: undefined, longitude: undefined };
+});
+
+it("offers to turn the location on for nearby events and asks only on that tap", () => {
+  mockGeolocation = {
+    latitude: null, longitude: null, error: null, loading: false, needsPermission: true, canAskAgain: true,
+    requestPermission: mockRequestLocation, openSettings: jest.fn(),
+  };
+  const screen = render(<HomeScreen />);
+  expect(mockRequestLocation).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByText("location.enable"));
+  expect(mockRequestLocation).toHaveBeenCalledTimes(1);
 });
 
 it("opens a featured wine on its information tab, coming back to home", () => {

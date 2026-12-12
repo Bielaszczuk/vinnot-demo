@@ -57,12 +57,16 @@ export function buildAdminWineryPayload(editingWinery: Partial<AdminWinery>): Ad
 
 const MESSAGE_BY_CODE: Record<string, string> = {
   INVALID_COORDINATES: 'admin.wineries.form.errors.invalidCoordinates',
+  COUNTRY_NOT_FOUND: 'admin.wineries.form.errors.countryNotFound',
+  REGION_NOT_FOUND: 'admin.wineries.form.errors.regionNotFound',
   INVALID_WINERY_NAME: 'admin.wineries.form.validation.nameRequired',
   E1001: 'admin.wineries.form.errors.rejectedFields',
 }
 
 const FIELDS_BY_CODE: Record<string, AdminWineryFormField[]> = {
   INVALID_COORDINATES: ['latitude', 'longitude'],
+  COUNTRY_NOT_FOUND: ['countryId'],
+  REGION_NOT_FOUND: ['regionId'],
   INVALID_WINERY_NAME: ['name'],
 }
 

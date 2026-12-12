@@ -1,10 +1,11 @@
 /** Imperative feedback API; presentation owns appearance and lifecycle only. */
-import { createContext, useCallback, useContext, useRef, useState, useEffect, ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, useEffect, ReactNode } from "react";
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FeedbackNotice, type FeedbackVariant } from "@/presentation/components/ui/FeedbackNotice";
 import { vinnotColors } from "@/shared/theme/vinnotTheme";
 import { radii } from "@/shared/theme/tokens";
+import { ToastOutletContext } from "./ModalToastOutlet";
 
 interface Toast { id: string; message: string; variant: FeedbackVariant }
 interface ToastContextValue {
@@ -81,12 +82,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const showError = useCallback((m: string) => showToast(m, "error"), [showToast]);
   const showInfo = useCallback((m: string) => showToast(m, "info"), [showToast]);
   const removeToast = useCallback((id: string) => setToasts((prev) => prev.filter((t) => t.id !== id)), []);
+  // A stable value: showing a notice must not re-render every screen that uses the toast API.
+  const value = useMemo(() => ({ showToast, showSuccess, showError, showInfo }), [showToast, showSuccess, showError, showInfo]);
+  // An open modal shell claims the stack (ModalToastOutlet) so its toasts draw above it.
+  const [outlets, setOutlets] = useState<number[]>([]);
+  const claim = useCallback((id: number) => {
+    setOutlets((prev) => [...prev, id]);
+    return () => setOutlets((prev) => prev.filter((outlet) => outlet !== id));
+  }, []);
+  const stack = (
+    <View style={[styles.container, { top: insets.top + 12 }]} pointerEvents="box-none">
+      {toasts.map((toast) => <ToastItem key={toast.id} toast={toast} onRemove={removeToast} />)}
+    </View>
+  );
   return (
-    <ToastContext.Provider value={{ showToast, showSuccess, showError, showInfo }}>
-      {children}
-      <View style={[styles.container, { top: insets.top + 12 }]} pointerEvents="box-none">
-        {toasts.map((toast) => <ToastItem key={toast.id} toast={toast} onRemove={removeToast} />)}
-      </View>
+    <ToastContext.Provider value={value}>
+      <ToastOutletContext.Provider value={{ stack, outlets, claim }}>
+        {children}
+        {outlets.length === 0 && stack}
+      </ToastOutletContext.Provider>
     </ToastContext.Provider>
   );
 }

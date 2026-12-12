@@ -135,7 +135,8 @@ export interface PublicProfile extends SocialUser {
   tasteWheel: TasteSlice[] | null;
   /**
    * Null under 5 rated wines unless the member completed the taste quiz; either list may be
-   * empty. With a quiz below the threshold there are traits but no wheel.
+   * empty. With a quiz below the threshold there are traits but no wheel. Quiz answers only
+   * reach their owner: other viewers get rated-wine traits (never `fromQuiz`) or null.
    */
   tasteTraits: TasteTraits | null;
 }

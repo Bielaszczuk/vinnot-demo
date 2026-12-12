@@ -32,7 +32,7 @@ flowchart TB
 
 Primary modules are `wine`, `winery`, `review`, `cellar`, `event`, `wineroute`,
 `user`, `ai`, `region`, `community`, `legal`, `support`, `payment`, `sharing`,
-`notification`, `activity` and `engagement`. `support` owns public enquiries and delegates
+`notification`, `activity`, `engagement`, `gamification` and `marketing`. `support` owns public enquiries and delegates
 durable delivery to the shared outbox. `payment` owns Mercado Pago accounts,
 checkout, reconciliation and refunds over `event` registrations; `sharing`
 renders public HTML previews of wines, events and routes. `notification` owns
@@ -40,7 +40,11 @@ every outgoing email and push: templates, outbox delivery, push devices,
 preferences, link unsubscribe and administrators' announcements. `activity`
 records which details each account opens and when it opens the app;
 `engagement` uses those signals to plan personalized pushes under a shared
-budget and queues them through the `notification` ports. `community` owns reports and blocks;
+budget and queues them through the `notification` ports. `community` owns the social layer
+(follows, public profiles, suggestions, the following feed, the taste quiz and
+traits) and the safety tools (reports and blocks); `gamification` turns the
+actions other modules report into points and seal tiers; `marketing` plans,
+writes, draws and publishes the social media posts;
 `legal` owns contractual documents and versioned acceptance. Review/comment
 publication, including decisions on legacy pending items, belongs to `review`. `admin` and `partner` are adapters/facades: they expose
 actor-specific operations and reuse owning-module use cases. `shared` contains

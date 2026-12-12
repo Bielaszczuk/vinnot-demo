@@ -39,7 +39,7 @@ function WineSearchLoading() {
       <WineGlassMark size={54} animated />
       <Text style={styles.loadingTitle}>{t("wines.searching")}</Text>
       <Text style={styles.loadingDescription}>
-        {t("wines.searchingDescription", "Estamos seleccionando las mejores coincidencias.")}
+        {t("wines.searchingDescription")}
       </Text>
     </View>
   );

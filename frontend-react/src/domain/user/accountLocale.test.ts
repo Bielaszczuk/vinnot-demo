@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toPreferredLanguage } from './accountLocale'
+import { accountLocaleUpToDate, toPreferredLanguage } from './accountLocale'
 
 describe('toPreferredLanguage', () => {
   it('maps interface locales to the account language stored by the backend', () => {
@@ -12,5 +12,15 @@ describe('toPreferredLanguage', () => {
     expect(toPreferredLanguage('pt-BR')).toBe('es')
     expect(toPreferredLanguage('')).toBe('es')
     expect(toPreferredLanguage(undefined)).toBe('es')
+  })
+})
+
+describe('accountLocaleUpToDate', () => {
+  it('is up to date only when the stored language and time zone match the interface and browser', () => {
+    expect(accountLocaleUpToDate({ preferredLanguage: 'en', timezone: 'Europe/Madrid' }, 'en-US', 'Europe/Madrid')).toBe(true)
+    expect(accountLocaleUpToDate({ preferredLanguage: 'en', timezone: 'Europe/Madrid' }, 'es-AR', 'Europe/Madrid')).toBe(false)
+    expect(accountLocaleUpToDate({ preferredLanguage: 'en', timezone: 'UTC' }, 'en-US', 'Europe/Madrid')).toBe(false)
+    expect(accountLocaleUpToDate({ preferredLanguage: 'es', timezone: null }, 'es-AR', undefined)).toBe(true)
+    expect(accountLocaleUpToDate({}, 'es-AR', undefined)).toBe(false)
   })
 })

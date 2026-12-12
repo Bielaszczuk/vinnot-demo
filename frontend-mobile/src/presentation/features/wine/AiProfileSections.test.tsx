@@ -41,3 +41,10 @@ it("renders the section art with the real animation library", () => {
   expect(view.getByText("16–18 °C", { includeHiddenElements: true })).toBeTruthy();
   view.unmount();
 });
+
+it("draws a wine without an AI profile with the empty profile illustration", () => {
+  const { Image } = jest.requireActual("expo-image");
+  const { illustrations } = jest.requireActual("@/shared/illustrations");
+  const view = render(<AiProfileSections profile={undefined} />);
+  expect(view.UNSAFE_getByType(Image).props.source).toBe(illustrations.aiProfileEmpty);
+});

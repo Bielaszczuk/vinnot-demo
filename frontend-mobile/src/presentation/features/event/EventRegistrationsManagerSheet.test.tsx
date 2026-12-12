@@ -6,11 +6,13 @@ import type { OrganizerPayment } from "@/domain/event/organizerPayment";
 import { EventRegistrationsManagerSheet } from "./EventRegistrationsManagerSheet";
 
 const mockReview = jest.fn();
+const mockShowError = jest.fn();
 const mockRefetch = jest.fn();
 let mockRegistrations: EventRegistration[] = [];
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { name?: string }) => (options?.name ? `${key}:${options.name}` : key),
+    t: (key: string, options?: { name?: string; note?: string }) =>
+      options?.name ? `${key}:${options.name}` : options?.note ? `${key}:${options.note}` : key,
     i18n: { language: "en" },
   }),
 }));
@@ -28,8 +30,8 @@ jest.mock("@/presentation/components/ui/BottomSheet", () => {
 jest.mock("@/presentation/components/ui/TextField", () => {
   const { TextInput } = jest.requireActual("react-native");
   return {
-    TextField: ({ label, value, onChangeText }: { label: string; value: string; onChangeText: (v: string) => void }) => (
-      <TextInput accessibilityLabel={label} value={value} onChangeText={onChangeText} />
+    TextField: ({ label, ...props }: { label: string; value: string; onChangeText: (v: string) => void }) => (
+      <TextInput accessibilityLabel={label} {...props} />
     ),
   };
 });
@@ -49,7 +51,7 @@ jest.mock("@/presentation/components/ui/Button", () => {
 });
 jest.mock("@/presentation/features/admin/AdminPaginationBar", () => ({ AdminPaginationBar: () => null }));
 jest.mock("@/presentation/providers/ToastProvider", () => ({
-  useToast: () => ({ showSuccess: jest.fn(), showError: jest.fn() }),
+  useToast: () => ({ showSuccess: jest.fn(), showError: mockShowError }),
 }));
 jest.mock("@/presentation/hooks/queries/event", () => ({
   useEventRegistrations: () => ({
@@ -123,7 +125,8 @@ describe("registration review", () => {
     fireEvent.press(reason("EVENT_FULL"));
     fireEvent.press(confirmButton("events.registrationManager.actions.REJECT"));
     await waitFor(() => expect(mockReview).toHaveBeenCalledWith({ eventId: "event", registrationId: "ana",
-      action: "REJECT", organizerNote: "events.registrationManager.reasons.REJECT.EVENT_FULL" }));
+      action: "REJECT", organizerNoteCode: "EVENT_FULL" }));
+    expect(mockReview.mock.calls[0]![0]).not.toHaveProperty("organizerNote");
   });
 
   it("writes a free note only under Other and sends it as before", async () => {
@@ -143,7 +146,23 @@ describe("registration review", () => {
     fireEvent.press(reason("CONFIRMING_AVAILABILITY", "WAITLIST"));
     fireEvent.press(confirmButton("events.registrationManager.actions.WAITLIST"));
     await waitFor(() => expect(mockReview).toHaveBeenCalledWith(expect.objectContaining({
-      action: "WAITLIST", organizerNote: "events.registrationManager.reasons.WAITLIST.CONFIRMING_AVAILABILITY" })));
+      action: "WAITLIST", organizerNoteCode: "CONFIRMING_AVAILABILITY" })));
+  });
+
+  it("says a registration that already changed cannot take that decision and refreshes the list", async () => {
+    mockReview.mockRejectedValueOnce({ status: 400, code: "INVALID_REGISTRATION_TRANSITION" });
+    renderSheet();
+    fireEvent.press(firstAction("events.registrationManager.actions.REJECT"));
+    fireEvent.press(confirmButton("events.registrationManager.actions.REJECT"));
+    await waitFor(() => expect(mockShowError).toHaveBeenCalledWith("events.registrationManager.transitionError"));
+    expect(mockRefetch).toHaveBeenCalled();
+  });
+
+  it("shows a previous preset note in the organizer's language", () => {
+    mockRegistrations = [{ ...registration("ana", "Ana"), status: "REJECTED", organizerNoteCode: "EVENT_FULL" } as EventRegistration];
+    renderSheet();
+    expect(screen.getByText("events.registrationManager.previousNote:events.registrationManager.reasons.REJECT.EVENT_FULL"))
+      .toBeTruthy();
   });
 
   it("confirms an approval for that attendee only and never carries its note to the next one", async () => {
@@ -161,7 +180,15 @@ describe("registration review", () => {
     expect(noteFor("Bruno").props.value).toBe("");
     fireEvent.press(confirmButton("events.registrationManager.actions.APPROVE", "bruno"));
     await waitFor(() => expect(mockReview).toHaveBeenLastCalledWith(expect.objectContaining({
-      registrationId: "bruno", organizerNote: undefined })));
+      registrationId: "bruno" })));
+    expect(mockReview.mock.lastCall![0]).not.toHaveProperty("organizerNote");
+  });
+
+  // The keyboard's Done hides it, uncovering the confirm button below the note (QM3-11).
+  it("hides the keyboard from the approval note's Done key", () => {
+    renderSheet();
+    fireEvent.press(firstAction("events.registrationManager.actions.APPROVE"));
+    expect(noteFor("Ana").props).toMatchObject({ returnKeyType: "done", submitBehavior: "blurAndSubmit" });
   });
 
   it("closes the confirmation without sending anything on Back", () => {

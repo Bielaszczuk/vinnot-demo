@@ -3,12 +3,23 @@ import {
   MAX_ORGANIZER_NOTE_LENGTH,
   MAX_SUBMISSION_REASON_LENGTH,
   REGISTRATION_REVIEW_REASONS,
+  registrationReviewDecision,
   SUBMISSION_DECISION_REASONS,
   presetReasonText,
+  submissionDecisionReasonText,
+  submissionDecisionReasons,
   registrationReviewReasons,
 } from './moderationReasons'
 
 describe('wine submission decision reasons', () => {
+  it('drops the photo reasons for a submission without a photo and keeps every preset otherwise', () => {
+    expect(submissionDecisionReasons('REJECT', true)).toEqual(SUBMISSION_DECISION_REASONS.REJECT)
+    expect(submissionDecisionReasons('REJECT', false)).toEqual(['DUPLICATE_SUBMISSION', 'INAPPROPRIATE', 'OTHER'])
+    expect(submissionDecisionReasons('APPROVE_NEW', false)).toEqual(['NEW_TO_CATALOG', 'OTHER'])
+    expect(submissionDecisionReasons('REQUEST_CORRECTIONS', false)).toEqual(['MISSING_DETAILS', 'OTHER'])
+    expect(submissionDecisionReasons('MERGE_EXISTING', false)).toEqual(SUBMISSION_DECISION_REASONS.MERGE_EXISTING)
+  })
+
   it('offers its own one-tap presets for every decision, always ending with Other', () => {
     expect(SUBMISSION_DECISION_REASONS).toEqual({
       APPROVE_NEW: ['VERIFIED_LABEL', 'NEW_TO_CATALOG', 'OTHER'],
@@ -58,5 +69,31 @@ describe('presetReasonText', () => {
 
   it('caps the text at the backend limit', () => {
     expect(presetReasonText('OTHER', 'Other', 'x'.repeat(600), 500)).toHaveLength(500)
+  })
+})
+
+describe('registrationReviewDecision', () => {
+  it('sends a preset reason as its code and free text only for Other or approvals', () => {
+    expect(registrationReviewDecision('EVENT_FULL', 'ignored', 1000)).toEqual({ organizerNoteCode: 'EVENT_FULL' })
+    expect(registrationReviewDecision('OTHER', '  Wrong date ', 1000)).toEqual({ organizerNote: 'Wrong date' })
+    expect(registrationReviewDecision(null, ' See you ', 3)).toEqual({ organizerNote: 'See' })
+    expect(registrationReviewDecision('NONE', 'ignored', 1000)).toEqual({})
+    expect(registrationReviewDecision('OTHER', '   ', 1000)).toEqual({})
+  })
+})
+
+describe('wine submission decision reason text', () => {
+  const label = (code: string) => `label:${code}`
+
+  it('translates a preset code and adds the note of Other', () => {
+    expect(submissionDecisionReasonText('DUPLICATE_SUBMISSION', null, label)).toBe('label:DUPLICATE_SUBMISSION')
+    expect(submissionDecisionReasonText('OTHER', ' Label from another winery ', label)).toBe('label:OTHER: Label from another winery')
+    expect(submissionDecisionReasonText('OTHER', null, label)).toBe('label:OTHER')
+  })
+
+  it('shows the stored text of a decision made before reason codes, and nothing without either', () => {
+    expect(submissionDecisionReasonText(null, 'Datos verificados', label)).toBe('Datos verificados')
+    expect(submissionDecisionReasonText('UNKNOWN_CODE', 'Texto', label)).toBe('Texto')
+    expect(submissionDecisionReasonText(null, '  ', label)).toBeNull()
   })
 })

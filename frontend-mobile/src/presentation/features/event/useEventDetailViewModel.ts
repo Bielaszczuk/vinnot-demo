@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { Alert, Linking } from "react-native";
+import { Alert } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { eventBookingErrorKey } from "@/domain/event/eventBookingError";
 import { registrationSuccessKey } from "@/domain/event/eventRegistrationActions";
 import { hasCoordinates as validCoordinates } from "@/domain/location/coordinates";
+import { mailtoUrl, mapsSearchUrl, telUrl } from "@/domain/navigation/externalUrl";
+import { Platform } from "react-native";
 import type { RegisterForEventInput } from "@/domain/event/event.types";
 import {
   useCancelRegistration,
@@ -15,14 +17,13 @@ import {
 } from "@/presentation/hooks/queries/event";
 import { useAuth } from "@/presentation/hooks/useAuth";
 import { useCurrentTime } from "@/presentation/hooks/useCurrentTime";
-import { useEventCheckout } from "@/presentation/hooks/useEventCheckout";
+import { useRegistrationPayment } from "@/presentation/hooks/useRegistrationPayment";
 import { useExternalLink } from "@/presentation/hooks/useExternalLink";
 import { useShareLink } from "@/presentation/hooks/useShareLink";
 import { useDetailViewTracking } from "@/presentation/hooks/useDetailViewTracking";
 import { usePushPermissionPrompt } from "@/presentation/features/notifications/usePushPermissionPrompt";
 import { useToast } from "@/presentation/providers/ToastProvider";
 import { getMutationErrorCode } from "@/presentation/store/mutationAdapter";
-import { env } from "@/shared/config/env";
 import { canShareEvent } from "@/domain/sharing/shareability";
 import { retryableLoadError } from "@/presentation/feedback/illustratedState";
 
@@ -42,11 +43,10 @@ export function useEventDetailViewModel(id: string | undefined) {
   const registerMutation = useRegisterForEvent();
   const pushPrompt = usePushPermissionPrompt();
   const confirmMutation = useConfirmEventAttendance();
-  const checkout = useEventCheckout();
+  const checkout = useRegistrationPayment();
   const payRegistration = async (registrationId: string) => {
     if (!id) return;
-    try { if (!await checkout.start(id, registrationId)) showError(t("eventBooking.checkoutPending")); }
-    catch (error) { showError(t(eventBookingErrorKey(getMutationErrorCode(error), "eventBooking.checkoutError"))); }
+    await checkout.pay(id, registrationId);
   };
   const cancelMutation = useCancelRegistration();
   const [registrationSheetVisible, setRegistrationSheetVisible] = useState(false);
@@ -80,12 +80,11 @@ export function useEventDetailViewModel(id: string | undefined) {
           const createdRegistration = result as typeof registration;
           const successKey = createdRegistration && registrationSuccessKey(createdRegistration.status);
           if (successKey) showSuccess(t(successKey));
-          if (env.eventPaymentsEnabled && createdRegistration?.status === "AWAITING_PAYMENT") {
+          if (checkout.enabled && createdRegistration?.status === "AWAITING_PAYMENT") {
             // Checkout leaves the app; the explanation waits until the paid ticket is back (see below).
             void payRegistration(createdRegistration.id);
-          } else if (!event?.price && createdRegistration?.contactActionUrl) {
-            void openExternalLink(createdRegistration.contactActionUrl);
           } else {
+            // Never open the organizer's mail or WhatsApp on its own: "Contact organizer" stays on the registration.
             // The first registration is when updates about it matter: explain push notifications once.
             pushPrompt.offer();
           }
@@ -137,7 +136,14 @@ export function useEventDetailViewModel(id: string | undefined) {
       : [event.location.name, event.location.address, event.location.city, event.location.region]
           .filter(Boolean)
           .join(" ");
-    void Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(query)}`);
+    void openExternalLink(mapsSearchUrl(query, Platform.OS));
+  };
+
+  const organizer = event?.organizer;
+  const contactActions = {
+    email: organizer?.email ? () => void openExternalLink(mailtoUrl(organizer.email)) : undefined,
+    phone: organizer?.phone ? () => void openExternalLink(telUrl(organizer.phone!)) : undefined,
+    website: organizer?.website ? () => void openExternalLink(organizer.website) : undefined,
   };
 
   const refresh = () => {
@@ -145,7 +151,7 @@ export function useEventDetailViewModel(id: string | undefined) {
     if (isAuthenticated) void registrationQuery.refetch();
   };
 
-  const payNow = env.eventPaymentsEnabled
+  const payNow = checkout.enabled
     ? () => registration && void payRegistration(registration.id)
     : undefined;
 
@@ -180,5 +186,6 @@ export function useEventDetailViewModel(id: string | undefined) {
     canShare,
     handleShare,
     handleOpenMaps,
+    contactActions,
   };
 }

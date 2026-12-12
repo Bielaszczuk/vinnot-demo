@@ -21,8 +21,10 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -39,6 +41,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     private static final String USER_CLIENT_PREFIX = "user:";
     /** Staff browse the catalog to moderate it, so the daily quota never applies to them. */
     private static final Set<String> QUOTA_EXEMPT_AUTHORITIES = Set.of("ROLE_ADMIN", "ROLE_MODERATOR");
+    /** Decodes the URL and drops {@code ;} path parameters, as MVC routing does; thread-safe once configured. */
+    private static final UrlPathHelper PATH_HELPER = createPathHelper();
 
     private final RateLimitProperties properties;
     private final RateLimitPolicyResolver policyResolver;
@@ -175,6 +179,19 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                 || path.equals("/actuator/health");
     }
 
+    private static UrlPathHelper createPathHelper() {
+        UrlPathHelper helper = new UrlPathHelper() {
+            /** Paths are UTF-8 like Spring MVC routes them; the body encoding must not change the policy. */
+            @Override
+            protected String determineEncoding(HttpServletRequest request) {
+                return StandardCharsets.UTF_8.name();
+            }
+        };
+        helper.setUrlDecode(true);
+        helper.setRemoveSemicolonContent(true);
+        return helper;
+    }
+
     private Bucket createBucket(RateLimitPolicy policy) {
         Bandwidth bandwidth = Bandwidth.builder()
                 .capacity(policy.capacity())
@@ -183,12 +200,21 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         return Bucket.builder().addLimit(bandwidth).build();
     }
 
+    /**
+     * The policy is chosen from the path decoded as UTF-8, the one Spring MVC routes on, so a
+     * percent-encoded letter ({@code /wines/%73can}) cannot slip into the general policy.
+     * A malformed escape that cannot be decoded keeps the raw path; MVC never routes it.
+     */
     private String pathWithinApplication(HttpServletRequest request) {
-        String uri = request.getRequestURI();
-        String contextPath = request.getContextPath();
-        if (!contextPath.isBlank() && uri.startsWith(contextPath)) {
-            return uri.substring(contextPath.length());
+        try {
+            return PATH_HELPER.getPathWithinApplication(request);
+        } catch (IllegalArgumentException malformedEscape) {
+            String uri = request.getRequestURI();
+            String contextPath = request.getContextPath();
+            if (!contextPath.isBlank() && uri.startsWith(contextPath)) {
+                return uri.substring(contextPath.length());
+            }
+            return uri;
         }
-        return uri;
     }
 }

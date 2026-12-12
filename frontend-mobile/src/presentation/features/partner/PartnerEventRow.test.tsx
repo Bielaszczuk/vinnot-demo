@@ -1,5 +1,7 @@
+import { StyleSheet } from "react-native";
 import { render, screen } from "@testing-library/react-native";
 import type { PartnerEvent } from "@/domain/partner/partner.types";
+import { vinnotColors } from "@/shared/theme/vinnotTheme";
 import { PartnerEventRow } from "./PartnerEventRow";
 
 jest.mock("react-i18next", () => ({
@@ -37,4 +39,19 @@ it("shows a pending cue and blocks a second tap while the event opens for editin
 it("keeps the edit icon when nothing is loading", () => {
   render(<PartnerEventRow item={item()} {...handlers} />);
   expect(screen.queryByTestId("partner-edit-pending")).toBeNull();
+});
+
+it("shows the cancel icon as unavailable, and says why, for a cancelled or completed event", () => {
+  render(<PartnerEventRow item={item({ status: "COMPLETED" })} {...handlers} />);
+  const cancel = screen.getByRole("button", { name: "partner.deleteEvent" });
+  expect(cancel.props.accessibilityState).toMatchObject({ disabled: true });
+  expect(cancel.props.accessibilityHint).toBe("partner.cancelUnavailable");
+  expect(StyleSheet.flatten(cancel.props.style)).toMatchObject({ backgroundColor: vinnotColors.canvasMuted });
+});
+
+it("keeps the cancel icon available for a published event", () => {
+  render(<PartnerEventRow item={item()} {...handlers} />);
+  const cancel = screen.getByRole("button", { name: "partner.deleteEvent" });
+  expect(cancel.props.accessibilityState).toMatchObject({ disabled: false });
+  expect(cancel.props.accessibilityHint).toBeUndefined();
 });

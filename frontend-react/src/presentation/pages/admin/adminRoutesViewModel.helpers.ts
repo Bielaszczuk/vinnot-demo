@@ -2,11 +2,26 @@ import type { TFunction } from 'i18next'
 import type { AdminRoute, AdminRoutePayload, AdminRouteStop } from '@domain/admin/admin.types'
 import { isAdminRouteFormField, type AdminRouteFormField } from '@domain/admin/adminRouteForm'
 import { normalizeError } from '@shared/utils/apiError'
+import { formatNumber } from '@shared/utils/format'
 import { adminSaveErrorMessage } from '@/presentation/feedback/apiErrorMessage'
 
 export type { AdminRouteSaveResult } from '@domain/admin/adminRouteForm'
 
 export const ADMIN_ROUTES_PAGE_SIZE = 20
+
+/** List cell `1 day / 42.5 km`: each value with its unit, a dash alone when it is missing. */
+export function adminRouteDaysAndDistance(
+  route: Pick<AdminRoute, 'estimatedDays' | 'totalDistance'>,
+  t: TFunction,
+  locale: string,
+): string {
+  const empty = t('admin.common.emptyValue')
+  const days = route.estimatedDays != null ? t('admin.routes.daysCount', { count: route.estimatedDays }) : empty
+  const distance = route.totalDistance
+    ? `${formatNumber(route.totalDistance, { maximumFractionDigits: 1 }, locale)} km`
+    : empty
+  return `${days} / ${distance}`
+}
 
 export function createEmptyRouteDraft(): Partial<AdminRoute> {
   return {
@@ -53,12 +68,14 @@ export function buildAdminRoutePayload(editingRoute: Partial<AdminRoute>, editin
 
 const MESSAGE_BY_CODE: Record<string, string> = {
   CANNOT_PUBLISH: 'admin.routes.form.errors.cannotPublish',
+  ROUTE_STOP_COORDINATES_REQUIRED: 'admin.routes.form.errors.stopCoordinatesRequired',
   INVALID_ROUTE_NAME: 'admin.routes.form.validation.nameRequired',
   E1001: 'admin.routes.form.errors.rejectedFields',
 }
 
 const FIELDS_BY_CODE: Record<string, AdminRouteFormField[]> = {
   CANNOT_PUBLISH: ['stops'],
+  ROUTE_STOP_COORDINATES_REQUIRED: ['stops'],
   INVALID_ROUTE_NAME: ['name'],
 }
 

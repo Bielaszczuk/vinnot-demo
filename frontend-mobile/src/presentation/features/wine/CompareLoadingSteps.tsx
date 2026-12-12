@@ -25,37 +25,25 @@ export function CompareLoadingSteps({ firstType, secondType }: CompareLoadingSte
   const steps: WineProcessStep[] = [
     {
       key: "profiles",
-      label: t(
-        "compare.loading.tasteProfiles",
-        "Leyendo identidad y perfil sensorial",
-      ),
+      label: t("compare.loading.tasteProfiles"),
       icon: Wine,
       scene: "compare",
     },
     {
       key: "structure",
-      label: t(
-        "compare.loading.structure",
-        "Alineando estructura, cuerpo y acidez",
-      ),
+      label: t("compare.loading.structure"),
       icon: Scale,
       scene: "structure",
     },
     {
       key: "differences",
-      label: t(
-        "compare.loading.differences",
-        "Separando afinidades y diferencias",
-      ),
+      label: t("compare.loading.differences"),
       icon: GitCompareArrows,
       scene: "contrast",
     },
     {
       key: "recommendation",
-      label: t(
-        "compare.loading.recommendation",
-        "Preparando la recomendación final",
-      ),
+      label: t("compare.loading.recommendation"),
       icon: ClipboardCheck,
       scene: "recommendation",
     },
@@ -67,12 +55,9 @@ export function CompareLoadingSteps({ firstType, secondType }: CompareLoadingSte
 
   return (
     <WineProcessJourney
-      eyebrow={t("compare.loading.eyebrow", "Comparación en curso")}
-      title={t("compare.loading.title", "Construyendo la comparación")}
-      subtitle={t(
-        "compare.loading.subtitle",
-        "Estamos contrastando ambos vinos para darte una lectura clara y útil.",
-      )}
+      eyebrow={t("compare.loading.eyebrow")}
+      title={t("compare.loading.title")}
+      subtitle={t("compare.loading.subtitle")}
       steps={steps}
       activeStep={activeStep}
       looks={wineSceneLooks(firstType, secondType)}

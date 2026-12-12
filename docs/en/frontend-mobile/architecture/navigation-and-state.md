@@ -16,15 +16,20 @@
 | tickets | `/my-tickets`, `/my-tickets/[id]`; opened from Profile and not a tab (there are still five tabs) | `(app)` shell AuthGuard |
 | account onboarding | complete-profile | authenticated user with incomplete profile |
 | partner | dashboard and owned events | PARTNER or ADMIN per layout |
-| admin | dashboard, wines, wineries, events, routes, reviews, submissions, publications, community | ADMIN or MODERATOR |
+| admin | dashboard, wines, wineries, events, routes, reviews, submissions, catalog-suggestions, publications, community | ADMIN or MODERATOR |
 | admin/users, admin/notifications, admin/social-posts | users, roles and bans; push notifications; social posts approval queue | ADMIN only |
 
 `app/+native-intent.tsx` resolves payment returns first through
 `presentation/navigation/paymentReturn.ts`: `vinnot://payments/return` is
 normalized to `/payments/return` (or `/my-tickets` when the link is invalid) and
 `vinnot://payments/connected` returns to `/partner/events` or `/admin/events`,
-depending on the screen that started account linking. Other intents go through
-`safeNativeIntent`.
+depending on the screen that started account linking. When the web callback
+reports a failed link (`vinnot://payments/connected?result=error`) it returns to
+the same screen and the event editor says «We could not link your Mercado Pago
+account. Please try again.»; any other query keeps the link out of this route. Other intents go through
+`safeNativeIntent`. A wine, event or route link (`vinnot://wines/<id>` or
+`/share/...`) whose id is not a UUID opens `/not-found`, the app's not-found
+screen, instead of Home.
 
 Route groups are not part of paths. Detail hooks use `skipToken` for missing
 IDs; format validation is screen-specific, not a global router validator.
@@ -78,43 +83,47 @@ The Profile tab (`ProfileScreen`) is ordered: header with points, «Stats», «Q
   403 `CELLAR_NOT_VISIBLE` also shows the locked state. Notes and purchase prices
   are never shown.
 - The taste profile card (`TasteProfileCard`) follows the watercolor style of the
-  AI profile. The taste wheel (`TasteWheel`, `expo-image`, `react-native-svg` and
-  Reanimated) is a flower of watercolor petals on a cream stage with faint paper and
-  the grape-cluster illustration at the centre; it turns and grows once, and under
-  Reduce Motion it is drawn still. Without a wheel (fewer
-  than 5 rated wines) the card explains why.
+  AI profile. The taste wheel (`TasteWheel`; the wedges are painted with
+  `@shopify/react-native-skia` in `TasteWheelCanvas`, the press targets are
+  `react-native-svg`, the motion is Reanimated) is a ring of watercolor wedges on a
+  cream stage with faint paper and, at the centre, the emblem of the open view (a
+  grape cluster for grapes, wine glasses for styles, a vineyard for regions); it
+  turns and grows once, and under Reduce Motion it is drawn still. Without a wheel
+  (fewer than 5 rated wines) the card explains why.
 - The wheel shows one kind of entry at a time (S15). A selector built with the
   shared `Chip` offers «Grapes» (the default), «Styles» and «Regions»; a view
   without entries is hidden, without grapes the first view with entries opens, and
   with a single view there is no selector (`tasteWheelViews`, `tasteWheelSlicesOf`
   in `socialRules`).
-- Each entry is one petal (`tasteWheelPetals` in `tasteWheelGeometry.ts`): equal
-  angles of 360/n, the first at the top, going clockwise, with its tip towards the
-  centre and 4 pt off the centre disc. The wheel is up to 290 pt across, or 88% of
-  the card's content width when that is smaller (`tasteWheelSize`, measured with
-  `onLayout`), and the stage grows with it (a 5% margin on each side). The centre
-  disc never goes under a 48 pt radius, so the text keeps at least 67 pt of width.
-  Its length grows with the score (`maxLength * (0.72 + 0.28 * score/5)`, clamped);
-  its width reaches up to 1.15 times the art's aspect (213x280) and never exceeds
-  the angular spacing at the petal's mid radius minus 3 pt, so up to 8 petals
-  neighbours nearly touch and 2 to 4 do not turn into blobs. The three shapes `profile-art/taste/petal-wash-{1,2,3}.webp` (`TASTE_PETAL_WASHES`
-  in `shared/profileArt.ts`, grayscale with alpha) cycle by index, with a fixed tilt
-  of up to ±4°. Each petal is two `expo-image` `Image`s of the same wash: below,
-  `tintColor` in the entry's colour at 0.88 opacity (the silhouette), and on top,
-  inside a view with `mixBlendMode: "multiply"`, the texture that brings back the
-  pigment and the darker edges. The legend swatches are tiny petals painted the
-  same way.
-- `useTasteWheel` keeps the view and the selection: tapping a petal's sector (an
+- Each entry is one wedge (`tasteWheelWedges` in `tasteWheelGeometry.ts`): equal
+  angles of 360/n, the first centred at twelve o'clock, going clockwise, all on the
+  same ring. The wheel is up to 290 pt across, or 88% of the card's content width
+  when that is smaller (`tasteWheelSize`, measured with `onLayout`), and the stage
+  grows with it (a 5% margin on each side). The ring's outer radius is 90% of half
+  the wheel and its inner radius 42% of the outer one, never inside the centre disc
+  (35% of the radius, at least 48 pt, so the centre text keeps the same room). A
+  wedge's length follows its score within the view: the best reaches the rim and
+  the lowest still fills 65% of the ring (`WEDGE_MIN_REACH`); with equal scores all
+  reach the rim. Each wedge has an organic, slightly wobbly outline that is the same
+  every time (`wedgeOutline`, scaled from a 600 pt drawing) and leaves a thin cream
+  gap to its neighbours. The three wash textures
+  `profile-art/taste/wedge-wash-{1,2,3}.webp` (`TASTE_WEDGE_WASHES` in
+  `shared/profileArt.ts`) cycle by index and turn with their wedge. Clipped to its
+  outline, each wedge gets a light wash of its colour (`lightWash`), then a dark wash
+  shown only where the texture holds pigment (`darkWash`, Skia `srcIn`), then a
+  darker tide line along the edge at 0.4 opacity. The legend swatches are small
+  discs painted with the same light and dark washes.
+- `useTasteWheel` keeps the view and the selection: tapping a wedge's sector (an
   invisible SVG `Path` with `accessible`, its whole angle range out to the edge, over
-  the art) or its legend row selects it with a light haptic tick; the petal grows 8%
-  and moves 6 pt out at full opacity, the rest drop to 0.35 (Reanimated, a 220 ms
-  `withTiming`) and the centre swaps the grape cluster for the name, the score with
-  one decimal and "N wines" (older payloads without wines show only name and
-  score). The centre text is limited to the disc's inscribed width: the name takes
-  up to 2 lines, starts smaller when long (12, 11 or 10 pt from
-  `centreLabelFontSize`) and shrinks down to 0.6 to fit, so it never touches the
-  petals. Tapping it again or changing the view clears it; under Reduce Motion the
-  selection changes without animation. Colours come from
+  the art) or its legend row selects it with a light haptic tick; the wedge's outer
+  edge grows 3.5% (`WEDGE_SELECTED_GROWTH`) at full opacity, the rest fade to 0.3
+  (`WEDGE_DIM_OPACITY`; Reanimated, a 220 ms `withTiming`) and the centre swaps the
+  emblem for the name, the score with one decimal and "N wines" (older payloads
+  without wines show only name and score). The centre text is limited to the disc's
+  inscribed width: the name takes up to 2 lines, starts smaller when long (12, 11 or
+  10 pt from `centreLabelFontSize`) and shrinks down to 0.6 to fit, so it never
+  touches the wedges. Tapping it again or changing the view clears it; under Reduce
+  Motion the selection changes without animation. Colours come from
   `tasteWheelPalette.ts` with the `tasteWheelPalette` values in
   `shared/theme/tokens.ts`, the same as on the web: grapes are grouped by `tone`
   (reds, rosés, whites, the rest) and alternate shades of their family so that two
@@ -300,7 +309,10 @@ While the server checks account acceptance, `TermsGate` shows a neutral wait.
 It does not mount consent headings, text, or controls until acceptance is confirmed
 as required. An already accepted account goes directly to the Stack. Failure keeps
 content blocked, offers retry, and preserves legal/contact and sign-out access.
-Storage is never used as proof of acceptance.
+Storage is never used as proof of acceptance. The gate has no Back: accepting or
+signing out are the ways out. When the language changes, an account that already
+accepted stays on its screen while the agreement is re-checked in the new language;
+only a newly required version shows the gate again.
 
 Pull-to-refresh on the profile calls `refreshUser` through `useAuth`, delegating to
 `refreshAuthenticatedUser` and the authentication application service. It updates
@@ -318,7 +330,10 @@ submissions. Two rules prevent historical loops:
 
 - tapping Wines navigates/replaces to its index rather than reopening a child;
 - opening scan records an `origin`; back uses that origin instead of an
-  ambiguous `router.back()`.
+  ambiguous `router.back()`;
+- the stack's initial route is the browse list (`unstable_settings`), so the
+  scanner opened from Home is never the first screen and always presents as a
+  full-screen modal above the tab bar.
 
 Detail opened from a scan result may return to that result. Tapping Wines always
 opens the catalog.
@@ -342,10 +357,37 @@ promise; later requests subscribe. On success each request is rebuilt with the
 new token. On failure the queue is rejected, state is cleared and navigation to
 auth happens once.
 
+## Request language
+
+Every request to the API carries `Accept-Language` with the app language, `es`
+or `en`. `AuthProvider` injects the reader with `configureHttpLanguage` at boot
+and the interceptor reads it on each request, so a language switch applies to
+the next call; a request that sets its own `Accept-Language` keeps it. The
+backend localizes some reason texts from it. The anonymous payment receipt
+check (status only) and Google geocoding do not use the shared client.
+
+Cached responses keep the language they were fetched in, so a language switch
+(`es` to `en` or back) makes `LocalizedQueryRefresh` invalidate the queries the
+backend localizes, listed in `requestLanguageTags`: the person's wine submissions
+(`WineSubmissions`) and the admin submission queue, detail and image
+(`Admin:submissions`). Mounted ones refetch with the new language; the rest of the
+cache stays. Setting the same language again refetches nothing.
+
 ## Invalidation and identity change
 
 Login/logout or account change clears query cache so cellar, profile or
-submission data cannot leak into another session. Mutations invalidate family tags: cellar invalidates `Cellar` and `User`;
+submission data cannot leak into another session.
+
+Sign-out is local first: the session and cache are cleared at once while the
+button shows it is pending, and the server revocation (refresh token plus this
+device's push token) finishes in the background without delaying it. A sign-in
+that starts before that revocation keeps this device's push registration. A
+deliberate exit (sign out, «Not now · sign out» on the agreement gate, account
+deactivation or deletion) forgets the remembered destination and lands on the
+public welcome; deletion confirms it with a message. A deletion failure is shown
+inside the confirmation dialog, and closing the identity prompt is a cancel, not
+an error. Changing one's own password ends every session, so the app says so,
+ends this one and opens sign-in, keeping the screen to return to. Mutations invalidate family tags: cellar invalidates `Cellar` and `User`;
 wines invalidate `Wines`. See [remote state](remote-state-and-transport.md).
 
 ## Deep links and parameters
@@ -382,9 +424,35 @@ profile); any other route, `/users` and a profile's lists included, is ignored.
 
 ## Failure cases
 
-- camera permission: request CTA plus Back action;
+- camera permission: request CTA (Open settings once the permission is blocked)
+  plus Back action. The gate only replaces the viewfinder: when adding a wine it
+  keeps Add without a photo, and the scanner offers the manual search. The manual
+  search's "Can't find your wine? Add it" works with or without a photo: without
+  one, the empty result says an administrator checks the wine before it is
+  published, and cancelling the form returns to the search. While the keyboard is
+  up, an empty result shows only its heading so Add it stays above the keyboard on
+  a 667-point iPhone SE; the art and explanation return when it hides. The status
+  is read again when the app returns to the foreground, so a permission granted in
+  the device settings unlocks the scanner without restarting the app;
+- device location: `useGeolocation` (`presentation/hooks/ui/useGeolocation.ts`)
+  is one store shared by Home, Wines and Events. Mounting only reads the
+  permission; a granted permission resolves one position that
+  `locationService` shares between concurrent callers and reuses for five
+  minutes, so the three tabs no longer start three GPS fixes. While the
+  permission was never asked, Home and Events explain it and offer Turn on
+  location (`useLocationPermissionAction`); after a denial the action asks again
+  while the system allows it, then opens the settings. A permission granted in
+  the settings applies when the app returns to the foreground. Without a
+  location Wines shows the global catalog at once and Events shows every event;
+- denied photo or camera access for the avatar: a dialog that explains it and
+  offers Open settings;
 - expired session: refresh, then login if it fails;
-- forbidden access: `/403`, not a disguised 404;
+- forbidden access: the forbidden state, not a disguised 404. `RoleGuard` shows it
+  in place of the protected section (`/admin`, `/partner`) without navigating, so
+  the app stack stays intact and a later deep link opens as usual. The `/403` route
+  is a regular screen, not a native modal (a modal kept later routes and bottom
+  sheets inside it);
+- a profile link whose id is not a UUID (`isUserId`): not found, without a request;
 - missing resource: module not-found state;
 - offline: persistent feedback and explicit retry;
 - navigation-cancelled request: no late error feedback.
@@ -403,13 +471,33 @@ For automated scope and commands, see [testing](../testing/strategy.md).
 product pathname for return after login/registration and profile completion.
 Pure `returnPath.ts` validation admits only product routes (`/wines`,
 `/wineries`, `/events`, `/wine-routes`, `/routes`, `/cellar`, `/profile`,
-`/community`, `/home`, `/partner`, `/admin` and `/my-tickets`, including the
-`/my-tickets/<id>` ticket that "view ticket" opens after checkout) and rejects
-external routes, encoded escapes and invalid segments. An auth, onboarding or
+`/community`, `/home`, `/partner`, `/admin`, `/my-tickets`, `/points`, `/feed`
+and `/users`, including the `/my-tickets/<id>` ticket that "view ticket" opens
+after checkout) and rejects external routes, encoded escapes and invalid segments.
+Every screen a push opens (`pushRoute.ts`) is a valid destination, and a test ties
+both lists, so a push tapped while signed out reopens its screen after sign-in.
+While a destination is waiting, the login screen says why sign-in is needed
+(«Sign in to continue where you were headed.»). An auth, onboarding or
 rejected pathname (for example `/login` seen by the still-mounted guard after
 the redirect) never overwrites an already remembered product destination. Intent lives in auth memory, is consumed
-on navigation and clears on logout; it is not persisted across restarts and
+on navigation and clears on a deliberate exit; it is not persisted across restarts and
 does not retain query/hash. Legal/contact routes stay outside the shell.
+
+An invalid, used or expired `/verify-email` link says so and offers to resend the
+verification to the email the person enters; a verified link offers sign-in, and a
+completed password reset offers it too. `/verify-email` and `/reset-password` act
+on the `token` of the link that opened them. A second link opened while the screen is mounted is processed with its own
+token, the screen starts over and the answer for the earlier token is ignored.
+
+Signing in to an unverified account opens the verification notice. When the
+sign-in used an email, it names it and resends there; when it used a username, the
+notice asks for the account email instead of treating the username as one.
+
+Both routes stay routing shells: they read the link parameters and navigation, and
+render `VerifyEmailStatusScreen` or `RegistrationPendingStatusScreen` from
+`src/presentation/features/auth`. The shared `useResendVerification` hook owns the
+resend form (email field, validation, the request and its result); a press while a
+request is still running sends nothing.
 
 ## Welcome history
 

@@ -43,6 +43,7 @@ import com.vinnot.event.application.query.response.EventRegistrationResponse;
 import com.vinnot.event.application.query.response.EventSummaryResponse;
 import com.vinnot.event.domain.valueobject.EventPaymentMethod;
 import com.vinnot.event.domain.valueobject.EventRegistrationAction;
+import com.vinnot.event.domain.valueobject.EventRegistrationNoteCode;
 import com.vinnot.event.domain.valueobject.EventRegistrationStatus;
 import com.vinnot.event.infrastructure.web.request.CreateEventRequest;
 import com.vinnot.event.infrastructure.web.request.RegisterForEventRequest;
@@ -400,6 +401,7 @@ public class EventController {
                         AuthorizationUtils.hasAuthority(authentication, "EVENT_UPDATE"),
                         parseRegistrationAction(request.action()),
                         parsePaymentMethod(request.paymentMethod()),
+                        EventRegistrationNoteCode.fromCode(request.organizerNoteCode()),
                         request.organizerNote()));
         return ResponseEntity.ok(response);
     }

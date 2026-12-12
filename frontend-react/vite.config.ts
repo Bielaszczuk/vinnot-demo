@@ -60,7 +60,6 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: 'dist',
       sourcemap: env.VITE_GENERATE_SOURCEMAP === 'true',
-      chunkSizeWarningLimit: 1000,
     },
     preview: {
       port: 4173,

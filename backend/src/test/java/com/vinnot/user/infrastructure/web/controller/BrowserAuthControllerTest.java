@@ -1,9 +1,11 @@
 package com.vinnot.user.infrastructure.web.controller;
 
+import com.vinnot.shared.domain.exception.BusinessRuleViolationException;
 import com.vinnot.shared.infrastructure.web.GlobalExceptionHandler;
 import com.vinnot.user.application.command.model.*;
 import com.vinnot.user.application.command.response.AuthSessionResponse;
 import com.vinnot.user.application.port.in.*;
+import com.vinnot.user.domain.exception.RefreshSessionEndedException;
 import com.vinnot.user.domain.valueobject.SocialProvider;
 import com.vinnot.user.infrastructure.web.session.BrowserSessionPolicy;
 import jakarta.servlet.http.Cookie;
@@ -73,6 +75,40 @@ class BrowserAuthControllerTest {
         mvc.perform(post("/auth/web/refresh").header("Origin", "https://vinnot.com")
                 .header("X-Vinnot-Web-Session", "1").cookie(new Cookie("__Host-vinnot-refresh", "cookie")))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void aRefreshThatEndedTheSessionExpiresTheStaleCookie() throws Exception {
+        when(refresh.execute(any())).thenThrow(new RefreshSessionEndedException("INVALID_TOKEN", "Invalid or expired refresh token"));
+        mvc.perform(post("/auth/web/refresh").header("Origin", "https://vinnot.com")
+                .header("X-Vinnot-Web-Session", "1").cookie(new Cookie("__Host-vinnot-refresh", "stale")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"))
+                .andExpect(cookie().maxAge("__Host-vinnot-refresh", 0))
+                .andExpect(cookie().value("__Host-vinnot-refresh", ""));
+    }
+
+    @Test
+    void anEndedLegacyRefreshNeverExpiresACookieTheRequestDidNotCarry() throws Exception {
+        // The presented token is not the request cookie: another tab may have installed a fresh session cookie.
+        when(refresh.execute(any())).thenThrow(new RefreshSessionEndedException("INVALID_TOKEN", "Invalid or expired refresh token"));
+        mvc.perform(post("/auth/web/refresh").header("Origin", "https://vinnot.com")
+                .header("X-Vinnot-Web-Session", "1").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\":\"stale-legacy\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"))
+                .andExpect(header().doesNotExist("Set-Cookie"));
+        verify(refresh).execute(new RefreshTokenCommand("stale-legacy"));
+    }
+
+    @Test
+    void aRefreshThatMayHaveLostARaceKeepsTheCookie() throws Exception {
+        when(refresh.execute(any())).thenThrow(new BusinessRuleViolationException("INVALID_TOKEN", "Invalid or expired refresh token"));
+        mvc.perform(post("/auth/web/refresh").header("Origin", "https://vinnot.com")
+                .header("X-Vinnot-Web-Session", "1").cookie(new Cookie("__Host-vinnot-refresh", "rotated")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"))
+                .andExpect(header().doesNotExist("Set-Cookie"));
     }
 
     @Test

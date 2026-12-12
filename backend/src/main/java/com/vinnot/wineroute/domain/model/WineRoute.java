@@ -1,6 +1,7 @@
 package com.vinnot.wineroute.domain.model;
 
 import com.vinnot.shared.domain.base.AggregateRoot;
+import com.vinnot.shared.domain.exception.BusinessRuleViolationException;
 import com.vinnot.shared.domain.exception.DomainException;
 import com.vinnot.wineroute.domain.valueobject.RouteDifficulty;
 import com.vinnot.wineroute.domain.valueobject.RouteStatus;
@@ -193,6 +194,9 @@ public class WineRoute extends AggregateRoot<UUID> {
 
     public void addStop(RouteStop stop) {
         Objects.requireNonNull(stop, "Stop cannot be null");
+        if (this.status == RouteStatus.PUBLISHED && Objects.isNull(stop.getCoordinates())) {
+            throw missingStopCoordinates();
+        }
         this.stops.add(stop);
         this.updatedAt = Instant.now();
     }
@@ -232,11 +236,54 @@ public class WineRoute extends AggregateRoot<UUID> {
     }
 
     public void publish() {
+        ensurePublishable();
+        this.status = RouteStatus.PUBLISHED;
+        this.updatedAt = Instant.now();
+    }
+
+    /**
+     * Checks the rules a published route must keep: at least one stop, and coordinates on every stop, because
+     * the distance, the map markers and the directions are built from them.
+     */
+    public void ensurePublishable() {
         if (this.stops.isEmpty()) {
             throw new DomainException("CANNOT_PUBLISH", "Cannot publish a route without stops");
         }
-        this.status = RouteStatus.PUBLISHED;
-        this.updatedAt = Instant.now();
+        if (this.stops.stream().anyMatch(stop -> Objects.isNull(stop.getCoordinates()))) {
+            throw missingStopCoordinates();
+        }
+    }
+
+    /**
+     * Checks the rules of {@link #ensurePublishable()} after the stops of an already published route were replaced.
+     * A stop without coordinates passes only when it is unchanged from a stored stop without them (routes published
+     * before every stop needed coordinates keep saving); each stored stop covers one resent stop. A new or changed
+     * stop still needs coordinates.
+     *
+     * @param storedStops the stops the route had before the replacement
+     */
+    public void ensurePublishableKeeping(List<RouteStop> storedStops) {
+        if (this.stops.isEmpty()) {
+            throw new DomainException("CANNOT_PUBLISH", "Cannot publish a route without stops");
+        }
+        List<RouteStop> unlocatedStored = new ArrayList<>(storedStops.stream()
+                .filter(stop -> Objects.isNull(stop.getCoordinates()))
+                .toList());
+        for (RouteStop stop : this.stops) {
+            if (Objects.nonNull(stop.getCoordinates())) {
+                continue;
+            }
+            RouteStop unchanged = unlocatedStored.stream()
+                    .filter(stop::describesSameStopAs)
+                    .findFirst()
+                    .orElseThrow(WineRoute::missingStopCoordinates);
+            unlocatedStored.remove(unchanged);
+        }
+    }
+
+    private static BusinessRuleViolationException missingStopCoordinates() {
+        return new BusinessRuleViolationException("ROUTE_STOP_COORDINATES_REQUIRED",
+                "Every stop of a published route needs a latitude and a longitude");
     }
 
     public void archive() {

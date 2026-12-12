@@ -136,7 +136,7 @@ the store.
 | Fixed | Production host, EBS disks, public IPv4, Secrets Manager, ECR, Apple and domain | The number of hosts and environments, not the number of users |
 | Semi-fixed | Development host | Hours switched on; it stops from 02:00 to 09:00 Argentina time ([Low-cost development](../infra/operations/low-cost-dev.md)) |
 | Variable with development | GitHub Actions | Number of PRs, pushes and deployments |
-| Variable with usage | OpenAI, SES, S3 requests | Actual use of the platform; OpenAI has a cap in the app ([Resource protection](../backend/architecture/resource-protection.md)) |
+| Variable with usage | OpenAI, Gemini, SES, S3 requests | Actual use of the platform; OpenAI and the Gemini catalog research (#568, not yet in the October reading) share one cap in the app ([Resource protection](../backend/architecture/resource-protection.md)) |
 | Variable with sales | Mercado Pago fee | Paid by each ticket's seller, not by Vinnot |
 | Free up to a limit | CloudFront, R2, Workers, Google Maps, Expo | Monthly allowances; above them a plan change is needed ([Capacity and cost projections](capacity-and-cost-projections.md)) |
 

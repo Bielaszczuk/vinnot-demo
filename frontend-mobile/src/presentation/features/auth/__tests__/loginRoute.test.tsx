@@ -22,6 +22,7 @@ const mockAlert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined)
 const mockClearReturnPath = jest.fn();
 let mockReturnPath: string | undefined;
 let mockIsAuthenticated = false;
+let mockIsSessionExpired = false;
 let mockUser: { onboardingCompleted: boolean } | null = null;
 let mockSubmitPayload = { email: " test@vinnot.com ", password: "Secret123!" };
 
@@ -72,6 +73,7 @@ jest.mock("@/presentation/hooks/useAuth", () => ({
     login: mockLogin,
     socialLogin: mockSocialLogin,
     isAuthenticated: mockIsAuthenticated,
+    isSessionExpired: mockIsSessionExpired,
     user: mockUser,
   }),
 }));
@@ -118,18 +120,26 @@ jest.mock("@/presentation/features/auth", () => {
       onSocial,
       onForgotPassword,
       serverError,
+      destinationNotice,
+      sessionExpired,
     }: {
       onSubmit: () => void;
       onSocial: (provider: "GOOGLE") => void;
       onForgotPassword: () => void;
       serverError: string | null;
+      destinationNotice?: string | null;
+      sessionExpired?: boolean;
     }) =>
       mockReact.createElement(
         "View",
         null,
+        destinationNotice
+          ? mockReact.createElement("Text", { testID: "destination-notice" }, destinationNotice)
+          : null,
         serverError
           ? mockReact.createElement("Text", { testID: "server-error" }, serverError)
           : null,
+        sessionExpired ? mockReact.createElement("Text", { testID: "session-expired" }, "expired") : null,
         mockReact.createElement("Text", { testID: "submit", onPress: onSubmit }, "submit"),
         mockReact.createElement(
           "Text",
@@ -146,8 +156,26 @@ describe("login route container", () => {
     jest.clearAllMocks();
     mockReturnPath = undefined;
     mockIsAuthenticated = false;
+    mockIsSessionExpired = false;
     mockUser = null;
     mockSubmitPayload = { email: " test@vinnot.com ", password: "Secret123!" };
+  });
+
+  it("explains why sign-in is needed when a protected link was opened signed out", () => {
+    mockReturnPath = "/admin";
+    const screen = render(<LoginScreen />);
+    expect(screen.getByTestId("destination-notice").props.children).toBe("auth.signInToContinueDestination");
+  });
+
+  it("tells the person their session expired when it could not be renewed", () => {
+    mockIsSessionExpired = true;
+    const screen = render(<LoginScreen />);
+    expect(screen.getByTestId("session-expired")).toBeTruthy();
+  });
+
+  it("shows no destination notice for a plain sign-in", () => {
+    const screen = render(<LoginScreen />);
+    expect(screen.queryByTestId("destination-notice")).toBeNull();
   });
 
   it("redirects to home when user is already authenticated", async () => {
@@ -224,6 +252,27 @@ describe("login route container", () => {
     });
 
     expect(screen.getByTestId("server-error").props.children).toBe("Credenciales inválidas");
+  });
+
+  it("opens the verification notice with the email only when the sign-in identifier is an email", async () => {
+    mockLogin.mockImplementation(async () => {
+      throw new AuthApiError("authErrors.emailNotVerified", 422, false, "EMAIL_NOT_VERIFIED");
+    });
+    const screen = render(<LoginScreen />);
+    fireEvent.press(screen.getByTestId("submit"));
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: "/(auth)/register-success",
+        params: { email: "test@vinnot.com" },
+      });
+    });
+
+    mockPush.mockClear();
+    mockSubmitPayload = { email: " qam1_a ", password: "Secret123!" };
+    fireEvent.press(screen.getByTestId("submit"));
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith({ pathname: "/(auth)/register-success", params: {} });
+    });
   });
 
   it("exchanges a social credential and opens password recovery", async () => {

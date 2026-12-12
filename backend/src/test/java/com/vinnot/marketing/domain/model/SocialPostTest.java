@@ -2,6 +2,7 @@ package com.vinnot.marketing.domain.model;
 
 import com.vinnot.marketing.domain.exception.InvalidPostCopyException;
 import com.vinnot.marketing.domain.exception.InvalidPostTransitionException;
+import com.vinnot.marketing.domain.exception.InvalidRejectReasonException;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -71,9 +72,23 @@ class SocialPostTest {
         SocialPost rejected = pending();
         rejected.reject(reviewer, "Muy largo", LATER);
         assertThat(rejected.status()).isEqualTo(SocialPostStatus.REJECTED);
-        assertThat(rejected.review()).isEqualTo(new PostReview(reviewer, LATER, "Muy largo", null));
+        assertThat(rejected.review()).as("a text that is not a code is kept as OTHER with its detail")
+                .isEqualTo(new PostReview(reviewer, LATER, "OTHER", null, "Muy largo"));
         assertThatThrownBy(() -> rejected.reject(reviewer, null, LATER)).isInstanceOf(InvalidPostTransitionException.class);
         assertThatThrownBy(() -> rejected.edit(PostLanguage.ES, COPY, reviewer, LATER)).isInstanceOf(InvalidPostTransitionException.class);
+    }
+
+    @Test
+    void aRejectionKeepsItsPresetReasonAndOnlyOtherKeepsADetail() {
+        SocialPost tone = pending();
+        tone.reject(reviewer, "OFF_TONE", null, LATER);
+        assertThat(tone.review()).isEqualTo(new PostReview(reviewer, LATER, "OFF_TONE", null, null));
+        SocialPost other = pending();
+        other.reject(reviewer, "OTHER", "Habla de pizza.", LATER);
+        assertThat(other.review().reasonDetail()).isEqualTo("Habla de pizza.");
+        SocialPost invalid = pending();
+        assertThatThrownBy(() -> invalid.reject(reviewer, "OTHER", "  ", LATER)).isInstanceOf(InvalidRejectReasonException.class);
+        assertThat(invalid.status()).isEqualTo(SocialPostStatus.PENDING_APPROVAL);
     }
 
     @Test

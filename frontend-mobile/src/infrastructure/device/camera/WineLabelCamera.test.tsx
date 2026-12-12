@@ -1,7 +1,9 @@
 import { createRef } from "react";
-import { act, render } from "@testing-library/react-native";
+import { AppState } from "react-native";
+import { act, render, renderHook } from "@testing-library/react-native";
+import { useCameraPermissions } from "expo-camera";
 import { deleteAsync } from "expo-file-system/legacy";
-import { WineLabelCamera, type WineLabelCameraHandle } from "./WineLabelCamera";
+import { WineLabelCamera, useWineLabelCameraPermission, type WineLabelCameraHandle } from "./WineLabelCamera";
 import { releaseWineLabelImage } from "./wineLabelTemporaryImages";
 
 const mockTakePicture = jest.fn();
@@ -119,5 +121,34 @@ describe("WineLabelCamera barcode reading", () => {
     );
 
     expect(mockCameraProps.onBarcodeScanned).toBeUndefined();
+  });
+});
+
+describe("useWineLabelCameraPermission", () => {
+  it("reads the permission again when the app returns from the device settings", async () => {
+    const denied = { granted: false, canAskAgain: false };
+    const request = jest.fn();
+    const read = jest.fn().mockResolvedValue({ granted: true, canAskAgain: true });
+    jest.mocked(useCameraPermissions).mockReturnValue([denied, request, read] as never);
+    let onChange: ((state: string) => void) | undefined;
+    const remove = jest.fn();
+    const listen = jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+      onChange = listener as (state: string) => void;
+      return { remove } as never;
+    });
+    Object.defineProperty(AppState, "currentState", { value: "active", configurable: true });
+
+    const { result, unmount } = renderHook(() => useWineLabelCameraPermission());
+    expect(result.current[0]).toBe(denied);
+    expect(result.current[1]).toBe(request);
+
+    act(() => onChange?.("background"));
+    expect(read).not.toHaveBeenCalled();
+    await act(async () => onChange?.("active"));
+    expect(read).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(remove).toHaveBeenCalledTimes(1);
+    listen.mockRestore();
   });
 });

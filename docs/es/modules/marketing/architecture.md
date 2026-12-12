@@ -44,16 +44,18 @@ flowchart LR
 
 | Capa | Qué contiene |
 |---|---|
-| `domain/model` | `DateRule`, `WineDay`, `ContentPillar` (con `autoApprove` y `active`), `SocialPost` (transiciones, `PostPublishing`), `PostCopy` (límites y leyenda legal), `GenerationInfo`, `PostReview` (con `automatic`), `SocialPostMedia` (ilustración, placas y estado del dibujo), `ContentHash`, `SocialPublication` (una por red), `PublicationStatus`, `SocialNetwork`, `PublicationMetrics`, `PillarPerformance`, `SocialAccount`, enums de estado y verificación |
-| `domain/service` | `WeeklyPlanner` (turnos, días del vino, rotación ponderada e idempotencia), `NetworkCaptionFormatter` (texto por red) y `PillarWeighting` (factor de rendimiento), sin dependencias |
+| `domain/model` | `DateRule`, `WineDay`, `ContentPillar` (con `autoApprove` y `active`), `SocialPost` (transiciones, `PostPublishing`), `PostCopy` (límites y leyenda legal, con el diseño de cada placa), `SlideLayout`, `SpotKey` (catálogo de ilustraciones puntuales), `MiniChart`, `GenerationInfo`, `PostReview` (con `automatic`), `SocialPostMedia` (ilustración, placas y estado del dibujo), `ContentHash`, `SocialPublication` (una por red), `PublicationStatus`, `SocialNetwork`, `PublicationMetrics`, `PillarPerformance`, `SocialAccount`, enums de estado y verificación |
+| `domain/service` | `WeeklyPlanner` (turnos, días del vino, rotación ponderada e idempotencia), `NetworkCaptionFormatter` (texto por red), `PillarWeighting` (factor de rendimiento), `CaptionRepetition` (detecta un caption que repite las imágenes) y `SlideAltText` (el texto alternativo de cada imagen del carrusel según lo que dibuja), sin dependencias |
 | `application/port/in` | `PlanWeekUseCase`, `GeneratePlannedCopyUseCase`, `GenerateSocialCopyUseCase`, `ReviewSocialPostUseCase`, `ScheduleSocialPostUseCase`, `BrowseSocialPostsUseCase`, `RenderSocialMediaUseCase`, `StartSocialPublishingUseCase`, `PublishSocialPostUseCase`, `RetrySocialPublicationUseCase`, `CollectSocialMetricsUseCase`, `SyncSocialDraftsUseCase`, `AutoApproveSocialPostsUseCase`, `ManageContentPillarsUseCase`, `ManageSocialAccountsUseCase`, `RefreshSocialAccountsUseCase` |
-| `application/port/out` | `SocialPostRepository`, `SocialCopyQueue`, `WineDayCatalog`, `ContentPillarCatalog`, `AdminRecipients`, `ReviewerEmails`, `SocialMediaRenderQueue`, `SlideRenderer`, `StyleReferenceCatalog`, `SocialPublicationRepository`, `SocialMetricsRepository`, `SocialPublisher` y `SocialMetricsReader` (uno por red), `SocialDraftTracker` (uno por red que envía borradores), `SocialAccountTokens`, `SocialPublishQueue`, `SocialPublishingNotices`, `SocialAccountStore`, `SocialAccountOAuthProvider`, `SocialAccountConnectStates` |
+| `application/port/out` | `SocialPostRepository`, `SocialCopyQueue`, `WineDayCatalog`, `ContentPillarCatalog`, `AdminRecipients`, `ReviewerDirectory`, `SocialMediaRenderQueue`, `SlideRenderer`, `StyleReferenceCatalog`, `SocialPublicationRepository`, `SocialMetricsRepository`, `SocialPublisher` y `SocialMetricsReader` (uno por red), `SocialDraftTracker` (uno por red que envía borradores), `SocialAccountTokens`, `SocialPublishQueue`, `SocialPublishingNotices`, `SocialAccountStore`, `SocialAccountOAuthProvider`, `SocialAccountConnectStates` |
 | `application/service` | `PlanWeekService`, `PlannedCopyService`, `SocialCopyService` (+ `SocialCopyPromptBuilder`, `SocialCopyParser`, `MockSocialCopy`), `SocialPostReviewService`, `SocialPostScheduleService`, `SocialPostQueryService`, `SocialPostPresenter`, `SocialBatchNoticeService`, `RenderSocialMediaService` (+ `IllustrationPromptBuilder`), `SocialPublishingSweepService`, `SocialPublishingStarter`, `PublishSocialPostService`, `SocialPublicationRetryService`, `SocialPublishingNoticeService`, `SyncSocialDraftsService`, `CollectSocialMetricsService`, `PillarPerformanceService`, `AutoApproveSocialPostsService`, `ContentPillarAdminService`, `SocialAccountAdminService`, `SocialAccountRefreshService` |
-| `infrastructure` | `JdbcSocialPostRepository`, `JdbcWineDayCatalog`, `JdbcContentPillarCatalog`, `JdbcMarketingStaff`, `JdbcSocialMediaReferences`, `BackgroundSocialCopyQueue`, los tres schedulers, `OutboxSocialMediaRenderQueue`, `SocialMediaRenderEffectHandler`, `render/` (`Java2dSlideRenderer`, `ClasspathStyleReferenceCatalog`), `MarketingConfiguration`, `SocialPostAdminController`; desde #510 `JdbcSocialPublicationRepository`, `JdbcSocialMetricsRepository`, `OutboxSocialPublishQueue`, `SocialPublishEffectHandler`, `SocialPublishingScheduler`, `SocialMetricsScheduler`, `SocialAutoApproveScheduler`, `MarketingPublishingConfiguration`, `social/` (publicadores y lectores de Instagram, Facebook, Threads y TikTok, `GraphApi`, `TikTokApi`, `StatusPoller`), `accounts/` (`ThreadsOAuthProvider`, `TikTokOAuthProvider`, `JdbcSocialAccountStore`, `SocialAccountCipher`, `ConfiguredSocialAccountTokens`, `MetaPageTokenClient`, `InMemorySocialAccountConnectStates`, `SocialAccountRefreshScheduler`), `SocialPillarAdminController`, `SocialAccountAdminController` y `SocialAccountCallbackController`; desde #516 `SocialDraftSyncScheduler` y `social/TikTokDraftTracker` |
+| `infrastructure` | `JdbcSocialPostRepository`, `JdbcWineDayCatalog`, `JdbcContentPillarCatalog`, `JdbcMarketingStaff`, `JdbcSocialMediaReferences`, `BackgroundSocialCopyQueue`, los tres schedulers, `OutboxSocialMediaRenderQueue`, `SocialMediaRenderEffectHandler`, `render/` (`Java2dSlideRenderer`, `DesignedSlidePainter`, `MiniChartPainter`, `ClasspathStyleReferenceCatalog`), `MarketingConfiguration`, `SocialPostAdminController`; desde #510 `JdbcSocialPublicationRepository`, `JdbcSocialMetricsRepository`, `OutboxSocialPublishQueue`, `SocialPublishEffectHandler`, `SocialPublishingScheduler`, `SocialMetricsScheduler`, `SocialAutoApproveScheduler`, `MarketingPublishingConfiguration`, `social/` (publicadores y lectores de Instagram, Facebook, Threads y TikTok, `GraphApi`, `TikTokApi`, `StatusPoller`), `accounts/` (`ThreadsOAuthProvider`, `TikTokOAuthProvider`, `JdbcSocialAccountStore`, `SocialAccountCipher`, `ConfiguredSocialAccountTokens`, `MetaPageTokenClient`, `InMemorySocialAccountConnectStates`, `SocialAccountRefreshScheduler`), `SocialPillarAdminController`, `SocialAccountAdminController` y `SocialAccountCallbackController`; desde #516 `SocialDraftSyncScheduler` y `social/TikTokDraftTracker` |
 
 `SocialPostAdminController` responde con el cuerpo directo (sin envoltorio `{ data }`). El bloque `review` trae
-`reviewedBy` y `editedBy` (ids de cuenta) más `reviewedByEmail` y `editedByEmail`, que `SocialPostPresenter`
-resuelve con `ReviewerEmails` (implementado por `JdbcMarketingStaff`) para que el administrador vea quién actuó.
+`reviewedBy` y `editedBy` (ids de cuenta) más `reviewedByEmail` y `editedByEmail`, y `reviewedByName` y
+`editedByName`, los nombres de usuario de quien revisó y de quien editó (#556; `null` si nadie revisó o editó el post,
+una aprobación automática no tiene revisor, o la cuenta ya no existe). `SocialPostPresenter` los
+resuelve con `ReviewerDirectory` (implementado por `JdbcMarketingStaff`) para que el administrador vea quién actuó.
 
 ### Planificación
 
@@ -101,29 +103,72 @@ llamada que devuelve los dos (`{"es": texto, "en": texto, "illustration": tema}`
 idiomas dicen los mismos datos y comparten un tema de ilustración. `SocialCopyPromptBuilder`
 escribe las instrucciones en inglés:
 
-- Voz: un sommelier experto que escribe para amantes del vino curiosos de todo el mundo, refinado
-  y preciso; los términos técnicos (fermentación maloláctica, crianza sobre lías, estructura
-  tánica, terroir, clones) se explican en pocas palabras. La app no se presenta como argentina,
+- Voz: un sommelier experto y cálido que le habla a gente de todo el mundo que disfruta el vino
+  sin ser experta; primero las palabras simples, y un término técnico (fermentación maloláctica,
+  crianza sobre lías, tanino, terroir) aparece solo cuando ayuda, explicado en pocas palabras. La app no se presenta como argentina,
   las publicaciones no giran alrededor de un país salvo que el tema venga de ahí (Día Mundial del
   Malbec, Torrontés) y no se menciona hora de publicación ni zona horaria local.
-- Contenido: datos y curiosidades concretos y verificables (origen e historia, principales
-  regiones, cuerpo, acidez, taninos y aromas, decisiones de elaboración, potencial de guarda); un
-  día del vino explica por qué existe y suma al menos dos datos concretos; sin relleno ni bromas a
-  costa de la cultura del vino.
+- Contenido: datos concretos y verificables que cambian cómo se toma, se elige o se disfruta un
+  vino (cuerpo, acidez, taninos y aromas y su porqué, principales regiones, decisiones de
+  elaboración, origen e historia cuando explican la copa, potencial de guarda); sin relleno ni
+  bromas a costa de la cultura del vino.
+- Claridad (#556): cada publicación responde una pregunta que se haría cualquier persona («¿por
+  qué este vino es más suave?», «¿qué es el terroir?»), una idea por slide con palabras simples y
+  un dato concreto, una comparación o una imagen cotidiana; cada término técnico se define en el
+  mismo slide donde aparece; sin relleno institucional (quién creó o impulsa un día, asociaciones,
+  fechas de fundación, listas de productores). En un día del vino el día es solo la excusa: la
+  publicación habla de la cepa o del estilo.
+- Caption (#556): profundiza un paso más que los slides (el porqué, un ejemplo, un matiz o un
+  consejo práctico) y nunca repite una oración de un slide, el hook ni el llamado a la acción;
+  termina con su propia pregunta, distinta del llamado a la acción dibujado en el último slide.
+- Placas (#556): cada placa de contenido es una idea dibujada como una tarjeta hecha a mano: un
+  titular de 2 a 5 palabras grandes, una tira de texto que lo continúa o lo explica, una
+  ilustración puntual del catálogo y, cuando ayuda, un gráfico chico (ver «Diseño de las placas»).
+- Formatos (#556): la publicación sigue un formato de carrusel, indicado en el `format` de la
+  respuesta, con su cantidad de placas de contenido y su secuencia (la portada y el cierre van
+  aparte):
+
+  | Formato | Placas | Secuencia y qué se revisa |
+  |---|---|---|
+  | `concept` | 3 a 6 | El todo como suma de sus partes y después una parte por placa (también un término explicado) |
+  | `scale` | 3 a 5 | Vinos o lugares entre dos extremos; necesita una placa `CHART` con gráfico `SCALE` |
+  | `versus` | 3 a 5 | Dos cosas lado a lado; necesita una placa `VERSUS` |
+  | `region-map` | 3 a 6 | Una región y lo que cada parte le da al vino; necesita el spot `map-vineyard` |
+  | `steps` | 4 a 7 | Un proceso, un paso por placa en orden |
+  | `label` | 4 a 7 | Cómo leer una etiqueta, una parte por placa |
+  | `myth-reality` | 3 a 5 | Todas las placas son `VERSUS`: el mito contra la realidad |
+  | `trivia` | 3 a 5 | Primero las preguntas u opciones, todas las respuestas en la última placa |
+  | `pairing` | 3 a 6 | Una categoría de comida por placa; necesita un spot `food-*` |
+  | `facts` | 3 a 5 | Un dato por placa; el hook dice cuántos con un número, igual a las placas |
 - Maridajes: solo por categorías de alimentos, explicados por la estructura (grasa, acidez,
   taninos, sal), como «quesos de pasta dura y madurados (parmesano, pecorino)» o «carnes rojas»;
   nunca comida callejera, comida rápida ni un plato casero puntual.
-- El brief del pilar en inglés (`content_pillars.brief_en`, V81), el día del vino y la fecha.
+- El brief del pilar en inglés (`content_pillars.brief_en`, V81, reescrito con palabras simples
+  por V94), el día del vino y la fecha.
 
 `SocialCopyParser` valida los dos textos; un idioma inválido o ausente invalida toda la
 respuesta. El prompt indica los límites como límites estrictos de caracteres, y una respuesta
 inválida se vuelve a pedir una vez con el motivo exacto (por ejemplo
 `es: slide body must hold at most 160 characters`). Si la reescritura también es inválida, el
-borrador sigue esperando con `INVALID_POST_COPY`. El llamado a la acción es obligatorio en los
+borrador sigue esperando con `INVALID_POST_COPY`. Un caption que repite lo que dicen las imágenes
+es inválido de la misma forma: `CaptionRepetition` compara palabras normalizadas (sin mayúsculas,
+tildes ni puntuación) y detecta una oración del cuerpo de un slide, del hook o del llamado a la
+acción contenida entera (cuatro o cinco palabras) o seis de sus palabras seguidas (oraciones más
+largas); el motivo indica qué se repitió (`en: caption repeats the text of slide 1; …`). Los
+captions que edita un administrador no se revisan. Cada placa generada lleva diseño: un titular
+de más de cinco palabras es inválido como un límite (`es: slide title "…" must be a headline of 2
+to 5 words`), mientras que un elemento de diseño que el modelo armó mal se descarta en lugar de
+descartar la respuesta: un layout ausente o desconocido es `SPOT`, un spot desconocido queda en
+nada, una placa `CHART` sin un gráfico usable pasa a `SPOT`, un gráfico `VERSUS` que no compara los
+dos lados se descarta y solo una placa `VERSUS` conserva un segundo spot. La verificación de
+hechos también lee los valores del gráfico. Una respuesta sin un `format` conocido es inválida
+(`format must be one of concept, scale, …`), y también un idioma que no cumple su formato: el
+motivo lo indica (`en: format versus needs a VERSUS slide`, `es: format steps needs 4 to 7 slides, not 3`). El llamado a la acción es obligatorio en los
 dos idiomas. Cada respuesta rechazada queda en el log con su forma: los campos de cada idioma y
 sus largos, nunca el texto. Una segunda llamada verifica
 los hechos de los dos idiomas a la vez (y marca un dato que un idioma contradice); si no pasa,
-regenera los dos una vez y marca `FLAGGED` con los problemas. `PostCopy.of` valida los límites
+regenera los dos una vez con un prompt que enumera cada problema encontrado y marca `FLAGGED` con
+los problemas. `PostCopy.of` valida los límites
 y agrega la leyenda legal de su idioma: «Beber con moderación. Prohibida su venta a menores de
 18 años.» en español y «Drink responsibly. Not for sale to anyone under 18.» en inglés. Cada
 idioma tiene sus hashtags, siempre con `#vinnot`. Con `AI_PROVIDER=mock` los dos textos los
@@ -132,7 +177,12 @@ escribe `MockSocialCopy` y queda `mock = true` y `SKIPPED`.
 Las llamadas usan `AiCompletionService.chatCompletion`; `OpenAiClient` ya pasa por
 `AiProviderAdmissionService` (capacidad y presupuesto), así que el módulo no reserva nada por
 su cuenta. Si la admisión rechaza, el error (`AI_BUDGET_EXHAUSTED`, `AI_CAPACITY_EXCEEDED`)
-queda en `generation.error`.
+queda en `generation.error`. Una llamada que el proveedor no completa (un error HTTP como una
+clave inválida, un timeout o contenido vacío) llega al módulo como una respuesta vacía, que
+`OpenAiClient` ya registró con su estado. El intento falla entonces en el acto con
+`AI_NO_ANSWER`: una respuesta vacía nunca se valida como texto ni se manda a reescribir, y una
+verificación de hechos vacía nunca aprueba el texto. La publicación sigue `DRAFT` para el próximo
+reintento.
 
 ### Transiciones
 
@@ -167,11 +217,46 @@ administrador reintenta una red (ver [Publicación en las redes](#publicación-e
 `SCHEDULED` y `PUBLISHED` congelan la media: no se piden ilustraciones ni se vuelve a dibujar. Una acción inválida lanza `InvalidPostTransitionException`, que reutiliza el
 código `INVALID_POST_TRANSITION` para que el handler compartido responda 409.
 
+### Diseño de las placas
+
+Cada placa de `PostCopy` (#556) tiene su titular (`title`, hasta 40 caracteres) y su tira de
+texto (`body`, hasta 160), más un diseño opcional, todo o nada:
+
+| Campo | Valores | Regla |
+|---|---|---|
+| `layout` | `SPOT`, `CHART`, `VERSUS` | Sin layout la placa no tiene diseño (texto guardado antes de #556) |
+| `spot` | Código de `SpotKey` | Opcional en todos los layouts; sin él el dibujo mantiene la viñeta del pilar |
+| `versusSpot` | Código de `SpotKey` | Solo en `VERSUS`: el segundo lado (Merlot vs Cabernet, mito vs realidad) |
+| `chart` | `{kind, from, to, rows[]}` | Obligatorio en `CHART` (filas sin `versus`), opcional en `VERSUS` (`DOTS` o `BARS`, cada fila con `versus`), nunca en `SPOT` |
+
+Los tipos de `MiniChart` son `DOTS` (un perfil: cuerpo, taninos, acidez), `BARS` (cantidades:
+cuánta agua o calor guarda un suelo) y `SCALE` (marcas entre `from` y `to`, los dos obligatorios:
+de ligero a intenso). Un gráfico tiene de 1 a 5 filas `{label, value, versus}` con etiquetas (y
+extremos de la escala) de hasta 24 caracteres y valores de 1 a 5. El catálogo de spots es
+cerrado, un código kebab-case por cada acuarela prevista: `soil-limestone`, `soil-clay`,
+`soil-granite`, `soil-slate`, `sun-climate`, `relief-altitude`, `rain`, `barrel`, `steel-tank`,
+`map-vineyard`, `vine-spring`, `vine-summer`, `vine-autumn`, `vine-winter`, `thermometer`,
+`grape-malbec`, `grape-cabernet-sauvignon`, `grape-merlot`, `grape-syrah`, `grape-tempranillo`,
+`grape-pinot-noir`, `grape-chardonnay`, `grape-sauvignon-blanc`, `grape-torrontes`,
+`glass-white`, `glass-rose`, `glass-red`, `glass-orange`, `aroma-red-fruit`,
+`aroma-black-fruit`, `aroma-citrus`, `aroma-floral`, `aroma-spice`, `aroma-wood`,
+`food-cheese`, `food-red-meat`, `food-poultry`, `food-fish`, `food-vegetables` y
+`food-dessert`.
+
+El texto guardado (`social_posts.copy`) escribe las claves de diseño solo cuando la placa las
+tiene, así que una placa sin diseño se guarda como `{title, body}` igual que antes y el texto
+guardado antes de #556 se lee, se vuelve a guardar y conserva su hash sin cambios (sin migración).
+Un diseño guardado que el dominio ya no acepta nunca deja la publicación ilegible: un spot
+desconocido se lee como ninguno y un diseño roto se lee como la tarjeta simple con el mismo texto.
+El dibujo usa cada diseño como se describe en
+[Placas con diseño y biblioteca de spots](#placas-con-diseño-y-biblioteca-de-spots); una placa
+sin diseño mantiene la tarjeta de título y cuerpo.
+
 ### Ilustración y placas
 
 El dibujo corre como efecto durable, fuera de la transacción que guarda el texto:
 
-1. `SocialPost` calcula `PostCopy.mediaHash()` (hook, placas, CTA y tema de la ilustración) de
+1. `SocialPost` calcula `PostCopy.mediaHash()` (hook, placas con su diseño, CTA y tema de la ilustración; una placa sin diseño da el mismo hash que antes de #556) de
    cada idioma. Si alguno cambió, la media pasa a `PENDING`; si no, todo sigue igual. Generar,
    regenerar y editar llaman a `SocialMediaRenderQueue.requestFor`, que encola
    `social-media-render` con la clave `social-render:<post>:<hash del objetivo>:<versión>` (el
@@ -203,12 +288,65 @@ El dibujo corre como efecto durable, fuera de la transacción que guarda el text
 |---|---|
 | Portada | Ilustración (o viñeta del pilar), hook y marca Vinnot |
 | Contenido | Marcador «n / total», título, ornamento divisor, texto, ornamentos en las esquinas y marca Vinnot pequeña |
+| Contenido con diseño (#556) | Marcador «n / total», ilustración spot, titular en letras grandes, minigráfico opcional, texto sobre una tira de papel rasgado y marca Vinnot pequeña |
 | Cierre | CTA, marca y la leyenda legal del idioma de las placas (`PostLanguage.legalLine()`) |
 
 El fondo es una textura de papel, los ornamentos son ramas de vid en acuarela y las fuentes
 son Cormorant Garamond (títulos) y Poppins (texto), incluidas con su licencia OFL. El texto se
 ajusta por palabras y se achica hasta un mínimo; lo que no entra falla con
 `TEXT_DOES_NOT_FIT`. Los JPEG salen con calidad 0,9.
+
+#### Placas con diseño y biblioteca de spots
+
+`DesignedSlidePainter` dibuja una placa de contenido que tiene `layout` (#556), una idea por
+tarjeta al estilo de los carruseles de divin_fr; la portada, el cierre y las placas sin diseño se
+dibujan exactamente igual que antes. De arriba hacia abajo, con todos los bloques centrados en la
+zona libre entre el marcador y la marca:
+
+| Diseño | Bloques |
+|---|---|
+| `SPOT` | Spot (hasta 48 % de la zona libre), titular, tira con el texto |
+| `CHART` | Spot (hasta 26 %, se omite si quedan menos de 120 px), titular, minigráfico (hasta 28 %), tira con el texto |
+| `VERSUS` | Los dos spots lado a lado con un «vs» en cursiva entre ellos, titular, gráfico en espejo si la placa tiene uno, tira con el texto |
+
+- El titular va en Cormorant Garamond color vino, de 120 px a 48 px; el texto va en Poppins sepia,
+  de 46 px a 26 px, sobre una tira crema (`#FFFBF2`, cerca de 12:1 contra el sepia) con los bordes
+  de arriba y abajo rasgados y una sombra suave. Los rasgados salen de una semilla fija y de la
+  posición de la placa, así que las mismas placas siempre dan las mismas imágenes.
+- `MiniChartPainter` dibuja `DOTS` como cinco puntos por fila con el valor relleno, `BARS` como una
+  barra rellena hasta `value / 5` y `SCALE` como una línea de `from` a `to` con un marcador por
+  valor (las etiquetas del mismo valor se unen con « · » y se alternan arriba y abajo de la línea).
+  Las etiquetas de las filas comparten un tamaño. Un gráfico de `VERSUS` va en espejo: la etiqueta
+  en el medio, el primer lado (`value`) crece hacia la izquierda en vino bajo el primer spot y el
+  segundo (`versus`) hacia la derecha en oliva bajo el segundo, cada spot con una barrita de su
+  color.
+- Una placa sin spot, o cuyo archivo de spot falta, muestra la viñeta del pilar de la publicación
+  (elegida con la misma semilla que la portada); sin ninguna de las dos, las palabras ocupan toda
+  la tarjeta. En `VERSUS`, si falta el segundo spot queda solo el primero.
+- Todas las cajas salen de la misma zona libre, así que el texto dentro de los límites (titular 40,
+  texto 160, cinco filas de gráfico con etiquetas de 24 caracteres) entra en los dos formatos; lo
+  que igual no entra falla con `TEXT_DOES_NOT_FIT`, como la tarjeta simple.
+
+La biblioteca de spots está en `backend/src/main/resources/marketing/render/spots/`: un WebP
+transparente por `SpotKey`, con su código como nombre (`grape-malbec.webp`), 720 px en el lado
+largo, calidad 85 con pérdida y alfa sin pérdida; los 40 archivos ocupan cerca de 5,2 MB.
+`RenderAssets.spot` lee un archivo cuando hace falta (lo decodifica el plugin WebP de
+TwelveMonkeys que ya está en el classpath); el pintor lo escala con alfa premultiplicado, así los
+píxeles transparentes con color alrededor del motivo nunca dejan un borde sobre el papel crema, y
+lo libera después de la placa. `SpotLibraryTest` falla si una clave del catálogo no tiene archivo,
+un archivo no tiene clave, un spot no tiene fondo transparente o un archivo pasa de 300 KB.
+
+Para sumar un spot:
+
+1. Pintarlo con la receta de acuarela de la dueña del producto: un solo motivo, fondo
+   transparente, sin texto.
+2. Limpiar la neblina casi invisible que deja la exportación alrededor del motivo (los píxeles con
+   alfa menor a 8 pasan a totalmente transparentes) y codificarlo:
+   `cwebp -q 85 -m 6 -sharp_yuv -alpha_q 100 -resize 720 0 <código>.png -o <código>.webp`.
+3. Agregar la constante a `SpotKey` con su código en kebab-case, poner el archivo en
+   `marketing/render/spots/` y sumar el código a [Diseño de las placas](#diseño-de-las-placas); el
+   prompt del texto lee el catálogo de `SpotKey`, así que ofrece el código nuevo solo.
+4. Correr `SpotLibraryTest`, `DesignedSlidePainterTest` y `SocialCopyPromptBuilderTest`.
 
 #### Errores y respaldo
 
@@ -324,7 +462,7 @@ sequenceDiagram
 
 | Red | Adaptador | Qué hace |
 |---|---|---|
-| Instagram | `InstagramPublisher` | Revisa el cupo diario (`content_publishing_limit`), crea un contenedor por imagen con su texto alternativo y el contenedor `CAROUSEL` con el caption, espera a que Meta lo procese, publica (`media_publish`) y lee el enlace; de 2 a 20 imágenes |
+| Instagram | `InstagramPublisher` | Revisa el cupo diario (`content_publishing_limit`), crea un contenedor por imagen con su propio texto alternativo (`PublishRequest.altTextOf`, armado por `SlideAltText` a partir de lo que dibuja la imagen) y el contenedor `CAROUSEL` con el caption, espera a que Meta lo procese, publica (`media_publish`) y lee el enlace; de 2 a 20 imágenes |
 | Facebook | `FacebookPublisher` | Sube cada foto sin publicar y crea un post de la página con `attached_media` y el caption; lee el enlace; de 1 a 50 imágenes; usa el token de la página |
 | Threads | `ThreadsPublisher` | Crea un contenedor por imagen, el carrusel con el texto y el tema, espera el procesamiento, publica (`threads_publish`) y lee el enlace; de 2 a 20 imágenes |
 | TikTok | `TikTokPublisher` | Consulta el creador, inicia un post de fotos (`/v2/post/publish/content/init/`) que TikTok descarga de las URLs públicas y consulta el estado; `MEDIA_UPLOAD` termina en `DRAFT_SENT`, `DIRECT_POST` publica con la privacidad más abierta del creador; de 1 a 35 imágenes. `TikTokDraftTracker` consulta un borrador con un `status/fetch`: `PUBLISH_COMPLETE` es publicado, con enlace a `https://www.tiktok.com/@<creator_username>/photo/<id>` sólo cuando `publicaly_available_post_id` ya trae el id (entonces lee `creator_info`); cualquier otro estado es pendiente; `FAILED` y los errores de la API se traducen a los mismos códigos |
@@ -416,12 +554,28 @@ total. `PlanWeekService` pasa los factores a `WeeklyPlanner` y el panel de pilar
 
 `SocialAutoApproveScheduler` (cada `auto-approve.delay-ms`, solo con
 `app.marketing.auto-approve.enabled`) llama a `AutoApproveSocialPostsService`: si algún pilar tiene
-`auto_approve`, lee hasta 200 publicaciones `PENDING_APPROVAL` y aprueba las de esos pilares con turno
-futuro dentro de `auto-approve.lead`, placas listas y verificación `PASSED` con
+`auto_approve`, lee todas las publicaciones con turno entre ahora y `auto-approve.lead` (`findScheduledBetween`, sin
+límite de filas) y aprueba las `PENDING_APPROVAL` de esos pilares con turno futuro, placas listas y verificación `PASSED` con
 `SocialPost.autoApprove` (`PostReview.automatic`: sin revisor, motivo `AUTO_APPROVED`). Guarda con
 `saveApprovalIfUnchanged` contra el `updatedAt` y la media que leyó, así nunca pisa una acción del
 administrador. `ContentPillarAdminService` cambia `auto_approve` y `active`; apagar el último pilar
 rotativo activo lanza `LastRotatingPillarException` (409 `LAST_ROTATING_PILLAR`).
+Cada pilar listado trae `autoApproveGloballyEnabled` (#556), si el trabajo corre
+(`app.marketing.enabled` y `app.marketing.auto-approve.enabled`), para que el panel muestre que el
+interruptor de un pilar lo está esperando.
+
+### Motivos de rechazo
+
+Un rechazo (#556) admite un código de `RejectReason` opcional: `FACT_ERROR`, `CONFUSING`,
+`OFF_TONE`, `REPETITIVE`, `WEAK_VISUALS`, `WRONG_TIMING` u `OTHER`, guardado en `review_reason` y
+traducido por los clientes. Solo `OTHER` admite un detalle opcional, de hasta 500 caracteres y
+nunca solo espacios, guardado en `review_reason_detail` (V99); un detalle sin código es `OTHER`.
+Un motivo que no es un código es lo que enviaban los clientes anteriores a #556: se guarda como
+`OTHER` con ese texto como detalle, cortado después de su última palabra completa dentro de 500
+caracteres (en 500 si no tiene espacios), nunca rechazado. Cualquier otro error responde 400
+`INVALID_REJECT_REASON`. Las
+filas rechazadas antes conservan su texto en `review_reason`, sin cambios; el presentador las
+devuelve como `OTHER` con ese texto como `reasonDetail`.
 
 ### Cuentas y OAuth
 
@@ -489,7 +643,11 @@ corrida (son 85 filas). `JdbcMarketingStaff` busca los administradores activos y
 bloqueados con `ROLE_ADMIN`. V82 agrega `social_publications`, `social_post_metrics`,
 `social_accounts`, `content_pillars.auto_approve` y `social_posts.publishing` (JSONB `{startedAt,
 finishedAt, error}`); V83 agrega `content_pillars.active` y V84 los seis pilares refinados (ver el
-[modelo relacional](../../backend/diagrams/relational-model.md#publicación-en-redes-v82v84)).
+[modelo relacional](../../backend/diagrams/relational-model.md#publicación-en-redes-v82v84)). V94
+reescribe doce briefs con palabras simples (una pregunta cotidiana, una idea por slide, términos
+definidos en su slide, sin relleno institucional; el día del vino es solo la excusa) y deja
+`PAIRING`, `HUMOR` y `APP_FEATURE` como estaban. V99 agrega `social_posts.review_reason_detail`, el
+detalle opcional de un rechazo `OTHER`, y no reescribe nada.
 
 ### Aviso por lote
 
@@ -505,23 +663,29 @@ finishedAt, error}`); V83 agrega `content_pillars.active` y V84 los seis pilares
 | `DateRuleTest` | Reglas fijas, enésimo día, último día y desplazamiento, para 2026 y 2027 |
 | `WeeklyPlannerTest` | Días y horas de turno, días del vino a la mañana, una publicación por fecha, máximo semanal, publicaciones movidas, idempotencia y rotación |
 | `SocialPostTest`, `PostCopyTest`, `PostCopiesTest`, `PostLanguageTest` | Transiciones (los dos idiomas para llegar a pendiente, regenerar desde aprobada), límites, leyenda legal por idioma y edición por idioma |
+| `RejectReasonTest`, `SocialRejectReasonPostgresIntegrationTest` | Códigos de rechazo, el detalle de `OTHER`, el texto de los clientes anteriores, V99 y las filas rechazadas antes (Testcontainers) |
+| `CarouselFormatTest` | Formatos de carrusel: códigos, cantidad de placas y las placas que necesita cada uno |
+| `SpotKeyTest`, `MiniChartTest` | Catálogo de spots, límites del gráfico y layouts de placa; `PostCopyTest` cubre las reglas del diseño y el hash de un texto sin diseño |
 | `PlanWeekServiceTest`, `SocialCopyServiceTest`, `SocialBatchNoticeServiceTest` | Orquestación con puertos simulados |
 | `SocialCopyParserTest`, `SocialCopyPromptBuilderTest`, `MockSocialCopyTest` | Prompt, parseo y copia simulada |
 | `SocialPostReviewServiceTest`, `SocialPostQueryServiceTest`, `SocialPostPresenterTest` | Acciones, consultas y proyección (con `canReschedule`, `canPublishNow` y `networkSchedule`) |
 | `SocialPostScheduleTest`, `SocialPostScheduleServiceTest` | Cambiar fecha y hora y publicar ahora: estados permitidos, hora futura, fecha ocupada, placas listas, publicación apagada y compare-and-set |
 | `SocialBilingualMigrationPostgresIntegrationTest` | V81 sobre filas anteriores: briefs, texto y media bajo `es`, sin pérdidas, idempotente (Testcontainers) |
+| `SocialPlainContentMigrationPostgresIntegrationTest` | V94: briefs con palabras simples, el día del vino solo como excusa, los pilares sin cambios se mantienen, idempotente (Testcontainers) |
 | `JdbcSocialPostRepositoryPostgresIntegrationTest` | Semillas de V78, JSONB, unicidad, paginación y administradores (Testcontainers) |
+| `SocialSlideDesignPostgresIntegrationTest` | El texto guardado antes del diseño de placas se lee, conserva su hash y se vuelve a guardar sin cambios; el diseño va y vuelve solo con sus claves; un diseño guardado que ya no se acepta se lee como la tarjeta simple (Testcontainers) |
 | `SocialPostAdminControllerTest` | Guardia `ADMIN`, envoltura de página, 409 y 400 |
 | `SocialBatchReadyTemplateTest` | Email en los dos idiomas |
 | `SocialBatchReadyPushTemplateTest` | Push en los dos idiomas, singular y plural |
 | `SocialPostMediaTest`, `IllustrationPromptBuilderTest` | Versionado por hash, nueva ilustración, reutilización y prompt de acuarela |
 | `RenderSocialMediaServiceTest` | Ilustración con IA, viñeta de respaldo, `HERO_STORE_FAILED`, reintentos, tope de intentos, carreras y barrido |
 | `SlideDeckTest`, `Java2dSlideRendererTest`, `TextFitterTest`, `RenderAssetsTest`, `SlidePaletteTest`, `ClasspathStyleReferenceCatalogTest` | Tamaños, diseños, ajuste del texto, arte y referencias |
+| `DesignedSlidePainterTest`, `MiniChartPainterTest`, `SpotLibraryTest` | Placas con diseño: spot dibujado, viñeta de respaldo, lados del versus, marcas y posiciones del gráfico, texto en sus límites en los dos idiomas y formatos, tarjetas simples sin cambios, salida determinista y un archivo de spot por clave del catálogo |
 | `OutboxSocialMediaRenderQueueTest`, `SocialMediaRenderEffectHandlerTest` | Clave del job y ejecución no transaccional |
 | `JdbcSocialPostMediaPostgresIntegrationTest` | `media` en JSONB, compare-and-set, barrido y referencias de limpieza (Testcontainers) |
 | `OpenAiImageClientTest`, `OpenAiImageClientWiringTest`, `ImageTransparencyTest`, `ImageEditRequestTest` | Pedido multipart, admisión con costo fijo, reintentos y transparencia |
 | `SocialPublicationTest`, `SocialPostPublishingTest`, `PublicationMetricsTest`, `ContentPillarTest`, `SocialAccountTest` | Transiciones de la publicación por red, publicación congelada, aprobación automática, métricas y cuentas |
-| `NetworkCaptionFormatterTest`, `PillarWeightingTest`, `WeeklyPlannerTest` | Texto por red, factor de rendimiento y rotación ponderada |
+| `NetworkCaptionFormatterTest`, `PillarWeightingTest`, `WeeklyPlannerTest`, `CaptionRepetitionTest` | Texto por red, factor de rendimiento, rotación ponderada y captions que repiten los slides |
 | `SocialPublishingSweepServiceTest`, `SocialPublishingStarterTest`, `PublishSocialPostServiceTest`, `SocialPublicationRetryServiceTest`, `SocialPublishingNoticeServiceTest` | Ventana, inicio, demora por red, reclamo, reintentos, cierre, reintento manual y avisos |
 | `SyncSocialDraftsServiceTest`, `TikTokDraftTrackerTest`, `SocialDraftSyncSchedulerTest` | Los borradores de TikTok publicados pasan a publicados: ventana, tope, guardado condicional, fallas por borrador y por red, traducción de `status/fetch` e interruptores |
 | `MarketingPublishingConfigurationTest`, `OutboxSocialPublishQueueTest` | Redes, horas mínimas y efectos demorados |
@@ -539,3 +703,30 @@ La página `/admin/social-posts` vive en `frontend-react` bajo `AdminOnlyLayout`
 `página → view model → hooks de consulta → servicio de aplicación → cliente API`. Su diseño y
 sus pruebas están en el [manual de administración](../../manuals/admin.md) y en
 [Requisitos](requirements.md).
+
+- **Diseño de las placas**: en el editor de textos, `SlideDesignFields` elige el layout de cada
+  placa, sus spots del catálogo cerrado de 40 códigos y su minigráfico, y controla las reglas
+  del backend antes de guardar; la edición envía el diseño junto con el texto. `SlideSpot`
+  dibuja las acuarelas de los spots, incluidas como copias idénticas byte a byte de los archivos
+  del renderizador (`spotArt.ts`, fijado por un test).
+- **Rechazo**: rechazar ofrece los motivos de `RejectReason` con un toque; el detalle solo
+  aparece con «Otro», y el registro de la revisión muestra el motivo traducido y su detalle.
+- **Aprobación automática**: el panel de pilares avisa cuando `autoApproveGloballyEnabled` es false.
+
+## App
+
+`app/(app)/admin/social-posts.tsx` abre `AdminSocialPostsScreen`
+(`src/presentation/features/admin`), con el mismo flujo y los mismos endpoints que la web.
+
+- **Diseño de las placas**: `SlideDesignEditor` edita el layout, los spots y el minigráfico de
+  cada placa con las reglas del backend (`src/domain/admin/socialSlideDesign.ts`), y la edición
+  envía el diseño junto con el texto. La app no incluye las acuarelas: `SpotIllustration`
+  muestra un marcador neutro con el nombre del spot hasta que un código se asocia en `SPOT_ART`.
+- **Rechazo**: un motivo de un toque enviado como `{reason, detail}`, con el detalle opcional y
+  solo con «Otro»; `INVALID_REJECT_REASON` e `INVALID_POST_COPY` muestran su propio mensaje.
+- **Aprobación automática, programación y redes**: la lista de pilares avisa cuando la
+  aprobación automática está apagada globalmente; reprogramar, publicar ahora, reintentar y las
+  métricas siguen `RF-APK-MKT-01` a `RF-APK-MKT-04`.
+- **Planificación, días del vino e ilustraciones**: «Planificar ahora» (`RF-APK-MKT-06`), la
+  lista de solo lectura `WineDayList` del mes actual y del siguiente (`RF-APK-MKT-07`) y «Nueva
+  ilustración» en `SocialPostSlides` (`RF-APK-MKT-08`) usan los mismos endpoints que la web.

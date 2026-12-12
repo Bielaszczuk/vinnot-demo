@@ -206,6 +206,7 @@ describe("wines.service", () => {
           status: "NEEDS_REVIEW",
           reviewReason: "Content moderation was unavailable",
           reasonCode: "MODERATION_UNAVAILABLE",
+          decisionReasonCode: "LABEL_UNREADABLE",
           reviewedAt: "2026-05-31T10:00:00.000Z",
           createdAt: "2026-05-30T10:00:00.000Z",
           updatedAt: "2026-05-31T10:00:00.000Z",
@@ -228,8 +229,21 @@ describe("wines.service", () => {
       grapes: [],
       status: "NEEDS_REVIEW",
       reasonCode: "MODERATION_UNAVAILABLE",
+      decisionReasonCode: "LABEL_UNREADABLE",
     });
     expect(result.items[0]?.reviewedAt?.toISOString()).toBe("2026-05-31T10:00:00.000Z");
+  });
+
+  it("maps a submission without a decision reason code to null", async () => {
+    winesClientMock.getMySubmissions.mockResolvedValue({
+      content: [{
+        id: "submission-2", wineName: "Joven", wineryName: "Bodega Sur", imageAvailable: false, status: "PENDING",
+        createdAt: "2026-05-30T10:00:00.000Z", updatedAt: "2026-05-30T10:00:00.000Z",
+      }],
+      totalElements: 1, totalPages: 1, number: 0, size: 20, hasNext: false, hasPrevious: false,
+    });
+    const result = await winesService.getMySubmissions(0, 20);
+    expect(result.items[0]?.decisionReasonCode).toBeNull();
   });
 
   it("maps an attached label response without leaking transport nullability", async () => {
@@ -367,6 +381,31 @@ describe("wines.service", () => {
 
     expect(result).toMatchObject({ total: 1, totalPages: 1, page: 0, size: 20 });
     expect(result.items[0]).toMatchObject({ reviewedAt: null, grapes: ["Malbec"] });
+  });
+
+  // S66: the backend keeps its relevance path only while no refinement (vintage, price, rating,
+  // featured, sortBy) is sent. A plain text search must send none of them, not even a default sort.
+  it("sends a plain text search with no refinement or default sort, so its relevance order is kept", async () => {
+    winesClientMock.getWines.mockResolvedValue({} as WinesPageResponseDto);
+    mapWinesPageMock.mockReturnValue({} as never);
+
+    await winesService.getWines({ search: "malbec" });
+    await winesService.getWines({ search: "catena", type: "red", country: "Argentina", grapeVariety: "Malbec" });
+
+    const sent = winesClientMock.getWines.mock.calls.map(([params]) =>
+      Object.fromEntries(Object.entries(params ?? {}).filter(([, value]) => value !== undefined)));
+    expect(sent).toEqual([
+      { page: 0, size: 20, search: "malbec" },
+      { page: 0, size: 20, search: "catena", type: "red", country: "Argentina", grapeVariety: "Malbec" },
+    ]);
+  });
+
+  it("returns the like state the API settled on", async () => {
+    winesClientMock.markReviewHelpful.mockResolvedValue({ message: "ok", liked: true, likesCount: 4 });
+    winesClientMock.unmarkReviewHelpful.mockResolvedValue({ message: "ok", liked: false, likesCount: 3 });
+
+    await expect(winesService.markReviewHelpful("wine-1", "review-1")).resolves.toEqual({ liked: true, likesCount: 4 });
+    await expect(winesService.unmarkReviewHelpful("wine-1", "review-1")).resolves.toEqual({ liked: false, likesCount: 3 });
   });
 
   it("maps all supported sort fields without leaking UI-only createdAt", async () => {

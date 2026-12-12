@@ -1,11 +1,11 @@
 import { useEffect } from "react";
-import { BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
+import { BackHandler, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/presentation/components/ui/Button";
+import { EmptyState } from "@/presentation/components/ui/Feedback";
 import { useExternalLink } from "@/presentation/hooks/useExternalLink";
 import { lightTokens } from "@/shared/theme/tokens";
-import { textStyles } from "@/shared/theme/typography";
 
 /** Full-screen block with no way back into the app: the only action opens the store. */
 export function UpdateRequiredScreen({ storeUrl }: { storeUrl: string }) {
@@ -25,10 +25,12 @@ export function UpdateRequiredScreen({ storeUrl }: { storeUrl: string }) {
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}
     >
       <View style={styles.card}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t("forceUpdate.title")}
-        </Text>
-        <Text style={styles.body}>{t("forceUpdate.body")}</Text>
+        <EmptyState
+          illustration="updateRequired"
+          title={t("forceUpdate.title")}
+          description={t("forceUpdate.body")}
+          style={styles.state}
+        />
         <Button
           fullWidth
           accessibilityLabel={t("forceUpdate.actionLabel")}
@@ -45,6 +47,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: lightTokens.bgBase },
   content: { flexGrow: 1, justifyContent: "center", paddingHorizontal: 20 },
   card: { width: "100%", maxWidth: 520, alignSelf: "center", gap: 20 },
-  title: { ...textStyles.headingLarge, color: lightTokens.textPrimary, textAlign: "center" },
-  body: { ...textStyles.bodyMedium, color: lightTokens.textSecondary, textAlign: "center" },
+  state: { flex: 0, padding: 0 },
 });

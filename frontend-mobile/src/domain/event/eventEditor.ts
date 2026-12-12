@@ -79,9 +79,35 @@ export function validateEventDraft(draft: EventDraft): EventDraftError[] {
   for (const field of ["websiteUrl"] as const) {
     if (
       !absent(draft[field]) &&
-      !/^https?:\/\/[^\s/?#]+(?:[/?#][^\s]*)?$/i.test(draft[field]!.trim())
+      !/^https:\/\/[^\s/?#]+(?:[/?#][^\s]*)?$/i.test(draft[field]!.trim())
     )
       add(field, "url");
   }
   return errors;
+}
+
+/** Cancelled and completed events are final: the server refuses any other status for them. */
+export function isEventFinal(status?: string | null): boolean {
+  const value = status?.toUpperCase();
+  return value === "CANCELLED" || value === "COMPLETED";
+}
+
+/** Saved statuses from which an event can be marked completed: only an event that was offered. */
+const COMPLETABLE_FROM = ["PUBLISHED", "SOLD_OUT", "POSTPONED"];
+
+/**
+ * Statuses the editor offers. A new event or a draft offers draft or published; completed is
+ * offered only once the event was offered (published, sold out or postponed), as the server
+ * refuses it otherwise (`CANNOT_COMPLETE`); a final event keeps its status. CANCELLED is never
+ * offered: the cancel sheet asks for the reason. SOLD_OUT is set by the server and only kept
+ * when current.
+ */
+export function editorStatusOptions(currentStatus?: string | null): string[] {
+  const current = currentStatus?.toUpperCase();
+  if (!current) return ["DRAFT", "PUBLISHED"];
+  if (isEventFinal(current)) return [current];
+  const options = COMPLETABLE_FROM.includes(current)
+    ? ["DRAFT", "PUBLISHED", "COMPLETED"]
+    : ["DRAFT", "PUBLISHED"];
+  return options.includes(current) ? options : [...options, current];
 }

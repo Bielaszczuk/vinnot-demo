@@ -63,7 +63,8 @@ lee más del máximo más un byte. El exceso responde 413
 La entrada JSON de imagen de catálogo admite dos solicitudes simultáneas por
 instancia, sin cola. El permiso abarca lectura, deserialización y ejecución,
 y se libera incluso si falla un controller o S3. Complementa el límite de
-decodificación. Multipart conserva su lector y sus límites propios.
+decodificación. Multipart conserva su lector y sus límites propios: 10 MB por archivo y 15 MB por request
+(`spring.servlet.multipart.*`); superarlos también devuelve 413 `REQUEST_BODY_TOO_LARGE`.
 
 | Contenido mutable | Máximo |
 |---|---:|
@@ -202,7 +203,7 @@ sequenceDiagram
 | `AI_MAXIMUM_CONCURRENT_REQUESTS` | 3 | intentos pagos simultáneos entre réplicas que comparten DB; rango 1–20; con 3 o más, el último cupo queda para los escaneos de etiquetas interactivos |
 | `AI_INTERACTIVE_WAIT` | 4s | espera máxima de un pedido interactivo (escaneo de etiqueta) por un cupo libre |
 | `AI_MONTHLY_LIMIT_USD` | 10 | ventana calendario mensual UTC |
-| `AI_DAILY_LIMIT_USD` | 0 | ventana diaria UTC opcional; 0 desactiva sólo este límite adicional |
+| `AI_DAILY_LIMIT_USD` | 2 | tope de seguridad diario UTC: un día descontrolado (un bucle, un cambio de prompt que refresca todos los perfiles, abuso) gasta como mucho un quinto del tope mensual por defecto, así el mes aguanta varios días malos y un día normal queda muy por debajo; 0 desactiva sólo este límite adicional |
 | `AI_PAID_CALLS_ENABLED` | true | pausa nuevas llamadas pagas sin invalidar caché |
 | `AI_PROFILE_REFRESH_ENABLED` | true | regeneración en segundo plano de perfiles IA desactualizados; nunca corre en modo simulado |
 | `AI_PROFILE_REFRESH_INTERVAL` | 2m | espera entre ejecuciones de la renovación |
@@ -220,6 +221,17 @@ cupo se rechaza inmediatamente. Con tres o más cupos, el último queda reservad
 para pedidos interactivos: un escaneo de etiqueta lo prueba primero y después
 consulta todos los cupos hasta `AI_INTERACTIVE_WAIT` antes de responder 503
 `AI_CAPACITY_EXCEEDED`.
+El trabajo opcional que nunca debe quitarle el cupo a un perfil, una comparación
+o un escaneo (las búsquedas de sugerencias de catálogo de #563) usa un carril
+único aparte, `provider-capacity:low-priority`, fuera de esos cupos: falla
+enseguida si está ocupado, suma como máximo una llamada paga en curso en todo el
+clúster y comparte los topes de gasto.
+Desde #568 ese carril lleva la investigación de catálogo con Gemini, cotizada por
+`GeminiResearchPricingPolicy` (`services.google.gemini.research-pricing.*`):
+reserva todo el límite de entrada (32.000 tokens), cada token de salida pedido y la
+tarifa del pedido con búsqueda, liquida los tokens de prompt, herramienta,
+razonamiento y respuesta cuando la respuesta los informa, y si no conserva la
+reserva.
 Las leases `provider-capacity:<slot>` duran dos minutos, por encima del máximo
 de 60 segundos de una operación OpenAI. Son distintas del single-flight por
 vino/par, que conserva su espera finita para reutilizar una generación en curso.
@@ -275,6 +287,27 @@ Los códigos `AI_CAPACITY_EXCEEDED`, `AI_BUDGET_EXHAUSTED`,
 `AI_PAID_CALLS_PAUSED`, `AI_ADMISSION_UNAVAILABLE` y `AI_PRICING_UNAVAILABLE`
 son fallos operativos, no «sin coincidencias». Perfiles/comparaciones guardados
 siguen disponibles sin generar nuevas llamadas.
+
+## Descargas de fuentes de catálogo
+
+La investigación de catálogo (#568) cita páginas web, y
+`SafeCatalogSourcePageFetcher` las lee desde el backend, así que una URL elegida
+fuera de Vinnot nunca llega a una dirección interna.
+
+| Regla | Valor |
+|-------|-------|
+| Esquema y puerto | sólo `https` en el puerto por defecto; sin datos de usuario en la URL |
+| Dirección | toda dirección a la que resuelva el host debe ser pública: se rechazan loopback, privadas, link-local, multicast, NAT de operador, documentación, benchmarking, reservadas, IPv6 local única, NAT64 y rangos privados mapeados en IPv4 |
+| Redirecciones | se siguen a mano, como máximo 3 (`CATALOG_SOURCES_MAX_REDIRECTS`), revisando cada salto |
+| Límites | 5 s para conectar (`CATALOG_SOURCES_CONNECT_TIMEOUT`), 5 s para toda la respuesta (`CATALOG_SOURCES_READ_TIMEOUT`), cuerpo de 1,5 MiB (`CATALOG_SOURCES_MAX_BYTES`) |
+| Contenido | `text/html`, `application/xhtml+xml` o `text/plain`; se descartan scripts, estilos y comentarios y sólo quedan el título y el texto visible |
+| Volumen | como máximo 6 páginas por valor y 10 por búsqueda, en el único hilo de búsquedas en segundo plano |
+
+Una página rechazada o fallida simplemente no es una fuente. Límite conocido: el
+cliente HTTP vuelve a resolver el host al conectar, así que no se descarta una
+respuesta DNS que cambie entre la revisión y la conexión (DNS rebinding); el impacto
+se limita a leer texto con un GET sin credenciales, que nunca se muestra ni se
+devuelve en crudo.
 
 ## Clientes AWS y eventos cercanos
 

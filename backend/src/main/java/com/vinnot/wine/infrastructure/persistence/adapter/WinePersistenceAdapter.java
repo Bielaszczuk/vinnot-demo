@@ -8,6 +8,7 @@ import com.vinnot.shared.domain.valueobject.PageQuery;
 import com.vinnot.shared.domain.valueobject.PageResult;
 import com.vinnot.shared.infrastructure.persistence.PageMapper;
 import com.vinnot.wine.application.port.out.WineRepositoryPort;
+import com.vinnot.wine.application.port.out.WineSearchRefinement;
 import com.vinnot.wine.application.port.out.WineLabelSearchCriteria;
 import com.vinnot.wine.application.exception.WineLabelCatalogSearchTimeoutException;
 import com.vinnot.wine.domain.model.Wine;
@@ -28,6 +29,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 
 /**
  * Driven adapter: implements {@link WineRepositoryPort} using JPA.
@@ -67,14 +69,13 @@ public class WinePersistenceAdapter implements WineRepositoryPort {
     @Override
     public PageResult<Wine> findFeatured(PageQuery pageQuery) {
         return PageMapper.toPageResult(
-                jpaRepository.findByFeaturedTrueAndActiveTrue(PageMapper.toPageable(pageQuery))
+                jpaRepository.findByFeaturedTrueAndActiveTrueOrderByIdAsc(PageMapper.toPageable(pageQuery))
                         .map(WinePersistenceMapper::toDomain));
     }
 
     @Override
     public PageResult<Wine> findTopRated(PageQuery pageQuery) {
-        return PageMapper.toPageResult(
-                jpaRepository.findTopRated(PageMapper.toPageable(pageQuery)).map(WinePersistenceMapper::toDomain));
+        return toEstimatedPage(jpaRepository.findTopRated(PageMapper.toPageable(pageQuery)));
     }
 
     @Override
@@ -86,18 +87,27 @@ public class WinePersistenceAdapter implements WineRepositoryPort {
 
     @Override
     public PageResult<Wine> findRecent(PageQuery pageQuery) {
-        return PageMapper.toPageResult(
-                jpaRepository.findRecent(PageMapper.toPageable(pageQuery)).map(WinePersistenceMapper::toDomain));
+        return toEstimatedPage(jpaRepository.findRecent(PageMapper.toPageable(pageQuery)));
+    }
+
+    /** Declared here, not inherited from the port, so the class-level read-only transaction covers it. */
+    @Override
+    public PageResult<Wine> searchAdvanced(String searchTerm, String wineType, UUID wineryId,
+                                           String country, String region,
+                                           String grapeVariety, PageQuery pageQuery,
+                                           boolean includeInactive) {
+        return searchAdvanced(searchTerm, wineType, wineryId, country, region, grapeVariety, pageQuery,
+                includeInactive, WineSearchRefinement.none());
     }
 
     @Override
     public PageResult<Wine> searchAdvanced(String searchTerm, String wineType, UUID wineryId,
                                            String country, String region,
                                            String grapeVariety, PageQuery pageQuery,
-                                           boolean includeInactive) {
+                                           boolean includeInactive, WineSearchRefinement refinement) {
         return searchRepository.searchAdvanced(
                 searchTerm, wineType, wineryId, country, region, grapeVariety,
-                PageMapper.toPageable(pageQuery), includeInactive);
+                PageMapper.toPageable(pageQuery), includeInactive, refinement);
     }
 
     @Override
@@ -135,20 +145,19 @@ public class WinePersistenceAdapter implements WineRepositoryPort {
 
     @Override
     public List<Wine> findSimilar(WineType wineType, UUID excludeId, int limit) {
-        return jpaRepository.findSimilar(WineJpaEntity.WineTypeEnum.valueOf(wineType.name()), excludeId, limit)
+        return jpaRepository.findSimilar(WineJpaEntity.WineTypeEnum.valueOf(wineType.name()), excludeId,
+                        PageRequest.of(0, limit))
                 .stream().map(WinePersistenceMapper::toDomain).toList();
     }
 
     @Override
     public PageResult<Wine> findPopular(PageQuery pageQuery) {
-        return PageMapper.toPageResult(
-                jpaRepository.findPopular(PageMapper.toPageable(pageQuery)).map(WinePersistenceMapper::toDomain));
+        return toEstimatedPage(jpaRepository.findPopular(PageMapper.toPageable(pageQuery)));
     }
 
     @Override
     public PageResult<Wine> findRecommended(PageQuery pageQuery) {
-        return PageMapper.toPageResult(
-                jpaRepository.findRecommended(PageMapper.toPageable(pageQuery)).map(WinePersistenceMapper::toDomain));
+        return toEstimatedPage(jpaRepository.findRecommended(PageMapper.toPageable(pageQuery)));
     }
 
     @Override
@@ -213,4 +222,15 @@ public class WinePersistenceAdapter implements WineRepositoryPort {
         return jpaRepository.count();
     }
 
+
+    /**
+     * A catalog list page without counting the catalog: the page reads one row past its size to know whether
+     * another page follows, and the total is estimated from it, as the text search does. Counting every active
+     * wine took about 4 s per request on the 2 GB development host (#556), while the page itself is an index read.
+     */
+    private static PageResult<Wine> toEstimatedPage(Slice<WineJpaEntity> slice) {
+        List<Wine> content = slice.getContent().stream().map(WinePersistenceMapper::toDomain).toList();
+        long total = slice.getPageable().getOffset() + content.size() + (slice.hasNext() ? 1 : 0);
+        return PageResult.of(content, slice.getNumber(), slice.getSize(), total);
+    }
 }

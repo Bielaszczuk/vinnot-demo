@@ -38,6 +38,8 @@ export function useAnnouncementComposerViewModel() {
   // One id per draft being sent, kept across retries of that same draft so a repeated request never sends twice.
   const sendRequest = useRef<{ draft: AnnouncementDraft; id: string } | null>(null)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
+  // A second click before the confirm button disables neither sends again nor confirms twice.
+  const sending = useRef(false)
 
   const countries = useAdminCountries()
   const countryId = draft.audience.countryId
@@ -106,6 +108,8 @@ export function useAnnouncementComposerViewModel() {
   }, [addToast, draft, failure, t, testMutation])
 
   const send = useCallback(async () => {
+    if (sending.current) return
+    sending.current = true
     try {
       if (sendRequest.current?.draft !== draft) sendRequest.current = { draft, id: crypto.randomUUID() }
       const sent = await sendMutation.mutateAsync({ draft, requestId: sendRequest.current.id })
@@ -119,6 +123,8 @@ export function useAnnouncementComposerViewModel() {
       sendRequest.current = null
     } catch (error) {
       failure(error)
+    } finally {
+      sending.current = false
     }
   }, [addToast, draft, failure, reach.data?.accounts, sendMutation, t])
 

@@ -37,6 +37,9 @@ import java.util.UUID;
  * @param isActive           whether active
  * @param createdAt          creation timestamp
  * @param updatedAt          update timestamp
+ * @param grapeComposition   each grape with its share, highest first; null when only the names are known (#568)
+ * @param vineyardAltitudeMinMeters lowest altitude of the wine's own vineyards in meters, or null (#568)
+ * @param vineyardAltitudeMaxMeters highest altitude of the wine's own vineyards in meters, or null
  */
 public record WineDetailsResponse(
         UUID id,
@@ -67,6 +70,7 @@ public record WineDetailsResponse(
         String bottleImageUrl,
         String externalUrl,
         String foodPairing,
+        String foodPairingLanguage,
         String seoName,
         Integer bestVintageYear,
         BigDecimal bestVintageRating,
@@ -81,7 +85,10 @@ public record WineDetailsResponse(
         Integer tanninScore,
         Integer bodyScore,
         Integer sweetnessScore,
-        Map<String, WineProfileOverviewPort.Overview> profileOverview
+        Map<String, WineProfileOverviewPort.Overview> profileOverview,
+        List<GrapeShareResponse> grapeComposition,
+        Integer vineyardAltitudeMinMeters,
+        Integer vineyardAltitudeMaxMeters
 ) {
 
     public record WineryInfo(
@@ -185,6 +192,7 @@ public record WineDetailsResponse(
                 wine.getBottleImageUrl(),
                 wine.getExternalUrl(),
                 wine.getFoodPairing(),
+                wine.getFoodPairingLanguage(),
                 wine.getSeoName(),
                 wine.getBestVintageYear(),
                 wine.getBestVintageRating(),
@@ -199,7 +207,10 @@ public record WineDetailsResponse(
                 Objects.nonNull(wine.getTasteProfile()) ? wine.getTasteProfile().getTannin() : null,
                 Objects.nonNull(wine.getTasteProfile()) ? wine.getTasteProfile().getBody() : null,
                 Objects.nonNull(wine.getTasteProfile()) ? wine.getTasteProfile().getSweetness() : null,
-                profileOverview
+                profileOverview,
+                GrapeShareResponse.from(wine.getGrapeComposition()),
+                Objects.nonNull(wine.getVineyardAltitude()) ? wine.getVineyardAltitude().minMeters() : null,
+                Objects.nonNull(wine.getVineyardAltitude()) ? wine.getVineyardAltitude().maxMeters() : null
         );
     }
 }

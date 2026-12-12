@@ -86,6 +86,20 @@ class AwardPointsCommandHandlerTest {
     }
 
     @Test
+    void aFollowerPointIsAwardedOncePerFollowerEverEvenAfterItWasRevoked() {
+        String follower = UUID.randomUUID().toString();
+        handler.award(new AwardPointsCommand(member, PointSource.FOLLOWER_GAINED, follower, null));
+        handler.revoke(RevokePointsCommand.of(member, PointSource.FOLLOWER_GAINED, follower));
+
+        handler.award(new AwardPointsCommand(member, PointSource.FOLLOWER_GAINED, follower, null));
+
+        assertThat(ledger.points(member)).isZero();
+        assertThat(ledger.movements).extracting(PointMovement::points).containsExactly(1, -1);
+        assertThat(PointSource.FOLLOWER_GAINED.awardableAgainAfterRevocation()).isFalse();
+        assertThat(PointSource.REVIEW.awardableAgainAfterRevocation()).isTrue();
+    }
+
+    @Test
     void aPrefixRevocationTakesBackEveryLikeOfAReview() {
         UUID review = UUID.randomUUID();
         handler.award(new AwardPointsCommand(member, PointSource.LIKE_RECEIVED, PointRules.likeKey(review, UUID.randomUUID()), null));

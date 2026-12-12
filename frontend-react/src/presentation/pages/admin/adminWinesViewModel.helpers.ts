@@ -32,7 +32,34 @@ export function createWineScores(wine: Partial<AdminWine>): AdminWineScores {
   }
 }
 
-export function buildAdminWinePayload(editingWine: Partial<AdminWine>, editingScores: AdminWineScores): AdminWinePayload {
+/**
+ * A new optional catalog field (#568) is sent when it has a value, and as null only to clear a stored value; an edit
+ * that never touched it leaves it out, so the backend keeps what it has.
+ */
+function optionalCatalogValue<T>(value: T | null | undefined, stored: T | null | undefined): T | null | undefined {
+  return value ?? (stored != null ? null : undefined)
+}
+
+/**
+ * The composition is sent when a grape has a percent, or when the wine already stores one (so the grapes and the
+ * composition stay in step); without grapes a stored composition is cleared.
+ */
+function grapeCompositionPayload(
+  composition: AdminWine['grapeComposition'],
+  stored: AdminWine['grapeComposition'],
+): AdminWinePayload['grapeComposition'] {
+  const shares = composition ?? []
+  const hasStored = (stored?.length ?? 0) > 0
+  if (shares.some((share) => share.percent != null) || (hasStored && shares.length > 0)) return shares
+  return hasStored ? null : undefined
+}
+
+/** `stored` is the wine as loaded for editing (empty on create): it decides which new optional fields to send. */
+export function buildAdminWinePayload(
+  editingWine: Partial<AdminWine>,
+  editingScores: AdminWineScores,
+  stored: Partial<AdminWine> = {},
+): AdminWinePayload {
   return {
     name: editingWine.name ?? '',
     wineType: editingWine.wineType || 'RED',
@@ -55,5 +82,8 @@ export function buildAdminWinePayload(editingWine: Partial<AdminWine>, editingSc
       bodyScore: editingScores.bodyScore,
       sweetnessScore: editingScores.sweetnessScore,
     },
+    grapeComposition: grapeCompositionPayload(editingWine.grapeComposition, stored.grapeComposition),
+    vineyardAltitudeMinMeters: optionalCatalogValue(editingWine.vineyardAltitudeMinMeters, stored.vineyardAltitudeMinMeters),
+    vineyardAltitudeMaxMeters: optionalCatalogValue(editingWine.vineyardAltitudeMaxMeters, stored.vineyardAltitudeMaxMeters),
   }
 }

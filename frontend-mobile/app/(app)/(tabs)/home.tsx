@@ -16,6 +16,7 @@ import { useWineHighlights } from "@/presentation/hooks/queries/wine/useWines";
 import { useNearbyEvents } from "@/presentation/hooks/queries/event";
 import { useWineRoutes } from "@/presentation/hooks/queries/wineRoute";
 import { useGeolocation, useHaptics } from "@/presentation/hooks/ui";
+import { useLocationPermissionAction } from "@/presentation/hooks/useLocationPermissionAction";
 import { HomeScreenView } from "@/presentation/features/home";
 import { useHomeSocial } from "@/presentation/features/social/useHomeSocial";
 import {
@@ -36,6 +37,7 @@ export default function HomeScreen() {
   const haptics = useHaptics();
   const { isAuthenticated } = useAuth();
   const geo = useGeolocation();
+  const locationAction = useLocationPermissionAction(geo);
 
   const hasLocation = typeof geo.latitude === "number" && typeof geo.longitude === "number";
 
@@ -97,6 +99,7 @@ export default function HomeScreen() {
       featuredWines={winesQuery.data ?? []}
       eventsLoading={isEventsLoading}
       homeEvents={homeEvents}
+      eventsLocationAction={locationAction}
       routesLoading={routesQuery.isLoading}
       routes={routesQuery.data?.routes ?? []}
       refreshing={isRefreshing}

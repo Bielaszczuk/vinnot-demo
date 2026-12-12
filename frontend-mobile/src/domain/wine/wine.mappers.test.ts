@@ -153,6 +153,16 @@ describe("wine.mappers", () => {
     expect(mapped.extractedData?.confidence).toBe(0.92);
   });
 
+  it("reads the scanned alcohol content the API sends as a number, zero included, as text", () => {
+    const alcoholOf = (alcoholContent: number | string | null) =>
+      mapWineScanResult({ confidence: 0.5, extractedData: { alcoholContent } }).extractedData?.alcoholContent;
+
+    expect(alcoholOf(0)).toBe("0");
+    expect(alcoholOf(13.5)).toBe("13.5");
+    expect(alcoholOf("14%")).toBe("14%");
+    expect(alcoholOf(null)).toBeNull();
+  });
+
   it("maps the recorded scan id and treats a missing one as not recorded", () => {
     expect(mapWineScanResult({ confidence: 0.4, scanId: "scan-1" }).scanId).toBe("scan-1");
     expect(mapWineScanResult({ confidence: 0.4, scanId: null }).scanId).toBeNull();
@@ -248,6 +258,37 @@ describe("wine.mappers", () => {
       wineType: "unknown",
       descriptionEn: "English",
     })).toMatchObject({ id: "wine-2", type: "red", description: "English" });
+  });
+
+  it("keeps whether the API total is exact, and the language of the catalog pairing", () => {
+    expect(mapWinesPage({ items: [], totalItems: 21, totalExact: false }).totalExact).toBe(false);
+    expect(mapWinesPage({ items: [], totalItems: 3, totalExact: true }).totalExact).toBe(true);
+    expect(mapWinesPage({ items: [], totalItems: 3 }).totalExact).toBeUndefined();
+    expect(mapWine({ id: "w", name: "N", wineType: "red", foodPairing: "Cordero", foodPairingLanguage: "es" }))
+      .toMatchObject({ foodPairing: "Cordero", foodPairingLanguage: "es" });
+    expect(mapWine({ id: "w", name: "N", wineType: "red" }).foodPairingLanguage).toBeNull();
+  });
+
+  it("maps the grape composition and the vineyard altitude, and leaves them empty when the API sends none", () => {
+    expect(mapWine({
+      id: "w",
+      name: "Piedra Parada Red Blend",
+      wineType: "red",
+      grapes: ["Merlot", "Pinot Noir"],
+      grapeComposition: [{ grape: "Merlot", percent: 70 }, { grape: "Pinot Noir", percent: 30 }],
+      vineyardAltitudeMinMeters: 1100,
+      vineyardAltitudeMaxMeters: 1300,
+    })).toMatchObject({
+      grapeVarieties: ["Merlot", "Pinot Noir"],
+      grapeComposition: [{ grape: "Merlot", percent: 70 }, { grape: "Pinot Noir", percent: 30 }],
+      vineyardAltitudeMinMeters: 1100,
+      vineyardAltitudeMaxMeters: 1300,
+    });
+    expect(mapWine({ id: "w", name: "N", wineType: "red" })).toMatchObject({
+      grapeComposition: null,
+      vineyardAltitudeMinMeters: null,
+      vineyardAltitudeMaxMeters: null,
+    });
   });
 
   it("normalizes review and generic pagination aliases", () => {

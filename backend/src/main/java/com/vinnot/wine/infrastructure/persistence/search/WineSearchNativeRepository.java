@@ -2,6 +2,7 @@ package com.vinnot.wine.infrastructure.persistence.search;
 
 import com.vinnot.shared.domain.valueobject.PageResult;
 import com.vinnot.shared.infrastructure.persistence.PageMapper;
+import com.vinnot.wine.application.port.out.WineSearchRefinement;
 import com.vinnot.wine.domain.model.Wine;
 import com.vinnot.wine.domain.service.WineLabelLanguageVocabulary;
 import com.vinnot.wine.infrastructure.persistence.entity.WineJpaEntity;
@@ -13,11 +14,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import jakarta.persistence.Query;
 import java.util.Arrays;
@@ -56,10 +59,41 @@ public class WineSearchNativeRepository {
             + ")\\M";
     private static final String UNACCENT_FUNCTION = "public.catalog_search_unaccent";
     private static final String PREFIX_QUERY = accentTolerantQuery("to_tsquery", "CAST(:searchTsQuery AS TEXT)");
+    /**
+     * Relevance bonus of a candidate whose wine or winery text holds the whole search as consecutive words: "val de
+     * flores" lists the Val De Flores wines before "Campo de Flores" or "Quinta de Valflores" (#556), in the prefix
+     * tier and in the substring tier, which a search with a word of two letters ("de") tries first. The bonus is
+     * larger than any text rank of a wine name, so the phrase in the winery name (weighted B) still outranks the
+     * separate words in the wine name (weighted A). It only scores the candidates the tier already read, so the
+     * search reads no further rows.
+     */
+    private static final String PHRASE_BONUS = "CASE WHEN catalog.search_vector @@ "
+            + accentTolerantQuery("phraseto_tsquery", "CAST(:searchText AS TEXT)") + " THEN 10.0 ELSE 0.0 END";
     /** Read model with the catalog search text and the filter attributes, intersected in one GIN index (V86). */
     private static final String FILTERED_CATALOG = "wine_catalog_filter_search";
     /** Entries walked per grape key before a sparse filter combination falls back to the exact filtered set. */
     private static final int GRAPE_WALK_LIMIT = 4_000;
+    /** Default order of a search without text, and the tie-breaker of every refined order. */
+    private static final String NAME_ORDER = "w.name ASC, w.id ASC";
+    /**
+     * The prefix and containment tiers take the first {@code candidateLimit} matches in table order, then rank them.
+     * By default PostgreSQL lets a sequential scan of a table larger than a quarter of {@code shared_buffers} start
+     * where the previous scan stopped (synchronized scans), and parallel workers deliver matches in arrival order,
+     * so that set changed between identical requests and offset pages repeated or skipped wines (#556). For the
+     * rest of the read transaction, scans start at the first table page and run in one process.
+     */
+    private static final String PIN_CANDIDATE_SCAN = "SELECT set_config('synchronize_seqscans', 'off', true), "
+            + "set_config('max_parallel_workers_per_gather', '0', true)";
+    /**
+     * The typo-tolerant tier ranks every similar name before its limit, so parallel workers cannot change its
+     * candidates; it gets the configured parallelism back, which its trigram scans of long phrases need.
+     */
+    private static final String RESTORE_PARALLEL_SCANS = "SELECT set_config(s.name, s.reset_val, true) "
+            + "FROM pg_settings s WHERE s.name = 'max_parallel_workers_per_gather'";
+    private static final String COUNTRY_IDS_BY_NAME =
+            "SELECT c.id FROM countries c WHERE LOWER(c.name) = LOWER(CAST(:name AS VARCHAR))";
+    private static final String REGION_IDS_BY_NAME =
+            "SELECT r.id FROM regions r WHERE LOWER(r.name) = LOWER(CAST(:name AS VARCHAR))";
 
     private enum CatalogSearchTier {
         PREFIX,
@@ -103,7 +137,259 @@ public class WineSearchNativeRepository {
 
         return searchWithTextAndFilters(
                 words, wineType, wineryId, country, region, grapeVariety, pageable,
-                includeInactive);
+                includeInactive, WineSearchRefinement.none());
+    }
+
+    /**
+     * The same search with vintage, price, rating and featured filters and an explicit order. Without refinement it
+     * is exactly {@link #searchAdvanced(String, String, UUID, String, String, String, Pageable, boolean)}.
+     * A text search applies the refinement to its bounded candidates; a search without text reads the wines
+     * through the vintage, rating, featured and name indexes (see {@link #searchRefinedWithoutText}).
+     */
+    public PageResult<Wine> searchAdvanced(String searchTerm, String wineType, UUID wineryId,
+                                           String country, String region,
+                                           String grapeVariety, Pageable pageable,
+                                           boolean includeInactive, WineSearchRefinement refinement) {
+        if (Objects.isNull(refinement) || refinement.isEmpty()) {
+            return searchAdvanced(searchTerm, wineType, wineryId, country, region, grapeVariety, pageable,
+                    includeInactive);
+        }
+        String[] words = parseSearchWords(searchTerm);
+        if (Objects.isNull(words)) {
+            SortKey staffKey = SortKey.of(refinement.sortBy());
+            if (includeInactive && isOrderOnly(refinement) && STAFF_ORDERS.contains(staffKey)
+                    && !hasWineFilters(wineType, wineryId, country, region, grapeVariety)) {
+                return searchStaffInOrder(pageable, staffKey, refinement.descending());
+            }
+            return searchRefinedWithoutText(wineType, wineryId, country, region, grapeVariety, pageable,
+                    includeInactive, refinement);
+        }
+        return searchWithTextAndFilters(
+                words, wineType, wineryId, country, region, grapeVariety, pageable,
+                includeInactive, refinement);
+    }
+
+    /**
+     * A refined search without text. Filters, including the refinement, are conditions on {@code wines}; the
+     * vintage, rating and featured filters use their indexes. The order is the requested field, then name and ID.
+     * Sorting the whole catalog by a sparse field would read every wine, so a vintage, price or rating order is
+     * read in two index-friendly parts: wines that have the value, in that order, and wines without it, in name
+     * order (wines without a vintage or price go last; unrated wines come first in ascending rating order). Each
+     * part reads at most one page window.
+     */
+    private PageResult<Wine> searchRefinedWithoutText(String wineType, UUID wineryId, String country,
+                                                      String region, String grapeVariety, Pageable pageable,
+                                                      boolean includeInactive, WineSearchRefinement refinement) {
+        Map<String, Object> params = new HashMap<>();
+        String predicates = winePredicate(includeInactive)
+                + buildWineFilterPredicates(wineType, wineryId, country, region, grapeVariety, params)
+                + refinementPredicates("w", refinement, params);
+        int offset = Math.toIntExact(pageable.getOffset());
+        int wanted = pageable.getPageSize() + 1;
+        SortKey key = SortKey.of(refinement.sortBy());
+        if (Objects.isNull(key) || !key.sparse()) {
+            String order = Objects.isNull(key) ? NAME_ORDER : key.pageOrder("w", refinement.descending());
+            return toEstimatedPageResult(
+                    hydrateInOrder(pageIds(predicates, order, params, offset, wanted)), pageable);
+        }
+        String withValue = predicates + " AND " + key.present("w");
+        String withoutValue = predicates + " AND " + key.absent("w");
+        String valueOrder = key.order("w", refinement.descending()) + NAME_ORDER;
+        boolean valuesFirst = key.nullable() || refinement.descending();
+        String firstWhere = valuesFirst ? withValue : withoutValue;
+        String firstOrder = valuesFirst ? valueOrder : NAME_ORDER;
+        List<UUID> page = new ArrayList<>(pageIds(firstWhere, firstOrder, params, offset, wanted));
+        if (page.size() < wanted) {
+            long firstCount = page.isEmpty() ? countUpTo(firstWhere, params, offset) : offset + page.size();
+            int secondOffset = Math.toIntExact(Math.max(0, offset - firstCount));
+            page.addAll(pageIds(valuesFirst ? withoutValue : withValue, valuesFirst ? NAME_ORDER : valueOrder,
+                    params, secondOffset, wanted - page.size()));
+        }
+        return toEstimatedPageResult(hydrateInOrder(page), pageable);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<UUID> pageIds(String predicates, String order, Map<String, Object> params, int offset,
+                               int limit) {
+        Query query = entityManager.createNativeQuery("SELECT w.id FROM wines w WHERE " + predicates
+                + " ORDER BY " + order + " OFFSET :pageOffset LIMIT :pageLimit");
+        params.forEach(query::setParameter);
+        query.setParameter("pageOffset", offset);
+        query.setParameter("pageLimit", limit);
+        query.setHint("jakarta.persistence.query.timeout", CATALOG_PREFIX_QUERY_TIMEOUT_MS);
+        return ((List<Object>) query.getResultList()).stream().map(UUID.class::cast).toList();
+    }
+
+    /** Matching wines, counted up to {@code limit}; zero without querying when the limit is zero. */
+    private long countUpTo(String predicates, Map<String, Object> params, int limit) {
+        if (limit == 0) {
+            return 0;
+        }
+        Query query = entityManager.createNativeQuery("SELECT count(*) FROM (SELECT 1 FROM wines w WHERE "
+                + predicates + " LIMIT :countLimit) bounded");
+        params.forEach(query::setParameter);
+        query.setParameter("countLimit", limit);
+        query.setHint("jakarta.persistence.query.timeout", CATALOG_PREFIX_QUERY_TIMEOUT_MS);
+        return ((Number) query.getSingleResult()).longValue();
+    }
+
+    /**
+     * Refinement predicates over a wine alias. A price filter compares the wine's price range: the range must
+     * reach {@code minPrice} and start at or below {@code maxPrice}; a wine without a price never matches. Each
+     * price condition is written per column, so the planner reads the column statistics instead of guessing.
+     */
+    private static String refinementPredicates(String alias, WineSearchRefinement refinement,
+                                               Map<String, Object> params) {
+        StringBuilder predicates = new StringBuilder();
+        if (Objects.nonNull(refinement.vintage())) {
+            predicates.append(" AND ").append(alias).append(".vintage = :refineVintage");
+            params.put("refineVintage", refinement.vintage());
+        }
+        if (Objects.nonNull(refinement.minPrice())) {
+            predicates.append(" AND (").append(alias).append(".price_max >= :refineMinPrice OR (")
+                    .append(alias).append(".price_max IS NULL AND ")
+                    .append(alias).append(".price_min >= :refineMinPrice))");
+            params.put("refineMinPrice", refinement.minPrice());
+        }
+        if (Objects.nonNull(refinement.maxPrice())) {
+            predicates.append(" AND (").append(alias).append(".price_min <= :refineMaxPrice OR (")
+                    .append(alias).append(".price_min IS NULL AND ")
+                    .append(alias).append(".price_max <= :refineMaxPrice))");
+            params.put("refineMaxPrice", refinement.maxPrice());
+        }
+        if (Objects.nonNull(refinement.minRating())) {
+            predicates.append(" AND ").append(alias).append(".rating_average >= :refineMinRating");
+            params.put("refineMinRating", refinement.minRating());
+        }
+        if (Objects.nonNull(refinement.featured())) {
+            predicates.append(" AND ").append(alias).append(".is_featured = :refineFeatured");
+            params.put("refineFeatured", refinement.featured());
+        }
+        return predicates.toString();
+    }
+
+    /** Orders the unfiltered staff list reads through partial indexes (see {@link #searchStaffInOrder}). */
+    private static final Set<SortKey> STAFF_ORDERS =
+            EnumSet.of(SortKey.NAME, SortKey.TYPE, SortKey.ACTIVE, SortKey.RATING);
+
+    private static boolean isOrderOnly(WineSearchRefinement refinement) {
+        return Objects.isNull(refinement.vintage()) && Objects.isNull(refinement.minPrice())
+                && Objects.isNull(refinement.maxPrice()) && Objects.isNull(refinement.minRating())
+                && Objects.isNull(refinement.featured());
+    }
+
+    /**
+     * The unfiltered staff list (active and inactive wines, no text) in a requested order. No index covers every
+     * wine, so, like the default name order (V61), the page merges the first {@code pageWindow} active wines and
+     * the first {@code pageWindow} inactive wines in that order: each read follows a partial index and stops at the
+     * window (name: {@code idx_wines_active_name_page} and {@code idx_wines_inactive_name_page}; type:
+     * {@code idx_wines_active_type_name_page}; rating: {@code idx_wines_active_rating_page}, read backwards for an
+     * ascending order), and inactive wines are few. Ties end with the ID, so offset pages are stable.
+     */
+    private PageResult<Wine> searchStaffInOrder(Pageable pageable, SortKey key, boolean descending) {
+        long estimatedCount = estimateWinesCount(true);
+        if (estimatedCount == 0) {
+            return PageResult.empty();
+        }
+        int offset = Math.toIntExact(pageable.getOffset());
+        String columns = "SELECT w.id, w.name, w.wine_type, w.is_active, w.rating_average FROM wines w WHERE ";
+        // Each part holds one active state, so an active-state order reads each part in name order.
+        SortKey partKey = key == SortKey.ACTIVE ? SortKey.NAME : key;
+        boolean partDescending = key != SortKey.ACTIVE && descending;
+        String part = " ORDER BY " + staffOrder("w", partKey, partDescending) + " LIMIT :pageWindow";
+        Query query = entityManager.createNativeQuery("SELECT page_rows.id FROM (("
+                + columns + "w.is_active = true" + part + ") UNION ALL ("
+                + columns + "w.is_active = false" + part + ")) page_rows ORDER BY "
+                + staffOrder("page_rows", key, descending) + " OFFSET :pageOffset LIMIT :pageLimit");
+        query.setParameter("pageWindow", offset + pageable.getPageSize());
+        query.setParameter("pageOffset", offset);
+        query.setParameter("pageLimit", pageable.getPageSize());
+        query.setHint("jakarta.persistence.query.timeout", CATALOG_PREFIX_QUERY_TIMEOUT_MS);
+        @SuppressWarnings("unchecked")
+        List<UUID> ids = ((List<Object>) query.getResultList()).stream().map(UUID.class::cast).toList();
+        return PageMapper.toPageResult(new PageImpl<>(hydrateInOrder(ids), pageable, estimatedCount)
+                .map(WinePersistenceMapper::toDomain));
+    }
+
+    /**
+     * The staff order over an alias, written to match the partial indexes: type then name both follow the
+     * direction; rating breaks ties by ID in the opposite direction, so an ascending page reads the descending
+     * rating index backwards.
+     */
+    private static String staffOrder(String alias, SortKey key, boolean descending) {
+        String direction = descending ? " DESC" : " ASC";
+        return switch (key) {
+            case TYPE -> alias + ".wine_type" + direction + ", " + alias + ".name" + direction + ", "
+                    + alias + ".id ASC";
+            case ACTIVE -> alias + ".is_active" + direction + ", " + alias + ".name ASC, " + alias + ".id ASC";
+            case RATING -> alias + ".rating_average" + direction + ", " + alias + ".id"
+                    + (descending ? " ASC" : " DESC");
+            default -> alias + ".name" + direction + ", " + alias + ".id ASC";
+        };
+    }
+
+    /** Requested order of a refined search, as SQL over a wine alias. */
+    private enum SortKey {
+        NAME("name", false, false),
+        VINTAGE("vintage", true, true),
+        PRICE_MIN("price_min", true, true),
+        PRICE_MAX("price_max", true, true),
+        RATING("rating_average", false, true),
+        CREATED_AT("created_at", false, false),
+        TYPE("wine_type", false, false),
+        ACTIVE("is_active", false, false);
+
+        private final String column;
+        private final boolean nullable;
+        private final boolean sparse;
+
+        SortKey(String column, boolean nullable, boolean sparse) {
+            this.column = column;
+            this.nullable = nullable;
+            this.sparse = sparse;
+        }
+
+        static SortKey of(WineSearchRefinement.SortField field) {
+            return Objects.isNull(field) ? null : valueOf(field.name());
+        }
+
+        boolean nullable() {
+            return nullable;
+        }
+
+        /** Whether most wines lack the value, so the order is read in two parts. */
+        boolean sparse() {
+            return sparse;
+        }
+
+        /**
+         * The complete order of a page without text for a dense field. Nearly every wine shares one creation time
+         * (the catalog import), so a creation-date order breaks ties by ID in the opposite direction of the date:
+         * {@code idx_wines_active_created_page} (V100) then returns the page in order, read forwards for the newest
+         * wines and backwards for the oldest, instead of sorting the catalog by name. Other fields break ties by
+         * name and ID.
+         */
+        String pageOrder(String alias, boolean descending) {
+            if (this == CREATED_AT) {
+                return alias + ".created_at " + (descending ? "DESC" : "ASC") + ", "
+                        + alias + ".id " + (descending ? "ASC" : "DESC");
+            }
+            return order(alias, descending) + NAME_ORDER;
+        }
+
+        /** The ordering term followed by a comma; wines without the value go last. */
+        String order(String alias, boolean descending) {
+            return alias + "." + column + (descending ? " DESC" : " ASC") + (nullable ? " NULLS LAST" : "")
+                    + ", ";
+        }
+
+        String present(String alias) {
+            return nullable ? alias + "." + column + " IS NOT NULL" : alias + "." + column + " > 0";
+        }
+
+        String absent(String alias) {
+            return nullable ? alias + "." + column + " IS NULL" : alias + "." + column + " <= 0";
+        }
     }
 
     /**
@@ -433,7 +719,8 @@ public class WineSearchNativeRepository {
     }
 
     /**
-     * Wines in name order. Each read follows a partial name index, so a page never sorts the catalog: the public
+     * Wines in name order, then ID, so wines sharing a name keep one order across offset pages. Each read follows a
+     * partial name index, so a page never sorts the catalog (only wines of equal name are sorted by ID): the public
      * catalog reads active wines; the staff listing merges the first {@code pageWindow} active and inactive wines
      * (V61), because no index covers every wine.
      */
@@ -442,9 +729,9 @@ public class WineSearchNativeRepository {
         if (!includeInactive) {
             return active;
         }
-        return "(" + active + " ORDER BY w.name ASC LIMIT :pageWindow) UNION ALL "
+        return "(" + active + " ORDER BY " + NAME_ORDER + " LIMIT :pageWindow) UNION ALL "
                 + "(SELECT w.id, w.name FROM wines w WHERE w.is_active = false "
-                + "ORDER BY w.name ASC LIMIT :pageWindow)";
+                + "ORDER BY " + NAME_ORDER + " LIMIT :pageWindow)";
     }
 
     private PageResult<Wine> searchAll(Pageable pageable, boolean includeInactive) {
@@ -457,10 +744,10 @@ public class WineSearchNativeRepository {
         Query dataQuery = entityManager.createNativeQuery(
                 "WITH page_ids AS (SELECT page_rows.id, page_rows.name FROM ("
                         + pageRowsByName(includeInactive)
-                        + ") page_rows ORDER BY page_rows.name ASC "
+                        + ") page_rows ORDER BY page_rows.name ASC, page_rows.id ASC "
                         + "OFFSET :pageOffset LIMIT :pageLimit) "
                         + "SELECT w.* FROM page_ids page JOIN wines w ON w.id = page.id "
-                        + "ORDER BY page.name ASC",
+                        + "ORDER BY page.name ASC, page.id ASC",
                 WineJpaEntity.class);
         if (includeInactive) {
             dataQuery.setParameter("pageWindow", offset + limit);
@@ -494,9 +781,9 @@ public class WineSearchNativeRepository {
                 "WITH page_ids AS ("
                         + "SELECT w.id, w.name FROM wines w "
                         + "WHERE " + winePredicate(includeInactive) + filters
-                        + " ORDER BY w.name ASC OFFSET :pageOffset LIMIT :pageLimit"
+                        + " ORDER BY " + NAME_ORDER + " OFFSET :pageOffset LIMIT :pageLimit"
                         + ") SELECT w.* FROM page_ids page "
-                        + "JOIN wines w ON w.id = page.id ORDER BY page.name ASC",
+                        + "JOIN wines w ON w.id = page.id ORDER BY page.name ASC, page.id ASC",
                 WineJpaEntity.class);
         params.forEach(dataQuery::setParameter);
         dataQuery.setHint(
@@ -602,14 +889,15 @@ public class WineSearchNativeRepository {
     private PageResult<Wine> searchWithTextAndFilters(String[] words, String wineType, UUID wineryId,
                                                        String country, String region,
                                                        String grapeVariety, Pageable pageable,
-                                                       boolean includeInactive) {
+                                                       boolean includeInactive,
+                                                       WineSearchRefinement refinement) {
         List<CatalogSearchTier> identityTiers = containsShortSearchWord(words)
                 ? List.of(CatalogSearchTier.CONTAINMENT, CatalogSearchTier.PREFIX)
                 : List.of(CatalogSearchTier.PREFIX, CatalogSearchTier.CONTAINMENT);
         for (CatalogSearchTier tier : identityTiers) {
             PageResult<Wine> matches = executeCatalogSearchTier(
                     tier, words, wineType, wineryId,
-                    country, region, grapeVariety, pageable, includeInactive);
+                    country, region, grapeVariety, pageable, includeInactive, refinement);
             if (!matches.content().isEmpty()) {
                 return matches;
             }
@@ -617,7 +905,13 @@ public class WineSearchNativeRepository {
 
         return executeCatalogSearchTier(
                 CatalogSearchTier.FUZZY, words, wineType, wineryId,
-                country, region, grapeVariety, pageable, includeInactive);
+                country, region, grapeVariety, pageable, includeInactive, refinement);
+    }
+
+    /** Scan settings of a tier's statement: see {@link #PIN_CANDIDATE_SCAN} and {@link #RESTORE_PARALLEL_SCANS}. */
+    private void applyCandidateScanSettings(CatalogSearchTier tier) {
+        entityManager.createNativeQuery(tier == CatalogSearchTier.FUZZY ? RESTORE_PARALLEL_SCANS : PIN_CANDIDATE_SCAN)
+                .getSingleResult();
     }
 
     private boolean containsShortSearchWord(String[] words) {
@@ -636,9 +930,11 @@ public class WineSearchNativeRepository {
     private PageResult<Wine> executeCatalogSearchTier(
             CatalogSearchTier tier, String[] words, String wineType, UUID wineryId,
             String country, String region, String grapeVariety, Pageable pageable,
-            boolean includeInactive) {
+            boolean includeInactive, WineSearchRefinement refinement) {
+        applyCandidateScanSettings(tier);
         Map<String, Object> params = new HashMap<>();
         final String activeWine = winePredicate(includeInactive);
+        boolean refined = !refinement.isEmpty();
         String searchText = String.join(" ", words);
         String searchTsQuery = Arrays.stream(words)
                 .map(this::toPrefixTsQuery)
@@ -652,12 +948,13 @@ public class WineSearchNativeRepository {
                 params.put(parameter, "%" + words[index].toLowerCase(Locale.ROOT) + "%");
             }
         }
+        // Every page within the first MIN_CATALOG_CANDIDATE_LIMIT results ranks the same candidates (plus one, the
+        // next-page probe of the last of those pages), so the pages of that window never repeat or skip a wine.
         int candidateLimit = Math.max(
                 MIN_CATALOG_CANDIDATE_LIMIT,
-                Math.toIntExact(pageable.getOffset()) + pageable.getPageSize() + 1);
-        if (tier != CatalogSearchTier.CONTAINMENT) {
-            params.put("searchText", searchText);
-        }
+                Math.toIntExact(pageable.getOffset()) + pageable.getPageSize()) + 1;
+        // Every tier binds the whole search: the prefix and substring tiers score the phrase, the typo tier matches it.
+        params.put("searchText", searchText);
         if (tier == CatalogSearchTier.PREFIX) {
             params.put("searchTsQuery", searchTsQuery);
         }
@@ -667,15 +964,35 @@ public class WineSearchNativeRepository {
         if (filtered) {
             String catalogFilters = buildFilterPredicates(
                     "catalog", wineType, wineryId, country, region, grapeVariety, params);
+            if (refined) {
+                catalogFilters += " AND EXISTS (SELECT 1 FROM wines rw WHERE rw.id = catalog.wine_id"
+                        + refinementPredicates("rw", refinement, params) + ")";
+            }
             candidateBranches = filteredCandidateBranches(
                     tier, containmentPredicates, catalogFilters, includeInactive);
         } else {
             candidateBranches = unfilteredCandidateBranches(
-                    tier, containmentPredicates, activeWine, includeInactive);
+                    tier, containmentPredicates, activeWine, includeInactive,
+                    refinementPredicates("w", refinement, params));
         }
 
         Query dataQuery;
-        if (filtered) {
+        if (refined) {
+            // Candidates are bounded per branch, so the requested order sorts at most a few thousand rows.
+            SortKey key = SortKey.of(refinement.sortBy());
+            String requestedOrder = Objects.isNull(key) ? "" : key.order("w", refinement.descending());
+            dataQuery = entityManager.createNativeQuery("WITH candidate_scores AS ("
+                    + candidateBranches
+                    + "), page AS (SELECT wine_id, MAX(relevance) AS relevance "
+                    + "FROM candidate_scores GROUP BY wine_id) "
+                    + "SELECT w.* FROM page JOIN wines w ON w.id = page.wine_id WHERE " + activeWine
+                    + " ORDER BY " + requestedOrder + "page.relevance DESC, w.name ASC, w.id ASC "
+                    + "OFFSET :pageOffset LIMIT :pageLimit",
+                    WineJpaEntity.class);
+            params.put("pageOffset", Math.toIntExact(pageable.getOffset()));
+            params.put("pageLimit", pageable.getPageSize() + 1);
+            params.forEach(dataQuery::setParameter);
+        } else if (filtered) {
             // Same order as the unfiltered statement: every candidate carries its wine's name (the read model's
             // name equals the wine's), so only the page's wines are loaded.
             dataQuery = entityManager.createNativeQuery("WITH candidate_scores AS ("
@@ -713,16 +1030,19 @@ public class WineSearchNativeRepository {
         return toEstimatedPageResult(results, pageable);
     }
 
-    /** The tier's candidates when no filter applies: the statements are unchanged since before V86. */
+    /**
+     * The tier's candidates when no filter applies: the statements are unchanged since before V86. {@code filters}
+     * holds the refinement predicates over {@code w}, empty for a search without refinement.
+     */
     private static String unfilteredCandidateBranches(CatalogSearchTier tier, List<String> containmentPredicates,
-                                                      String activeWine, boolean includeInactive) {
-        String filters = "";
+                                                      String activeWine, boolean includeInactive,
+                                                      String filters) {
         return switch (tier) {
             case PREFIX -> "(SELECT w.id AS wine_id, "
                 + "2.0 + ts_rank_cd(catalog.search_vector, "
                 + PREFIX_QUERY + ") "
                 + "+ CASE WHEN LOWER(w.name) = LOWER(CAST(:searchText AS TEXT)) "
-                + "THEN 2.0 ELSE 0.0 END AS relevance "
+                + "THEN 2.0 ELSE 0.0 END + " + PHRASE_BONUS + " AS relevance "
                 + "FROM wine_catalog_search catalog "
                 + "JOIN wines w ON w.id = catalog.wine_id "
                 + "WHERE " + activeWine + " "
@@ -730,7 +1050,7 @@ public class WineSearchNativeRepository {
                 + PREFIX_QUERY + " "
                 + filters
                 + " LIMIT :candidateLimit)";
-            case CONTAINMENT -> "(SELECT w.id AS wine_id, 1.5 AS relevance "
+            case CONTAINMENT -> "(SELECT w.id AS wine_id, 1.5 + " + PHRASE_BONUS + " AS relevance "
                 + "FROM wine_catalog_search catalog "
                 + "JOIN wines w ON w.id = catalog.wine_id "
                 + "WHERE " + activeWine + " AND "
@@ -756,14 +1076,14 @@ public class WineSearchNativeRepository {
                 + "2.0 + ts_rank_cd(catalog.search_vector, "
                 + PREFIX_QUERY + ") "
                 + "+ CASE WHEN LOWER(catalog.name) = LOWER(CAST(:searchText AS TEXT)) "
-                + "THEN 2.0 ELSE 0.0 END AS relevance "
+                + "THEN 2.0 ELSE 0.0 END + " + PHRASE_BONUS + " AS relevance "
                 + "FROM " + FILTERED_CATALOG + " catalog "
                 + "WHERE " + activeCatalog + " "
                 + "AND catalog.search_vector @@ "
                 + PREFIX_QUERY
                 + catalogFilters
                 + " LIMIT :candidateLimit)";
-            case CONTAINMENT -> "(SELECT catalog.wine_id, catalog.name, 1.5 AS relevance "
+            case CONTAINMENT -> "(SELECT catalog.wine_id, catalog.name, 1.5 + " + PHRASE_BONUS + " AS relevance "
                 + "FROM " + FILTERED_CATALOG + " catalog "
                 + "WHERE " + activeCatalog + " AND "
                 + String.join(" AND ", containmentPredicates)
@@ -855,9 +1175,11 @@ public class WineSearchNativeRepository {
     }
 
     /**
-     * Produces predicates over the wine table only. Reference-data names are
-     * resolved by indexed scalar subqueries so candidate selection can use the
-     * wine composite indexes without hydrating and sorting full entities.
+     * Produces predicates over the wine table only. Country and region names are resolved to their ids first, so
+     * the page reads the wine composite indexes: with one id the filter is an equality that
+     * {@code idx_wines_active_country_name_page} (or the region index) returns in name order. A subquery hid the
+     * id from the planner, which then walked every active wine in name order looking for the country and timed out
+     * for a country with few or no wines. A name that matches no country or region matches no wine.
      */
     private String buildWineFilterPredicates(
             String wineType, UUID wineryId, String country, String region,
@@ -872,14 +1194,10 @@ public class WineSearchNativeRepository {
             params.put("wineryId", wineryId);
         }
         if (Objects.nonNull(country) && !country.isBlank()) {
-            filters.append(" AND w.country_id IN (SELECT c_filter.id FROM countries c_filter ")
-                    .append("WHERE LOWER(c_filter.name) = LOWER(CAST(:country AS VARCHAR)))");
-            params.put("country", country);
+            appendReferenceFilter(filters, "w.country_id", COUNTRY_IDS_BY_NAME, country, "countryIds", params);
         }
         if (Objects.nonNull(region) && !region.isBlank()) {
-            filters.append(" AND w.region_id IN (SELECT r_filter.id FROM regions r_filter ")
-                    .append("WHERE LOWER(r_filter.name) = LOWER(CAST(:region AS VARCHAR)))");
-            params.put("region", region);
+            appendReferenceFilter(filters, "w.region_id", REGION_IDS_BY_NAME, region, "regionIds", params);
         }
         if (Objects.nonNull(grapeVariety) && !grapeVariety.isBlank()) {
             filters.append(" AND CAST(w.grapes AS TEXT) ILIKE CONCAT('%', ")
@@ -887,6 +1205,20 @@ public class WineSearchNativeRepository {
             params.put("grapeVariety", grapeVariety);
         }
         return filters.toString();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void appendReferenceFilter(StringBuilder filters, String column, String idsByName, String name,
+                                       String parameter, Map<String, Object> params) {
+        Query query = entityManager.createNativeQuery(idsByName);
+        query.setParameter("name", name);
+        List<UUID> ids = ((List<Object>) query.getResultList()).stream().map(UUID.class::cast).toList();
+        if (ids.isEmpty()) {
+            filters.append(" AND FALSE");
+            return;
+        }
+        filters.append(" AND ").append(column).append(" IN (:").append(parameter).append(")");
+        params.put(parameter, ids);
     }
 
     /**

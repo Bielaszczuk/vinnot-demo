@@ -66,6 +66,7 @@ export interface EventOrganizer {
   name: string;
   email: string;
   phone: string | null;
+  website?: string | null;
 }
 
 export interface EventFilter {
@@ -106,6 +107,19 @@ export type EventPaymentStatus =
   | "PAY_AT_VENUE"
   | "REFUNDED";
 
+/**
+ * Mercado Pago status of the latest payment observed for a registration; a declined card leaves the registration
+ * awaiting payment with `REJECTED` here.
+ */
+export type EventPaymentAttemptStatus =
+  | "PENDING"
+  | "APPROVED"
+  | "REJECTED"
+  | "CANCELLED"
+  | "REFUNDED"
+  | "CHARGED_BACK"
+  | "IN_MEDIATION";
+
 export type EventPaymentMethod = "FREE" | "TRANSFER" | "QR" | "CASH" | "MERCADO_PAGO";
 export type EventRegistrationAction =
   | "APPROVE"
@@ -142,6 +156,7 @@ export interface EventRegistration {
   totalAmount: number | null;
   currency: string;
   organizerNote: string | null;
+  organizerNoteCode?: string | null;
   expiresAt: Date | null;
   approvedAt: Date | null;
   confirmedAt: Date | null;
@@ -151,6 +166,8 @@ export interface EventRegistration {
   updatedAt: Date;
   externallyManagedPayment?: boolean;
   contactActionUrl: string | null;
+  /** Status of the latest observed payment; null when none was observed. */
+  lastPaymentAttemptStatus: EventPaymentAttemptStatus | null;
 }
 
 export interface RegisterForEventInput {

@@ -23,6 +23,7 @@ This manual explains how to use the Vinnot website ([vinnot.com](https://vinnot.
 - Explore a wine route
 - Share
 - Choose your notifications
+- Follow people and your public profile
 - Report or block
 - Your account: details, password, language, deactivate or delete
 - Help and contact
@@ -123,7 +124,7 @@ Notes:
 - Your answers are never shown to anyone. As you rate wines, your ratings replace what came from the quiz; the taste wheel appears once you rate 5 wines.
 - If the quiz cannot be saved, press "Try again": your answers are kept.
 
-To read the taste wheel, choose "Grapes", "Styles" or "Regions" above it: the wheel shows one kind at a time, as a flower of watercolor petals: the longer the petal, the higher your average score. Tap a petal, on the wheel or in the list, to see in the center what it is, its average score and how many wines you rated; tap it again to clear the highlight. In "Grapes", the color tells whether the grape goes into reds, whites or rosés.
+To read the taste wheel, choose "Grapes", "Styles" or "Regions" above it: the wheel shows one kind at a time, as a ring of watercolor wedges: the further a wedge reaches toward the edge, the higher your average score. Tap a wedge, on the wheel or in the list, to see in the center what it is, its average score and how many wines you rated; tap it again to clear the highlight. In "Grapes", the color tells whether the grape goes into reds, whites or rosés.
 
 To refine your palate your way, adjust the structure of your taste profile:
 
@@ -208,7 +209,7 @@ Notes:
 - The title accepts up to 255 characters.
 - The vintage you choose shows on your review as a pill, for example "Vintage 2018". It is the vintage you tasted and can differ from the wine's label vintage.
 - When you publish it, the wine is added to your cellar with your rating. If you wrote a comment, it becomes the cellar notes; without a comment, your private notes are kept. If you chose a vintage, your cellar note takes it too; without one, the cellar vintage is kept.
-- Reviews can be sorted by "Most recent" or "Most popular" and are shown 20 at a time.
+- Reviews can be sorted by "Most recent" or "Most liked" and are shown 20 at a time.
 - Without an account you can read reviews; choose "Log in to write a review" and you come back to the same wine after signing in.
 - If the reviews cannot load, the section offers "Retry" instead of saying there are no reviews.
 
@@ -359,6 +360,8 @@ Notes:
 
 - The 12-character reference identifies your ticket. There is no QR code.
 - If the event was cancelled, the ticket says so.
+- A paid ticket still awaiting payment, also after Mercado Pago declined an attempt, offers "Pay with Mercado Pago", the same payment the event page offers.
+- When Mercado Pago declined or cancelled your last attempt, the ticket and your registration on the event say "Payment declined" or "Payment cancelled" instead of "Pending": you can pay again before the reservation expires.
 - The list page is kept in the page address, so going back from a ticket returns to the same page.
 
 [UC-EVT-06](../modules/events/use-cases/uc-evt-06-my-tickets.md)
@@ -408,7 +411,7 @@ You can choose which notices you get by email and in the app, and the area where
 1. Open "My Profile" and choose the "Notifications" tab.
 2. For each category, switch "Email" and "App" on or off. If a category does not use a channel, you see "—" instead.
 3. If you turn off "News and recommendations from Vinnot", you stop getting recommendations and news.
-4. In "Your area", choose a region to hear about new events there. Choose "Stop receiving" to remove it.
+4. In "Your area", type a region or a country and choose a region from the results to hear about new events there. Choose "Stop receiving" to remove it.
 
 **Unsubscribe from an email**
 
@@ -427,13 +430,49 @@ Notes:
 
 [UC-NOT-01](../modules/notifications/use-cases/uc-not-01-manage-preferences.md) · [UC-NOT-02](../modules/notifications/use-cases/uc-not-02-unsubscribe.md) · [UC-NOT-06](../modules/notifications/use-cases/uc-not-06-receive-email.md) · [UC-EVT-07](../modules/events/use-cases/uc-evt-07-event-area.md)
 
+## Follow people and your public profile
+
+Follow the members whose taste interests you and read their new reviews on Home.
+
+**Open a public profile**
+
+1. Select the name or photo of a review's author, a row in a followers or following list, a suggestion or a review in your feed.
+2. The profile shows the photo, name, @username, seal and bio; the "Followers", "Following", "Reviews" and "Wines in cellar" counters; "Follows you" when that member follows you; and the taste match with you as a percentage.
+3. Below are their taste profile, their reviews and, when they share it with you, their cellar.
+
+**Follow and unfollow**
+
+1. Press "Follow" on a profile, a list row or a suggestion. The button changes to "Following" and the counter updates.
+2. Press "Following" to stop following.
+3. Select the "Followers" or "Following" counter to see those lists.
+
+**Your feed and suggestions**
+
+1. At the end of Home, "From people you follow" shows the three newest reviews of the people you follow. Press "See all" to read every one, newest first.
+2. "People to follow" suggests up to six members with at least five rated wines whose taste is close to yours, with their taste match and number of reviews.
+
+**Edit your public profile**
+
+1. Open "My Profile" and find the "Public profile" card, or press "Edit profile" on your public profile.
+2. Write a bio of up to 160 characters.
+3. In "Who can see your cellar", choose "Public", "Followers only" or "Private".
+4. Press "Save public profile". "View my public profile" shows it the way other people see it.
+
+Notes:
+
+- Following needs no approval. You cannot follow yourself, an inactive account or someone you blocked or who blocked you.
+- Your private notes and purchase prices never appear on your profile. You always see your own cellar.
+- The answers of your taste quiz, and anything derived from them, are only shown to you.
+
+[UC-COM-05](../modules/community/use-cases/uc-com-05-follow-member.md) · [UC-COM-06](../modules/community/use-cases/uc-com-06-view-public-profile.md) · [UC-COM-07](../modules/community/use-cases/uc-com-07-view-follow-lists.md) · [UC-COM-08](../modules/community/use-cases/uc-com-08-following-feed-and-suggestions.md) · [UC-COM-09](../modules/community/use-cases/uc-com-09-edit-public-profile.md)
+
 ## Report or block
 
 If something breaks the community rules, you can report it. If you do not want to interact with someone, you can block them.
 
 **Report**
 
-1. On a review or a comment, open the three-dots menu at its top right and choose "Report content" or "Report user". On an event or a route, choose "Report content". The report form opens in a dialog from the menu.
+1. On a review or a comment, open the three-dots menu at its top right and choose "Report content" or "Report user". On an event or a route, choose "Report content"; on a profile, "Report user". The report form opens in a dialog from the menu.
 2. Choose a reason: "Spam", "Harassment", "Hate or discrimination", "Sexual content", "Violence or threats", "Privacy", "Misleading information" or "Other".
 3. Add a description if you want. With "Other" it is required.
 4. Press "Submit report". You will see the report receipt.
@@ -449,7 +488,7 @@ Notes:
 - You cannot report your own content. If you already have an open report on the same content, you get the same receipt.
 - You can send up to 10 reports in 24 hours. The description accepts up to 2000 characters. If a report or a block fails, the site tells you why: daily limit, too many requests in a row, your own content or content that is no longer available.
 - The Vinnot team reviews every report; there are no automatic sanctions based on the number of reports.
-- A block works both ways: it hides reviews, comments and profiles, and prevents likes and comments between the two accounts. Events and routes stay visible.
+- A block works both ways: it hides reviews, comments and profiles, prevents likes and comments between the two accounts and ends the follows in both directions. Events and routes stay visible.
 - Closed reports disappear from your activity 90 days after closing. To ask for a decision to be reviewed, write through "Contact" with the case reference.
 
 [UC-COM-01](../modules/community/use-cases/uc-com-01-report-content.md) · [UC-COM-02](../modules/community/use-cases/uc-com-02-block-user.md) · [UC-COM-03](../modules/community/use-cases/uc-com-03-my-community.md)

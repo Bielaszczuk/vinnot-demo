@@ -16,10 +16,12 @@ export function CommunityActionsMenu({
   label,
   items,
   disabled = false,
+  tone = "default",
 }: {
   label: string;
   items: CommunityMenuItem[];
   disabled?: boolean;
+  tone?: "default" | "onDark";
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -49,7 +51,11 @@ export function CommunityActionsMenu({
           aria-haspopup="menu"
           aria-expanded={open}
           disabled={disabled}
-          className="-mr-1 -mt-1 inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-wine-500/40 disabled:cursor-not-allowed disabled:opacity-50"
+          className={`-mr-1 -mt-1 inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+            tone === "onDark"
+              ? "text-white/80 hover:bg-white/10 hover:text-white focus-visible:ring-white/70"
+              : "text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus-visible:ring-wine-500/40"
+          }`}
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </button>

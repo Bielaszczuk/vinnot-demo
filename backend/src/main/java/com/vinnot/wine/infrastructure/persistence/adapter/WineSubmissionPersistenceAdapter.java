@@ -6,9 +6,9 @@ import com.vinnot.wine.infrastructure.persistence.jpa.WineSubmissionJpaRepositor
 import com.vinnot.wine.infrastructure.persistence.mapper.WineSubmissionPersistenceMapper;
 import com.vinnot.shared.domain.valueobject.PageQuery;
 import com.vinnot.shared.domain.valueobject.PageResult;
+import com.vinnot.shared.infrastructure.persistence.PageMapper;
 import com.vinnot.wine.domain.model.WineSubmissionStatus;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -73,11 +73,12 @@ public class WineSubmissionPersistenceAdapter
         repository.deleteById(submission.getId());
     }
 
+    /** The requested order (newest first when the direction is missing), then the ID. */
     private Pageable pageable(PageQuery query) {
-        Sort.Direction direction = query.sortDirection() == PageQuery.SortDirection.ASC
-                ? Sort.Direction.ASC : Sort.Direction.DESC;
-        return PageRequest.of(query.page(), query.size(),
-                Sort.by(direction, query.sortBy()));
+        PageQuery.SortDirection direction = query.sortDirection() == PageQuery.SortDirection.ASC
+                ? PageQuery.SortDirection.ASC : PageQuery.SortDirection.DESC;
+        return PageMapper.toPageable(PageQuery.sorted(
+                query.page(), query.size(), query.sortBy(), direction, query.nullsLast()));
     }
 
     private String clean(String value) {

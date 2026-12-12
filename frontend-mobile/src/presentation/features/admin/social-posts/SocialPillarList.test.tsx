@@ -16,6 +16,7 @@ const humor: AdminContentPillar = {
   weight: 1,
   active: false,
   autoApprove: false,
+  autoApproveGloballyEnabled: true,
   performance: { measuredPosts: 1, views: 50, interactions: 2, factor: 1 },
 };
 
@@ -94,4 +95,22 @@ it("shows the loading, failed and empty states", () => {
     />,
   );
   expect(screen.getByText("admin.feedback.loadError")).toBeTruthy();
+});
+
+it("warns that the switches approve nothing while auto-approval is off for the whole platform", () => {
+  const { view } = renderList();
+  expect(screen.queryByTestId("social-pillars-auto-approve-off")).toBeNull();
+  view.rerender(
+    <SocialPillarList
+      pillars={[{ ...humor, autoApproveGloballyEnabled: false }]}
+      language="en"
+      loading={false}
+      failed={false}
+      retry={jest.fn()}
+      switching={null}
+      onToggle={jest.fn()}
+      formatNumber={String}
+    />,
+  );
+  expect(screen.getByText("admin.socialPosts.pillars.autoApproveGloballyOff")).toBeTruthy();
 });

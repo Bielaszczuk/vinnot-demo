@@ -151,3 +151,16 @@ export function localizeCountryName(storedName: string | null | undefined, langu
   if (!names) return storedName as string
   return language?.toLowerCase().startsWith('en') ? names.en : names.es
 }
+
+/**
+ * The stored catalog name for a country typed or linked in any supported spelling
+ * (stored name, English name or ISO code, ignoring case and accents). A shared link
+ * such as `?country=Bhutan` then filters by the stored "Bután". Unknown input is kept.
+ */
+export function resolveStoredCountryName(input: string, storedNames: readonly string[]): string {
+  const wanted = normalize(input)
+  const country = COUNTRY_INDEX.get(wanted)
+  const match = storedNames.find((stored) =>
+    normalize(stored) === wanted || (country !== undefined && COUNTRY_INDEX.get(normalize(stored)) === country))
+  return match ?? input
+}

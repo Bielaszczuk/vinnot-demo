@@ -29,7 +29,7 @@
 ## Flujos alternativos
 
 - 4a. La reserva venció: la API responde 400 `REGISTRATION_HOLD_EXPIRED`.
-- 4b. La inscripción está en otro estado: la API responde 400 `INVALID_REGISTRATION_TRANSITION`.
+- 4b. La inscripción está en otro estado (ya confirmada, cancelada, rechazada o vencida): la API responde 400 `INVALID_REGISTRATION_TRANSITION` y ningún cupo cambia.
 - 4c. La inscripción es de otra persona: la API la rechaza.
 
 ## Reglas de negocio

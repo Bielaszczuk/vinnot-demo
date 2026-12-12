@@ -30,15 +30,21 @@ import type { AiWineProfile } from "@/domain/wine/wine.types";
 import type { ProfileContent } from "@/domain/wine/wine-profile.validators";
 import type { EventCancellationRequest } from "@/domain/event/eventCancellation";
 
+/**
+ * Admin lists and counts refetch whenever a screen opens them or changes page/search: other
+ * administrators edit the same records, so a cached copy would hide their new items.
+ */
+const FRESH_ON_OPEN = { refetchOnMountOrArgChange: true } as const;
+
 export function useAdminStats() {
-  return useTypedQuery<AdminStats>({ key: "admin.stats" });
+  return useTypedQuery<AdminStats>({ key: "admin.stats" }, FRESH_ON_OPEN);
 }
 
 export function useAdminWines(page = 0, size = 20, search?: string) {
   return useTypedQuery<AdminPaginatedResult<AdminWine>>({
     key: "admin.wines",
     params: { page, size, search },
-  });
+  }, FRESH_ON_OPEN);
 }
 
 export function useAdminWineMutations() {
@@ -73,7 +79,7 @@ export function useAdminWineries(
   return useTypedQuery<AdminPaginatedResult<AdminWinery>>({
     key: "admin.wineries",
     params: { page, size, search, country, region },
-  });
+  }, FRESH_ON_OPEN);
 }
 
 export function useAdminWineryMutations() {
@@ -103,7 +109,7 @@ export function useAdminEvents(page = 0, size = 20, search?: string) {
   return useTypedQuery<AdminPaginatedResult<AdminEvent>>({
     key: "admin.events",
     params: { page, size, search },
-  });
+  }, FRESH_ON_OPEN);
 }
 
 export function useAdminEventMutations() {
@@ -134,7 +140,7 @@ export function useAdminRoutes(page = 0, size = 20, search?: string) {
   return useTypedQuery<AdminPaginatedResult<AdminRoute>>({
     key: "admin.routes",
     params: { page, size, search },
-  });
+  }, FRESH_ON_OPEN);
 }
 
 export function useAdminRouteDetail(id: string | undefined) {
@@ -168,7 +174,7 @@ export function useAdminUsers(page = 0, size = 20, search?: string) {
   return useTypedQuery<AdminPaginatedResult<AdminUser>>({
     key: "admin.users",
     params: { page, size, search },
-  });
+  }, FRESH_ON_OPEN);
 }
 
 export function useAdminUserMutations() {
@@ -209,7 +215,7 @@ export function useAdminReviews(page = 0, size = 20, search?: string) {
   return useTypedQuery<AdminPaginatedResult<AdminReview>>({
     key: "admin.reviews",
     params: { page, size, search },
-  });
+  }, FRESH_ON_OPEN);
 }
 
 export function useAdminReviewMutations() {
@@ -262,3 +268,4 @@ export function useAdminRegions(countryId: string | undefined) {
 
 export * from "./useAdminNotifications";
 export * from "./useAdminSocialPosts";
+export * from "./useAdminCatalogSuggestions";

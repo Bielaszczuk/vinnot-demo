@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import { useAdminRoutesViewModel } from './useAdminRoutesViewModel'
 const mocks = vi.hoisted(() => ({ toast: vi.fn(), save: vi.fn(), detail: vi.fn(), search: vi.fn() }))
@@ -20,7 +21,7 @@ it('ignores a slow winery search that finishes after a newer one', async () => {
     mocks.search
       .mockReturnValueOnce(new Promise(done => { resolveOld = done }))
       .mockResolvedValueOnce({ items: [{ id: 'new', name: 'Newer winery' }] })
-    const { result } = renderHook(useAdminRoutesViewModel)
+    const { result } = renderHook(useAdminRoutesViewModel, { wrapper: MemoryRouter })
     act(() => result.current.wineryPicker.setQuery('Old'))
     await act(async () => { vi.advanceTimersByTime(300) })
     act(() => result.current.wineryPicker.setQuery('Newer'))
@@ -35,7 +36,7 @@ it('ignores a slow winery search that finishes after a newer one', async () => {
 
 it('reports a route that fails to load and leaves the editor closed', async () => {
   mocks.detail.mockRejectedValueOnce(new Error('offline'))
-  const { result } = renderHook(useAdminRoutesViewModel)
+  const { result } = renderHook(useAdminRoutesViewModel, { wrapper: MemoryRouter })
   await act(async () => { await result.current.openEdit({ id: 'route-1' } as never) })
   expect(mocks.toast).toHaveBeenCalledWith({ type: 'error', message: 'admin.feedback.loadError' })
   expect(result.current.editingRoute).toBeNull()

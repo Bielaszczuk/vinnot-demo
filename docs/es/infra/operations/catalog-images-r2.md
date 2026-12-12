@@ -117,6 +117,12 @@ R2 factura excedentes y el presupuesto requiere controlar el consumo global de
 la cuenta. No activar planes pagos, acceso R2 directo, otros buckets o procesos
 sin recalcular el presupuesto. No suma recursos AWS ni usa Actions/EAS.
 
+Las lecturas masivas del backend nunca pasan por el Worker: el índice visual de
+etiquetas lee los objetos del catálogo con una clave R2 de solo lectura limitada
+a `vinnot-catalog-images` (token de cuenta `vinnot-prod-backend-catalog-read`,
+Object Read only), con su propio cupo mensual de lecturas clase B. Ver
+[Servicios externos](../architecture/external-services.md#google-gemini).
+
 Fuentes: [precios R2](https://developers.cloudflare.com/r2/pricing/),
 [límites Workers](https://developers.cloudflare.com/workers/platform/limits/),
 [Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/).

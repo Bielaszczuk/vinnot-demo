@@ -72,7 +72,9 @@ capturas/reintentos simultáneos mientras termina el intento anterior.
 `retryAnalysis` reutiliza URI y OCR, limpia el error y crea una generación nueva.
 No obliga a fotografiar otra vez. `reset` vuelve a cámara. Búsqueda manual y
 formulario mantienen la captura en el mismo circuito; adjuntar imagen a vino
-existente es una mutación separada. La navegación de salida cancela el intento
+existente es una mutación separada. Cancelar el formulario vuelve al inicio de
+la pantalla de origen; la búsqueda manual deja el teclado cerrado y sólo enfoca su
+campo cuando se abre de nuevo. La navegación de salida cancela el intento
 observable y evita tratar una respuesta antigua como resultado de una toma nueva.
 
 ## Evidencia

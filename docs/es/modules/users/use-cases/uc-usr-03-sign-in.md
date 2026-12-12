@@ -8,7 +8,7 @@
 | Actores | Visitante |
 | IDs en Lucidchart | [WEB UC-AUTH-03](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [APK UC-AUTH-04](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit) |
 | Requisitos | [`RF-WEB-USR-05`](../requirements.md), [`RF-WEB-USR-06`](../requirements.md), [`RF-APK-USR-05`](../requirements.md), [`RF-APK-USR-06`](../requirements.md) |
-| Casos de prueba | [`CP-USR-08`](../testing.md), [`CP-USR-09`](../testing.md), [`CP-USR-10`](../testing.md), [`CP-USR-11`](../testing.md), [`CP-USR-12`](../testing.md), [`CP-USR-67`](../testing.md) |
+| Casos de prueba | [`CP-USR-08`](../testing.md), [`CP-USR-09`](../testing.md), [`CP-USR-10`](../testing.md), [`CP-USR-11`](../testing.md), [`CP-USR-12`](../testing.md), [`CP-USR-67`](../testing.md), [`CP-USR-73`](../testing.md) |
 
 ## Precondiciones
 
@@ -30,7 +30,7 @@
 ## Flujos alternativos
 
 - 3a. Credenciales incorrectas: no se crea sesión.
-- 3b. Cuenta bloqueada: `ACCOUNT_LOCKED`.
+- 3b. Cuenta bloqueada: `ACCOUNT_LOCKED` con el mensaje "Account is locked"; nunca incluye el motivo cargado por el equipo.
 - 3c. Cuenta desactivada: el cliente pregunta si se quiere reactivar la cuenta; al confirmar, reintenta con `reactivate` y la cuenta vuelve a estar activa.
 - 3d. Email sin verificar: `EMAIL_NOT_VERIFIED` y se ofrece reenviar.
 - 3e. La persona no confirma la reactivación: no se crea sesión y la cuenta sigue desactivada.

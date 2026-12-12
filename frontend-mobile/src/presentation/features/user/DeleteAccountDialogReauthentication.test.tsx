@@ -12,7 +12,7 @@ jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 
 const confirmation = {
-  visible: true, text: "", phrase: "DELETE", setText: jest.fn(), busy: false, matches: false,
+  visible: true, text: "", phrase: "DELETE", setText: jest.fn(), busy: false, error: null, matches: false,
   open: jest.fn(), close: jest.fn(), submit: jest.fn(),
 };
 

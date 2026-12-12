@@ -3,7 +3,7 @@
 Itinerarios turísticos curados: una ruta tiene región, largo, duración, distancia, tipos
 de vino recomendados, portada y una lista ordenada de paradas. Quien tiene sesión
 recorre el catálogo, abre una ruta, navega sus paradas en mapas y la comparte o
-denuncia. Las rutas las cargan operadores de turismo y el equipo de Vinnot; su gestión
+denuncia. Las rutas las carga el equipo de Vinnot (moderadores y administradores); su gestión
 desde el panel está en [Administración](../admin/README.md).
 
 - Código del módulo: `RTE`.
@@ -16,7 +16,7 @@ desde el panel está en [Administración](../admin/README.md).
 | Actor | Qué hace en este módulo |
 |---|---|
 | Usuario autenticado | Recorre y filtra rutas, abre el detalle, navega paradas, comparte y denuncia |
-| Operador de turismo, moderador o administrador | Crea rutas y agrega paradas a las propias |
+| Moderador o administrador | Crea y edita rutas y agrega paradas a cualquier ruta |
 | Google Maps | Calcula distancia y duración entre paradas con coordenadas |
 
 ## Reglas de negocio
@@ -25,7 +25,7 @@ desde el panel está en [Administración](../admin/README.md).
 |---|---|---|
 | Visibilidad | Toda lectura exige sesión; terceros solo ven rutas publicadas, y quien la creó y el equipo también ven borradores y archivadas | [`GetWineRouteByIdQueryHandler.java`](../../../../backend/src/main/java/com/vinnot/wineroute/application/query/handler/GetWineRouteByIdQueryHandler.java) |
 | Alta | Nombre y creador obligatorios; toda ruta nace en `DRAFT` | [`WineRoute.java`](../../../../backend/src/main/java/com/vinnot/wineroute/domain/model/WineRoute.java) |
-| Publicación | No se publica una ruta sin paradas (`CANNOT_PUBLISH`) | [`WineRoute.java`](../../../../backend/src/main/java/com/vinnot/wineroute/domain/model/WineRoute.java) |
+| Publicación | No se publica una ruta sin paradas (`CANNOT_PUBLISH`); cada parada de una ruta publicada necesita latitud y longitud (422 `ROUTE_STOP_COORDINATES_REQUIRED`) | [`WineRoute.java`](../../../../backend/src/main/java/com/vinnot/wineroute/domain/model/WineRoute.java) |
 | Orden de paradas | Al quitar una parada se renumeran desde 1 sin huecos | [`WineRoute.java`](../../../../backend/src/main/java/com/vinnot/wineroute/domain/model/WineRoute.java) |
 | Largo | `SHORT`, `MEDIUM` o `LONG` | [`RouteDifficulty.java`](../../../../backend/src/main/java/com/vinnot/wineroute/domain/valueobject/RouteDifficulty.java) |
 | Distancia | Con dos o más paradas con coordenadas se calcula con mapas; si falla, se conserva la informada | [`CreateWineRouteCommandHandler.java`](../../../../backend/src/main/java/com/vinnot/wineroute/application/command/handler/CreateWineRouteCommandHandler.java) |

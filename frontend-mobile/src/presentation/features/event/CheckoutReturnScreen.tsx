@@ -1,16 +1,26 @@
 import { ScrollView, Text, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, Clock3, CircleAlert } from "lucide-react-native";
 import { checkoutReturnDetails } from "@/domain/event/checkoutReturn";
 import { useCheckoutReceipt } from "@/presentation/hooks/useCheckoutReceipt";
 import { AppHeader } from "@/presentation/components/layout";
 import { Button } from "@/presentation/components/ui/Button";
-import { illustrations } from "@/shared/illustrations";
-import { wine, neutral, iconStrokes } from "@/shared/theme/tokens";
+import { EmptyState, type IllustrationKey } from "@/presentation/components/ui/Feedback";
+import { neutral } from "@/shared/theme/tokens";
 import { fontSizes } from "@/shared/theme/typography";
+
+/** Each receipt state has its own art: waiting states share the timeout scene. */
+const RECEIPT_ILLUSTRATIONS: Record<ReturnType<typeof useCheckoutReceipt>["status"], IllustrationKey> = {
+  CONFIRMED: "paymentConfirmed",
+  PENDING: "timeout",
+  REVIEW: "timeout",
+  NOT_COMPLETED: "paymentNotCompleted",
+  REFUND_PENDING: "refund",
+  REFUNDED: "refund",
+  UNAVAILABLE: "server",
+  INVALID: "notFound",
+};
 
 /** Public status only. Ticket navigation enters the existing authenticated shell. */
 export function CheckoutReturnScreen() {
@@ -24,7 +34,6 @@ export function CheckoutReturnScreen() {
     }),
   );
   const { status, refresh, refreshing } = useCheckoutReceipt(details?.receipt ?? null);
-  const Icon = status === "CONFIRMED" ? CheckCircle2 : status === "PENDING" ? Clock3 : CircleAlert;
   return (
     <SafeAreaView style={styles.screen} edges={["left", "right", "bottom"]}>
       <AppHeader
@@ -33,16 +42,11 @@ export function CheckoutReturnScreen() {
         onBack={() => router.replace("/my-tickets" as Href)}
       />
       <ScrollView contentContainerStyle={styles.content}>
-        <Image
-          source={illustrations.event}
-          style={styles.image}
-          contentFit="contain"
-          accessible={false}
+        <EmptyState
+          illustration={RECEIPT_ILLUSTRATIONS[status]}
+          title={t(`tickets.receipt.${status}.title`)}
+          style={styles.state}
         />
-        <Icon size={36} color={wine[700]} strokeWidth={iconStrokes.thin} />
-        <Text accessibilityRole="header" style={styles.title}>
-          {t(`tickets.receipt.${status}.title`)}
-        </Text>
         <Text accessibilityLiveRegion="polite" style={styles.body}>
           {t(`tickets.receipt.${status}.body`)}
         </Text>
@@ -72,13 +76,7 @@ export function CheckoutReturnScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: neutral[0] },
   content: { flexGrow: 1, padding: 28, gap: 22, alignItems: "center", justifyContent: "center" },
-  image: { width: 240, height: 180 },
-  title: {
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: fontSizes["2xl"],
-    color: neutral[900],
-    textAlign: "center",
-  },
+  state: { flex: 0, padding: 0, width: "100%" },
   body: {
     fontFamily: "Poppins_400Regular",
     fontSize: fontSizes.base,

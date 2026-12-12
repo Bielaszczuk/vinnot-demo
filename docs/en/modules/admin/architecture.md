@@ -132,6 +132,11 @@ The handler composes six specific output ports and returns:
 - published events;
 - published routes.
 
+Total and active users are counted only for an administrator: for a moderator
+`totalUsers`, `activeUsers` and their alias `users` are `null` and the member
+counts are not queried (`GetAdminStatsQuery.includeMembers`, set by the
+controller from the `ROLE_ADMIN` authority).
+
 The query is a fan-in of count operations and does not load complete aggregates.
 Each adapter owns the knowledge required to count its module. The response combines counts from those ports within a read-only transaction.
 
@@ -253,6 +258,11 @@ delete. The latter cancels the aggregate instead of deleting its row: it cancels
 registrations, notifies attendees and the organizer, and keeps the rows for
 traceability.
 
+The web and the app publish by sending the new `status` in `PATCH /admin/events/{id}`
+and cancel through `DELETE /admin/events/{id}`. `PATCH /admin/events/{id}/publish` and
+`PATCH /admin/events/{id}/cancel` are API-only: no client calls them, and they keep
+the same authorization and domain transitions for Swagger and scripts.
+
 During creation the organizer is resolved in this order:
 
 1. use the explicit request `organizerId` when present;
@@ -317,6 +327,12 @@ deletes. Stops are added, edited, removed and reordered by sending the full list
 recomputed. As with every other module, the controller delegates to
 `wineroute` input ports and never writes stop collections directly.
 
+The web and the app publish and archive by sending the new `status` in
+`PATCH /admin/routes/{id}`. `POST /admin/routes/{routeId}/stops` (adds one stop and
+answers 201 with its ID), `PATCH /admin/routes/{id}/publish` and
+`PATCH /admin/routes/{id}/archive` are API-only: no client calls them, and they keep
+the same authorization and domain transitions for Swagger and scripts.
+
 Transitions and stop ordering are documented in [Wine routes](../wine-routes/architecture.md).
 
 ### Minimum app versions
@@ -350,6 +366,19 @@ Dependency flow:
 from an injected `Clock`. The public policy is read from the database on every
 request, so a change applies without a deploy. The tables are described in the
 [data model](../../backend/data/database-model.md).
+
+### List order
+
+The paginated staff lists (wines, wineries, events, routes, users, reviews, wine submissions) take optional
+`sortBy` and `sortDirection` parameters (#556; keys in the [API reference](../../backend/architecture/api.md)).
+The web adapter `SortParameters` maps them to a `ListSort` of the list's `SortableField` enum (an application
+value: the column key and the model field) and rejects anything else with 400 `E1001`
+(`SortParameterExceptionHandler`). The handler turns the `ListSort` into a `PageQuery`; without one it keeps the
+list's default order. Persistence adapters order through `PageMapper`, which ends every order with the ID and
+puts empty values last for nullable fields. Events, routes and wineries moved their default order from the JPQL
+`ORDER BY` to the adapter, with the same columns, so a requested order replaces it. The wine list passes the
+order to the catalog search as a staff-only option (`type`, `active`, plus the public `name` and `rating`); the
+public `GET /wines` still rejects the staff-only options.
 
 ### Consistency and transactions
 
@@ -467,7 +496,7 @@ UpdateWineCommandHandler loads by UUID or throws EntityNotFoundException. It app
 
 | Group | Handler treatment |
 |---|---|
-| name, vintage, style, descriptionEs, descriptionEn | `updateBasicInfo` and `replaceDescriptions`, preserving omitted values |
+| name, vintage, style, descriptionEs, descriptionEn | `updateBasicInfo` and `replaceDescriptions`, preserving omitted values; a changed vintage before 1900 answers 400 `INVALID_VINTAGE`, an unchanged stored one is kept |
 | alcohol, serving temperature, price range | `updateServingInfo` with value objects combining changes and existing values |
 | grapes, allergens, imageUrl | updates supplied fields; empty arrays clear collections |
 | wineryId, wineType | applies only when nonnull |
@@ -531,6 +560,15 @@ conflicts.
 `useAdmin*ViewModel` modules coordinate listing, modal/draft and mutations.
 Admin hooks use separate administrative and public keys. Mutations invalidate
 both affected families and statistics for creation and deletion.
+
+The wine, winery, event, route, user, review and wine submission tables order by
+column: `SortableHeader` turns each column the backend can order into a button,
+`useUrlSort` keeps `sortBy` and `sortDirection` in the URL (only the list's
+accepted keys) and the view models send them only once a column is chosen;
+without them each list keeps the backend's default order
+([List order](#list-order)). A `400` naming `sortBy` or `sortDirection` clears the
+order with a notice. The announcement history, push outcomes and push engagement
+tables load every row, so `useClientSort` orders them in the browser.
 
 ### Safe editing and view updates
 

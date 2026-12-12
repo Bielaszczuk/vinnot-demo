@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { illustrations } from '@shared/illustrations'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LEGAL_LINES, SOCIAL_POST_STATUSES, type SocialPost, type WineDay } from '@domain/admin/socialPost'
@@ -45,8 +46,8 @@ const wineDays: WineDay[] = [
 
 const actions = {
   setStatus: vi.fn(), setPage: vi.fn(), selectPost: vi.fn(), refetch: vi.fn(), refetchDetail: vi.fn(), approve: vi.fn(),
-  startReject: vi.fn(), cancelReject: vi.fn(), confirmReject: vi.fn(), setReason: vi.fn(), regenerate: vi.fn(), startEdit: vi.fn(),
-  cancelEdit: vi.fn(), saveEdit: vi.fn(), updateDraft: vi.fn(), updateSlide: vi.fn(), addSlide: vi.fn(), removeSlide: vi.fn(),
+  startReject: vi.fn(), cancelReject: vi.fn(), confirmReject: vi.fn(), setRejectReason: vi.fn(), setRejectNote: vi.fn(), regenerate: vi.fn(), startEdit: vi.fn(),
+  cancelEdit: vi.fn(), saveEdit: vi.fn(), updateDraft: vi.fn(), updateSlide: vi.fn(), updateSlideDesign: vi.fn(), addSlide: vi.fn(), removeSlide: vi.fn(),
   planNow: vi.fn(), refetchWineDays: vi.fn(), newIllustration: vi.fn(), setContentLanguage: vi.fn(),
 }
 
@@ -72,7 +73,8 @@ function state(overrides: Record<string, unknown> = {}) {
     working: false,
     canRequestIllustration: true,
     rejecting: false,
-    reason: '',
+    rejectReason: 'FACT_ERROR',
+    rejectNote: '',
     editing: false,
     draft: { hook: 'Tres datos sobre el Merlot', slides: post.copies.es!.slides, caption: 'Datos', hashtags: '#vinnot #merlot', altText: 'Alt', cta: 'CTA' },
     draftErrors: [],
@@ -92,7 +94,7 @@ const panelActions = {
 }
 const terroir = {
   code: 'TERROIR', nameEs: 'Terruño', nameEn: 'Terroir', weight: 3, active: true, autoApprove: false,
-  performance: { measuredPosts: 4, views: 5000, interactions: 300, factor: 1.25 },
+  performance: { measuredPosts: 4, views: 5000, interactions: 300, factor: 1.25 }, autoApproveGloballyEnabled: true,
 }
 const threads = {
   network: 'THREADS', mode: 'OAUTH', configured: true, connected: false, accountId: null, displayName: null,
@@ -208,6 +210,7 @@ describe('admin social posts page', () => {
   it('asks to pick a post, shows the detail error or its spinner', () => {
     const { unmount } = renderPage({ selectedId: undefined, post: undefined })
     expect(screen.getByText('admin.socialPosts.detail.empty')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'admin.socialPosts.detail.empty' }).parentElement?.querySelector('img')).toHaveAttribute('src', illustrations.community)
     unmount()
 
     const failed = renderPage({ isDetailError: true, post: undefined })

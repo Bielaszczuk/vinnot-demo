@@ -100,7 +100,9 @@ class WineVisualIndexServiceTest {
         verify(repository).save(eq(pending.getLast().wineId()), eq(pending.getLast().imageUrl()), eq(MODEL), any());
         verify(index).put(eq(pending.getLast().wineId()), any());
 
+        assertThat(service.passEnded()).isFalse();
         assertThat(service.backfill(30)).isZero();
+        assertThat(service.passEnded()).isTrue();
         verify(repository).findPending(eq(MODEL), eq(2), eq(pending.getLast().wineId()), eq(30));
         service.backfill(30);
         verify(repository, times(2)).findPending(eq(MODEL), eq(2), isNull(), eq(30));

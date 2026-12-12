@@ -34,8 +34,10 @@ public class ConfirmEventAttendanceCommandHandler
         EventRegistration registration = registrationRepository.findByIdForUpdate(command.registrationId())
                 .orElseThrow(() -> new EntityNotFoundException("EventRegistration", command.registrationId()));
         assertOwner(registration, command.userId());
-        event.confirmHeldAttendees(registration.getAttendeeCount());
+        // The registration transition is checked first, so a confirmed, cancelled or expired registration answers
+        // INVALID_REGISTRATION_TRANSITION instead of a capacity error and never touches another registration's hold.
         registration.confirmAttendance();
+        event.confirmHeldAttendees(registration.getAttendeeCount());
 
         eventRepository.save(event);
         return EventRegistrationResponse.fromDomain(

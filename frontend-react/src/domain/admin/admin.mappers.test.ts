@@ -9,6 +9,12 @@ describe('admin mappers', () => {
     })
   })
 
+  it('keeps the user totals a moderator does not receive as null instead of zero', () => {
+    expect(mapAdminStatsFromRaw({
+      users: null, totalUsers: null, activeUsers: null, wines: 3, publishedEvents: 1, publishedRoutes: 2,
+    })).toMatchObject({ users: null, activeUsers: null, wines: 3, publishedEvents: 1, publishedRoutes: 2 })
+  })
+
   it('builds names and canonical role authorities', () => {
     const user = mapAdminUserFromRaw({
       id: 1, firstName: 'Ana', lastName: 'Pérez', roles: 'admin, user', active: true,

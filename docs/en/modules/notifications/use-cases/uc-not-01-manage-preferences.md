@@ -22,7 +22,7 @@
 
 1. The person opens Profile → Notifications on the web or the notifications sheet on the app.
 2. The client calls `GET /users/me/notification-preferences`.
-3. The API returns the marketing consent and nine categories with their email and push state, whether they can be changed and which channels each one uses (`emailAvailable`, `pushAvailable`).
+3. The API returns the marketing consent and nine categories (account, security, payments, tickets, events near you, community, reminders, recommendations and news) with their email and push state, whether they can be changed and which channels each one uses (`emailAvailable`, `pushAvailable`).
 4. The person changes a category's channel or the consent.
 5. The client sends `PUT /users/me/notification-preferences` with the `WEB` or `MOBILE` source.
 6. The API saves the consent first and then each choice, and returns the final state.

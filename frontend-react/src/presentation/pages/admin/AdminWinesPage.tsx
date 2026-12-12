@@ -28,6 +28,8 @@ export function AdminWinesPage() {
     wineTypeOptions,
     page,
     setPage,
+    sort,
+    toggleSort,
     search,
     setSearch,
     isLoading,
@@ -75,6 +77,8 @@ export function AdminWinesPage() {
         totalPages={totalPages}
         totalItems={totalItems}
         setPage={setPage}
+        sort={sort}
+        onSort={toggleSort}
         openEdit={openEdit}
         onAiProfileAction={onAiProfileAction}
         setConfirmDeleteId={setConfirmDeleteId}

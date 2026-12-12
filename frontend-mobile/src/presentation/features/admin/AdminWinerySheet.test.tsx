@@ -420,6 +420,16 @@ describe("saving", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["COUNTRY_NOT_FOUND", "admin.wineries.errors.countryNotFound"],
+    ["REGION_NOT_FOUND", "admin.wineries.errors.regionNotFound"],
+  ])("explains a missing place (%s) instead of a generic error", async (code, message) => {
+    mockUpdate.mockRejectedValue({ code });
+    render(<AdminWinerySheet visible editingWinery={winery} onClose={jest.fn()} />);
+    await pressAsync("common.saveChanges");
+    expect(mockShowError).toHaveBeenCalledWith(message);
+  });
+
   it("falls back to the winery save error for an unknown failure", async () => {
     mockCreate.mockRejectedValue(new Error("boom"));
     render(<AdminWinerySheet visible onClose={jest.fn()} />);

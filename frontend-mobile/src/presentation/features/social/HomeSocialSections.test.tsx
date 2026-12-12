@@ -104,3 +104,9 @@ it("shows each reviewer's @username under their name", () => {
   expect(screen.getByText("Author r-1")).toBeTruthy();
   expect(screen.getAllByText("@bruno")).toHaveLength(2);
 });
+
+// QM4-7 / RF-APK-COM-12: a suggestion shows how many reviews the person published.
+it("shows each suggested person's review count", () => {
+  renderSections();
+  expect(screen.getByText("social.suggestionReviews:6")).toBeTruthy();
+});

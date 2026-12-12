@@ -6,6 +6,7 @@ import {
   REPORT_OUTCOME_REASONS,
   SUBMISSION_DECISION_REASONS,
   defaultRegistrationReason,
+  registrationDecisionNote,
   registrationReasonsFor,
   resolveReasonText,
 } from "./moderationReasons";
@@ -56,5 +57,20 @@ describe("resolveReasonText", () => {
   it("sends nothing for Other without a note or for No note", () => {
     expect(resolveReasonText("OTHER", "   ", label, 500)).toBe("");
     expect(resolveReasonText("NONE", "ignored", label, 500)).toBe("");
+  });
+});
+
+describe("registrationDecisionNote", () => {
+  it("sends a preset as its code instead of translated text", () => {
+    expect(registrationDecisionNote("REJECT", "EVENT_FULL", "", 500)).toEqual({ organizerNoteCode: "EVENT_FULL" });
+    expect(registrationDecisionNote("WAITLIST", "CONFIRMING_AVAILABILITY", "hidden", 500))
+      .toEqual({ organizerNoteCode: "CONFIRMING_AVAILABILITY" });
+  });
+
+  it("sends the free note under OTHER, nothing for NONE, and the note of a decision without presets", () => {
+    expect(registrationDecisionNote("REJECT", "OTHER", "  Sin cupo  ", 500)).toEqual({ organizerNote: "Sin cupo" });
+    expect(registrationDecisionNote("REJECT", "OTHER", "   ", 500)).toEqual({});
+    expect(registrationDecisionNote("REJECT", "NONE", "hidden", 500)).toEqual({});
+    expect(registrationDecisionNote("APPROVE", "NONE", " See you ", 500)).toEqual({ organizerNote: "See you" });
   });
 });

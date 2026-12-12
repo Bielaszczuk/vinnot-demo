@@ -8,6 +8,10 @@ describe("hasOrganizerDetails", () => {
     expect(hasOrganizerDetails({ id: "o1", name: "", email: "", phone: "+54 11 5555 0000" })).toBe(true);
   });
 
+  it("is true when the organizer only has a website", () => {
+    expect(hasOrganizerDetails({ id: "o1", name: "", email: "", phone: null, website: "https://bodega.com" })).toBe(true);
+  });
+
   it("is false when every detail is empty or blank", () => {
     expect(hasOrganizerDetails({ id: "o1", name: "", email: "", phone: null })).toBe(false);
     expect(hasOrganizerDetails({ id: "o1", name: "  ", email: " ", phone: "" })).toBe(false);

@@ -9,6 +9,7 @@ import { fieldClassName } from "@components/ui/fieldStyles";
 import { formatDecimal } from "@utils/format";
 import { wineDefaultImage } from "@utils/wine";
 import type { WineSummary } from "@domain/wine/wine.types";
+import { SEARCH_MAX_LENGTH } from "@domain/search/searchLimits";
 import type { RefObject, UIEvent } from "react";
 import type { TFunction } from "i18next";
 
@@ -58,6 +59,7 @@ export function WineCompareSearchModal({
           <input
             ref={searchInputRef}
             value={searchQuery}
+            maxLength={SEARCH_MAX_LENGTH}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder={t("compare.searchPlaceholder")}
             aria-label={t("compare.searchWine")}

@@ -184,7 +184,10 @@ custodiar ese valor separado; no lo convierte en secreto una vez compilada la we
 `GEMINI_API_KEY` es una credencial opcional del backend en el secreto de runtime para los
 embeddings de Google (búsqueda visual de etiquetas). Se restringe a la Generative Language
 API y al servidor; nunca se incorpora a builds web o mobile. Sin ella, el backend arranca
-normalmente y los escaneos usan solo la búsqueda por texto.
+normalmente y los escaneos usan solo la búsqueda por texto. La misma clave hace la
+investigación de catálogo con Google Search de #568; sin ella no se busca ninguna sugerencia
+de catálogo. Sus ajustes (`GEMINI_RESEARCH_*`, `CATALOG_SOURCES_*`) no son secretos y tienen
+valores por defecto.
 
 Las restricciones de aplicación deben corresponder al consumidor: dominio para
 web, IP para servidor y aplicación/firma para SDKs nativos. Antes de conectar una
@@ -274,6 +277,7 @@ ellas arranca con todo apagado y el panel muestra cada red sin configurar. Paso 
 | `MARKETING_PUBLISHING_DRAFT_SYNC_INITIAL_DELAY_MS`, `MARKETING_PUBLISHING_DRAFT_SYNC_DELAY_MS` | `120000`, `900000` | No | Cadencia del barrido que marca `PUBLISHED` los borradores de TikTok que el creador publicó (#516) |
 | `MARKETING_PUBLISHING_DRAFT_SYNC_WINDOW_DAYS`, `MARKETING_PUBLISHING_DRAFT_SYNC_MAX_PER_SWEEP` | `14`, `20` | No | Días que un borrador se sigue consultando y borradores consultados por pasada (TikTok permite 30 consultas de estado por minuto) |
 | `MARKETING_PUBLISHING_MEDIA_GRACE` | `PT6H` | No | Espera de las placas; la ventana de publicación es el doble |
+| `MARKETING_PUBLISHING_INSTAGRAM_NOT_BEFORE`, `MARKETING_PUBLISHING_FACEBOOK_NOT_BEFORE`, `MARKETING_PUBLISHING_THREADS_NOT_BEFORE`, `MARKETING_PUBLISHING_TIKTOK_NOT_BEFORE` | vacío, vacío, vacío, `19:30` | No | Hora local (`HH:mm`, zona del planificador) antes de la cual esa red no publica el día del post; vacío publica a la hora del post; "Publicar ahora" la ignora |
 | `MARKETING_METRICS_ENABLED` | `false` | No | Enciende la lectura diaria de métricas |
 | `MARKETING_METRICS_CRON`, `MARKETING_METRICS_WINDOW_DAYS` | `0 0 6 * * *`, `30` | No | Hora (zona del planificador) y días medidos |
 | `MARKETING_WEIGHTING_WINDOW_DAYS` | `90` | No | Días de métricas que pondera el planificador |
@@ -319,6 +323,24 @@ en `VITE_*`, `EXPO_PUBLIC_*`, Wrangler, scripts o manifiestos de ejecución.
 El Worker lee mediante bindings de R2, sin incorporar esas claves backend.
 [Variables, rotación y límites](../operations/user-images-r2.md).
 
+Producción también guarda `CATALOG_IMAGES_R2_ACCESS_KEY_ID` y
+`CATALOG_IMAGES_R2_SECRET_ACCESS_KEY` en el mismo secreto runtime: son las claves S3
+del token de cuenta `vinnot-prod-backend-catalog-read` (Object Read only, solo el bucket
+`vinnot-catalog-images`, creado el 2026-11-20). El índice visual de etiquetas lee con
+ellas las imágenes del catálogo en vez de pasar por el Worker
+([Servicios externos](external-services.md#google-gemini)). Para rotarlo, crear un token
+nuevo con el mismo alcance, reemplazar ambos valores y refrescar el archivo runtime
+([guía de release, 7.5](../guides/release-step-by-step.md)), y después borrar el token viejo.
+
+## Hosts de imágenes de eventos
+
+`EVENT_IMAGE_HOSTS` (opcional, vacío por defecto) lista hosts `https` adicionales,
+separados por comas, a los que puede apuntar la URL de la portada de un evento. El
+host público del almacenamiento (`APP_STORAGE_R2_PUBLIC_BASE_URL`) y las portadas
+subidas a Vinnot siempre se admiten; cualquier otro host se rechaza con 400
+`EVENT_IMAGE_HOST_NOT_ALLOWED`. No es un secreto. Ver
+[Arquitectura de eventos](../../modules/events/architecture.md).
+
 ## Preparación de pagos y webhooks de eventos
 
 Los secretos `vinnot/dev/backend` y `vinnot/prod/backend` conservan la configuración de su propio backend. La firma de webhook se comparte únicamente porque ambos destinos pertenecen a la misma aplicación de Mercado Pago. Las claves de cifrado de credenciales y los tokens de organizadores no se copian entre entornos.
@@ -341,7 +363,7 @@ Secuencia de publicación conjunta:
 4. Activar sólo la política y los componentes operativos aprobados, comprobar salud y firma del receptor; luego cambiar la URL general en Mercado Pago y simular una notificación. Confirmar firma válida/alterada, persistencia de conciliación y ausencia de datos privados en el retorno público.
 5. Registrar la evidencia pública y de correos antes de dar por aceptado el circuito. Mantener conciliación y reintentos para avisos tardíos. Preparar secretos o desplegar código no equivale a habilitar ventas.
 
-El código ofrece `SANDBOX`, `LIVE_PILOT` y `LIVE`. `LIVE_PILOT` limita el organizador a uno permitido y el total a ARS 50. `LIVE` admite organizadores reales verificados, distintos de la cuenta de la plataforma, con importes positivos en ARS. La política se selecciona con `EVENT_PAYMENTS_ENVIRONMENT`; un despliegue de código no la cambia. Ver [Descubrimiento e inscripción a eventos](../../modules/payments/architecture.md#backend).
+El código ofrece `SANDBOX`, `LIVE_PILOT` y `LIVE`. `LIVE_PILOT` limita el organizador a uno permitido y el total a ARS 50. `LIVE` admite organizadores reales verificados, distintos de la cuenta de la plataforma, con importes positivos en ARS. La política se selecciona con `EVENT_PAYMENTS_ENVIRONMENT`; un despliegue de código no la cambia. `EVENT_PAYMENTS_PLATFORM_OWNER_ID` (vacío por defecto) es el ID de usuario de Mercado Pago de la cuenta de la plataforma Vinnot: `LIVE` y `LIVE_PILOT` no arrancan sin un valor numérico, y `LIVE` rechaza vincular esa cuenta como vendedora (`PAYMENT_SELLER_IS_PLATFORM`). `EVENT_PAYMENTS_PILOT_SELLER_ID` (vacío por defecto) es el único vendedor que acepta `LIVE_PILOT`; debe ser numérico y distinto del dueño de la plataforma. `SANDBOX` ignora ambos. Ver [Descubrimiento e inscripción a eventos](../../modules/payments/architecture.md#backend).
 
 ### Historial: preparación y piloto del despliegue conjunto (2026-10-15)
 

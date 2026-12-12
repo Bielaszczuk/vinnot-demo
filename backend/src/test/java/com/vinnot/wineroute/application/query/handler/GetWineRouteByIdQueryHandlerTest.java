@@ -9,6 +9,7 @@ import com.vinnot.wineroute.domain.model.RouteStop;
 import com.vinnot.wineroute.domain.model.WineRoute;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,7 +30,8 @@ class GetWineRouteByIdQueryHandlerTest {
         verifyNoInteractions(wineries);
         assertThat(handler.execute(new GetWineRouteByIdQuery(route.getId(), ResourceReader.staff())).id()).isEqualTo(route.getId());
         assertThat(handler.execute(new GetWineRouteByIdQuery(route.getId(), new ResourceReader(route.getCreatedBy(), false))).id()).isEqualTo(route.getId());
-        route.replaceStops(List.of(RouteStop.create("Stop", 1)));
+        route.replaceStops(List.of(RouteStop.create("Stop", null, "WINERY", null,
+                new BigDecimal("-32.9"), new BigDecimal("-68.8"), 1, null)));
         route.publish();
         assertThat(handler.execute(publicQuery).id()).isEqualTo(route.getId());
         route.archive();

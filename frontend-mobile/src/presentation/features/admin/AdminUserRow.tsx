@@ -4,31 +4,20 @@ import { MotionPressable } from "@/presentation/components/ui/MotionPressable";
 import { lightTokens, radii, systemColors, wine } from "@/shared/theme/tokens";
 import { textStyles, fontFamilies } from "@/shared/theme/typography";
 import type { AdminUser } from "@/domain/admin/admin.types";
+import { adminUserStatus } from "@/domain/admin/adminUserStatus";
 import { NameBadge } from "@/presentation/features/points/NameBadge";
 import { Avatar } from "@/presentation/components/ui/Atoms";
 
+const STATUS_BADGES = {
+  locked: { color: systemColors.dangerText, bg: systemColors.dangerLight, dot: systemColors.danger },
+  disabled: { color: lightTokens.textSecondary, bg: lightTokens.bgSubtle, dot: lightTokens.textDisabled },
+  unverified: { color: systemColors.warningText, bg: systemColors.warningLight, dot: systemColors.warning },
+  active: { color: systemColors.successText, bg: systemColors.successLight, dot: systemColors.success },
+} as const;
+
 function statusBadge(user: AdminUser) {
-  if (user.locked) {
-    return {
-      labelKey: "admin.users.statusLabels.locked",
-      color: systemColors.dangerText,
-      bg: systemColors.dangerLight,
-      dot: systemColors.danger,
-    };
-  }
-  if (!user.enabled)
-    return {
-      labelKey: "admin.users.statusLabels.disabled",
-      color: lightTokens.textSecondary,
-      bg: lightTokens.bgSubtle,
-      dot: lightTokens.textDisabled,
-    };
-  return {
-    labelKey: "admin.users.statusLabels.active",
-    color: systemColors.successText,
-    bg: systemColors.successLight,
-    dot: systemColors.success,
-  };
+  const status = adminUserStatus(user);
+  return { labelKey: `admin.users.statusLabels.${status}`, ...STATUS_BADGES[status] };
 }
 
 export function AdminUserRow({ user, onPress }: { user: AdminUser; onPress: () => void }) {

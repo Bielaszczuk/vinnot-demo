@@ -31,6 +31,7 @@
 - 2a. La persona cierra el editor sin guardar: el borrador queda en el dispositivo durante 7 días y se ofrece retomarlo.
 - 5a. El evento es pago y se pide publicarlo sin cuenta de Mercado Pago vinculada: la API lo rechaza; guardarlo como borrador sí se permite.
 - 4a. Algún dato no es válido: el editor abre la sección con el error.
+- 5b. El enlace del sitio web o del QR de pago no es `https`, o la imagen está en un host no permitido: la API responde 400 `EVENT_URL_NOT_HTTPS` o `EVENT_IMAGE_HOST_NOT_ALLOWED`.
 
 ## Reglas de negocio
 
@@ -38,6 +39,7 @@
 - Un evento gratis no tiene precio; uno pago necesita un precio positivo en ARS.
 - La aprobación manual o automática y la confirmación de quien asiste solo se configuran en eventos gratis.
 - Las coordenadas cero son válidas.
+- Los enlaces del sitio web y del QR de pago son `https`; la imagen es una portada subida o una URL `https` en el host del almacenamiento u otro host permitido.
 
 ## Diagrama
 
@@ -68,6 +70,6 @@ Diagrama de componentes en Lucidchart: [WEB UC-PAR-02](https://lucid.app/lucidch
 
 ## Tests automáticos
 
-- Backend: [`EventOwnershipTest.java`](../../../../../backend/src/test/java/com/vinnot/event/application/command/handler/EventOwnershipTest.java)
+- Backend: [`EventOwnershipTest.java`](../../../../../backend/src/test/java/com/vinnot/event/application/command/handler/EventOwnershipTest.java), [`CreateEventCommandHandlerTest.java`](../../../../../backend/src/test/java/com/vinnot/event/application/command/handler/CreateEventCommandHandlerTest.java)
 - Web: [`usePartnerEventMutations.test.tsx`](../../../../../frontend-react/src/presentation/hooks/queries/partner/usePartnerEventMutations.test.tsx), [`partner.mappers.test.ts`](../../../../../frontend-react/src/domain/partner/partner.mappers.test.ts)
 - App: [`EventEditorFields.test.tsx`](../../../../../frontend-mobile/src/presentation/features/event/EventEditorFields.test.tsx), [`useEventEditor.test.ts`](../../../../../frontend-mobile/src/presentation/features/event/useEventEditor.test.ts), [`partner.mappers.test.ts`](../../../../../frontend-mobile/src/domain/partner/partner.mappers.test.ts)

@@ -10,9 +10,12 @@ import com.vinnot.admin.application.port.out.WineRouteQueryPort;
 import com.vinnot.admin.application.port.out.WineryQueryPort;
 import com.vinnot.admin.application.query.model.GetAdminStatsQuery;
 import com.vinnot.admin.application.query.model.GetAdminUserByIdQuery;
+import com.vinnot.admin.application.query.model.AdminEventSortField;
 import com.vinnot.admin.application.query.model.SearchAdminEventsQuery;
 import com.vinnot.admin.application.query.model.SearchAdminUsersQuery;
+import com.vinnot.shared.application.query.ListSort;
 import com.vinnot.shared.domain.exception.EntityNotFoundException;
+import com.vinnot.shared.domain.valueobject.PageQuery;
 import com.vinnot.shared.domain.valueobject.PageResult;
 import org.junit.jupiter.api.Test;
 
@@ -26,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.eq;
@@ -53,14 +57,22 @@ class AdminCatalogQueryHandlersTest {
         when(routes.count()).thenReturn(3L);
         when(routes.countPublished()).thenReturn(2L);
 
-        var result = new GetAdminStatsQueryHandler(
-                users, wines, wineries, events, reviews, routes)
-                .execute(new GetAdminStatsQuery());
+        var handler = new GetAdminStatsQueryHandler(users, wines, wineries, events, reviews, routes);
+        var result = handler.execute(new GetAdminStatsQuery(true));
 
         assertThat(result.totalUsers()).isEqualTo(11);
         assertThat(result.totalWines()).isEqualTo(22);
         assertThat(result.publishedEvents()).isEqualTo(5);
         assertThat(result.publishedRoutes()).isEqualTo(2);
+
+        var withoutMembers = handler.execute(new GetAdminStatsQuery(false));
+        assertThat(withoutMembers.totalUsers()).isNull();
+        assertThat(withoutMembers.activeUsers()).isNull();
+        assertThat(withoutMembers.users()).isNull();
+        assertThat(withoutMembers.totalWines()).isEqualTo(22);
+        assertThat(withoutMembers.publishedEvents()).isEqualTo(5);
+        verify(users, times(1)).count();
+        verify(users, times(1)).countActiveTrue();
     }
 
     @Test
@@ -102,6 +114,21 @@ class AdminCatalogQueryHandlersTest {
                 eq("tasting"),
                 eq("TASTING"),
                 eq("Mendoza"), any());
+    }
+
+    /** A requested order reaches the port as a sorted page; without one the default page is kept (#556). */
+    @Test
+    void passesARequestedEventOrderToThePortAsASortedPage() {
+        EventQueryPort events = mock(EventQueryPort.class);
+        when(events.searchAll(any(), any(), any(), any())).thenReturn(PageResult.empty());
+
+        new SearchAdminEventsQueryHandler(events).execute(new SearchAdminEventsQuery("tasting", null, null, 2, 25,
+                new ListSort<>(AdminEventSortField.LOCATION_CITY, PageQuery.SortDirection.DESC)));
+        new SearchAdminEventsQueryHandler(events).execute(new SearchAdminEventsQuery(null, null, null, 0, 10));
+
+        verify(events).searchAll("tasting", null, null,
+                PageQuery.sorted(2, 25, "locationCitySortKey", PageQuery.SortDirection.DESC, true));
+        verify(events).searchAll(null, null, null, PageQuery.of(0, 10));
     }
 
     @Test

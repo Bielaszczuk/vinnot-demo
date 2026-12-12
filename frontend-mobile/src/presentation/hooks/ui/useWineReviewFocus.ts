@@ -86,7 +86,7 @@ export function useWineReviewFocus(wineId: string, focusOwnReview: boolean, open
  * reviews section with the review sheet opened over it.
  */
 export function useWineReviewShortcut(
-  wineId: string,
+  wineId: string | undefined,
   focusReviews: (hasOwnReview: boolean) => void,
   writeReview: () => void,
 ) {

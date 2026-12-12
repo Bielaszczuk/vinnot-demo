@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Icon } from '@components/ui/Icon'
 import { LinkButton } from '@components/ui/LinkButton'
 import { PageLoader } from '@components/ui/PageLoader'
+import { QueryErrorState } from '@components/ui/QueryErrorState'
 import { SocialPersonCard } from '@components/features/social/SocialPersonCard'
 import { SocialReviewTile } from '@components/features/social/SocialReviewTile'
 import { useHomeSocialViewModel } from './useHomeSocialViewModel'
@@ -21,7 +22,7 @@ export function HomeSocialSections() {
         {vm.feedLoading ? (
           <PageLoader compact />
         ) : vm.feedError ? (
-          <p className="text-center text-sm text-gray-500">{t('social.loadError')}</p>
+          <QueryErrorState error={vm.feedFailure} onRetry={vm.retryFeed} />
         ) : vm.feed.length === 0 ? (
           <div className="mx-auto flex max-w-md flex-col items-center rounded-2xl border border-border bg-white px-6 py-8 text-center shadow-sm">
             <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-wine-50">
@@ -48,11 +49,11 @@ export function HomeSocialSections() {
         )}
       </HomeSection>
 
-      <HomeSection id="people-to-follow" title={t('social.suggestionsTitle')} subtitle={t('social.suggestionsSubtitle')}>
+      <HomeSection id="people-to-follow" title={t('social.suggestionsTitle')} subtitle={vm.suggestionsSubtitle}>
         {vm.suggestionsLoading ? (
           <PageLoader compact />
         ) : vm.suggestionsError ? (
-          <p className="text-center text-sm text-gray-500">{t('social.loadError')}</p>
+          <QueryErrorState error={vm.suggestionsFailure} onRetry={vm.retrySuggestions} />
         ) : vm.suggestions.length === 0 ? (
           <p className="mx-auto max-w-md text-center text-sm text-gray-500">{t('social.suggestionsEmpty')}</p>
         ) : (

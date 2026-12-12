@@ -80,8 +80,11 @@ public class WineRoutePersistenceAdapter implements WineRouteRepositoryPort {
     @Override
     @Transactional(readOnly = true)
     public PageResult<WineRoute> searchAll(String searchTerm, PageQuery pageQuery) {
+        PageQuery ordered = Objects.isNull(pageQuery.sortBy())
+                ? PageQuery.of(pageQuery.page(), pageQuery.size(), "createdAt", PageQuery.SortDirection.DESC)
+                : pageQuery;
         return PageMapper.toPageResult(
-                jpaRepository.searchAll(searchTerm, PageMapper.toPageable(pageQuery))
+                jpaRepository.searchAll(searchTerm, PageMapper.toPageable(ordered))
                         .map(WineRoutePersistenceMapper::toDomainSummary));
     }
 

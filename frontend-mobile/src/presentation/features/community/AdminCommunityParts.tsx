@@ -60,12 +60,15 @@ export function ModerationRow({
   title,
   subtitle,
   preview,
+  itemName,
   badge,
   onPress,
 }: {
   title: string;
   subtitle: string;
   preview: string;
+  /** The reported item (wine, event, route or username), so screen readers tell rows apart. */
+  itemName?: string | null;
   badge?: ReactNode;
   onPress: () => void;
 }) {
@@ -73,7 +76,7 @@ export function ModerationRow({
   return (
     <MotionPressable
       accessibilityRole="button"
-      accessibilityLabel={`${t("community.openCase")}: ${title}`}
+      accessibilityLabel={`${t("community.openCase")}: ${title}${itemName ? ` · ${itemName}` : ""}`}
       onPress={onPress}
       pressedScale={0.99}
       style={adminCommunityStyles.row}

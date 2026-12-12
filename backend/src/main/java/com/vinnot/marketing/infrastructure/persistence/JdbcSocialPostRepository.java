@@ -1,16 +1,20 @@
 package com.vinnot.marketing.infrastructure.persistence;
 
 import com.vinnot.marketing.application.port.out.SocialPostRepository;
+import com.vinnot.marketing.domain.exception.InvalidPostCopyException;
 import com.vinnot.marketing.domain.model.FactCheck;
 import com.vinnot.marketing.domain.model.GenerationInfo;
+import com.vinnot.marketing.domain.model.MiniChart;
 import com.vinnot.marketing.domain.model.PostCopies;
 import com.vinnot.marketing.domain.model.PostCopy;
 import com.vinnot.marketing.domain.model.PostLanguage;
 import com.vinnot.marketing.domain.model.PostPublishing;
 import com.vinnot.marketing.domain.model.PostReview;
 import com.vinnot.marketing.domain.model.SocialPost;
+import com.vinnot.marketing.domain.model.SlideLayout;
 import com.vinnot.marketing.domain.model.SocialPostMedia;
 import com.vinnot.marketing.domain.model.SocialPostStatus;
+import com.vinnot.marketing.domain.model.SpotKey;
 import com.vinnot.shared.domain.valueobject.PageResult;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -44,7 +48,8 @@ import java.util.UUID;
 public class JdbcSocialPostRepository implements SocialPostRepository {
     private static final String COLUMNS = """
             id, status, scheduled_for, pillar_code, wine_day_code, copy::text AS copy, generation::text AS generation,
-            media::text AS media, publishing::text AS publishing, reviewed_by, reviewed_at, review_reason, edited_by, created_at, updated_at
+            media::text AS media, publishing::text AS publishing, reviewed_by, reviewed_at, review_reason, review_reason_detail,
+            edited_by, created_at, updated_at
             """;
     /**
      * The media a post save leaves, in one statement so it cannot interleave with the render job's compare-and-set. The
@@ -119,17 +124,17 @@ public class JdbcSocialPostRepository implements SocialPostRepository {
                 post.pillarCode(), post.wineDayCode(), copiesJson(post.copies()), generationJson(post.generation()),
                 mediaJson(post.media()), publishingJson(post.publishing()), Objects.isNull(review) ? null : review.reviewedBy(),
                 Objects.isNull(review) || Objects.isNull(review.reviewedAt()) ? null : Timestamp.from(review.reviewedAt()),
-                Objects.isNull(review) ? null : review.reason(), Objects.isNull(review) ? null : review.editedBy(),
-                Timestamp.from(post.createdAt()), Timestamp.from(post.updatedAt())));
+                Objects.isNull(review) ? null : review.reason(), Objects.isNull(review) ? null : review.reasonDetail(),
+                Objects.isNull(review) ? null : review.editedBy(), Timestamp.from(post.createdAt()), Timestamp.from(post.updatedAt())));
         arguments.addAll(conditionArguments);
         return jdbc.update("""
                 INSERT INTO social_posts (id, status, scheduled_for, pillar_code, wine_day_code, copy, generation, media, publishing,
-                    reviewed_by, reviewed_at, review_reason, edited_by, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, ?, ?, ?, ?)
+                    reviewed_by, reviewed_at, review_reason, review_reason_detail, edited_by, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, copy = EXCLUDED.copy, generation = EXCLUDED.generation,
                     media = %s, publishing = EXCLUDED.publishing,
                     reviewed_by = EXCLUDED.reviewed_by, reviewed_at = EXCLUDED.reviewed_at, review_reason = EXCLUDED.review_reason,
-                    edited_by = EXCLUDED.edited_by, updated_at = EXCLUDED.updated_at
+                    review_reason_detail = EXCLUDED.review_reason_detail, edited_by = EXCLUDED.edited_by, updated_at = EXCLUDED.updated_at
                 """.formatted(MEDIA_ON_SAVE) + condition, arguments.toArray());
     }
 
@@ -143,11 +148,13 @@ public class JdbcSocialPostRepository implements SocialPostRepository {
     public boolean saveApprovalIfUnchanged(SocialPost post, Instant expectedUpdatedAt, SocialPostMedia expectedMedia) {
         PostReview review = post.review();
         return jdbc.update("""
-                UPDATE social_posts SET status = ?, reviewed_by = ?, reviewed_at = ?, review_reason = ?, edited_by = ?, updated_at = ?
+                UPDATE social_posts SET status = ?, reviewed_by = ?, reviewed_at = ?, review_reason = ?, review_reason_detail = ?,
+                    edited_by = ?, updated_at = ?
                 WHERE id = ? AND status = 'PENDING_APPROVAL' AND updated_at = ? AND media IS NOT DISTINCT FROM CAST(? AS jsonb)
                 """, post.status().name(), Objects.isNull(review) ? null : review.reviewedBy(),
                 Objects.isNull(review) || Objects.isNull(review.reviewedAt()) ? null : Timestamp.from(review.reviewedAt()),
-                Objects.isNull(review) ? null : review.reason(), Objects.isNull(review) ? null : review.editedBy(),
+                Objects.isNull(review) ? null : review.reason(), Objects.isNull(review) ? null : review.reasonDetail(),
+                Objects.isNull(review) ? null : review.editedBy(),
                 Timestamp.from(post.updatedAt()), post.id(), Timestamp.from(expectedUpdatedAt), mediaJson(expectedMedia)) == 1;
     }
 
@@ -214,7 +221,8 @@ public class JdbcSocialPostRepository implements SocialPostRepository {
         UUID editedBy = row.getObject("edited_by", UUID.class);
         String reason = row.getString("review_reason");
         PostReview review = Objects.isNull(reviewedBy) && Objects.isNull(editedBy) && Objects.isNull(reason) ? null
-                : new PostReview(reviewedBy, Objects.isNull(reviewedAt) ? null : reviewedAt.toInstant(), reason, editedBy);
+                : new PostReview(reviewedBy, Objects.isNull(reviewedAt) ? null : reviewedAt.toInstant(), reason, editedBy,
+                        row.getString("review_reason_detail"));
         return SocialPost.restore(row.getObject("id", UUID.class), SocialPostStatus.valueOf(row.getString("status")),
                 row.getTimestamp("scheduled_for").toInstant(), row.getString("pillar_code"), row.getString("wine_day_code"),
                 copies(row.getString("copy")), generation(row.getString("generation")), review, media(row.getString("media")),
@@ -234,7 +242,7 @@ public class JdbcSocialPostRepository implements SocialPostRepository {
     private static Map<String, Object> copyJson(PostCopy copy) {
         Map<String, Object> json = new LinkedHashMap<>();
         json.put("hook", copy.hook());
-        json.put("slides", copy.slides().stream().map(slide -> Map.of("title", slide.title(), "body", slide.body())).toList());
+        json.put("slides", copy.slides().stream().map(JdbcSocialPostRepository::slideJson).toList());
         json.put("caption", copy.caption());
         json.put("hashtags", copy.hashtags());
         json.put("altText", copy.altText());
@@ -258,10 +266,79 @@ public class JdbcSocialPostRepository implements SocialPostRepository {
             return null;
         }
         List<PostCopy.Slide> slides = ((List<?>) map.get("slides")).stream().map(slide -> (Map<?, ?>) slide)
-                .map(slide -> new PostCopy.Slide((String) slide.get("title"), (String) slide.get("body"))).toList();
+                .map(JdbcSocialPostRepository::slide).toList();
         List<String> hashtags = ((List<?>) map.get("hashtags")).stream().map(String::valueOf).toList();
         return new PostCopy((String) map.get("hook"), slides, (String) map.get("caption"), hashtags, (String) map.get("altText"),
                 (String) map.get("cta"), (String) map.get("illustration"));
+    }
+
+    /** A slide's title and body, and its design (#556) only when it has one, so copy without designs is stored as before. */
+    private static Map<String, Object> slideJson(PostCopy.Slide slide) {
+        Map<String, Object> json = new LinkedHashMap<>();
+        json.put("title", slide.title());
+        json.put("body", slide.body());
+        if (!slide.designed()) {
+            return json;
+        }
+        json.put("layout", slide.layout().name());
+        putIfPresent(json, "spot", Objects.isNull(slide.spot()) ? null : slide.spot().code());
+        putIfPresent(json, "versusSpot", Objects.isNull(slide.versusSpot()) ? null : slide.versusSpot().code());
+        MiniChart chart = slide.chart();
+        if (Objects.nonNull(chart)) {
+            Map<String, Object> chartJson = new LinkedHashMap<>();
+            chartJson.put("kind", chart.kind().name());
+            putIfPresent(chartJson, "from", chart.from());
+            putIfPresent(chartJson, "to", chart.to());
+            chartJson.put("rows", chart.rows().stream().map(row -> {
+                Map<String, Object> rowJson = new LinkedHashMap<>();
+                rowJson.put("label", row.label());
+                rowJson.put("value", row.value());
+                putIfPresent(rowJson, "versus", row.versus());
+                return rowJson;
+            }).toList());
+            json.put("chart", chartJson);
+        }
+        return json;
+    }
+
+    private static void putIfPresent(Map<String, Object> json, String key, Object value) {
+        if (Objects.nonNull(value)) {
+            json.put(key, value);
+        }
+    }
+
+    /**
+     * A stored slide. One stored before designs (#556) has no layout and reads as the plain card. A design the domain no
+     * longer accepts (a spot taken out of the catalog, a broken chart) is dropped rather than losing the post: an unknown
+     * spot reads as none, and a design that still breaks a rule reads as the plain card with the same text.
+     */
+    private static PostCopy.Slide slide(Map<?, ?> json) {
+        String title = (String) json.get("title");
+        String body = (String) json.get("body");
+        Optional<SlideLayout> layout = SlideLayout.find(json.get("layout") instanceof String name ? name : null);
+        if (layout.isEmpty()) {
+            return new PostCopy.Slide(title, body);
+        }
+        try {
+            return new PostCopy.Slide(title, body, layout.get(), spot(json.get("spot")), spot(json.get("versusSpot")),
+                    chart(json.get("chart")));
+        } catch (InvalidPostCopyException | ClassCastException exception) {
+            return new PostCopy.Slide(title, body);
+        }
+    }
+
+    private static SpotKey spot(Object value) {
+        return value instanceof String code ? SpotKey.find(code).orElse(null) : null;
+    }
+
+    private static MiniChart chart(Object value) {
+        if (!(value instanceof Map<?, ?> chart)) {
+            return null;
+        }
+        List<MiniChart.Row> rows = chart.get("rows") instanceof List<?> list ? list.stream().map(row -> (Map<?, ?>) row)
+                .map(row -> new MiniChart.Row((String) row.get("label"), row.get("value") instanceof Number number ? number.intValue() : 0,
+                        row.get("versus") instanceof Number versus ? versus.intValue() : null)).toList() : null;
+        return new MiniChart(MiniChart.Kind.fromName((String) chart.get("kind")), (String) chart.get("from"), (String) chart.get("to"), rows);
     }
 
     private String generationJson(GenerationInfo generation) {

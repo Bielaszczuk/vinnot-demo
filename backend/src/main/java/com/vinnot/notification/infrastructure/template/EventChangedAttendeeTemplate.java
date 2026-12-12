@@ -11,7 +11,8 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Tells a confirmed attendee that the date, time or venue of their event changed: each changed value with what it
+ * Tells an attendee holding a spot (confirmed, awaiting payment or awaiting their own confirmation) that the
+ * date, time or venue of their event changed: each changed value with what it
  * was before, in the event's time zone. Copy lives in {@code email/event_changed_*}.
  */
 public class EventChangedAttendeeTemplate extends BundleEmailTemplate {

@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { geocodingService } from '@services/geocoding.service'
 import type { Country } from '@services/regions.service'
+import { queryKeys } from '@hooks/queries/queryKeys'
 import { useGeolocation } from './useGeolocation'
 
 export function useLocationCountry(countries: Country[], enabled: boolean) {
   const geo = useGeolocation(enabled)
   const hasLocation = geo.latitude !== null && geo.longitude !== null
   const query = useQuery({
-    queryKey: ['location-country', geo.latitude, geo.longitude],
+    queryKey: queryKeys.device.country(geo.latitude, geo.longitude),
     queryFn: () => geocodingService.resolveCountry(geo.latitude!, geo.longitude!),
     enabled: enabled && hasLocation && countries.length > 0,
     retry: false,

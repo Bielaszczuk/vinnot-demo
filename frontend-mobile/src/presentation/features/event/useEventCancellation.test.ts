@@ -41,6 +41,7 @@ it("keeps the sheet open to retry after a failure", async () => {
   await act(async () => hook.result.current.sheet.onConfirm({ reason: "UNFORESEEN_CIRCUMSTANCES" }));
 
   expect(onError).toHaveBeenCalledTimes(1);
+  expect(onError).toHaveBeenCalledWith(new Error("offline"));
   expect(onSuccess).not.toHaveBeenCalled();
   expect(hook.result.current.sheet.visible).toBe(true);
 });

@@ -20,9 +20,9 @@ class WelcomeEmailTemplateTest {
         var message = template.render(request(NotificationLocale.ES));
 
         assertThat(message.subject()).isEqualTo("Te damos la bienvenida a Vinnot");
-        assertThat(message.html()).contains("Hola Ana,", "Descubre vinos", "Arma tu cava", "Encuentra eventos",
+        assertThat(message.html()).contains("Hola Ana,", "Descubre vinos", "Arma tu bodega", "Encuentra eventos",
                 "Recorre rutas del vino", "href=\"" + SITE + "/wines\"", "Explorar vinos", "Este correo está relacionado con tu cuenta")
-                .doesNotContain("Darte de baja", "Recibís este correo porque aceptaste");
+                .doesNotContain("Darte de baja", "Recibís este correo porque aceptaste", "cava");
         assertThat(message.text()).contains(SITE + "/wines", SITE + "/cellar", SITE + "/events", SITE + "/wine-routes")
                 .doesNotContain(SITE + "//");
     }

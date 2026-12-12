@@ -67,3 +67,17 @@ it.each([
   expect(adminSaveErrorMessage(undefined, t, 'wines')).toBe(expected)
   expect(adminSaveErrorMessage({ status: 500, message: '' }, t, 'routes')).toBe(expected)
 })
+
+describe('codes added by the backend error contract', () => {
+  it.each([
+    [{ status: 400, code: 'INVALID_DATE', message: 'Invalid date' }, 'errors.api.invalidDate'],
+    [{ status: 409, code: 'DATA_INTEGRITY_VIOLATION', message: 'constraint' }, 'errors.api.dataIntegrity'],
+    [{ status: 413, code: 'REQUEST_BODY_TOO_LARGE', message: 'too large' }, 'errors.api.tooLarge'],
+    [{ status: 413, code: 'UNKNOWN', message: 'too large' }, 'errors.api.tooLarge'],
+    [{ status: 400, code: 'INVALID_REQUEST', message: 'Invalid request', details: [{ field: 'name', message: 'blank' }] }, 'errors.api.validation'],
+  ])('gives %o its own translated copy', async (error, key) => {
+    expect(apiErrorKey(error)).toBe(key)
+    const name = key.replace('errors.api.', '') as keyof typeof es.errors.api
+    expect(apiErrorMessage(error, await translator('es-AR'))).toBe(es.errors.api[name])
+  })
+})

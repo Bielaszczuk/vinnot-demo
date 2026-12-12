@@ -51,6 +51,23 @@ class UpdateUserProfileCommandHandlerTest {
     }
 
     @Test
+    void rejectsABlankFirstNameOnceTheAccountHasOne() {
+        User user = User.create("ana", Email.of("ana@vinnot.com"), Password.fromHash("hash"), "Ana", "Pérez");
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        UpdateUserProfileCommandHandler handler =
+                new UpdateUserProfileCommandHandler(userRepository, new LibPhoneNumberNormalizer(), points);
+
+        assertThatThrownBy(() -> handler.execute(new UpdateUserProfileCommand(
+                user.getId(), null, "   ", null, null)))
+                .isInstanceOf(DomainException.class)
+                .extracting("code")
+                .isEqualTo("FIRST_NAME_REQUIRED");
+        assertThat(user.getFirstName()).isEqualTo("Ana");
+        verify(userRepository, never()).save(any());
+        verify(points, never()).profileChanged(any());
+    }
+
+    @Test
     void rejectsAnOccupiedUsernameDuringProfileEditing() {
         User user = socialUser();
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));

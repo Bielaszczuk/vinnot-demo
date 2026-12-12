@@ -36,6 +36,7 @@ const terroir: AdminContentPillar = {
   weight: 3,
   active: true,
   autoApprove: false,
+  autoApproveGloballyEnabled: true,
   performance: { measuredPosts: 4, views: 1200, interactions: 85, factor: 1.25 },
 };
 

@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import { useAdminWinesViewModel } from './useAdminWinesViewModel'
 const mocks = vi.hoisted(() => ({ search: vi.fn(), mutation: { mutateAsync: vi.fn(), isPending: false } }))
@@ -26,7 +27,7 @@ it('ignores a slow winery search that finishes after a newer one', async () => {
     mocks.search
       .mockReturnValueOnce(new Promise(done => { resolveOld = done }))
       .mockResolvedValueOnce({ items: [{ id: 'new', name: 'Newer winery' }] })
-    const { result } = renderHook(() => useAdminWinesViewModel({ navigate: vi.fn() }))
+    const { result } = renderHook(() => useAdminWinesViewModel({ navigate: vi.fn() }), { wrapper: MemoryRouter })
     act(() => result.current.setWinerySearch('Old'))
     await act(async () => { vi.advanceTimersByTime(300) })
     act(() => result.current.setWinerySearch('Newer'))
@@ -39,7 +40,7 @@ it('ignores a slow winery search that finishes after a newer one', async () => {
 })
 
 it('offers the reference catalog wine types in the editor, orange included', () => {
-  const { result } = renderHook(() => useAdminWinesViewModel({ navigate: vi.fn() }))
+  const { result } = renderHook(() => useAdminWinesViewModel({ navigate: vi.fn() }), { wrapper: MemoryRouter })
   expect(result.current.wineTypeOptions).toEqual([
     { value: 'RED', label: 'wines.types.red' },
     { value: 'ORANGE', label: 'wines.types.orange' },

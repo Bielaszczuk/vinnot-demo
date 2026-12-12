@@ -6,6 +6,7 @@ import com.vinnot.ai.application.port.in.GenerateAiProfileUseCase;
 import com.vinnot.ai.application.port.in.GetAiProfileStatusUseCase;
 import com.vinnot.ai.application.port.in.GetAiProfileUseCase;
 import com.vinnot.ai.application.port.in.UpdateAiProfileUseCase;
+import com.vinnot.ai.application.port.out.WineCatalogSuggestionQueue;
 import com.vinnot.ai.domain.model.WineAiProfile;
 import com.vinnot.ai.domain.repository.WineAiProfileRepository;
 import com.vinnot.ai.domain.valueobject.AiContentLanguage;
@@ -45,6 +46,7 @@ public class AiProfileService implements GetAiProfileUseCase,
     private final MockAiProfileGenerator mockGenerator;
     private final AiGenerationCoordinator generationCoordinator;
     private final AiProfilePublicationService publicationService;
+    private final WineCatalogSuggestionQueue catalogSuggestionQueue;
 
     @Override
     @Transactional(readOnly = true)
@@ -178,7 +180,22 @@ public class AiProfileService implements GetAiProfileUseCase,
             throw unavailable();
         }
 
-        return publicationService.publish(wine, requestedLanguage, generatedContent, forceRegenerate);
+        AiProfileResponse published = publicationService.publish(wine, requestedLanguage, generatedContent, forceRegenerate);
+        requestMissingCatalogData(wine);
+        return published;
+    }
+
+    /**
+     * Hands the wine to the best-effort lookup of its missing grapes, region or country (#563). That lookup only
+     * stores suggestions for review and runs after this response; any failure here is logged and never reaches the
+     * profile, which is already saved.
+     */
+    private void requestMissingCatalogData(Wine wine) {
+        try {
+            catalogSuggestionQueue.enqueue(wine.getId());
+        } catch (RuntimeException exception) {
+            LOG.warn("Could not request catalog suggestions for wine {}: {}", wine.getId(), exception.getMessage());
+        }
     }
 
     private MultilingualAiContent generateMockContent(Wine wine) {

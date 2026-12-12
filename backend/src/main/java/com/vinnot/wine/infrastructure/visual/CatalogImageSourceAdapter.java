@@ -5,6 +5,7 @@ import com.vinnot.wine.application.port.out.CatalogImageSourcePort;
 import com.vinnot.wine.application.port.out.WineImageEmbeddingPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -18,10 +19,13 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
- * Reads label images that Vinnot hosts: catalog images from the catalog CDN over HTTPS (that host only, no
- * redirects) and labels members uploaded from file storage. Any other address is never fetched.
+ * Reads label images that Vinnot hosts: catalog images from the catalog CDN, and labels members uploaded from file
+ * storage. Catalog images with a canonical key are read straight from the catalog's R2 bucket when that store is
+ * configured, so bulk indexing never spends the CDN Worker's daily request limit; otherwise they are fetched from the
+ * CDN over HTTPS (that host only, no redirects). Any other address is never fetched.
  */
 @Component
 public class CatalogImageSourceAdapter implements CatalogImageSourcePort {
@@ -30,6 +34,12 @@ public class CatalogImageSourceAdapter implements CatalogImageSourcePort {
     static final String MANAGED_LABELS = "/api/uploads/wine-labels/";
     private static final Logger LOGGER = LoggerFactory.getLogger(CatalogImageSourceAdapter.class);
     private static final int MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+    /**
+     * The catalog keys the CDN Worker serves: one folder per catalog country (wines/ar, wines/cl, wines/us, ...), as
+     * the deployed infra/cloudflare/catalog-images/worker.mjs accepts them.
+     */
+    private static final Pattern CATALOG_KEY = Pattern.compile(
+            "wines/[a-z]{2}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{64}\\.webp");
 
     private static final byte[] RIFF = {'R', 'I', 'F', 'F'};
     private static final byte[] WEBP = {'W', 'E', 'B', 'P'};
@@ -38,15 +48,23 @@ public class CatalogImageSourceAdapter implements CatalogImageSourcePort {
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
 
     private final FileStoragePort fileStorage;
+    private final R2CatalogLabelStore catalogStore;
     private final HttpClient httpClient;
     private final Duration timeout;
 
-    public CatalogImageSourceAdapter(FileStoragePort fileStorage,
+    @Autowired
+    public CatalogImageSourceAdapter(FileStoragePort fileStorage, R2CatalogLabelStore catalogStore,
             @Value("${app.wine-label.visual-index.image-timeout:10s}") Duration timeout) {
+        this(fileStorage, catalogStore, timeout, HttpClient.newBuilder().connectTimeout(timeout)
+                .followRedirects(HttpClient.Redirect.NEVER).build());
+    }
+
+    CatalogImageSourceAdapter(FileStoragePort fileStorage, R2CatalogLabelStore catalogStore, Duration timeout,
+            HttpClient httpClient) {
         this.fileStorage = fileStorage;
+        this.catalogStore = catalogStore;
         this.timeout = timeout;
-        this.httpClient = HttpClient.newBuilder().connectTimeout(timeout)
-                .followRedirects(HttpClient.Redirect.NEVER).build();
+        this.httpClient = httpClient;
     }
 
     @Override
@@ -59,7 +77,9 @@ public class CatalogImageSourceAdapter implements CatalogImageSourcePort {
                 return managed(imageUrl.substring(MANAGED_LABELS.length()));
             }
             if (imageUrl.startsWith(CATALOG_CDN) && !imageUrl.contains("..") && !imageUrl.contains("@")) {
-                return catalog(URI.create(imageUrl));
+                String key = imageUrl.substring(CATALOG_CDN.length());
+                return catalogStore.enabled() && CATALOG_KEY.matcher(key).matches()
+                        ? stored(key) : catalog(URI.create(imageUrl));
             }
         } catch (IOException | RuntimeException exception) {
             LOGGER.debug("Label image unavailable: {}", exception.getClass().getSimpleName());
@@ -74,6 +94,10 @@ public class CatalogImageSourceAdapter implements CatalogImageSourcePort {
         try (InputStream content = file.content()) {
             return image(content.readNBytes(MAX_IMAGE_BYTES + 1));
         }
+    }
+
+    private Optional<WineImageEmbeddingPort.LabelImage> stored(String key) throws IOException {
+        return catalogStore.read(key, MAX_IMAGE_BYTES).flatMap(CatalogImageSourceAdapter::image);
     }
 
     private Optional<WineImageEmbeddingPort.LabelImage> catalog(URI uri) throws IOException, InterruptedException {

@@ -14,7 +14,7 @@ describe('usersService social profile', () => {
 
   it('maps the public profile with the social fields', async () => {
     vi.mocked(usersClient.getUserProfile).mockResolvedValue({
-      id: 'u1', username: 'ana', fullName: 'Ana Pérez', avatarUrl: null, roles: ['ROLE_USER'], createdAt: '2026-01-01T00:00:00Z',
+      id: 'u1', username: 'ana', fullName: 'Ana Pérez', avatarUrl: null, createdAt: '2026-01-01T00:00:00Z',
       bio: 'Hola', tier: 'RESERVA', followersCount: 4, followingCount: 2, reviewsCount: 7, cellarCount: null, cellarVisible: false,
       following: false, followsYou: true, affinityPercent: null, tasteWheel: null, tasteTraits: null,
     })

@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import { PushPermissionSheet } from "./PushPermissionSheet";
 import es from "@/shared/i18n/locales/es-AR.json";
 import en from "@/shared/i18n/locales/en-US.json";
@@ -7,6 +7,11 @@ const mockPresent = jest.fn();
 const mockDismiss = jest.fn();
 let mockSheetProps: Record<string, unknown> = {};
 
+let mockWindowHeight = 844;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: 375, height: mockWindowHeight, scale: 2, fontScale: 1 }),
+}));
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock("@/presentation/components/ui/BottomSheet", () => {
   const mockReact = jest.requireActual<typeof import("react")>("react");
@@ -18,13 +23,21 @@ jest.mock("@/presentation/components/ui/BottomSheet", () => {
         return mockReact.createElement(mockReact.Fragment, null, children);
       },
     ),
-    BottomSheetScrollView: ({ children }: { children: React.ReactNode }) =>
-      mockReact.createElement(mockReact.Fragment, null, children),
+    BottomSheetScrollView: ({
+      children,
+      onContentSizeChange,
+    }: {
+      children: React.ReactNode;
+      onContentSizeChange?: (width: number, height: number) => void;
+    }) => mockReact.createElement("View", { testID: "sheet-scroll", onContentSizeChange }, children),
     BottomSheetBackdrop: () => null,
   };
 });
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockWindowHeight = 844;
+});
 
 it("asks after a ticket with a title, one short line and allow or later", () => {
   const onAllow = jest.fn();
@@ -104,4 +117,29 @@ it("keeps the copy short and the same in both languages", () => {
     openSettings: "Abrir ajustes",
   });
   expect(es.pushNotifications.channels.default.name).toBe("Vinnot");
+});
+
+it.each(["event", "intro", "settings"] as const)("draws the notifications illustration as decoration (%s)", (variant) => {
+  const { Image } = jest.requireActual("expo-image");
+  const { illustrations } = jest.requireActual("@/shared/illustrations");
+  const screen = render(<PushPermissionSheet visible variant={variant} onAllow={jest.fn()} onDismiss={jest.fn()} />);
+  expect(screen.UNSAFE_getByType(Image).props.source).toBe(illustrations.notifications);
+  expect(screen.getByRole("header")).toBeTruthy();
+});
+
+it("grows past half height on an iPhone SE so Not now is never cut off", () => {
+  mockWindowHeight = 667;
+  const screen = render(<PushPermissionSheet visible variant="intro" onAllow={jest.fn()} onDismiss={jest.fn()} />);
+  act(() => {
+    fireEvent(screen.getByTestId("sheet-scroll"), "contentSizeChange", 375, 340);
+  });
+  expect(mockSheetProps.snapPoints).toEqual([364]);
+});
+
+it("keeps half height on a taller phone where the content already fits", () => {
+  const screen = render(<PushPermissionSheet visible variant="intro" onAllow={jest.fn()} onDismiss={jest.fn()} />);
+  act(() => {
+    fireEvent(screen.getByTestId("sheet-scroll"), "contentSizeChange", 390, 340);
+  });
+  expect(mockSheetProps.snapPoints).toEqual(["50%"]);
 });

@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
+import { useRef, type RefObject } from "react";
+import { StyleSheet, Text, View, type TextInputInstance } from "react-native";
 import { Controller, type Control, type FieldErrors } from "react-hook-form";
 import { Link } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -40,9 +41,20 @@ export function RegisterScreenView({
   onSocial,
 }: Props) {
   const { t } = useTranslation();
+  const emailRef = useRef<TextInputInstance>(null);
+  const firstNameRef = useRef<TextInputInstance>(null);
+  const lastNameRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const confirmRef = useRef<TextInputInstance>(null);
+  /** Keyboard Next moves to the following field instead of closing the keyboard. */
+  const next = (target: RefObject<TextInputInstance | null>) => ({
+    returnKeyType: "next" as const,
+    submitBehavior: "submit" as const,
+    onSubmitEditing: () => target.current?.focus(),
+  });
 
   return (
-    <AuthLayout heroTitle={t("auth.createAccount")} heroSubtitle={t("auth.joinCommunity")}>
+    <AuthLayout heroTitle={t("auth.createAccount")} heroSubtitle={t("auth.joinCommunity")} scrollToTopOn={serverError}>
       <AuthSocialButtons
         placement="before-form"
         isSubmitting={isSubmitting}
@@ -66,7 +78,7 @@ export function RegisterScreenView({
               autoCapitalize="none"
               autoCorrect={false}
               textContentType="username"
-              returnKeyType="next"
+              {...next(emailRef)}
               error={localizeMessage(t, errors.username?.message)}
             />
           )}
@@ -77,6 +89,7 @@ export function RegisterScreenView({
           name="email"
           render={({ field: { onChange, onBlur, value } }) => (
             <AuthTextField
+              ref={emailRef}
               label={t("auth.email")}
               icon="mail"
               placeholder={t("auth.emailPlaceholderExample")}
@@ -87,7 +100,7 @@ export function RegisterScreenView({
               autoCorrect={false}
               keyboardType="email-address"
               textContentType="emailAddress"
-              returnKeyType="next"
+              {...next(firstNameRef)}
               error={localizeMessage(t, errors.email?.message)}
             />
           )}
@@ -98,6 +111,7 @@ export function RegisterScreenView({
           name="firstName"
           render={({ field: { onChange, onBlur, value } }) => (
             <AuthTextField
+              ref={firstNameRef}
               label={t("auth.firstName")}
               icon="user"
               placeholder={t("auth.firstNamePlaceholder")}
@@ -106,7 +120,7 @@ export function RegisterScreenView({
               onBlur={onBlur}
               autoCapitalize="words"
               textContentType="givenName"
-              returnKeyType="next"
+              {...next(lastNameRef)}
               error={localizeMessage(t, errors.firstName?.message)}
             />
           )}
@@ -117,6 +131,7 @@ export function RegisterScreenView({
           name="lastName"
           render={({ field: { onChange, onBlur, value } }) => (
             <AuthTextField
+              ref={lastNameRef}
               label={t("auth.lastName")}
               icon="user"
               placeholder={t("auth.lastNamePlaceholder")}
@@ -125,7 +140,7 @@ export function RegisterScreenView({
               onBlur={onBlur}
               autoCapitalize="words"
               textContentType="familyName"
-              returnKeyType="next"
+              {...next(passwordRef)}
               error={localizeMessage(t, errors.lastName?.message)}
             />
           )}
@@ -137,6 +152,7 @@ export function RegisterScreenView({
             name="password"
             render={({ field: { onChange, onBlur, value } }) => (
               <AuthTextField
+              ref={passwordRef}
                 label={t("auth.password")}
                 icon="lock"
                 placeholder="••••••••"
@@ -146,7 +162,7 @@ export function RegisterScreenView({
                 secureTextEntry
                 autoCapitalize="none"
                 textContentType="newPassword"
-                returnKeyType="next"
+                {...next(confirmRef)}
                 error={localizeMessage(t, errors.password?.message)}
                 hint={!errors.password?.message ? t("auth.passwordHint") : undefined}
               />
@@ -160,6 +176,7 @@ export function RegisterScreenView({
           name="confirmPassword"
           render={({ field: { onChange, onBlur, value } }) => (
             <AuthTextField
+              ref={confirmRef}
               label={t("auth.confirmPassword")}
               icon="lock"
               placeholder="••••••••"

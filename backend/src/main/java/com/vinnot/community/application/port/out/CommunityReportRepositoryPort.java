@@ -18,7 +18,11 @@ public interface CommunityReportRepositoryPort {
     /** Serializes creation per reporter, including rate and duplicate checks. */
     void lockReporter(UUID reporter);
 
+    /** The reporter's open or in-review report about the target, locked until the transaction ends. */
     Optional<CommunityReport> findOpen(UUID reporter, ContentTarget target);
+
+    /** Stores a restated report's reason, description and update time, without a moderation action. */
+    void restate(CommunityReport report);
 
     long countSince(UUID reporter, Instant since);
 

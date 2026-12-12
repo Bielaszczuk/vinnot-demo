@@ -17,7 +17,7 @@ export function PushTab() {
         <Text style={notificationStyles.heading}>{t("admin.notifications.push.heading")}</Text>
         <Text style={notificationStyles.help}>{t("admin.notifications.push.help")}</Text>
         {vm.settings.isError ? (
-          <AdminQueryError retry={vm.settings.refetch} />
+          <AdminQueryError error={vm.settings.error} retry={vm.settings.refetch} />
         ) : !vm.settings.data ? (
           <Skeleton height={180} radius={radii.lg} />
         ) : (

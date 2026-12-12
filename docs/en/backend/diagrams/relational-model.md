@@ -2,7 +2,7 @@
 
 ## Notation and scope
 
-This ERD describes the accumulated Flyway V1–V89 schema. It selects columns
+This ERD describes the accumulated Flyway V1–V105 schema. It selects columns
 relevant to identity, relationships, and invariants; the full attribute overview
 is in the [data model](../data/database-model.md) and migrations. It is not a JPA
 class diagram.
@@ -407,6 +407,12 @@ columns and JSONB grape lists do not reference them through FKs.
 - V10–V11: submissions, reviewer, quarantine, and statuses.
 - V12–V13: canonical languages, comparisons, and leases.
 - V14–V16: read model, search indexes, and statistics.
+- V17–V18: session versions and durable external effects.
+- V19–V20: catalog revision and public support receipts.
+- V21–V22: versioned terms acceptance and event publication history.
+- V23: AI spending reservations.
+- V24–V26: community reports, account blocks, closed-case retention, and publication decisions.
+- V27: managed image inventory and budgets.
 - V28: private user phone number.
 - V29–V38: online payments, provider-managed registrations, attendee index, registration notifications, return channels, and reconciliation wake triggers.
 - V39: user preferred language and time zone.
@@ -435,12 +441,30 @@ columns and JSONB grape lists do not reference them through FKs.
 - V67: engagement engine and user time zone index.
 - V68: one-time reset of `push_devices.last_seen_at`.
 - V69: minimum app version per platform and its change history.
-- V78–V81: social media agent (wine days, pillars, posts, media and bilingual copy); see [Social media marketing](../../modules/marketing/README.md#data).
+- V70: points, awards, movements, and the label scan record.
+- V71: cellar rating with one decimal.
+- V72–V73: sign-in lockout and account security events.
+- V74–V77: configurable commission, terms 2026-10-29, unused roles removed, and payment history kept on account deletion.
+- V78, V80–V81: social media agent (wine days, pillars, posts, media and bilingual copy); see [Social media marketing](../../modules/marketing/README.md#data).
+- V79: announcement delivery stats and the announcement of each push receipt.
 - V82: per-network publications, daily metrics, connected accounts with encrypted tokens, pillar auto-approval and publishing record.
 - V83: pillars that can be switched off.
 - V84: six refined pillars and `HUMOR` inactive.
 - V85: trigram indexes on inactive wine and winery names for the staff typo-tolerant search.
 - V86: filtered search read models (`wine_catalog_filter_search`, `wine_grape_search`, `wine_grape_keys`) maintained by triggers.
+- V87–V89: follows, public bio, cellar visibility, taste quiz, and manual palate adjustments.
+- V90–V93: accent-insensitive catalog search, label image embeddings, scan feedback, crowd-confirmed barcodes, and catalog quality reports.
+- V94: plain-language pillar briefs (data only).
+- V95: Madagascar named instead of its imported ISO code (data only).
+- V96: wine rating aggregates recomputed from approved reviews (data only).
+- V97: `(user_id, updated_at)` indexes on reviews and cellar for the on-demand taste affinity refresh.
+- V98: organizer note as a reason code on registrations.
+- V99: optional detail of a social post rejection.
+- V100: priced-wine index and ranking page indexes ending in `id`.
+- V101: wine submission decision reason stored as a code (`review_reason_code`).
+- V102: partial winery founding-year indexes for the admin sort.
+- V103: wine rating aggregates V96 did not select recomputed (data only).
+- V104: name indexes for a withdrawn search order; V105 drops them (no net schema change).
 
 Sources: `backend/src/main/resources/db/migration/`. SQL indexes and budgets
 are covered in [query performance](../data/query-performance.md). Code dependency
@@ -480,6 +504,27 @@ erDiagram
 [View the full “Session and external-effect control” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-relational-model-1f72df54a46a.svg)
 
 EXTERNAL_EFFECTS has no FK to the business resource: it must survive deletion to clean up external references.
+
+## Public support receipts (V20)
+
+```mermaid
+erDiagram
+ SUPPORT_REQUEST_RECEIPTS {
+  uuid id PK
+  varchar content_hash
+  timestamptz created_at
+ }
+ EXTERNAL_EFFECTS {
+  uuid id PK
+  varchar kind
+  varchar deduplication_key UK
+  timestamptz created_at
+ }
+```
+
+[View the full “Public support receipts (V20)” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-relational-model-a9b32279674a.svg)
+
+`support_request_receipts` has no FK: visitors without an account can contact support. It keeps only the request UUID, the 64-character SHA-256 `content_hash` and `created_at`, indexed for the 30-day expiry; never a name, an email or the message. The message travels as an `external_effects` job keyed `support:<UUID>`, a logical key rather than an FK, so delivery can delete the job while the receipt keeps deduplicating. V20 also adds the partial index `idx_support_outbox_expiry` on `external_effects(created_at) WHERE kind = 'SUPPORT_REQUEST'`. See [public support enquiries](../data/database-model.md#public-support-enquiries).
 
 ## Contractual evidence
 
@@ -835,6 +880,33 @@ erDiagram
 
 `organizer_push_digests` has CASCADE FKs to event and organizer, counters with a nonnegative CHECK, and is deleted once sent. `announcements` records each staff send and is the cursor of its batched delivery (`last_user_id`, `completed_at`): `kind` accepts NEWS or SERVICE, and a CHECK requires at least one channel and at least one title. `audience_region_id` and `audience_country_id` have no FK; `sent_by` uses SET NULL and `sent_by_email` keeps the author. `legal_terms_announcements` has no FKs: one row per acceptance revision keeps the cursor of the terms-update email.
 
+### Announcement delivery stats (V79)
+
+```mermaid
+erDiagram
+ ANNOUNCEMENTS { uuid id PK }
+ ANNOUNCEMENT_DELIVERY_STATS {
+  uuid announcement_id PK,FK
+  bigint emails_sent
+  bigint emails_failed
+  bigint pushes_sent
+  bigint pushes_failed
+  bigint pushes_opened
+ }
+ PUSH_RECEIPTS {
+  varchar ticket_id PK
+  varchar token
+  varchar notification_type "NULL"
+  uuid announcement_id "NULL"
+  timestamptz created_at
+ }
+ ANNOUNCEMENTS ||--o| ANNOUNCEMENT_DELIVERY_STATS : announcement_id
+```
+
+[View the full “Announcement delivery stats (V79)” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-relational-model-3b8a456da8f7.svg)
+
+`announcement_delivery_stats` keeps one row of counters per announcement, created by its first count; every counter is `bigint NOT NULL DEFAULT 0` and changes by an atomic increment. Its PK is also the FK to `announcements` with CASCADE. Announcements sent before V79 have no row, which reads as zero. V79 also adds `push_receipts.announcement_id` without an FK, so an undelivered receipt read later counts against its announcement; other tickets have none.
+
 ## Nearby event areas (V50)
 
 ```mermaid
@@ -964,6 +1036,172 @@ erDiagram
 
 Both user FKs use SET NULL. `platform` accepts IOS or ANDROID. A platform without a row, or with a NULL `minimum_version`, has no minimum; the row is created on the first change. A CHECK limits `minimum_version` to `major.minor.patch`, with one to four digits per part. `app_minimum_version_changes` is the change history: `platform` is text without an FK to the current row, and `changed_by_email` keeps the author after the account is deleted. Indexes: `app_minimum_version_changes(changed_at DESC)` and the partial ones on `updated_by` and `changed_by`.
 
+## Points and seals (V70)
+
+```mermaid
+erDiagram
+ USERS { uuid id PK }
+ USER_POINTS {
+  uuid user_id PK,FK
+  integer points
+  varchar current_tier
+  varchar highest_tier_reached
+  varchar highest_tier_celebrated
+  boolean welcome_seen
+  timestamptz updated_at
+ }
+ USER_POINT_AWARDS {
+  uuid user_id FK
+  varchar source
+  varchar source_key
+  integer points
+  varchar subject_type "NULL"
+  uuid subject_id "NULL"
+  boolean active
+  timestamptz awarded_at
+  timestamptz revoked_at "NULL"
+ }
+ USER_POINT_MOVEMENTS {
+  uuid id PK
+  uuid user_id FK
+  varchar source
+  varchar source_key
+  integer points
+  varchar subject_type "NULL"
+  uuid subject_id "NULL"
+  timestamptz created_at
+ }
+ USERS ||--o| USER_POINTS : user_id
+ USERS ||--o{ USER_POINT_AWARDS : user_id
+ USERS ||--o{ USER_POINT_MOVEMENTS : user_id
+```
+
+[View the full “Points and seals (V70)” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-relational-model-1a9599b88f1a.svg)
+
+The three tables belong to the gamification module and cascade with the user, so permanent account deletion removes the person's points. `user_points` is the person's state: `points` (CHECK `>= 0`), the current, highest reached and highest celebrated tiers (`BROTE` by default) and whether the welcome card was seen. `user_point_awards` has no PK: the unique constraint `(user_id, source, source_key)` grants each award once (CHECK `points > 0`), and a revocation sets `active = false` and `revoked_at`. `user_point_movements` is the signed entry log (CHECK `points <> 0`; revocations are negative entries), indexed on `(user_id, created_at DESC)`. `subject_type` and `subject_id` name the wine or event that earned the points, without an FK. V70 backfills awards and movements from existing data. See [points and seals](../../modules/gamification/README.md).
+
+## Label scanning (V70, V91–V93)
+
+```mermaid
+erDiagram
+ USERS { uuid id PK }
+ WINES { uuid id PK }
+ WINE_LABEL_SCANS {
+  uuid id PK
+  uuid user_id FK
+  uuid wine_id FK "NULL"
+  varchar outcome
+  timestamptz scanned_at
+  varchar barcode "NULL"
+  varchar feedback "NULL"
+  uuid feedback_wine_id FK "NULL"
+  timestamptz feedback_at "NULL"
+ }
+ WINE_BARCODE_CONFIRMATIONS {
+  varchar barcode PK
+  uuid user_id PK,FK
+  uuid wine_id FK
+  timestamptz confirmed_at
+ }
+ WINE_IMAGE_EMBEDDINGS {
+  uuid wine_id PK,FK
+  text image_url
+  varchar model
+  smallint dimensions
+  real scale
+  bytea embedding
+  timestamptz embedded_at
+ }
+ USERS ||--o{ WINE_LABEL_SCANS : user_id
+ WINES |o--o{ WINE_LABEL_SCANS : wine_id
+ WINES |o--o{ WINE_LABEL_SCANS : feedback_wine_id
+ USERS ||--o{ WINE_BARCODE_CONFIRMATIONS : user_id
+ WINES ||--o{ WINE_BARCODE_CONFIRMATIONS : wine_id
+ WINES ||--o| WINE_IMAGE_EMBEDDINGS : wine_id
+```
+
+[View the full “Label scanning (V70, V91–V93)” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-relational-model-71a6073c1b1e.svg)
+
+`wine_label_scans` (V70) records each member's scan: `user_id` cascades, `wine_id` (the matched wine) uses SET NULL, and `outcome` is the application's EXACT_MATCH, POSSIBLE_MATCHES or NO_MATCH, without a CHECK; indexes cover `(user_id, scanned_at DESC)` and the partial `wine_id`. V92 adds the barcode read with the scan and the member's latest verdict: `feedback` (CHECK CONFIRMED, CORRECTED or NOT_IN_CATALOG), `feedback_wine_id` (SET NULL, indexed) and `feedback_at`. `wine_barcode_confirmations` (V92) keeps one confirmation per member and barcode (PK `(barcode, user_id)`, the latest wins), with both FKs in CASCADE and indexes on `wine_id` and `user_id`. `wine_image_embeddings` (V91) holds one quantized image embedding per wine whose label Vinnot hosts (CASCADE; a CHECK requires `dimensions > 0` and an `embedding` of exactly `dimensions` bytes). V93 lets `community_reports` target a `WINE` with the `CATALOG_QUALITY` reason, a NULL `reporter_id` and the new `related_target_id` (the wine the member picked, without an FK); the partial unique index `community_report_open_catalog_pair` allows one open report per wine pair in either direction. See [label scanning](../data/database-model.md#label-scanning-v90v93).
+
+## Account security (V72–V73)
+
+```mermaid
+erDiagram
+ USERS {
+  uuid id PK
+  integer failed_login_attempts
+  timestamptz login_locked_until "NULL"
+ }
+ SECURITY_EVENTS {
+  bigint id PK
+  uuid user_id FK "NULL"
+  varchar event_type
+  varchar ip_address "NULL"
+  varchar user_agent "NULL"
+  timestamptz created_at
+ }
+ USERS |o--o{ SECURITY_EVENTS : user_id
+```
+
+[View the full “Account security (V72–V73)” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-relational-model-942854f2ecd6.svg)
+
+V72 adds the temporary sign-in lockout to `users`: `failed_login_attempts` (`NOT NULL`, default 0, CHECK `>= 0`) and the optional `login_locked_until`. `security_events` (V73) is the account security audit: `user_id` uses SET NULL (a failed sign-in for an unknown identifier has none), `event_type` has a CHECK over twelve types, and `ip_address` (45) and `user_agent` (256) are optional. Indexes cover `(user_id, created_at)` and `created_at` for the daily purge of rows older than 180 days. See [`security_events`](../data/database-model.md#security_events-v73).
+
+## Social media agent (V78, V80–V81, V94, V99)
+
+```mermaid
+erDiagram
+ USERS { uuid id PK }
+ WINE_DAYS {
+  varchar code PK
+  varchar name_es
+  varchar name_en
+  varchar kind
+  varchar date_rule
+  smallint priority
+  char country_code "NULL"
+ }
+ CONTENT_PILLARS {
+  varchar code PK
+  varchar name_es
+  varchar name_en
+  smallint weight
+  text brief
+  text brief_en
+  smallint sort_order UK
+  boolean auto_approve
+  boolean active
+ }
+ SOCIAL_POSTS {
+  uuid id PK
+  varchar status
+  timestamptz scheduled_for UK
+  varchar language
+  varchar pillar_code FK
+  varchar wine_day_code FK "NULL"
+  jsonb copy "NULL"
+  jsonb generation "NULL"
+  jsonb media "NULL"
+  jsonb publishing "NULL"
+  uuid reviewed_by FK "NULL"
+  timestamptz reviewed_at "NULL"
+  text review_reason "NULL"
+  text review_reason_detail "NULL"
+  uuid edited_by FK "NULL"
+  timestamptz created_at
+  timestamptz updated_at
+ }
+ CONTENT_PILLARS ||--o{ SOCIAL_POSTS : pillar_code
+ WINE_DAYS |o--o{ SOCIAL_POSTS : wine_day_code
+ USERS |o--o{ SOCIAL_POSTS : reviewed_by
+ USERS |o--o{ SOCIAL_POSTS : edited_by
+```
+
+[View the full “Social media agent (V78, V80–V81, V94, V99)” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-relational-model-b47bf77e6d75.svg)
+
+The marketing module owns these tables. `wine_days` is the wine-day calendar seeded by V78: `kind` has a CHECK (GRAPE, STYLE, PROFESSION, NATIONAL, GENERIC), `priority` goes from 1 to 3 and `date_rule` resolves each year's date. `content_pillars` holds the post themes: `weight` has a CHECK `>= 1`, `sort_order` is unique, V81 adds `brief_en` (`NOT NULL` after its backfill) and V94 rewrites both briefs in plain language (data only). `social_posts` has one row per slot (`scheduled_for` is unique) and a CHECK on `status` (DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, SCHEDULED, PUBLISHED, FAILED). The pillar and wine-day FKs have no deletion action; `reviewed_by` and `edited_by` use SET NULL. V80 adds `media`, V81 stores the Spanish and English copy in `copy` (since then `language` is unused) and V82 adds `publishing`. Since V99 a rejection stores a preset code in `review_reason` and, only for OTHER, an optional detail of up to 500 characters (checked by the application) in `review_reason_detail`; earlier rejections keep their typed text in `review_reason`. Indexes cover `(status, scheduled_for)`, `pillar_code`, `wine_day_code`, `reviewed_by` and `edited_by`. See [social media marketing](../../modules/marketing/README.md#data).
+
 ## Social publishing (V82–V84)
 
 ```mermaid
@@ -1063,4 +1301,4 @@ erDiagram
 
 [View the full “Social and taste profile (V87–V89)” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-relational-model-70494a1e7e66.svg)
 
-The three tables belong to the community module and reference `users` with `ON DELETE CASCADE`. `user_follows` (V87) stores an asymmetric follow that needs no approval: the PK `(follower_id, followee_id)` prevents duplicates, a CHECK prevents following oneself, the PK serves "who I follow" and `idx_user_follows_followee (followee_id, created_at DESC)` serves "who follows me", newest first. A block in `user_blocks` ([Community and private evidence](#community-and-private-evidence-v24)) deletes the pair's follows in both directions in the same transaction; that is a use-case rule, not an FK. `user_taste_quiz` (V88) has one row per member: `status` COMPLETED or SKIPPED, and `answers` (an object of question key to option key) present if and only if the status is COMPLETED, both enforced by CHECKs; no row means the quiz is still pending. `user_taste_adjustments` (V89) stores the member's manual palate score, one per member and trait: PK `(user_id, trait)`, CHECKs on `trait` (ACIDITY, BODY, TANNIN or SWEETNESS) and `score` (0 to 100); no row means the trait shows its computed value. The public profile combines these tables with `user_taste_affinities` ([Engagement and activity](#engagement-and-activity-v52-v66v67)) and the wines' AI profiles; that computation is not persisted. All three migrations are additive.
+The three tables belong to the community module and reference `users` with `ON DELETE CASCADE`. `user_follows` (V87) stores an asymmetric follow that needs no approval: the PK `(follower_id, followee_id)` prevents duplicates, a CHECK prevents following oneself, the PK serves "who I follow" and `idx_user_follows_followee (followee_id, created_at DESC)` serves "who follows me", newest first. A block in `user_blocks` ([Community and private evidence](#community-and-private-evidence-v24)) deletes the pair's follows in both directions in the same transaction; that is a use-case rule, not an FK. `user_taste_quiz` (V88) has one row per member: `status` COMPLETED or SKIPPED, and `answers` (an object of question key to option key) present if and only if the status is COMPLETED, both enforced by CHECKs; no row means the quiz is still pending. `user_taste_adjustments` (V89) stores the member's manual palate score, one per member and trait: PK `(user_id, trait)`, CHECKs on `trait` (ACIDITY, BODY, TANNIN or SWEETNESS) and `score` (0 to 100); no row means the trait shows its computed value. The profile combines these tables with `user_taste_affinities` ([Engagement and activity](#engagement-and-activity-v52-v66v67)) and the wines' AI profiles; that computation is not persisted. The quiz seed only reaches its owner's profile: other members see the traits of the rated wines and the manual adjustments, never the quiz answers or their seed (#556). Before a profile, the suggestions or the quiz status are read, each member involved gets their `user_taste_affinities` rows recomputed only when one of their reviews or cellar entries changed after `computed_at` (the V97 indexes serve that check); the affinity percent between the viewer and another member is computed on each read and never stored. All three migrations are additive.

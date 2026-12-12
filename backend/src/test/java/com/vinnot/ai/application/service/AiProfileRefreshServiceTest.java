@@ -1,5 +1,7 @@
 package com.vinnot.ai.application.service;
 
+import com.vinnot.ai.application.port.out.WineCatalogSuggestionQueue;
+
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -360,7 +362,8 @@ class AiProfileRefreshServiceTest {
         });
         GenerateAiProfileUseCase realGenerator = new AiProfileService(profileRepository, wineRepository, promptBuilder,
                 mock(MockAiProfileGenerator.class), coordinator,
-                new AiProfilePublicationService(wineRepository, profileRepository, promptBuilder));
+                new AiProfilePublicationService(wineRepository, profileRepository, promptBuilder),
+                mock(WineCatalogSuggestionQueue.class));
         var admission = new AiProviderAdmissionPolicy(3, Duration.ofMinutes(2), BigDecimal.TEN, BigDecimal.ZERO, true);
         var refresh = new AiProfileRefreshService(profileRepository, wineRepository, promptBuilder, realGenerator,
                 ledger, admission, new AiProfileRefreshPolicy(1, new BigDecimal("0.5")), CLOCK);

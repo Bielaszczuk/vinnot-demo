@@ -27,7 +27,7 @@
 
 ## Flujos alternativos
 
-- 1a. Algún valor viene del test de gustos: la tarjeta lo indica con «Según tu test de gustos» en el perfil propio o «Según su test de gustos» en el de otra persona ([UC-COM-12](uc-com-12-take-taste-quiz.md)).
+- 1a. Algún valor viene del test de gustos: solo en el perfil propio, donde la tarjeta lo indica con «Según tu test de gustos» ([UC-COM-12](uc-com-12-take-taste-quiz.md)).
 - 2a. El miembro valoró menos de cinco vinos pero tiene rasgos del test o valores ajustados: en lugar de la rueda aparece un aviso compacto con el emblema y un candado, y los rasgos se muestran igual.
 - 2b. No hay rueda ni rasgos: en el perfil de otra persona la tarjeta muestra solo el estado bloqueado, con la explicación de que el perfil aparece al valorar cinco vinos; en el perfil propio el bloqueo convive con «Estructura» para ajustarla (3a).
 - 3a. Un rasgo no tiene datos suficientes: el rasgo se omite; sin ningún rasgo, la sección «Estructura» no aparece salvo en el perfil propio, que ofrece ajustarla ([UC-COM-13](uc-com-13-adjust-palate.md)).
@@ -39,10 +39,10 @@
 - Los vinos que le gustan al miembro son sus reseñas no rechazadas y sus valoraciones de cava sin reseña con nota de al menos 3,5, los 200 más recientes, ponderados por la nota.
 - Un rasgo de estructura usa el puntaje del catálogo o, si falta, el del perfil de IA; con menos de tres vinos con dato se omite.
 - Una familia es la parte ponderada de los vinos con perfil de IA que tienen al menos una nota de esa familia; una familia con 0 % se omite.
-- Cada rasgo toma, en orden, el valor ajustado a mano, el calculado y el del test completado; las familias calculadas reemplazan a las del test cuando existen.
+- Cada rasgo toma, en orden, el valor ajustado a mano, el calculado y, solo en el perfil propio, el del test completado; las familias calculadas reemplazan a las del test cuando existen.
 - El nivel es bajo por debajo de 34, medio por debajo de 67 y alto desde 67.
 - Las ilustraciones son decorativas: el texto lleva el significado.
-- Las respuestas del test nunca aparecen en el perfil público.
+- Las respuestas del test nunca aparecen en el perfil público, y las demás personas no ven nada derivado de ellas: ni puntajes ni familias del test.
 
 ## Diagrama
 

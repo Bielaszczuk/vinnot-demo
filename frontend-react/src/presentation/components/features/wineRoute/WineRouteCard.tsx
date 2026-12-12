@@ -82,10 +82,12 @@ export function WineRouteCard({ route }: WineRouteCardProps) {
                 <Icon icon={Clock} size="xs" className="opacity-80" />
                 {routeLengthLabel(t, route.duration, route.days)}
               </span>
-              <span className="flex items-center gap-1">
-                <Icon icon={TrendingUp} size="xs" className="opacity-80" />
-                {formatDistance(route.distance)}
-              </span>
+              {route.distance != null && (
+                <span className="flex items-center gap-1">
+                  <Icon icon={TrendingUp} size="xs" className="opacity-80" />
+                  {formatDistance(route.distance)}
+                </span>
+              )}
               <span className="flex items-center gap-1">
                 <Icon icon={MapPin} size="xs" className="opacity-80" />
                 {(route.stopCount ?? route.stops.length)} {t('routes.stops')}

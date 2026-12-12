@@ -8,7 +8,7 @@
 | Actors | Visitor |
 | Lucidchart IDs | [WEB UC-LEGAL-01](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [APK UC-AUTH-02](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit) |
 | Requirements | [`RF-WEB-LEG-02`](../requirements.md), [`RF-APK-LEG-02`](../requirements.md) |
-| Test cases | [`CP-LEG-03`](../testing.md), [`CP-LEG-04`](../testing.md), [`CP-LEG-05`](../testing.md), [`CP-LEG-06`](../testing.md), [`CP-LEG-07`](../testing.md) |
+| Test cases | [`CP-LEG-03`](../testing.md), [`CP-LEG-04`](../testing.md), [`CP-LEG-05`](../testing.md), [`CP-LEG-06`](../testing.md), [`CP-LEG-07`](../testing.md), [`CP-LEG-28`](../testing.md) |
 
 ## Preconditions
 
@@ -34,6 +34,7 @@
 - 1a. The terms do not load: a "Reload terms" notice is shown and sign-up cannot be sent.
 - 3a. The box is not checked: the form is not sent.
 - 5a. The version or hash is no longer current: the API answers 422 `TERMS_VERSION_CHANGED`, does not create the account, and the client shows a translated message, reloads the terms and clears the box.
+- 5b. The language is not `es` or `en`: the API answers 422 `LEGAL_LOCALE_INVALID` and does not create the account.
 - 1b. The person signs up with Google or Apple from that screen: no terms are sent and they are asked for after sign-in ([UC-LEG-04](uc-leg-04-accept-current-version.md)).
 
 ## Business rules

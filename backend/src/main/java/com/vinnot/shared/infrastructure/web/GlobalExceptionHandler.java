@@ -23,19 +23,27 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.MismatchedInputException;
 
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    /** PostgreSQL {@code unique_violation}. */
+    private static final String UNIQUE_VIOLATION_SQL_STATE = "23505";
 
     /**
      * Handles EntityNotFoundException.
@@ -98,7 +106,8 @@ public class GlobalExceptionHandler {
             status = HttpStatus.CONFLICT;
         }
         logExpectedFailure(request, status, ex.getCode());
-        return buildResponse(status, ex.getCode(), ex.getMessage(), request, null);
+        return buildResponse(status, ex.getCode(), ex.getMessage(), request,
+                ex.getDetails().isEmpty() ? null : ex.getDetails());
     }
 
     /**
@@ -143,10 +152,24 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(
             DataIntegrityViolationException ex, HttpServletRequest request) {
-        logExpectedFailure(request, HttpStatus.CONFLICT, "DUPLICATE_ENTRY");
         LOGGER.debug("Data integrity violation: {}", SafeFailureDetails.describe(ex));
-        return buildResponse(HttpStatus.CONFLICT, "DUPLICATE_ENTRY",
-                "A record with the same unique value already exists", request, null);
+        if (UNIQUE_VIOLATION_SQL_STATE.equals(sqlState(ex))) {
+            logExpectedFailure(request, HttpStatus.CONFLICT, "DUPLICATE_ENTRY");
+            return buildResponse(HttpStatus.CONFLICT, "DUPLICATE_ENTRY",
+                    "A record with the same unique value already exists", request, null);
+        }
+        // A foreign key, check or not-null violation is not a duplicate; the client must not say so.
+        logExpectedFailure(request, HttpStatus.CONFLICT, "DATA_INTEGRITY_VIOLATION");
+        return buildResponse(HttpStatus.CONFLICT, "DATA_INTEGRITY_VIOLATION",
+                "The change conflicts with related data", request, null);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleUploadTooLarge(
+            MaxUploadSizeExceededException ex, HttpServletRequest request) {
+        logExpectedFailure(request, HttpStatus.CONTENT_TOO_LARGE, "REQUEST_BODY_TOO_LARGE");
+        return buildResponse(HttpStatus.CONTENT_TOO_LARGE, "REQUEST_BODY_TOO_LARGE",
+                "The upload exceeds the allowed size", request, null);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
@@ -212,7 +235,62 @@ public class GlobalExceptionHandler {
             MissingServletRequestPartException.class,
             IllegalArgumentException.class})
     public ResponseEntity<ErrorResponse> handleInvalidRequest(Exception ex, HttpServletRequest request) {
-        return buildResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Invalid request", request, null);
+        return buildResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Invalid request", request,
+                invalidValueDetails(ex));
+    }
+
+    /**
+     * Names the field or parameter whose value could not be read (an unknown enum name, a number sent as text), and
+     * the accepted names for an enum. Malformed JSON and other failures keep {@code details} empty.
+     */
+    private List<Map<String, String>> invalidValueDetails(Exception ex) {
+        if (ex instanceof MethodArgumentTypeMismatchException mismatch) {
+            return List.of(invalidValue(mismatch.getName(), mismatch.getRequiredType()));
+        }
+        Throwable cause = ex.getCause();
+        while (Objects.nonNull(cause)) {
+            if (cause instanceof MismatchedInputException mismatched && !mismatched.getPath().isEmpty()) {
+                return List.of(invalidValue(jsonPath(mismatched.getPath()), mismatched.getTargetType()));
+            }
+            cause = cause.getCause();
+        }
+        return null;
+    }
+
+    private Map<String, String> invalidValue(String field, Class<?> targetType) {
+        String message = "Invalid value";
+        if (Objects.nonNull(targetType) && targetType.isEnum()) {
+            message = "Must be one of: " + Arrays.stream(targetType.getEnumConstants())
+                    .map(constant -> ((Enum<?>) constant).name())
+                    .collect(Collectors.joining(", "));
+        }
+        return Map.of("field", field, "message", message);
+    }
+
+    private String jsonPath(List<JacksonException.Reference> path) {
+        StringBuilder field = new StringBuilder();
+        for (JacksonException.Reference reference : path) {
+            if (Objects.nonNull(reference.getPropertyName())) {
+                if (!field.isEmpty()) {
+                    field.append('.');
+                }
+                field.append(reference.getPropertyName());
+            } else if (reference.getIndex() >= 0) {
+                field.append('[').append(reference.getIndex()).append(']');
+            }
+        }
+        return field.toString();
+    }
+
+    private String sqlState(Throwable failure) {
+        Throwable cause = failure;
+        while (Objects.nonNull(cause)) {
+            if (cause instanceof SQLException sqlException && Objects.nonNull(sqlException.getSQLState())) {
+                return sqlException.getSQLState();
+            }
+            cause = cause.getCause();
+        }
+        return null;
     }
 
     @ExceptionHandler(Exception.class)

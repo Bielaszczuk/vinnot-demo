@@ -2,6 +2,8 @@ import { adminSocialPostsClient } from '@api/clients/adminSocialPosts.client'
 import { isHttpError } from '@infrastructure/http/errors'
 import type {
   ContentPillarDto,
+  SocialPostSlideDto,
+  SocialSlideChartDto,
   SocialPostAdminDto,
   SocialPostCopiesDto,
   SocialPostNetworkScheduleDto,
@@ -30,6 +32,7 @@ import {
   type SocialPostCopies,
   type SocialPostCopy,
   type SocialPostCopyDraft,
+  type SocialPostDraftError,
   type SocialNetwork,
   type SocialPostMedia,
   type SocialPostPublishing,
@@ -40,16 +43,58 @@ import {
   type WineDay,
   type ZonedDateTime,
 } from '@domain/admin/socialPost'
+import type { SocialPostRejection } from '@domain/admin/socialPostRejection'
+import {
+  CHART_KINDS,
+  SLIDE_LAYOUTS,
+  isSpotCode,
+  type MiniChart,
+  type SlideDesign,
+} from '@domain/admin/socialSlide'
 
 function oneOf<T extends string>(values: readonly T[], value: string | null | undefined): T | null {
   return values.find((candidate) => candidate === value) ?? null
+}
+
+function toChart(dto: SocialSlideChartDto | null | undefined): MiniChart | null {
+  const kind = oneOf(CHART_KINDS, dto?.kind?.toUpperCase())
+  if (!dto || !kind) return null
+  return {
+    kind,
+    from: dto.from ?? null,
+    to: dto.to ?? null,
+    rows: (dto.rows ?? []).map((row) => ({ label: row.label, value: row.value, versus: row.versus ?? null })),
+  }
+}
+
+/** A layout this build does not know reads as the plain card, as the backend does; an unknown spot or chart kind is dropped. */
+function toDesign(dto: SocialPostSlideDto): SlideDesign | null {
+  const layout = oneOf(SLIDE_LAYOUTS, dto.layout?.toUpperCase())
+  if (!layout) return null
+  const spot = dto.spot?.toLowerCase()
+  const versusSpot = dto.versusSpot?.toLowerCase()
+  return {
+    layout,
+    spot: isSpotCode(spot) ? spot : null,
+    versusSpot: isSpotCode(versusSpot) ? versusSpot : null,
+    chart: toChart(dto.chart),
+  }
+}
+
+/** A designed slide travels with its layout, spot codes and chart; a plain one keeps the shape sent before #556. */
+function toSlideDto({ title, body, design }: SocialPostCopy['slides'][number]): SocialPostSlideDto {
+  if (!design) return { title, body }
+  return { title, body, layout: design.layout, spot: design.spot, versusSpot: design.versusSpot, chart: design.chart }
 }
 
 function toCopy(dto: SocialPostCopyDto | null | undefined): SocialPostCopy | null {
   if (!dto) return null
   return {
     hook: dto.hook,
-    slides: dto.slides.map((slide) => ({ title: slide.title, body: slide.body })),
+    slides: dto.slides.map((slide) => {
+      const design = toDesign(slide)
+      return design ? { title: slide.title, body: slide.body, design } : { title: slide.title, body: slide.body }
+    }),
     caption: dto.caption,
     hashtags: [...dto.hashtags],
     altText: dto.altText,
@@ -158,10 +203,11 @@ function toPosts(dtos: SocialPostAdminDto[]): SocialPost[] {
       },
       review: dto.review
         ? {
-          reviewedBy: dto.review.reviewedByEmail ?? dto.review.reviewedBy ?? null,
+          reviewedBy: dto.review.reviewedByName ?? dto.review.reviewedByEmail ?? dto.review.reviewedBy ?? null,
           reviewedAt: dto.review.reviewedAt ?? null,
           reason: dto.review.reason ?? null,
-          editedBy: dto.review.editedByEmail ?? dto.review.editedBy ?? null,
+          reasonDetail: dto.review.reasonDetail ?? null,
+          editedBy: dto.review.editedByName ?? dto.review.editedByEmail ?? dto.review.editedBy ?? null,
           automatic: dto.review.automatic ?? false,
         }
         : null,
@@ -201,7 +247,10 @@ function toWineDays(dtos: WineDayDto[]): WineDay[] {
   })
 }
 
-/** A pillar listed before #510 is active, not auto-approved and neutral (no measured posts, factor 1). */
+/**
+ * A pillar listed before #510 is active, not auto-approved and neutral (no measured posts, factor 1); before #556 the
+ * backend does not say whether auto-approval runs, so no warning is shown.
+ */
 function toPillar(dto: ContentPillarDto): ContentPillarSettings {
   const performance = dto.performance
   return {
@@ -214,12 +263,23 @@ function toPillar(dto: ContentPillarDto): ContentPillarSettings {
     performance: performance
       ? { measuredPosts: performance.measuredPosts, views: performance.views, interactions: performance.interactions, factor: performance.factor }
       : { measuredPosts: 0, views: 0, interactions: 0, factor: 1 },
+    autoApproveGloballyEnabled: dto.autoApproveGloballyEnabled ?? true,
   }
 }
 
 /** True when the backend refused a transition the post no longer allows (409). */
 export function isSocialPostConflict(error: unknown): boolean {
   return isHttpError(error) && error.status === 409
+}
+
+/**
+ * The editor error behind a copy the backend refused (400 `INVALID_POST_COPY`): a VERSUS slide without both spots
+ * comes with `details[0].reason = "SLIDE_VERSUS_SPOTS"`. Null for any other failure.
+ */
+export function socialPostCopyError(error: unknown): SocialPostDraftError | null {
+  if (!isHttpError(error) || error.code !== 'INVALID_POST_COPY' || !Array.isArray(error.details)) return null
+  const reason = (error.details[0] as { reason?: unknown } | undefined)?.reason
+  return reason === 'SLIDE_VERSUS_SPOTS' ? reason : null
 }
 
 /** True when the backend refused a retry because publishing or that network is switched off. */
@@ -267,15 +327,15 @@ export const adminSocialPostsService = {
     return toPost(await adminSocialPostsClient.approve(id))
   },
 
-  /** An empty reason is not sent: the backend treats it as optional. */
-  async reject(id: string, reason: string): Promise<SocialPost> {
-    const trimmed = reason.trim()
-    return toPost(await adminSocialPostsClient.reject(id, trimmed ? { reason: trimmed } : {}))
+  /** Sends the preset reason code, and the detail only when `OTHER` has one. */
+  async reject(id: string, { reason, detail }: SocialPostRejection): Promise<SocialPost> {
+    return toPost(await adminSocialPostsClient.reject(id, detail ? { reason, detail } : { reason }))
   },
 
   /** Saves the edited copy of one language; the other language is left as it is. */
   async updateCopy(id: string, language: SocialLanguage, draft: SocialPostCopyDraft): Promise<SocialPost> {
-    return toPost(await adminSocialPostsClient.update(id, { language, ...copyFromDraft(draft, language) }))
+    const copy = copyFromDraft(draft, language)
+    return toPost(await adminSocialPostsClient.update(id, { language, ...copy, slides: copy.slides.map(toSlideDto) }))
   },
 
   async regenerate(id: string): Promise<SocialPost> {

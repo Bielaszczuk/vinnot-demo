@@ -93,3 +93,21 @@ describe('reactivating a deactivated account on web sign-in', () => {
     expect(result.current.serverError).toBe('auth.errors.invalidCredentials')
   })
 })
+
+describe('one sign-in at a time', () => {
+  it('ignores repeated submits while a sign-in is in flight', async () => {
+    let finish!: (value: typeof signedIn) => void
+    mocks.login.mockReturnValue(new Promise((resolve) => { finish = resolve }))
+    const { result } = renderHook(useLoginViewModel, { wrapper })
+    let first!: Promise<void>
+    act(() => {
+      first = result.current.onSubmit({ email: 'ana@vinnot.com', password: 'Password1!' })
+      void result.current.onSubmit({ email: 'ana@vinnot.com', password: 'Password1!' })
+      void result.current.onSubmit({ email: 'ana@vinnot.com', password: 'Password1!' })
+    })
+    await act(async () => { finish(signedIn); await first })
+    expect(mocks.login).toHaveBeenCalledOnce()
+    await act(() => result.current.onSubmit({ email: 'ana@vinnot.com', password: 'Password1!' }))
+    expect(mocks.login).toHaveBeenCalledTimes(2)
+  })
+})

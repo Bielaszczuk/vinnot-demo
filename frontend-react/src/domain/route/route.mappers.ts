@@ -67,7 +67,7 @@ export function mapWineRouteSummaryFromDto(dto: WineRouteSummaryInput): WineRout
     difficulty: mapDifficulty(dto.difficulty),
     duration: dto.estimatedDuration ?? 0,
     days: dto.estimatedDays ?? null,
-    distance: dto.totalDistance ?? 0,
+    distance: dto.totalDistance ?? null,
     stops: [],
     stopCount: dto.stopCount ?? 0,
     imageUrl: dto.imageUrl ?? null,
@@ -102,7 +102,7 @@ export function mapWineRouteFromDto(dto: WineRouteDetailsInput): WineRoute {
     difficulty: mapDifficulty(dto.difficulty),
     duration: dto.estimatedDuration ?? 0,
     days: dto.estimatedDays ?? null,
-    distance: dto.totalDistance ?? 0,
+    distance: dto.totalDistance ?? null,
     stopCount: dto.stops?.length ?? dto.stopCount ?? 0,
     stops: dto.stops?.map(s => {
       const stop = mapRouteStopFromDto(s)
@@ -174,7 +174,7 @@ export function mapWineRouteToDto(route: Partial<WineRoute>): Record<string, unk
     country: route.country,
     difficulty: route.difficulty,
     estimatedDuration: route.duration,
-    totalDistance: route.distance,
+    totalDistance: route.distance ?? undefined,
     imageUrl: route.imageUrl ?? undefined,
     recommendedWineTypes: route.tags,
   }

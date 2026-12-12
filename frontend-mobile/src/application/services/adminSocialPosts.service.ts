@@ -36,9 +36,11 @@ import {
   type SocialPost,
   type SocialPostCopy,
   type SocialPostCopyDraft,
+  type SocialPostDraftError,
   type SocialPostLanguage,
   type SocialPostMedia,
   type SocialPostPage,
+  type SocialPostRejection,
   type SocialPostSlideSet,
   type SocialPostPublishing,
   type SocialPostStatus,
@@ -48,6 +50,7 @@ import {
   type SocialPublication,
   type WineDay,
 } from "@/domain/admin/socialPost";
+import { parseSlideDesign } from "@/domain/admin/socialSlideDesign";
 
 export type SlideShareResult = "shared" | "cancelled" | "failed";
 
@@ -59,7 +62,7 @@ function toCopy(dto: SocialPostCopyDto | null | undefined): SocialPostCopy | nul
   if (!dto) return null;
   return {
     hook: dto.hook,
-    slides: dto.slides.map((slide) => ({ title: slide.title, body: slide.body })),
+    slides: dto.slides.map((slide) => ({ title: slide.title, body: slide.body, ...parseSlideDesign(slide) })),
     caption: dto.caption,
     hashtags: [...dto.hashtags],
     altText: dto.altText,
@@ -131,6 +134,8 @@ function toPillar(dto: ContentPillarDto): AdminContentPillar {
     weight: dto.weight,
     active: dto.active,
     autoApprove: dto.autoApprove,
+    // An older server says nothing: no hint rather than a false alarm.
+    autoApproveGloballyEnabled: dto.autoApproveGloballyEnabled ?? true,
     performance: performance
       ? {
           measuredPosts: performance.measuredPosts,
@@ -171,10 +176,11 @@ function toPosts(dtos: SocialPostAdminDto[]): SocialPost[] {
         },
         review: review
           ? {
-              reviewedBy: review.reviewedByEmail ?? review.reviewedBy ?? null,
+              reviewedBy: review.reviewedByName ?? review.reviewedByEmail ?? review.reviewedBy ?? null,
               reviewedAt: review.reviewedAt ?? null,
               reason: review.reason ?? null,
-              editedBy: review.editedByEmail ?? review.editedBy ?? null,
+              reasonDetail: review.reasonDetail ?? null,
+              editedBy: review.editedByName ?? review.editedByEmail ?? review.editedBy ?? null,
               automatic: review.automatic ?? false,
             }
           : null,
@@ -217,6 +223,18 @@ function toWineDays(dtos: WineDayDto[]): WineDay[] {
 }
 
 /** True when the backend refused a transition the post no longer allows (409). */
+/**
+ * The editor error behind a copy the backend refused (400 `INVALID_POST_COPY`): a VERSUS slide without both spots
+ * comes with `details[0].reason = "SLIDE_VERSUS_SPOTS"`. Null for any other failure.
+ */
+export function socialPostCopyError(error: unknown): SocialPostDraftError | null {
+  if (typeof error !== "object" || error === null) return null;
+  const { code, details } = error as { code?: unknown; details?: unknown };
+  if (code !== "INVALID_POST_COPY" || !Array.isArray(details)) return null;
+  const reason = (details[0] as { reason?: unknown } | undefined)?.reason;
+  return reason === "SLIDE_VERSUS_SPOTS" ? reason : null;
+}
+
 export function isSocialPostConflict(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { status?: unknown }).status === 409;
 }
@@ -258,10 +276,9 @@ export const adminSocialPostsService = {
     return toPost(await adminSocialPostsClient.approve(id));
   },
 
-  /** An empty reason is not sent: the backend treats it as optional. */
-  async reject(id: string, reason: string): Promise<SocialPost> {
-    const trimmed = reason.trim();
-    return toPost(await adminSocialPostsClient.reject(id, trimmed ? { reason: trimmed } : {}));
+  /** The reason code, and the detail only under OTHER (`toRejection`). */
+  async reject(id: string, rejection: SocialPostRejection): Promise<SocialPost> {
+    return toPost(await adminSocialPostsClient.reject(id, rejection));
   },
 
   /** Edits the copy of one language only; the other language keeps its copy. */

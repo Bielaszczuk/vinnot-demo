@@ -36,6 +36,13 @@ describe("admin HTTP contracts", () => {
     expect(transport.get).toHaveBeenCalledWith("/admin/users", { params: { page: 0, size: 20, search: "ana" } });
     expect(page.items[0]).toMatchObject({ points: 42, badgeTier: "RACIMO" });
   });
+  it("passes a list's column order to the admin endpoint as sortBy and sortDirection", async () => {
+    transport.get.mockResolvedValue({ data: { items: [], totalItems: 0 } });
+    await adminClient.getWines({ page: 0, size: 20, sortBy: "name", sortDirection: "desc" });
+    expect(transport.get).toHaveBeenLastCalledWith("/admin/wines", { params: { page: 0, size: 20, sortBy: "name", sortDirection: "desc" } });
+    await adminClient.getWineSubmissions({ page: 0, size: 20, status: "APPROVED", sortBy: "createdAt", sortDirection: "asc" });
+    expect(transport.get).toHaveBeenLastCalledWith("/admin/wine-submissions", { params: { page: 0, size: 20, status: "APPROVED", sortBy: "createdAt", sortDirection: "asc" } });
+  });
   it("bans with the reason code and adds the detail only when one is given", async () => {
     await adminClient.banUser("user", "OTHER", "Repeated fake events");
     expect(transport.post).toHaveBeenLastCalledWith("/admin/users/user/ban", { reasonCode: "OTHER", reason: "Repeated fake events" });
@@ -43,8 +50,8 @@ describe("admin HTTP contracts", () => {
     expect(transport.post).toHaveBeenLastCalledWith("/admin/users/user/ban", { reasonCode: "OTHER" });
   });
   it("cancels an event with the reason as the DELETE body, or with no body", async () => {
-    await adminClient.deleteEvent("event", { reason: "OTHER", note: "Private booking" });
-    expect(transport.delete).toHaveBeenLastCalledWith("/admin/events/event", { data: { reason: "OTHER", note: "Private booking" } });
+    await adminClient.deleteEvent("event", { reasonCode: "OTHER", reason: "OTHER", note: "Private booking" });
+    expect(transport.delete).toHaveBeenLastCalledWith("/admin/events/event", { data: { reasonCode: "OTHER", reason: "OTHER", note: "Private booking" } });
     await adminClient.deleteEvent("event");
     expect(transport.delete).toHaveBeenLastCalledWith("/admin/events/event");
   });

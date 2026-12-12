@@ -6,13 +6,16 @@ import com.vinnot.wine.application.port.out.WineRepositoryPort;
 import com.vinnot.wine.application.service.RecommendWineService;
 import com.vinnot.shared.domain.exception.EntityNotFoundException;
 import com.vinnot.wine.domain.model.Wine;
+import com.vinnot.wine.domain.valueobject.GrapeComposition;
 import com.vinnot.wine.domain.valueobject.PriceRange;
 import com.vinnot.wine.domain.valueobject.ServingTemperature;
+import com.vinnot.wine.domain.valueobject.VineyardAltitude;
 import com.vinnot.wine.domain.valueobject.WineType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import com.vinnot.shared.application.command.FieldUpdates;
@@ -25,6 +28,10 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class UpdateWineCommandHandler implements UpdateWineUseCase {
+
+    private static final String GRAPE_COMPOSITION = "grapeComposition";
+    private static final String ALTITUDE_MIN = "vineyardAltitudeMinMeters";
+    private static final String ALTITUDE_MAX = "vineyardAltitudeMaxMeters";
 
     private final WineRepositoryPort wineRepository;
     private final RecommendWineService recommendations;
@@ -39,10 +46,17 @@ public class UpdateWineCommandHandler implements UpdateWineUseCase {
         FieldUpdates updates = new FieldUpdates(command.clearFields(), Set.of(
                 "vintage", "style", "descriptionEs", "descriptionEn", "alcoholContent",
                 "servingTempMin", "servingTempMax", "priceMin", "priceMax", "imageUrl",
-                "acidityScore", "tanninScore", "bodyScore", "sweetnessScore"));
+                "acidityScore", "tanninScore", "bodyScore", "sweetnessScore", GRAPE_COMPOSITION, ALTITUDE_MIN,
+                ALTITUDE_MAX));
+        Integer vintage = updates.resolve("vintage", command.vintage(), wine.getVintage());
+        // Only a new vintage meets the catalog floor: a wine stored before it (older imports) keeps saving when an
+        // editor sends its vintage back unchanged.
+        if (!Objects.equals(vintage, wine.getVintage())) {
+            Wine.requireCatalogVintage(vintage);
+        }
         wine.updateBasicInfo(
                 command.name(),
-                updates.resolve("vintage", command.vintage(), wine.getVintage()),
+                vintage,
                 updates.resolve("style", command.style(), wine.getStyle()),
                 updates.resolve("descriptionEs", command.descriptionEs(), wine.getDescriptionEs()));
         wine.replaceDescriptions(wine.getDescriptionEs(),
@@ -64,6 +78,24 @@ public class UpdateWineCommandHandler implements UpdateWineUseCase {
                                 Objects.isNull(currentPrice) ? null : currentPrice.getMaxPrice())));
         if (Objects.nonNull(command.grapes())) {
             wine.updateGrapes(command.grapes());
+        }
+        // Shares come after the grape list: when both are sent, the composition sets the grapes too (#568).
+        if (updates.changes(GRAPE_COMPOSITION, command.grapeComposition())) {
+            List<GrapeComposition.Share> shares = updates.resolve(GRAPE_COMPOSITION, command.grapeComposition(), null);
+            if (Objects.isNull(shares)) {
+                wine.updateGrapeComposition(null);
+            } else {
+                wine.updateGrapeShares(shares);
+            }
+        }
+        if (updates.changes(ALTITUDE_MIN, command.vineyardAltitudeMinMeters())
+                || updates.changes(ALTITUDE_MAX, command.vineyardAltitudeMaxMeters())) {
+            VineyardAltitude current = wine.getVineyardAltitude();
+            wine.updateVineyardAltitude(VineyardAltitude.ofNullable(
+                    updates.resolve(ALTITUDE_MIN, command.vineyardAltitudeMinMeters(),
+                            Objects.isNull(current) ? null : current.minMeters()),
+                    updates.resolve(ALTITUDE_MAX, command.vineyardAltitudeMaxMeters(),
+                            Objects.isNull(current) ? null : current.maxMeters())));
         }
         if (Objects.nonNull(command.allergens())) {
             wine.updateAllergens(command.allergens());

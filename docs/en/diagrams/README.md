@@ -140,6 +140,7 @@ Each use case has its sequence diagram on its page. By module:
 
 | Diagram | Page |
 |---|---|
+| Hexagonal architecture | [System architecture](../architecture/README.md) |
 | System map | [System architecture](../architecture/README.md) |
 | Purpose and scope | [Authentication, identity, and account lifecycle](../backend/architecture/authentication-and-identity.md) |
 | Social login | [Authentication, identity, and account lifecycle](../backend/architecture/authentication-and-identity.md) |
@@ -307,6 +308,7 @@ Each use case has its sequence diagram on its page. By module:
 | Submissions and generated content | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
 | AI monetary reservations | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
 | Session and external-effect control | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
+| Public support receipts (V20) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
 | Community and private evidence (V24) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
 | Publication decisions (V26) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
 | Image inventory and budgets (V27) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
@@ -315,10 +317,15 @@ Each use case has its sequence diagram on its page. By module:
 | Push devices and delivery (V46–V68) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
 | Per-type push switches (V59) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
 | Announcements and digests (V49, V56, V60) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
+| Announcement delivery stats (V79) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
 | Nearby event areas (V50) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
 | Engagement and activity (V52, V66–V67) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
 | Digest cursors (V54–V55) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
 | Minimum app versions (V69) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
+| Points and seals (V70) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
+| Label scanning (V70, V91–V93) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
+| Account security (V72–V73) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
+| Social media agent (V78, V80–V81, V94, V99) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
 | Social publishing (V82–V84) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
 | Social and taste profile (V87–V89) | [Detailed ERD by context](../backend/diagrams/relational-model.md) |
 | Data | [Administration and moderation](../modules/admin/README.md) |

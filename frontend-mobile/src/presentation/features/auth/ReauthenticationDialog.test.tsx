@@ -134,3 +134,15 @@ it("offers the linked providers next to the password form inside the active host
   expect(mockChallenge.confirmWithProvider.mock.calls).toEqual([["GOOGLE"], ["APPLE"]]);
   expect(mockChallenge.confirm).not.toHaveBeenCalled();
 });
+
+// The keyboard's own key confirms, so a first tap never only dismisses the keyboard (QM5-7).
+it("confirms from the keyboard's Go key, and never with an empty password", () => {
+  const view = render(<ReauthenticationProvider>{null}</ReauthenticationProvider>);
+  const input = view.getByLabelText("reauthentication.password");
+  expect(input.props.returnKeyType).toBe("go");
+  fireEvent(input, "submitEditing");
+  expect(mockChallenge.confirm).not.toHaveBeenCalled();
+  fireEvent.changeText(input, "secret");
+  fireEvent(view.getByLabelText("reauthentication.password"), "submitEditing");
+  expect(mockChallenge.confirm).toHaveBeenCalledWith("secret");
+});

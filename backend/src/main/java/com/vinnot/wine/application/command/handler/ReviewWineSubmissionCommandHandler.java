@@ -42,7 +42,7 @@ public class ReviewWineSubmissionCommandHandler
     public WineSubmissionResponse execute(ReviewWineSubmissionCommand command) {
         WineSubmission submission = submissionRepository.findByIdForUpdate(command.submissionId())
                 .orElseThrow(() -> new EntityNotFoundException("Wine submission not found"));
-        submission.assertReviewable();
+        submission.assertDecidable(command.decision(), command.reason());
         WineSummaryResponse wine = switch (command.decision()) {
             case APPROVE_NEW -> approveNew(submission, command);
             case MERGE_EXISTING -> mergeExisting(submission, command);

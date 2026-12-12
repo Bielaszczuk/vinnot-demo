@@ -1,11 +1,13 @@
 import type { BadgeTier } from "@/domain/points/badgeTiers";
+import type { GrapeShare } from "@/domain/wine/grapeComposition";
 /**
  * Admin domain types.
  * @contract: keep in sync with frontend-react/src/domain/admin/admin.types.ts
  */
 
 export interface AdminStats {
-  users: number;
+  /** Null for moderators: member counts are for administrators only. */
+  users: number | null;
   wines: number;
   events: number;
   routes: number;
@@ -27,6 +29,11 @@ export interface AdminWine {
   country: string;
   style: string | null;
   grapes: string[];
+  /** Each grape with its share when known; null when the wine has no composition (#568). */
+  grapeComposition?: GrapeShare[] | null;
+  /** Altitude of the wine's own vineyards in meters; a single altitude has min = max (#568). */
+  vineyardAltitudeMinMeters?: number | null;
+  vineyardAltitudeMaxMeters?: number | null;
   allergens: string[];
   alcoholContent: number | null;
   descriptionEn: string | null;
@@ -51,6 +58,10 @@ export interface AdminWinePayload {
   vintage?: number | null;
   style?: string | null;
   grapes?: string[];
+  /** When present it also sets `grapes` on the backend; null leaves the wine without a composition. */
+  grapeComposition?: GrapeShare[] | null;
+  vineyardAltitudeMinMeters?: number | null;
+  vineyardAltitudeMaxMeters?: number | null;
   allergens?: string[];
   alcoholContent?: number | null;
   descriptionEn?: string | null;
@@ -235,6 +246,8 @@ export interface AdminUser {
   enabled: boolean;
   locked: boolean;
   lockReason: string | null;
+  /** False while the account still waits for its email confirmation; absent in older fixtures. */
+  emailVerified?: boolean;
   lastLoginAt: string | null;
   createdAt: string;
   points: number;
@@ -315,6 +328,8 @@ export interface AdminWineSubmission {
   reviewReason: string | null;
   /** Automatic review reason as a stable code (null when a moderator wrote the reason). */
   reasonCode: string | null;
+  /** The moderator's preset decision reason (null for automatic or older decisions); with OTHER, `reviewReason` holds the note. */
+  decisionReasonCode: string | null;
   reviewConfidence: number | null;
   matchedWineId: string | null;
   createdWineId: string | null;
@@ -330,7 +345,10 @@ export interface AdminWineSubmission {
 
 export interface AdminWineSubmissionDecisionInput {
   decision: AdminWineSubmissionDecision;
-  reason: string;
+  /** A preset code valid for the decision (OTHER for all); the backend translates it for the submitter. */
+  reasonCode: string;
+  /** The moderator's own words, only with OTHER. */
+  note?: string;
   targetWineId?: string;
   wineName?: string;
   wineryName?: string;

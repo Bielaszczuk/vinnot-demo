@@ -3,6 +3,7 @@ import enUS from "@/shared/i18n/locales/en-US.json";
 import {
   ILLUSTRATED_STATE_KINDS,
   illustratedStateCopyKeys,
+  illustrationForState,
   resolveIllustratedState,
   retryableLoadError,
 } from "./illustratedState";
@@ -49,5 +50,21 @@ it("offers a retryable load error for failures other than a real 404", () => {
   expect(retryableLoadError(true, { status: 500 })).toEqual({ status: 500 });
   expect(retryableLoadError(true, undefined)).toEqual({});
   expect(retryableLoadError(true, { status: 404 })).toBeUndefined();
+  // A malformed id (`/wines/abc`) is answered 400 and can never load: it is not found, not retryable.
+  expect(retryableLoadError(true, { status: 400, code: "INVALID_REQUEST" })).toBeUndefined();
   expect(retryableLoadError(false, offline)).toBeUndefined();
+});
+
+it("draws every illustrated state with its registry illustration", () => {
+  expect(ILLUSTRATED_STATE_KINDS.map(illustrationForState)).toEqual([
+    "forbidden",
+    "notFound",
+    "server",
+    "unavailable",
+    "rateLimit",
+    "offline",
+    "timeout",
+    "emptyCellar",
+    "sessionExpired",
+  ]);
 });

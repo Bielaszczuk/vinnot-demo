@@ -8,7 +8,7 @@
 | Actors | Signed-in user |
 | Lucidchart IDs | [WEB UC-ACC-02](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [APK UC-ACC-02](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit) |
 | Requirements | [`RF-WEB-USR-19`](../requirements.md), [`RF-APK-USR-21`](../requirements.md) |
-| Test cases | [`CP-USR-38`](../testing.md), [`CP-USR-39`](../testing.md), [`CP-USR-40`](../testing.md), [`CP-USR-41`](../testing.md) |
+| Test cases | [`CP-USR-38`](../testing.md), [`CP-USR-39`](../testing.md), [`CP-USR-40`](../testing.md), [`CP-USR-41`](../testing.md), [`CP-USR-71`](../testing.md) |
 
 ## Preconditions
 
@@ -30,6 +30,7 @@
 - 3a. Username taken or invalid: nothing is saved.
 - 3b. Phone without `+` and country code, or invalid: nothing is saved.
 - 3c. Another write saved first: `409 CONCURRENT_UPDATE`, without overwriting it.
+- 3d. A blank first name (empty or only spaces) when the account already has one: `400 FIRST_NAME_REQUIRED` and nothing is saved. An account that never had a first name, such as a social sign-in without one, may keep it empty.
 
 ## Business rules
 

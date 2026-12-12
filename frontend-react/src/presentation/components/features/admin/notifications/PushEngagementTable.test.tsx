@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { illustrations } from '@shared/illustrations'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PushEngagement } from '@domain/admin/pushAdministration'
 import { PushEngagementTable } from './PushEngagementTable'
@@ -55,6 +56,7 @@ describe('engagement panel', () => {
     renderTable({ engagement: { ...engagement, types: [] } })
 
     expect(screen.getByText('admin.notifications.engagement.empty')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'admin.notifications.engagement.empty' }).parentElement?.querySelector('img')).toHaveAttribute('src', illustrations.notifications)
     expect(screen.queryByRole('table')).toBeNull()
   })
 

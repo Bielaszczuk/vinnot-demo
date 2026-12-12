@@ -18,6 +18,7 @@ Sections marked **Administrators only** are not shown to moderators.
 - [Wine routes](#wine-routes)
 - [AI profiles](#ai-profiles)
 - [Proposed wines](#proposed-wines)
+- [Catalog suggestions](#catalog-suggestions)
 - [Reports](#reports)
 - [Pending publications](#pending-publications)
 - [Reviews](#reviews)
@@ -94,6 +95,8 @@ Use case: [UC-ADM-01](../modules/admin/use-cases/uc-adm-01-dashboard.md).
 3. Fill in the sections. On the web they are "Identity", "Composition", "Description and photo", "Prices" and "Taste profile"; in the app, "General details", "Grapes and allergens", "Descriptions", "Image and price" and "Taste profile". Each section opens and closes, and shows a summary of what you entered.
 4. In "Winery", type to search for it. If it does not exist, choose the "+ Create winery" row with the name you typed (in the app, "Create winery"), fill in the country and, if you want, the region, and click "Create and select". The new winery stays selected.
 5. In "Grape variety" (in the app, "Grapes"), search for and pick one or more grapes. If one is not on the list, type it and choose "+ Other" (in the app, "Other").
+   On the web, under the grapes, "Percent of each grape (optional)" shows one field per chosen grape. Enter a percent only when a source states it: whole numbers from 1 to 100 that add up to 100 at most. The wine page then shows, for example, "70% Merlot · 30% Pinot Noir".
+   Also in "Composition", "Minimum vineyard altitude (m)" and "Maximum vineyard altitude (m)" take whole meters from 0 to 6000, the minimum not above the maximum. If you know a single value, enter it in either field.
 6. For the photo, click "Choose photo"; on the web you can also drag it in. It uploads as soon as you choose it. If the photo is already published online, you can paste its address.
 7. Mark "Featured" and, when editing, "Active".
 8. Click "Create Wine" or "Save Changes".
@@ -214,7 +217,7 @@ published.
 4. Choose the decision: "Approve as new wine", "Merge with existing wine", "Request corrections" or "Reject". On the web each option explains what it does.
 5. When approving as new, you can correct the data before publishing (in the app, tap "Correct wine fields (optional)"): name, winery, type, vintage, grapes, country, region and alcohol. The winery is searched in the catalog, or the typed name is used as a new winery; country and region are picked from a list. Anything you leave unchanged is published as the user sent it.
 6. When merging, search the catalog by name for the "Existing wine" and pick it.
-7. Choose the "Reason" (in the app, "Reason for the decision") from that decision's options; the first one is preselected. If you choose "Other", write the reason.
+7. Choose the "Reason" (in the app, "Reason for the decision") from that decision's options; the first one is preselected. On the web, a submission without a photo does not offer the reasons that judge the photo (such as "The photo is not of a wine"). If you choose "Other", write the reason.
 8. Click the decision's button. On the web it carries the decision's name; in the app, "Approve and publish", "Merge into the chosen wine", "Request corrections" or "Reject submission".
 
 - The reason is required, up to 500 characters, and the person who proposed the wine receives it.
@@ -222,6 +225,31 @@ published.
 - The person who proposed the wine receives an email with the result.
 
 Use case: [UC-ADM-06](../modules/admin/use-cases/uc-adm-06-review-wine-submissions.md). Full flow: [Proposed wines](../modules/wines/submissions.md).
+
+## Catalog suggestions
+
+When a wine lacks its grapes, region, country or vineyard altitude, the AI searches the web
+while it generates the wine's profile and proposes only what a verified source confirms. The
+proposal stays pending and the catalog does not change until someone on the team approves it.
+Generating or viewing the profile never waits for this review.
+
+1. On the web panel, open the "Catalog suggestions" quick action. The list shows only pending suggestions, oldest first, 20 at a time.
+2. Each row shows the wine (linked to its page) and its winery, the proposed field ("Grapes", "Region", "Country" or "Vineyard altitude"), the proposal, the confidence ("High" or "Medium") and the date.
+3. Under the proposal, "Verified sources" lists the web pages that confirm it. Each link opens in a new tab and shows the page title or, without one, its site. Check them before you approve.
+4. For a region or a country, the row shows "In the catalog: …" with the matching catalog entry, or "Not in the catalog".
+5. Click "Approve" to apply the data to the wine, or "Reject" to discard it. The row leaves the list.
+6. If the region or country is not in the catalog, "Approve" opens "Choose the catalog entry": pick the country, or the region (you can narrow the list by country), and click "Approve".
+
+| Field | What the proposal shows | What approving does |
+|-------|-------------------------|---------------------|
+| Grapes | Every grape, with its percent when a source states it ("70% Merlot, 30% Pinot Noir") | Saves the grapes and their percents on the wine |
+| Vineyard altitude | The altitude of the wine's own vineyards ("1.100–1.300 m", or one value) | Saves the altitude on the wine |
+| Region or country | The proposed name | Sets the catalog region or country |
+
+- Confidence is "High" when two or more sources on different sites confirm the value, and "Medium" with one.
+- Grapes and altitudes are applied as proposed; they never ask for a catalog entry.
+- If the wine already has that data, the suggestion cannot be applied: the row says so and only offers "Reject".
+- If someone else already reviewed the suggestion, or it no longer exists, the row leaves the list with a notice.
 
 ## Reports
 
@@ -432,19 +460,20 @@ an approved post goes out by itself at its slot on Instagram, Facebook and Threa
 TikTok as a draft; while it is off, download the slides and upload them by hand. The app shows
 the same, except connecting networks, which happens on the web.
 
-1. Open "Social posts" in the web admin menu. The queue on the left shows "Pending approval"; the tabs filter by the other statuses: "Draft", "Approved", "Rejected", "Scheduled", "Published" and "Failed".
+1. Open "Social posts" in the web admin menu. The queue on the left shows "Pending approval"; the tabs filter by the other statuses: "Draft", "Approved", "Rejected", "Scheduled", "Published" and "Failed". Changing tabs closes the post you had open. A failed post says "Publishing failed" with the time it was scheduled for; the "Review" section names the editor by username.
 2. Pick a post from the queue. Each row shows the date and time of the slot, the status, the content pillar and, when it applies, the wine day.
 3. Review "Slides": the final images of the post, in order (cover, one per copy slide and closing with the call to action and the legal line).
    - Switch the format with "Instagram" (portrait 4:5, 1080x1350) or "TikTok" (full screen 9:16, 1080x1920).
    - The "AI illustration" badge means the cover uses a watercolor painted for this post; "Pillar vignette" means the pillar's fixed drawing was used, with the reason below (AI off or over budget, image without a transparent background, failed request).
    - Under "Download slides", each number opens or downloads that slide of the selected format. When the browser opens it in a new tab, save it from there.
    - When the post has no slides yet, a text preview shows instead.
+   - Each slide image is described from what it draws: the cover with its hook, each slide's title with its illustration, chart rows or the two compared illustrations, and the closing with the call to action.
 4. Review the caption with its legal line, the hashtags, the alt text and the call to action.
 5. Review "Generation": the model and provider, the attempts, the "Mock" label when the copy came from mock mode, and the fact check. "Fact check: flagged" lists what the check questioned.
 6. Apply one of the actions:
    - "Approve": the post becomes "Approved" and records who approved it and when.
-   - "Reject": write a reason (optional) and click "Confirm rejection"; it becomes "Rejected".
-   - "Edit": fix the hook, the slides (3 to 7), the caption, the hashtags, the alt text and the call to action, then click "Save changes". An approved post goes back to "Pending approval".
+   - "Reject": choose a reason if you want (a wrong or doubtful fact, confusing, off tone, repeats a recent post, weak slides or illustration, wrong timing, or other; with other you can add a detail of up to 500 characters) and click "Confirm rejection"; it becomes "Rejected".
+   - "Edit": fix the hook, the slides (3 to 7), the caption, the hashtags, the alt text and the call to action, then click "Save changes". An approved post goes back to "Pending approval". An "A vs B comparison" slide needs both "Illustration of A" and "Illustration of B"; until both are chosen the editor marks them and does not save.
    - "Regenerate": the AI rewrites the copy of a pending or rejected post, which goes back to "Pending approval".
    - "New illustration": paints another cover and renders the slides again. The post keeps its status: an approved post stays approved. It is not available when the post has no copy, is already scheduled or is already published.
 7. Click "Plan now" to fill the next two weeks without waiting for Monday. The notice shows how many posts were created and the planned period.

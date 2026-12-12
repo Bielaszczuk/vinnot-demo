@@ -4,6 +4,7 @@ import com.vinnot.event.application.command.model.RegisterForEventCommand;
 import com.vinnot.event.application.command.model.CancelEventRegistrationCommand;
 import com.vinnot.event.application.port.in.RegisterForEventUseCase;
 import com.vinnot.event.application.port.in.CancelEventRegistrationUseCase;
+import com.vinnot.event.application.port.in.MaintainEventLifecycleUseCase;
 import com.vinnot.payment.application.port.out.CheckoutAttemptStore;
 import com.vinnot.payment.application.port.out.PaymentLedger;
 import com.vinnot.payment.application.port.out.PaymentProviderGateway;
@@ -46,6 +47,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -62,7 +64,6 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
-import com.vinnot.event.application.port.out.EventNotificationPreferences;
 import com.vinnot.event.application.port.out.EventRegistrationNoticeReader;
 import com.vinnot.payment.application.port.out.PaymentReceiptAccess;
 import com.vinnot.payment.application.service.PaymentExecutionPolicy;
@@ -92,6 +93,7 @@ class PaymentSettlementPostgresIntegrationTest {
     @Autowired CheckoutAttemptStore attempts;
     @Autowired RegisterForEventUseCase register;
     @Autowired CancelEventRegistrationUseCase cancel;
+    @Autowired MaintainEventLifecycleUseCase lifecycle;
     @Autowired ApplyProviderPaymentService settlement;
     @Autowired ReconcilePaymentsService reconciliation;
     @Autowired RequestPaymentRefundService requestRefund;
@@ -102,7 +104,6 @@ class PaymentSettlementPostgresIntegrationTest {
     @Autowired PaymentReceiptAccess receiptAccess;
     @Autowired PlatformTransactionManager transactions;
     @Autowired EventRegistrationNoticeReader notices;
-    @Autowired EventNotificationPreferences noticePreferences;
     @Autowired TestRestTemplate http;
     @Autowired JwtTokenService tokens;
 
@@ -119,7 +120,7 @@ class PaymentSettlementPostgresIntegrationTest {
         var r=reservation();
         String filter=" FROM external_effects WHERE kind='EVENT_REGISTRATION_CHANGED' AND payload->>'registrationId'=?";
         assertThat(jdbc.queryForObject("SELECT count(*)"+filter,Long.class,r.registrationId().toString())).isEqualTo(2);
-        noticePreferences.setLanguage(r.registrationId(),"en");
+        jdbc.update("UPDATE event_registrations SET notification_language='en' WHERE id=?",r.registrationId());
         var first=notices.findCurrent(r.registrationId(),1,false).orElseThrow();
         assertThat(first.language()).isEqualTo("en"); assertThat(first.status()).isEqualTo("AWAITING_PAYMENT");
         assertThat(first.recipient()).isEqualTo(r.buyerId()+"@example.com");
@@ -132,7 +133,8 @@ class PaymentSettlementPostgresIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*)"+filter,Long.class,r.registrationId().toString())).isEqualTo(2);
         settlement.apply(r,payment(r,"91001",ProviderPayment.Status.APPROVED,"0"),claim(r));
         assertThat(notices.findCurrent(r.registrationId(),1,false)).isEmpty();
-        assertThat(notices.findCurrent(r.registrationId(),2,false).orElseThrow().status()).isEqualTo("CONFIRMED");
+        var settled=notices.findCurrent(r.registrationId(),2,false).orElseThrow();
+        assertThat(settled.status()).isEqualTo("CONFIRMED"); assertThat(settled.language()).isEqualTo("en");
         jdbc.update("DELETE FROM external_effects WHERE payload->>'registrationId'=?",r.registrationId().toString());
         jdbc.update("UPDATE event_registrations SET status=status WHERE id=?",r.registrationId());
         assertThat(jdbc.queryForObject("SELECT count(*)"+filter,Long.class,r.registrationId().toString())).isZero();
@@ -243,6 +245,39 @@ class PaymentSettlementPostgresIntegrationTest {
         settlement.apply(s, late, claim(s));
         capacity(s, 0, 0);
         assertThat(refunds.pending(s.id())).hasSize(1);
+    }
+
+    @Test
+    void aPaymentApprovedBeforeTheHoldEndedIsJudgedAtApprovalWhenItIsProcessedLate() {
+        var held = lapsed(reservation());
+        var first = approvedBeforeTheDeadline(held, "95001");
+        var heldClaim = claim(held);
+        settlement.apply(held, first, heldClaim);
+        settlement.apply(held, first, heldClaim);
+        capacity(held, 2, 0);
+        assertThat(registrationStatus(held)).isEqualTo("CONFIRMED");
+        assertThat(ledger.creditedPayment(held.id())).contains("95001");
+        assertThat(notices("PAYMENT_RECEIPT", "95001")).as("one receipt for a replayed late approval").isEqualTo(1);
+
+        var expired = lapsed(reservation());
+        lifecycle.execute(Instant.now());
+        capacity(expired, 0, 0);
+        assertThat(registrationStatus(expired)).isEqualTo("EXPIRED");
+        settlement.apply(expired, approvedBeforeTheDeadline(expired, "95002"), claim(expired));
+        capacity(expired, 2, 0);
+        assertThat(registrationStatus(expired)).isEqualTo("CONFIRMED");
+        assertThat(ledger.creditedPayment(expired.id())).contains("95002");
+        assertThat(refunds.pending(expired.id())).isEmpty();
+
+        var taken = lapsed(reservation());
+        lifecycle.execute(Instant.now());
+        jdbc.update("UPDATE events SET held_attendees=2 WHERE id=?", taken.eventId());
+        settlement.apply(taken, approvedBeforeTheDeadline(taken, "95003"), claim(taken));
+        capacity(taken, 0, 2);
+        assertThat(registrationStatus(taken)).isEqualTo("EXPIRED");
+        assertThat(ledger.creditedPayment(taken.id())).isEmpty();
+        assertThat(refunds.pending(taken.id())).extracting(RefundIntent::paymentId).containsExactly("95003");
+        assertThat(notices("PAYMENT_REFUND_REQUESTED", "95003")).isPositive();
     }
 
     @Test
@@ -824,6 +859,35 @@ class PaymentSettlementPostgresIntegrationTest {
         assertThat(provider.calls.get()).isZero();
     }
 
+    @Test
+    void ticketsAndOwnRegistrationReportTheLatestPaymentAttemptStatus() {
+        var own = reservation();
+        jdbc.update("INSERT INTO user_roles(user_id,role_id) SELECT ?,id FROM roles WHERE name='ROLE_USER'",own.buyerId());
+        var headers = new HttpHeaders();
+        headers.setBearerAuth(tokens.generateAccessToken(own.buyerId(),own.buyerId()+"@example.com",List.of("ROLE_USER"),List.of()));
+        var request = new HttpEntity<>(null,headers);
+        String list = "/me/tickets", detail = "/me/tickets/"+own.registrationId(), mine = "/events/"+own.eventId()+"/registrations/me";
+        for (String url : List.of(list, detail, mine)) {
+            assertThat(http.exchange(url,HttpMethod.GET,request,String.class).getBody())
+                    .as("no payment was observed yet: %s", url).contains("\"lastPaymentAttemptStatus\":null");
+        }
+        var claim = claim(own);
+        var rejected = payment(own,"951",ProviderPayment.Status.REJECTED,"0");
+        settlement.apply(own,rejected,claim);
+        assertThat(registrationStatus(own)).as("a declined card keeps the hold").isEqualTo("AWAITING_PAYMENT");
+        for (String url : List.of(list, detail, mine)) {
+            assertThat(http.exchange(url,HttpMethod.GET,request,String.class).getBody())
+                    .as("the declined attempt is reported: %s", url).contains("\"lastPaymentAttemptStatus\":\"REJECTED\"");
+        }
+        var approved = copy(payment(own,"952",ProviderPayment.Status.APPROVED,"0"),ProviderPayment.Status.APPROVED,"0",
+                rejected.updatedAt().plusSeconds(1));
+        settlement.apply(own,approved,claim);
+        for (String url : List.of(list, detail, mine)) {
+            assertThat(http.exchange(url,HttpMethod.GET,request,String.class).getBody())
+                    .as("the retry that paid wins: %s", url).contains("\"lastPaymentAttemptStatus\":\"APPROVED\"");
+        }
+    }
+
     private ReconciliationClaim claim(CheckoutSnapshot s) {
         queue.notify(s.id());
         return queue.claimDue(Instant.now(), 20).stream().filter(c -> c.attemptId().equals(s.id())).findFirst().orElseThrow();
@@ -844,6 +908,22 @@ class PaymentSettlementPostgresIntegrationTest {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO users(id,username,email,password,first_name,last_name,active,email_verified) VALUES (?,?,?,?,'Test','User',true,true)", id, "user-" + id, id + "@example.com", "test-hash");
         return id;
+    }
+    /** The hold and the checkout deadline ended a minute ago, as if the notice arrived after the expiry. */
+    private CheckoutSnapshot lapsed(CheckoutSnapshot s) {
+        Instant deadline = Instant.now().minusSeconds(60).truncatedTo(ChronoUnit.MICROS);
+        jdbc.update("UPDATE event_registrations SET expires_at=? WHERE id=?", Timestamp.from(deadline), s.registrationId());
+        jdbc.update("UPDATE payment_checkout_attempts SET expires_at=? WHERE id=?", Timestamp.from(deadline), s.id());
+        return new CheckoutSnapshot(s.id(), s.registrationId(), s.eventId(), s.buyerId(), s.organizerId(), s.sellerId(), s.title(),
+                s.quote(), deadline, s.returnToApp());
+    }
+    private static ProviderPayment approvedBeforeTheDeadline(CheckoutSnapshot s, String id) {
+        Instant observed = Instant.now().minusSeconds(1).truncatedTo(ChronoUnit.MICROS);
+        return new ProviderPayment(id, s.id(), s.sellerId(), true, s.quote().total(), "ARS", s.quote().commission(), BigDecimal.ZERO,
+                ProviderPayment.Status.APPROVED, observed, s.expiresAt().minusSeconds(30));
+    }
+    private String registrationStatus(CheckoutSnapshot s) {
+        return jdbc.queryForObject("SELECT status FROM event_registrations WHERE id=?", String.class, s.registrationId());
     }
     private void capacity(CheckoutSnapshot s, int current, int held) {
         assertThat(jdbc.queryForObject("SELECT current_attendees FROM events WHERE id=?", Integer.class, s.eventId())).isEqualTo(current);

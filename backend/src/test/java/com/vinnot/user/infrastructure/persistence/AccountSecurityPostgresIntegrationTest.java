@@ -143,16 +143,32 @@ class AccountSecurityPostgresIntegrationTest {
         assertThat(attempts.recordFailure(id, now)).as("refused, not counted").isZero();
         assertThat(failures(id)).isZero();
         assertThat(attempts.activeLock(id, now)).hasValueSatisfying(end -> assertThat(end).isCloseTo(until, within(1, ChronoUnit.MILLIS)));
-        attempts.clearFailures(id, now);
+        assertThat(attempts.clearFailuresUnlessLocked(id, now)).as("a right password answers the running lock")
+                .hasValueSatisfying(end -> assertThat(end).isCloseTo(until, within(1, ChronoUnit.MILLIS)));
         assertThat(attempts.activeLock(id, now)).as("a right password does not clear a running lock").isPresent();
 
         Instant later = until.plusSeconds(1);
         assertThat(attempts.activeLock(id, later)).isEmpty();
         assertThat(attempts.recordFailure(id, later)).isEqualTo(1);
-        attempts.clearFailures(id, later);
+        assertThat(attempts.clearFailuresUnlessLocked(id, later)).isEmpty();
         assertThat(failures(id)).isZero();
         assertThat(jdbc.queryForObject("SELECT login_locked_until FROM users WHERE id = ?", Timestamp.class, id)).isNull();
         assertThat(attempts.activeLock(UUID.randomUUID(), now)).as("unknown account").isEmpty();
+    }
+
+    @Test
+    void aRightPasswordWithNothingToClearWritesNoRow() {
+        UUID id = account();
+        String version = rowVersion(id);
+
+        assertThat(attempts.clearFailuresUnlessLocked(id, Instant.now())).isEmpty();
+
+        assertThat(rowVersion(id)).as("no new row version: nothing was written").isEqualTo(version);
+        attempts.recordFailure(id, Instant.now());
+        String counted = rowVersion(id);
+        assertThat(attempts.clearFailuresUnlessLocked(id, Instant.now())).isEmpty();
+        assertThat(failures(id)).isZero();
+        assertThat(rowVersion(id)).as("a count to clear is written").isNotEqualTo(counted);
     }
 
     @Test
@@ -296,6 +312,11 @@ class AccountSecurityPostgresIntegrationTest {
 
     private SecurityEvent event(SecurityEventType type, UUID id) {
         return new SecurityEvent(type, id, "203.0.113.9", "Mozilla/5.0", Instant.now());
+    }
+
+    /** The PostgreSQL transaction that wrote the row's current version; any update changes it. */
+    private String rowVersion(UUID id) {
+        return jdbc.queryForObject("SELECT xmin::text FROM users WHERE id = ?", String.class, id);
     }
 
     private int failures(UUID id) {

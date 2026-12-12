@@ -10,6 +10,7 @@ import com.vinnot.user.application.port.out.UserRepositoryPort;
 import com.vinnot.user.application.service.AuthSessionResponseFactory;
 import com.vinnot.user.application.service.RefreshTokenHasher;
 import com.vinnot.user.application.service.RefreshTokenReuseResponder;
+import com.vinnot.user.domain.exception.RefreshSessionEndedException;
 import com.vinnot.user.domain.model.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,19 +36,17 @@ public class RefreshTokenCommandHandler implements RefreshTokenUseCase {
 
         RefreshTokenRepositoryPort.RefreshTokenData storedToken = refreshTokenRepository
                 .findByTokenHash(tokenHash)
-                .orElseThrow(() -> new BusinessRuleViolationException(
-                        "INVALID_TOKEN", "Invalid or expired refresh token"));
+                .orElseThrow(this::sessionEnded);
 
         if (!storedToken.valid()) {
             return recoverRotation(command, storedToken);
         }
 
         User user = userRepository.findById(storedToken.userId())
-                .orElseThrow(() -> new BusinessRuleViolationException(
-                        "USER_NOT_FOUND", "User not found"));
+                .orElseThrow(() -> new RefreshSessionEndedException("USER_NOT_FOUND", "User not found"));
         validateAccountStatus(user);
         if (storedToken.sessionVersion() != user.getSessionVersion()) {
-            throw new BusinessRuleViolationException("INVALID_TOKEN", "Invalid or expired refresh token");
+            throw sessionEnded();
         }
 
         String newRawRefreshToken = Objects.isNull(command.rotationId())
@@ -71,7 +70,7 @@ public class RefreshTokenCommandHandler implements RefreshTokenUseCase {
     private AuthSessionResponse recoverRotation(
             RefreshTokenCommand command, RefreshTokenRepositoryPort.RefreshTokenData previous) {
         if (!"rotated".equals(previous.revokedReason()) || !previous.expiresAt().isAfter(Instant.now())) {
-            throw invalidToken();
+            throw sessionEnded();
         }
         String recovered = Objects.isNull(command.rotationId())
                 ? null
@@ -96,20 +95,25 @@ public class RefreshTokenCommandHandler implements RefreshTokenUseCase {
         return responseFactory.create(user, recovered);
     }
 
+    /** A rotated token that is still live: possibly a parallel refresh that lost the race, so the cookie stays. */
     private BusinessRuleViolationException invalidToken() {
         return new BusinessRuleViolationException("INVALID_TOKEN", "Invalid or expired refresh token");
     }
 
+    /** The token can never refresh again; the browser may drop its cookie (#556). */
+    private RefreshSessionEndedException sessionEnded() {
+        return new RefreshSessionEndedException("INVALID_TOKEN", "Invalid or expired refresh token");
+    }
+
     private void validateAccountStatus(User user) {
         if (!user.isActive()) {
-            throw new BusinessRuleViolationException(
-                    "ACCOUNT_DEACTIVATED", "Account is deactivated");
+            throw new RefreshSessionEndedException("ACCOUNT_DEACTIVATED", "Account is deactivated");
         }
         if (user.isLocked()) {
-            throw new BusinessRuleViolationException("ACCOUNT_LOCKED", "Account is locked");
+            throw new RefreshSessionEndedException("ACCOUNT_LOCKED", "Account is locked");
         }
         if (!user.isEmailVerified()) {
-            throw new BusinessRuleViolationException(
+            throw new RefreshSessionEndedException(
                     "EMAIL_NOT_VERIFIED", "Verify your email before refreshing the session");
         }
     }

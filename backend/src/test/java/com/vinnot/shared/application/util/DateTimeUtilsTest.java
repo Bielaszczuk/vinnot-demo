@@ -1,9 +1,9 @@
 package com.vinnot.shared.application.util;
 
+import com.vinnot.shared.domain.exception.DomainException;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.time.format.DateTimeParseException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -25,6 +25,7 @@ class DateTimeUtilsTest {
         assertThat(DateTimeUtils.parseFlexibleInstant(null)).isNull();
         assertThat(DateTimeUtils.parseFlexibleInstant("  ")).isNull();
         assertThatThrownBy(() -> DateTimeUtils.parseFlexibleInstant("not-a-date"))
-                .isInstanceOf(DateTimeParseException.class);
+                .isInstanceOfSatisfying(DomainException.class,
+                        invalid -> assertThat(invalid.getCode()).isEqualTo("INVALID_DATE"));
     }
 }

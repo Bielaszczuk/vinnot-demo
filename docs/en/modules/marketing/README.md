@@ -42,9 +42,10 @@ administrator can move a post to another date and time or publish it now. Everyt
 | Publish now | An `APPROVED` post with ready Spanish slides moves to now and starts on every enabled network at once, ignoring their not-before times | [`SocialPostScheduleService.java`](../../../../backend/src/main/java/com/vinnot/marketing/application/service/SocialPostScheduleService.java) |
 | Copy limits | Hook ≤ 60, 3 to 7 slides (title ≤ 40, body ≤ 160), caption ≤ 600, 5 to 10 hashtags including `#vinnot`, alt ≤ 200 | [`PostCopy.java`](../../../../backend/src/main/java/com/vinnot/marketing/domain/model/PostCopy.java) |
 | Two languages | Every post is written in neutral Spanish ("tú", no voseo or regional slang) and in English, in one AI call; it waits for approval only when both copies are valid; the admin edits one language at a time | [`PostCopies.java`](../../../../backend/src/main/java/com/vinnot/marketing/domain/model/PostCopies.java) |
-| Voice and pairings | A sommelier's refined, technical voice for a global audience, with concrete facts; pairings only by food category explained by structure, never street or fast food | [`SocialCopyPromptBuilder.java`](../../../../backend/src/main/java/com/vinnot/marketing/application/service/SocialCopyPromptBuilder.java) |
+| Voice and pairings | A warm sommelier's voice for a global audience of non-experts: one everyday question per post, one idea per slide in plain words, every term defined on its slide, no institutional filler, concrete facts; pairings only by food category explained by structure, never street or fast food | [`SocialCopyPromptBuilder.java`](../../../../backend/src/main/java/com/vinnot/marketing/application/service/SocialCopyPromptBuilder.java) |
+| Caption | Goes deeper than the slides (the why, an example, a nuance or a practical tip) and ends with its own question; a generated caption that repeats a slide sentence, the hook or the call to action is written again | [`CaptionRepetition.java`](../../../../backend/src/main/java/com/vinnot/marketing/domain/service/CaptionRepetition.java) |
 | Legal line | The domain always appends the line of each language, never the model: "Beber con moderación. Prohibida su venta a menores de 18 años." and "Drink responsibly. Not for sale to anyone under 18." | [`PostCopy.java`](../../../../backend/src/main/java/com/vinnot/marketing/domain/model/PostCopy.java) |
-| Fact check | A second call verifies the facts; when it fails the copy is regenerated once and flagged `FLAGGED` | [`SocialCopyService.java`](../../../../backend/src/main/java/com/vinnot/marketing/application/service/SocialCopyService.java) |
+| Fact check | A second call verifies the facts; when it fails the copy is regenerated once with the issues it found and flagged `FLAGGED` | [`SocialCopyService.java`](../../../../backend/src/main/java/com/vinnot/marketing/application/service/SocialCopyService.java) |
 | Transitions | Approve only from pending; reject from pending or approved; edit goes back to pending; regenerate from pending, rejected or approved (an approved post loses its approval and goes back to pending); anything else answers 409 | [`SocialPost.java`](../../../../backend/src/main/java/com/vinnot/marketing/domain/model/SocialPost.java) |
 | Batch notice | Every administrator gets a `SOCIAL_BATCH_READY` email and push when a run leaves pending posts | [`SocialBatchNoticeService.java`](../../../../backend/src/main/java/com/vinnot/marketing/application/service/SocialBatchNoticeService.java) |
 | Cost | Calls go through the shared provider's AI admission and budget | [`OpenAiClient.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/ai/OpenAiClient.java) |
@@ -118,6 +119,7 @@ erDiagram
         uuid reviewed_by FK
         timestamptz reviewed_at
         text review_reason
+        text review_reason_detail
         uuid edited_by FK
         timestamptz created_at
         timestamptz updated_at
@@ -157,7 +159,7 @@ erDiagram
     }
 ```
 
-[View the full “Social media marketing · Data” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-marketing-readme-f9674e4759ea.svg)
+[View the full “Social media marketing · Data” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-marketing-readme-3ceec81293a0.svg)
 
 Migration `V78__social_media_agent.sql` creates the three tables and seeds 76 wine days and
 9 pillars. `copy` and `generation` are JSON documents with the same shape the API returns.
@@ -173,6 +175,9 @@ accounts with their encrypted tokens), `content_pillars.auto_approve` and `socia
 finishedAt, error}`, null until it starts). `V83__content_pillar_active.sql` adds `content_pillars.active` (all active) and
 `V84__refined_social_content.sql` adds six pillars (`TERROIR`, `WINEMAKING`, `HISTORY`, `REGION`, `TASTING`, `SERVICE`),
 rewrites the `QUIZ` and `CURIOUS_FACT` briefs and leaves `HUMOR` inactive. All three are additive.
+`V94__plain_social_content.sql` (#556) rewrites twelve pillar briefs in plain words (one everyday question, one idea per
+slide, terms defined on their slide, no associations or founding dates; the wine day is only the hook for the grape or
+style) and keeps `PAIRING`, `HUMOR` and `APP_FEATURE`; running it again changes nothing.
 
 ## Configuration
 

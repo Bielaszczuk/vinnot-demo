@@ -348,13 +348,17 @@ The script prints each step and stops at the first failure:
 
 1. Refuses when a command or file is missing, another production operation holds the
    lock, `/opt/vinnot-prod/production-runtime-grants.sql` does not match the given hash,
-   or `flyway_schema_history` has failed rows.
+   `flyway_schema_history` has failed rows, or a transaction in `vinnot_prod` has been open for
+   more than 5 minutes (it prints its pid, age and query: end it, for example with
+   `pg_terminate_backend(<pid>)`, and run the same command again).
 2. Pre-migration backup with `vinnot-prod-backup.service`; it requires the backup marker
    to advance and prints the S3 key. Restore steps are in
    [Backup and disaster recovery](../operations/backup-and-disaster-recovery.md).
 3. Registry login (`aws ecr get-login-password | docker login`) and image pull.
 4. One-time login for `vinnot_prod_migrator`: a random password that only lives in
-   `migration.env`.
+   `migration.env`. The role keeps `lock_timeout = '30s'`: a migration that cannot take
+   its locks in 30 s fails and PostgreSQL rolls it back, instead of stalling the reads
+   queued behind it; run the window again once the blocker is gone.
 5. Flyway migrate with the `migrate` service, showing its full output. The migrator is
    locked again (`NOLOGIN PASSWORD NULL`) and `migration.env` removed even when the
    migration fails, and the lock is checked.
@@ -550,7 +554,7 @@ cd ../.. && git worktree remove ../vinnot-ota
 
 **1. New version** (on the change branch, before the PR):
 
-- Raise `version` in `frontend-mobile/app.config.ts` (for example `0.2.2` → `0.2.3`).
+- Raise `version` in `frontend-mobile/app.config.ts` (for example `0.2.3` → `0.2.4`).
 - Update the expected version in `frontend-mobile/scripts/test/native-runtime-sdk.test.mjs`
   and `frontend-mobile/scripts/test/content-links.test.mjs`, and the version paragraph in
   [Mobile distribution](../../frontend-mobile/guides/distribution.md).
@@ -687,14 +691,14 @@ npx eas-cli@25.3.0 update:republish --group <previous-group-id>
 | The preflight sits still for minutes in a backend test | Testcontainers lost its Postgres connection. Stop the preflight (`Ctrl+C`) and run it again. |
 | The preflight stops with “Metro is running from …” | Metro runs from this folder's app, and the preflight's `npm ci` would delete its `node_modules`. Stop Metro (`Ctrl+C`), run the preflight and start it again; or run the preflight from another worktree. |
 | The simulator sticks on the splash after a reload | The app is waiting for a bundle Metro no longer serves. Close it with `xcrun simctl terminate booted com.vinnot.app.dev` and open it again; if it repeats, restart Metro with `npx expo start --clear`. |
-| The preflight fails in `expo-doctor` with different expected versions | Expo released new patches. Taking them with `npx expo install --fix` means a native build (8.B). When the delivery must ship by OTA, defer them by adding the package to `expo.install.exclude` in `frontend-mobile/package.json`, and remove it with the next native build. Currently excluded: `react-native` (0.88.1 expected, the project uses 0.88.0) and, since #489, the SDK 58 patches `expo` 58.0.22, `expo-build-properties` 58.0.12, `expo-dev-client` 58.0.18, `expo-router` 58.0.29, `expo-updates` 58.0.20 and `react-native-screens` 4.30.1, plus, since #504, `expo-constants` 58.0.15, `expo-linking` 58.0.16, `expo-notifications` 58.1.8, `expo-splash-screen` 58.0.13, `jest-expo` 58.0.14 and `react-native-safe-area-context` 5.11.1 (the project uses the previous patch or minor of each). |
+| The preflight fails in `expo-doctor` with different expected versions | Expo released new patches. Taking them with `npx expo install --fix` means a native build (8.B). When the delivery must ship by OTA, defer them by adding the package to `expo.install.exclude` in `frontend-mobile/package.json`, and remove it with the next native build. Nothing is excluded today: the native build of #556 took `react-native` 0.88.1 (#484) and the SDK 58 patches deferred in #489 and #504. |
 | `Local preflight requires Node 22` | `nvm use 22` and repeat. |
 | The CI iOS validation fails building `ExpoModulesJSI` | The runner has an older Xcode than Expo needs. Check `DEVELOPER_DIR` and `runs-on` in `.github/workflows/ios-native-validation.yml`. |
 | `prepare` fails in its first step with `baseline_candidate_run_id ...` | The message says why: not a successful `prepare` on `main`, artifact expired or missing, or not an ancestor of `approved_sha`. Use the last published `prepare`, or leave the field empty to rebuild everything. |
 | `publish` ends green with `Production publish stopped before the host` | Expected: the candidate needs host preparation. Step 7, then `publish` with `host_prepared=true`. |
 | `publish` fails with `Schema history differs` or `Runtime files differ` | The host was not prepared for that candidate (or it was sealed before the plan existed): step 7. |
 | `publish` fails with `Baseline compatibility changed; operator reconciliation required` | The schema, the runtime files or `runtime.env` changed since the last release without being recorded in `release-state/current.json`. After a configuration refresh, step 7.5; after a schema or runtime file change, step 7. |
-| `migrate-production.sh` stops with `REFUSED: ...` | Nothing was migrated; the message names the missing prerequisite (file, command, grants hash, failed Flyway rows, backup that did not advance). Fix it and run the same command again. |
+| `migrate-production.sh` stops with `REFUSED: ...` | Nothing was migrated; the message names the missing prerequisite (file, command, grants hash, failed Flyway rows, a transaction open for more than 5 minutes, backup that did not advance). Fix it and run the same command again. |
 | `eas:update:production` refuses to publish | Read the message: commit outside `main`, unpublished backend changes or an `--api-revision` different from production's. |
 | The App Store Connect submission stays "Queued" | Expo's free queue, normal up to about 45 minutes. Status in expo.dev › **Submissions**. |
 | The `vinnot-docs` deployment stays queued or fails to clone | Cancel and retry in Cloudflare (step 9). |

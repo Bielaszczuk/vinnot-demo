@@ -13,6 +13,8 @@ interface ReviewRegistrationVariables {
   action: EventRegistrationAction
   paymentMethod?: EventPaymentMethod
   organizerNote?: string
+  /** Preset reason of a rejection or waitlist; the attendee's client translates it. */
+  organizerNoteCode?: string
 }
 
 export function useEventRegistrations(
@@ -43,6 +45,7 @@ export function useReviewEventRegistration(eventId: string) {
       action,
       paymentMethod,
       organizerNote,
+      organizerNoteCode,
     }) =>
       eventsService.reviewRegistration(
         eventId,
@@ -50,6 +53,7 @@ export function useReviewEventRegistration(eventId: string) {
         action,
         paymentMethod,
         organizerNote,
+        organizerNoteCode,
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({
@@ -57,7 +61,7 @@ export function useReviewEventRegistration(eventId: string) {
       })
       void queryClient.invalidateQueries({
         predicate: (query) =>
-          query.queryKey[0] === 'events'
+          query.queryKey[0] === queryKeys.events.all[0]
           && query.queryKey.includes('registrations')
           && query.queryKey.includes(eventId),
       })

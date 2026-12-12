@@ -7,12 +7,13 @@ const state = vi.hoisted(() => ({
   reviews: [] as Record<string, unknown>[],
   create: vi.fn(),
   update: vi.fn(),
+  addToast: vi.fn(),
 }))
 vi.mock('@hooks/useAuth', () => ({
   useAuth: () => ({ user: { id: 'reader' }, isAuthenticated: true, hasAnyRole: () => false }),
 }))
 vi.mock('@hooks/useAuthReturnPath', () => ({ useAuthReturnPath: () => ({ currentLoginPath: '/login' }) }))
-vi.mock('@hooks/useToast', () => ({ useToast: () => ({ addToast: vi.fn() }) }))
+vi.mock('@hooks/useToast', () => ({ useToast: () => ({ addToast: state.addToast }) }))
 vi.mock('@hooks/useConfirm', () => ({ useConfirm: () => ({ confirm: vi.fn() }) }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, options?: { year?: number }) => options?.year ? `${key}:${options.year}` : key,
@@ -44,6 +45,7 @@ beforeEach(() => {
   state.reviews = []
   state.create.mockReset().mockResolvedValue({})
   state.update.mockReset().mockResolvedValue({})
+  state.addToast.mockReset()
 })
 
 it('creates a review with the chosen vintage, offering the catalog vintage first', async () => {
@@ -56,6 +58,7 @@ it('creates a review with the chosen vintage, offering the catalog vintage first
   await waitFor(() => expect(state.create).toHaveBeenCalledWith({
     wineId: 'wine', rating: 5, title: '', comment: '', vintage: 2018,
   }))
+  await waitFor(() => expect(state.addToast).toHaveBeenCalledWith({ type: 'success', message: 'community.reviewPublished' }))
 })
 
 it('keeps sending the stored vintage when an edit leaves it untouched', async () => {
@@ -68,6 +71,15 @@ it('keeps sending the stored vintage when an edit leaves it untouched', async ()
   await waitFor(() => expect(state.update).toHaveBeenCalledWith({
     wineId: 'wine', reviewId: 'own', rating: 4, title: 'Fresh', comment: 'Bright', vintage: 2016,
   }))
+})
+
+it('confirms an edited review as updated and a new one as published', async () => {
+  state.reviews = [ownReview(2016)]
+  render(<MemoryRouter><ReviewsList wineId="wine" /></MemoryRouter>)
+  fireEvent.click(await screen.findByRole('button', { name: 'common.edit' }))
+  fireEvent.click(screen.getByRole('button', { name: 'reviews.form.submitEdit' }))
+  await waitFor(() => expect(state.addToast).toHaveBeenCalledWith({ type: 'success', message: 'community.reviewUpdated' }))
+  expect(state.addToast).not.toHaveBeenCalledWith({ type: 'success', message: 'community.reviewPublished' })
 })
 
 it('asks to clear the vintage when the user removes it', async () => {

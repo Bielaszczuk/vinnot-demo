@@ -2,6 +2,7 @@
  * The approval queue (#489): one row per post with its slot, pillar and wine day; the selected one is highlighted.
  * Each row previews the hook of the UI language, or the other language's while that one is pending (#497).
  */
+import { EmptyState } from '@components/ui/EmptyState'
 import { useTranslation } from 'react-i18next'
 import { queueCopy, type SocialPost } from '@domain/admin/socialPost'
 import { AdminPagination } from '@components/features/admin/AdminPagination'
@@ -30,7 +31,7 @@ export function SocialPostQueue({
   const uiLanguage = i18n.resolvedLanguage ?? i18n.language
   if (failed) return <AdminQueryError retry={onRetry} />
   if (loading) return <div className="p-12 text-center"><Spinner /></div>
-  if (posts.length === 0) return <div className="p-10 text-center text-sm text-gray-500">{t('admin.socialPosts.queue.empty')}</div>
+  if (posts.length === 0) return <EmptyState compact illustration="community" title={t('admin.socialPosts.queue.empty')} />
   return (
     <div>
       <ul className="divide-y divide-gray-100" aria-label={t('admin.socialPosts.queue.heading')}>

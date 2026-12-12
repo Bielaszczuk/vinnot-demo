@@ -36,6 +36,7 @@ public final class WineSubmissionPersistenceMapper {
         entity.setImageUrl(submission.getImageUrl());
         entity.setStatus(submission.getStatus());
         entity.setReviewReason(submission.getReviewReason());
+        entity.setReviewReasonCode(submission.getReviewReasonCode());
         entity.setReviewConfidence(toPersistenceConfidence(submission.getReviewConfidence()));
         entity.setMatchedWineId(submission.getMatchedWineId());
         entity.setCreatedWineId(submission.getCreatedWineId());
@@ -66,6 +67,7 @@ public final class WineSubmissionPersistenceMapper {
                 .imageUrl(entity.getImageUrl())
                 .status(entity.getStatus())
                 .reviewReason(entity.getReviewReason())
+                .reviewReasonCode(entity.getReviewReasonCode())
                 .reviewConfidence(toDomainConfidence(entity.getReviewConfidence()))
                 .matchedWineId(entity.getMatchedWineId())
                 .createdWineId(entity.getCreatedWineId())

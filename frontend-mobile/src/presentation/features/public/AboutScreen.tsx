@@ -8,23 +8,22 @@ import { textStyles } from "@/shared/theme/typography";
 import { editorial, lightTokens, radii } from "@/shared/theme/tokens";
 
 export function AboutScreen() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const locale = publicLocale(i18n.language);
   const page = findPublicPage("about")!;
-  const en = locale === "en";
   return <View style={styles.screen}>
     <PublicHeader title={page.title[locale]} />
     <ScrollView contentContainerStyle={styles.content}>
-      <PublicHero image="winery" eyebrow={en ? "Every bottle, a conversation" : "Cada botella, una conversación"} title={page.title[locale]} summary={page.summary[locale]} />
+      <PublicHero image="winery" eyebrow={t("publicScreens.about.eyebrow")} title={page.title[locale]} summary={page.summary[locale]} />
       {page.sections.map((section, index) => <View key={section.id} style={styles.section}>
         <Text style={styles.number}>0{index + 1}</Text>
         <Text accessibilityRole="header" style={styles.title}>{section.title[locale]}</Text>
         <Text style={styles.body}>{section.body[locale]}</Text>
       </View>)}
       <View style={styles.footer}>
-        <Text style={styles.title}>{en ? "Beyond the label" : "Más allá de la etiqueta"}</Text>
-        <Link style={styles.link} href="/(app)/wine-routes">{en ? "Discover wine routes" : "Descubrir rutas del vino"}</Link>
-        <Link style={styles.link} href="/contact">{en ? "Get in touch" : "Hablemos"}</Link>
+        <Text style={styles.title}>{t("publicScreens.about.footerTitle")}</Text>
+        <Link style={styles.link} href="/(app)/wine-routes">{t("publicScreens.about.discoverRoutes")}</Link>
+        <Link style={styles.link} href="/contact">{t("publicScreens.about.getInTouch")}</Link>
       </View>
     </ScrollView>
   </View>;

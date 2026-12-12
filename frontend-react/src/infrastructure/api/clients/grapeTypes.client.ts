@@ -11,6 +11,8 @@ import { API_ENDPOINTS } from '@config/constants'
 export interface GrapeTypeDto {
   id: string
   name: string
+  nameEs?: string
+  category?: string
 }
 
 export const grapeTypesClient = {

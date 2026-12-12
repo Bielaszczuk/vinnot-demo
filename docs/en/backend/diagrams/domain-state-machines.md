@@ -35,18 +35,20 @@ stateDiagram-v2
 
 CANCELLED is terminal: no managed transition leaves it (`CANNOT_PUBLISH`,
 `CANNOT_DRAFT`, `CANNOT_POSTPONE`, `CANNOT_COMPLETE`), so a cancelled event
-cannot be completed and then republished.
+cannot be completed and then republished. Completion is final too, so only an
+event that was offered (PUBLISHED, SOLD_OUT or POSTPONED) can be completed; a
+draft or an already completed event answers `CANNOT_COMPLETE`.
 
 | Method | Aggregate guard | Result |
 |---|---|---|
 | `publish` | status != CANCELLED | PUBLISHED |
 | `cancel` | status != COMPLETED | CANCELLED |
-| `complete` | status != CANCELLED (`CANNOT_COMPLETE`) | COMPLETED |
+| `complete` | status is PUBLISHED, SOLD_OUT or POSTPONED (`CANNOT_COMPLETE`) | COMPLETED |
 | `transitionTo(DRAFT)` | status != CANCELLED | DRAFT |
 | `transitionTo(POSTPONED)` | status != CANCELLED && status != COMPLETED | POSTPONED |
 | `transitionTo(SOLD_OUT)` | not allowed manually | INVALID_EVENT_STATUS |
 
-Capacity updates set SOLD_OUT when exhausted; releasing seats changes SOLD_OUT to PUBLISHED. EventStatus has no ARCHIVED value. Lifecycle maintenance completes elapsed events through a bulk repository update, not an Event.complete invocation per row.
+Capacity updates set SOLD_OUT when exhausted; releasing seats changes SOLD_OUT to PUBLISHED. EventStatus has no ARCHIVED value. Lifecycle maintenance completes elapsed events through a bulk repository update, not an Event.complete invocation per row; it selects only PUBLISHED and SOLD_OUT events, so it never completes a draft.
 
 ## Registrations and payment
 

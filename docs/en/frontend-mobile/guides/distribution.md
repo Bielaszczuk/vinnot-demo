@@ -54,8 +54,15 @@ Version `0.2.2` takes the next Expo SDK 58 native patch releases (`expo` 58.0.21
 binaries never receive `0.2.2` bundles, so publish any pending JS-only OTA for
 `0.2.1` from a commit before the version bump.
 
+Version `0.2.3` takes React Native 0.88.1, the Expo SDK 58 patch releases that
+`expo-doctor` expects (`expo` 58.0.25 and every SDK 58 module) and the `locales`
+entry of `app.config.ts`, which writes the iOS permission prompts in Spanish and
+English. It needs new iOS/Android binaries; `0.2.2` binaries never receive
+`0.2.3` bundles, so publish any pending JS-only OTA for `0.2.2` from a commit
+before the version bump.
+
 Production OTAs use the `production` channel and the `appVersion` runtime
-(`0.2.2`): JS/asset changes only, published with
+(`0.2.3`): JS/asset changes only, published with
 `npm run eas:update:production` (which runs
 `eas update --channel production --environment production`) after the production
 backend is live. See [production OTA](development.md#production-ota-updates).
@@ -118,7 +125,7 @@ When a new native build is published:
 - An empty minimum turns the block off for that platform.
 - OTA updates do not change the app version, so publishing one never needs a new minimum.
 - The check is JavaScript code: it reaches installed apps with the same runtime
-  (`0.2.2`) by OTA, without a new native build.
+  (`0.2.3`) by OTA, without a new native build.
 
 ## Verification and retention
 

@@ -6,6 +6,7 @@ import { Link } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { PublicHeader } from "./PublicHeader";
 import { TextField } from "@/presentation/components/ui/TextField";
+import { EmptyState } from "@/presentation/components/ui/Feedback";
 import { KeyboardAwareScrollView } from "@/presentation/components/ui/KeyboardAwareScrollView";
 import { publicLocale, searchPublicSections } from "@/domain/public/public-content";
 import { ServiceStateScreen } from "./ServiceStateScreen";
@@ -58,7 +59,7 @@ export function PublicDocumentScreen({ slug }: { slug: string }) {
             onChangeText={setQuery}
           />
         )}
-        <View style={styles.index}>
+        {sections.length > 0 && <View style={styles.index}>
           <Text accessibilityRole="header" style={styles.contentsTitle}>
             {locale === "es" ? "En esta página" : "On this page"}
           </Text>
@@ -74,7 +75,7 @@ export function PublicDocumentScreen({ slug }: { slug: string }) {
               <Text style={styles.link}>{section.title[locale]}</Text>
             </Pressable>
           ))}
-        </View>
+        </View>}
         {sections.map((section, index) => (
           <View
             key={section.id}
@@ -91,11 +92,16 @@ export function PublicDocumentScreen({ slug }: { slug: string }) {
           </View>
         ))}
         {sections.length === 0 && (
-          <Text style={styles.body}>
-            {locale === "es"
-              ? "No encontramos respuestas. Probá otra búsqueda o contactanos."
-              : "No answers found. Try another search or contact us."}
-          </Text>
+          <EmptyState
+            compact
+            illustration="notFound"
+            title={
+              locale === "es"
+                ? "No encontramos respuestas. Probá otra búsqueda o contactanos."
+                : "No answers found. Try another search or contact us."
+            }
+            style={styles.emptyState}
+          />
         )}
         <Link href="/contact" style={styles.link}>
           {locale === "es" ? "Contactar a Vinnot" : "Contact Vinnot"}
@@ -118,6 +124,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   hero: { gap: 14 },
+  emptyState: { flex: 0, padding: 0 },
   title: { ...textStyles.headingLarge, color: lightTokens.textPrimary },
   summary: { ...textStyles.bodyMedium, color: lightTokens.textSecondary },
   index: { padding: 18, borderRadius: radii["2xl"], backgroundColor: lightTokens.bgMuted },

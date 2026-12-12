@@ -39,12 +39,11 @@ public interface WineRouteJpaRepository extends JpaRepository<WineRouteJpaEntity
     );
 
     /**
-     * Searches all routes without status filter (admin).
+     * Searches all routes without status filter (admin), in the order of {@code pageable}.
      */
     @Query("SELECT r FROM WineRouteJpaEntity r WHERE "
             + "(:searchTerm IS NULL OR LOWER(r.name) LIKE "
-            + "LOWER(CONCAT('%', CAST(:searchTerm AS string), '%')))"
-            + " ORDER BY r.createdAt DESC")
+            + "LOWER(CONCAT('%', CAST(:searchTerm AS string), '%')))")
     Page<WineRouteJpaEntity> searchAll(
             @Param("searchTerm") String searchTerm,
             Pageable pageable

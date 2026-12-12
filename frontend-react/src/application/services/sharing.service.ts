@@ -1,5 +1,4 @@
 import { publicContentUrl, type ShareContentInput } from '@domain/sharing/contentLink'
-import { env } from '@/app/env'
 import { sharingGateway } from '@infrastructure/device/sharing.gateway'
 
 export type SharingResult = 'shared' | 'copied' | 'cancelled' | 'failed'
@@ -7,7 +6,7 @@ export type SharingResult = 'shared' | 'copied' | 'cancelled' | 'failed'
 export const sharingService = {
   async shareContent(input: ShareContentInput): Promise<SharingResult> {
     try {
-      const url = publicContentUrl(env.appEnv === 'production' ? 'https://vinnot.com' : 'https://dev.vinnot.com', input.kind, input.id)
+      const url = publicContentUrl(sharingGateway.publicOrigin(), input.kind, input.id)
       return await sharingService.shareLink({ title: input.title, url })
     } catch { return 'failed' }
   },

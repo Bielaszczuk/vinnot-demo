@@ -1,4 +1,5 @@
 import { AdminTableScroll } from '@components/features/admin/AdminTableScroll'
+import { EmptyState } from '@components/ui/EmptyState'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AdminQueryError } from '@components/features/admin/AdminQueryError'
@@ -14,6 +15,7 @@ import { AdminPageHeader } from '@components/features/admin/AdminPageHeader'
 import { AdminSearchBar } from '@components/features/admin/AdminSearchBar'
 import { AdminPagination } from '@components/features/admin/AdminPagination'
 import { Spinner } from '@components/ui/Spinner'
+import { SortableHeader } from '@components/features/admin/SortableHeader'
 import { UserBadge } from '@components/features/points/UserBadge'
 import { AdminFormDialog } from '@components/features/admin/AdminFormDialog'
 import { AdminUserAccountDialog } from '@components/features/admin/users/AdminUserAccountDialog'
@@ -78,6 +80,8 @@ export function AdminUsersPage() {
     t,
     page,
     setPage,
+    sort,
+    toggleSort,
     search,
     setSearch,
     isLoading,
@@ -116,15 +120,15 @@ export function AdminUsersPage() {
       <AdminSearchBar value={search} onChange={setSearch} onSearch={handleSearch} placeholder={t('admin.users.searchPlaceholder')} />
 
       <div className="bg-white rounded-xl border border-gray-200/60 shadow-sm overflow-hidden">
-        {isError ? <AdminQueryError retry={refetch} /> : isLoading ? <div className="p-12 text-center"><Spinner /></div> : users.length === 0 ? <div className="p-12 text-center"><p className="text-sm text-gray-500">{t('admin.users.noUsers')}</p></div> : (
+        {isError ? <AdminQueryError retry={refetch} /> : isLoading ? <div className="p-12 text-center"><Spinner /></div> : users.length === 0 ? <EmptyState compact illustration="community" title={t('admin.users.noUsers')} /> : (
           <AdminTableScroll><table className="w-full min-w-[720px] text-sm">
             <thead><tr className="border-b border-gray-100">
-              <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">{t('admin.users.username')}</th>
-              <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">{t('admin.users.email')}</th>
+              <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase" label={t('admin.users.username')} sortKey="username" sort={sort} onSort={toggleSort} />
+              <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase" label={t('admin.users.email')} sortKey="email" sort={sort} onSort={toggleSort} />
               <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">{t('admin.users.role')}</th>
               <th className="px-5 py-3.5 text-right text-xs font-semibold text-gray-500 uppercase">{t('admin.users.points')}</th>
-              <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">{t('admin.users.status')}</th>
-              <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">{t('admin.users.lastAccess')}</th>
+              <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase" label={t('admin.users.status')} sortKey="status" sort={sort} onSort={toggleSort} />
+              <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase" label={t('admin.users.lastAccess')} sortKey="lastLoginAt" sort={sort} onSort={toggleSort} />
               <th className="px-5 py-3.5 text-right text-xs font-semibold text-gray-500 uppercase">{t('admin.common.actions')}</th>
             </tr></thead>
             <tbody className="divide-y divide-gray-50">
@@ -222,6 +226,9 @@ export function AdminUsersPage() {
           </div>
           <h3 id="admin-user-action-title" className="font-semibold text-gray-900 text-center">{confirmAction.type === 'ban' ? t('admin.users.confirmBanTitle') : confirmAction.type === 'unban' ? t('admin.users.confirmUnbanTitle') : t('admin.users.confirmDeleteTitle')}</h3>
           <p className="text-sm text-gray-500 text-center">{t('admin.users.confirmActionMessage', { username: confirmAction.user.username })}</p>
+          {confirmAction.type === 'delete' && (
+            <p className="text-sm font-medium text-red-700 text-center">{t('admin.users.deletePermanent')}</p>
+          )}
           {confirmAction.type === 'ban' ? (
             <div className="space-y-3">
               <SuspensionReasonChips value={banReason} disabled={working} onChange={setBanReason} />

@@ -51,16 +51,22 @@ stateDiagram-v2
     Active --> Deactivated: the person deactivates it
     Deactivated --> Active: reactivates on sign-in
     Active --> Locked: an administrator locks it
+    Active --> Locked: exhausts the daily catalog quota
     Locked --> Active: an administrator unlocks it
     Active --> [*]: permanent deletion
     Deactivated --> [*]: permanent deletion
 ```
 
-[View the full “Account states” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-users-readme-e290a68cb535.svg)
+[View the full “Account states” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-users-readme-ecb3344c7d6b.svg)
 
 `active`, `locked`, `email_verified` and `onboarding_completed` are independent
 columns of `users`; the diagram shows the paths the code allows. Locking and
-unlocking belong to the administration module.
+unlocking belong to the administration module. An account that exhausts the daily
+catalog quota is also locked automatically, with the same suspension an
+administrator applies (reason `TERMS_VIOLATION`, security event
+`ACCOUNT_AUTO_SUSPENDED`); administrators and moderators are exempt and only an
+administrator unlocks it
+([daily quota](../../backend/architecture/security-and-authorization.md#daily-catalog-quota)).
 
 ## Where it lives
 
@@ -79,7 +85,8 @@ in the profile: it is asked for before entering the application
 ## Data
 
 Module tables, created in `V1__baseline_schema.sql` and `V5` and extended in
-`V6`, `V7`, `V15`, `V17`, `V28`, `V39`, `V57` and `V62`. Recovery requests have no table
+`V6`, `V7`, `V15`, `V17`, `V28`, `V39`, `V57`, `V62`, `V72` (sign-in lockout), `V73`
+(security events) and `V87` (bio and cellar visibility). Recovery requests have no table
 of their own: they use the shared external-effects outbox.
 
 ```mermaid
@@ -90,6 +97,7 @@ erDiagram
     permissions ||--o{ role_permissions : in
     users ||--o{ refresh_tokens : owns
     users ||--o{ social_identities : links
+    users |o--o{ security_events : records
     users ||--o{ user_action_tokens : receives
     users {
         uuid id PK
@@ -111,6 +119,10 @@ erDiagram
         bigint session_version
         bigint revision
         timestamptz last_login_at
+        integer failed_login_attempts
+        timestamptz login_locked_until
+        varchar bio
+        varchar cellar_visibility
     }
     roles {
         uuid id PK
@@ -153,9 +165,24 @@ erDiagram
         timestamptz expires_at
         timestamptz used_at
     }
+    security_events {
+        bigint id PK
+        uuid user_id FK
+        varchar event_type
+        varchar ip_address
+        varchar user_agent
+        timestamptz created_at
+    }
 ```
 
-[View the full “Users and account · Data” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-users-readme-67bb728fdda2.svg)
+[View the full “Users and account · Data” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-users-readme-821af4c3b225.svg)
 
-Every foreign key to `users` uses `ON DELETE CASCADE`. The full model is in the
+Most foreign keys to `users` use `ON DELETE CASCADE`, so the account's own data
+goes with it. Records that must outlive the account use `ON DELETE SET NULL` and
+only lose the link to the person: `security_events.user_id` (V73), moderation
+reports and decisions (`community_reports`, `community_report_actions`, V24, and
+`review_publication_decisions`, V26), payment checkout attempts (buyer and
+organizer, V77), the reviewer of a wine submission (V11), the author of a catalog
+wine (`wines.created_by`, V1) and the staff columns of announcements, push
+switches, minimum app versions and social posts (V59, V60, V69, V78). The full model is in the
 [backend DER](../../backend/data/database-model.md).

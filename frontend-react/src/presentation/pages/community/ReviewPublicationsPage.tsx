@@ -13,6 +13,7 @@ import { AdminBackLink } from "@components/features/admin/AdminBackLink";
 import { AdminPageHeader } from "@components/features/admin/AdminPageHeader";
 import { useReviewPublications } from "@hooks/queries/community/useCommunity";
 import { ModerationNames } from "@components/features/community/ModerationNames";
+import { moderationErrorMessage } from "@components/features/community/moderationErrorMessage";
 import {
   DEFAULT_PUBLICATION_REJECTION_REASON,
   MAX_PUBLICATION_NOTE_LENGTH,
@@ -22,6 +23,10 @@ import {
   type PublicationRejectionReason,
 } from "@domain/community/community.types";
 import { toPublicationDecision } from "@domain/community/publicationDecision";
+import { normalizeError } from "@shared/utils/apiError";
+
+/** Refusals meaning the card shows an outdated revision: the queue reloads so the moderator reads the current text. */
+const STALE_PUBLICATION_CODES = new Set(["PUBLICATION_CHANGED", "PUBLICATION_TRANSITION"]);
 
 function PublicationCard({
   item,
@@ -102,7 +107,7 @@ export function ReviewPublicationsPage() {
       </LinkButton>
       {decide.isError && (
         <p role="alert">
-          {t("community.error")}{" "}
+          {moderationErrorMessage(decide.error, t)}{" "}
           <Button
             variant="outline"
             onClick={() => {
@@ -138,7 +143,15 @@ export function ReviewPublicationsPage() {
               key={`${item.id}:${item.revision}`}
               item={item}
               pending={decide.isPending}
-              decide={(input) => decide.mutate(input)}
+              decide={(input) =>
+                decide.mutate(input, {
+                  onError: (error) => {
+                    if (STALE_PUBLICATION_CODES.has(normalizeError(error).code ?? "")) {
+                      void publications.refetch();
+                    }
+                  },
+                })
+              }
             />
           ))}
         </>

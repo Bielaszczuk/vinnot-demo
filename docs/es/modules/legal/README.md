@@ -80,9 +80,15 @@ Las otras siete secciones de `2026-10-29.1` son idénticas a las de
 están en [UC-LEG-08](use-cases/uc-leg-08-publish-terms-version.md#publicar-la-revisión-terms-2).
 
 El resto del centro legal no tiene versión propia: `content/public-pages.json`
-lleva una sola fecha `version` (`2026-10-29` desde este cambio). Ese día la
-página de privacidad sumó Mercado Pago, los registros de pago y el registro de
-seguridad, y la de pagos dejó de decir que no había cobros ni comisión.
+lleva una sola fecha `version`, y cambiar esas páginas nunca pide volver a aceptar
+nada, porque solo los términos tienen revisión de aceptación
+(`LegalAgreementService` y `JdbcLegalRepository` leen solo
+`document_type = 'terms'`).
+
+| Fecha | Cambio |
+|---|---|
+| `2026-10-29` | La página de privacidad sumó Mercado Pago, los registros de pago y el registro de seguridad, y la de pagos dejó de decir que no había cobros ni comisión |
+| `2026-11-13` | La página de privacidad sumó «Tu perfil público» (qué ven las personas con sesión: cantidades y listas de seguimiento, la rueda de gusto, la afinidad y los rasgos calculados con las puntuaciones, nunca el test de gustos, el correo, el teléfono ni los roles), y «Recomendaciones según tu gusto» ya no dice que el perfil de gusto no se muestra a otras personas (#556) |
 
 ## Configuración
 

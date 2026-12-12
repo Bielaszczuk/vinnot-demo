@@ -2,7 +2,7 @@ import { useState } from "react";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { useTranslation } from "react-i18next";
 import { useTypedQuery } from "@/presentation/store/api";
-import { submissionCatalogValues } from "@/domain/admin/adminSubmissionCatalog";
+import { hasSubmissionPhoto, submissionCatalogValues } from "@/domain/admin/adminSubmissionCatalog";
 import type {
   AdminPaginatedResult,
   AdminWineSubmission,
@@ -18,10 +18,11 @@ export function useAdminSubmissionsViewModel() {
   const [search, setSearch] = useState("");
   const [activeSearch, setActiveSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const list = useTypedQuery<AdminPaginatedResult<AdminWineSubmission>>({
-    key: "admin.submissions",
-    params: { page, size: PAGE_SIZE, status, search: activeSearch },
-  });
+  // Refetched on open: members keep sending wines while the screen is closed.
+  const list = useTypedQuery<AdminPaginatedResult<AdminWineSubmission>>(
+    { key: "admin.submissions", params: { page, size: PAGE_SIZE, status, search: activeSearch } },
+    { refetchOnMountOrArgChange: true },
+  );
   const detail = useTypedQuery<AdminWineSubmission>(
     selectedId ? { key: "admin.submission.detail", params: { id: selectedId } } : skipToken,
   );
@@ -32,6 +33,8 @@ export function useAdminSubmissionsViewModel() {
   );
   const decisionForm = useSubmissionDecisionForm({
     submissionId: selectedId,
+    // Until the detail loads, the photo presets stay (as before); a detail without one drops them.
+    hasPhoto: detail.currentData ? hasSubmissionPhoto(detail.currentData) : true,
     onDecided: () => {
       setSelectedId(null);
       if (page > 0 && list.currentData?.items.length === 1) setPage(page - 1);

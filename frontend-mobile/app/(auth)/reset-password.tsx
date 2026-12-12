@@ -9,11 +9,16 @@ import { resetPasswordSchema, type ResetPasswordInput } from "@/domain/user/user
 import { ResetPasswordScreenView } from "@/presentation/features/auth";
 
 export default function ResetPasswordScreen() {
+  const params = useLocalSearchParams<{ token?: string }>();
+  const token = typeof params.token === "string" ? params.token : "";
+  // A second link opened over this screen starts over: nothing from the earlier link stays.
+  return <ResetPasswordForm key={token} token={token} />;
+}
+
+function ResetPasswordForm({ token }: { token: string }) {
   const router = useRouter();
   const { t } = useTranslation();
   const { resetPassword } = useAccountActions();
-  const params = useLocalSearchParams<{ token?: string }>();
-  const token = typeof params.token === "string" ? params.token : "";
   const link = usePasswordResetLink(token, t("auth.missingActionToken"));
   const [message, setMessage] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);

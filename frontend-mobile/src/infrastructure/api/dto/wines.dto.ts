@@ -41,7 +41,18 @@ export interface WineSummaryDto {
   seoName?: string | null;
 }
 
+/** One grape of a wine and its share in percent; null when no source states it (#568). */
+export interface GrapeShareDto {
+  grape: string;
+  percent: number | null;
+}
+
 export interface WineDetailsDto extends WineSummaryDto {
+  /** Each grape with its share; null when the wine has no composition. `grapes` keeps the names. */
+  grapeComposition?: GrapeShareDto[] | null;
+  /** Altitude of the wine's own vineyards in meters (min = max for a single altitude). */
+  vineyardAltitudeMinMeters?: number | null;
+  vineyardAltitudeMaxMeters?: number | null;
   wineryId?: string | null;
   descriptionEs?: string | null;
  descriptionEn?: string | null;
@@ -59,6 +70,7 @@ export interface WineDetailsDto extends WineSummaryDto {
   allergens?: string[] | null;
   externalUrl?: string | null;
   foodPairing?: string | null;
+  foodPairingLanguage?: string | null;
   bestVintageYear?: number | null;
   bestVintageRating?: number | null;
   regionId?: string | null;
@@ -114,6 +126,13 @@ export interface UpdateWineReviewRequestDto extends CreateWineReviewRequestDto {
   clearVintage?: boolean;
 }
 
+/** `POST`/`DELETE /wines/{wineId}/reviews/{id}/like`: idempotent, always the settled state. */
+export interface ReviewLikeResponseDto {
+  message?: string;
+  liked: boolean;
+  likesCount: number;
+}
+
 export interface ReviewCommentDto {
   publicationStatus?: "PENDING" | "APPROVED" | "REJECTED";
   id: string;
@@ -154,6 +173,8 @@ export interface WinesPageResponseDto {
   pageNumber?: number;
   pageSize?: number;
   totalItems?: number;
+  /** False when `totalItems` is a floor, cap or estimate (the search stopped counting). */
+  totalExact?: boolean;
   totalPages?: number;
   first?: boolean;
   last?: boolean;
@@ -405,6 +426,8 @@ export interface WineSubmissionDetailsDto {
   status: WineSubmissionResultDto["status"];
   reviewReason?: string | null;
   reasonCode?: string | null;
+  /** The moderator's preset decision reason (null for automatic reviews and older decisions). */
+  decisionReasonCode?: string | null;
   matchedWineId?: string | null;
   createdWineId?: string | null;
   reviewedAt?: string | null;
@@ -444,7 +467,8 @@ export interface ExtractedLabelDataDto {
   wineType?: string | null;
   region?: string | null;
   country?: string | null;
-  alcoholContent?: string | null;
+  /** The backend sends a number (BigDecimal); older payloads sent text such as "14%". */
+  alcoholContent?: number | string | null;
   confidence?: number | null;
   searchKeywords?: string | null;
   visualDescription?: string | null;

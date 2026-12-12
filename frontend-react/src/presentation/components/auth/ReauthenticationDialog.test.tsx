@@ -21,7 +21,10 @@ vi.mock('@react-oauth/google', () => ({
   GoogleLogin: (props: ComponentProps<typeof GoogleLogin>) =>
     <button type="button" onClick={() => props.onSuccess({ credential: 'google-id-token' })}>Official Google</button>,
 }))
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'es' } }) }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({
+  t: (key: string, options?: { provider?: string }) => (options?.provider ? `${key}:${options.provider}` : key),
+  i18n: { language: 'es' },
+}) }))
 
 function open() {
   let pending!: Promise<string>
@@ -42,7 +45,7 @@ describe('identity confirmation dialog', () => {
   it('keeps the password-only form when the account has no linked provider', async () => {
     const pending = open()
     expect(screen.queryByRole('button', { name: 'Official Google' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Apple' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'auth.continueWith:Apple' })).toBeNull()
     vi.mocked(authClient.reauthenticate).mockResolvedValue({ proof: 'password-proof' })
     fireEvent.change(screen.getByLabelText('reauthentication.password'), { target: { value: 'secret' } })
     fireEvent.click(screen.getByRole('button', { name: 'reauthentication.confirm' }))
@@ -53,7 +56,7 @@ describe('identity confirmation dialog', () => {
   it('offers only the linked Google identity and completes the pending action with its proof', async () => {
     state.providers = ['GOOGLE', 'FACEBOOK']
     const pending = open()
-    expect(screen.queryByRole('button', { name: 'Apple' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'auth.continueWith:Apple' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Facebook' })).toBeNull()
     expect(screen.getByText('reauthentication.descriptionWithProvider')).toBeInTheDocument()
     expect(screen.getByLabelText('reauthentication.password')).toBeInTheDocument()
@@ -68,11 +71,11 @@ describe('identity confirmation dialog', () => {
     const pending = open()
     vi.mocked(socialAuthService.acquire).mockResolvedValue({ provider: 'APPLE', token: 'apple-token', nonce: 'nonce' })
     vi.mocked(authClient.reauthenticate).mockRejectedValueOnce(new Error('AUTH_FAILED'))
-    fireEvent.click(screen.getByRole('button', { name: 'Apple' }))
-    await waitFor(() => expect(screen.getByText('reauthentication.providerFailed')).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'auth.continueWith:Apple' }))
+    await waitFor(() => expect(screen.getByText('reauthentication.providerFailed:Apple')).toBeInTheDocument())
     expect(reauthenticationService.isRequired()).toBe(true)
     vi.mocked(authClient.reauthenticate).mockResolvedValue({ proof: 'apple-proof' })
-    fireEvent.click(screen.getByRole('button', { name: 'Apple' }))
+    fireEvent.click(screen.getByRole('button', { name: 'auth.continueWith:Apple' }))
     expect(await pending).toBe('apple-proof')
     expect(authClient.reauthenticate).toHaveBeenLastCalledWith({ provider: 'APPLE', token: 'apple-token', nonce: 'nonce' })
   })

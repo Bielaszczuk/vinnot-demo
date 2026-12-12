@@ -1,4 +1,6 @@
 import { useAdminEditorSession } from '@hooks/queries/admin/useAdminEditorSession'
+import { useInvalidSortReset, useUrlSort } from '@hooks/useUrlSort'
+import { ADMIN_LIST_SORT_KEYS } from '@domain/admin/adminListSort'
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '@hooks/useAuth'
@@ -60,13 +62,17 @@ export function useAdminWineriesViewModel() {
     [filterRegions, filterRegionId],
   )
 
-  const { data, isLoading, isError, refetch } = useAdminWineries(
+  const resetPage = useCallback(() => setPage(0), [])
+  const { sort, toggleSort, clearSort } = useUrlSort(ADMIN_LIST_SORT_KEYS.wineries, resetPage)
+  const { data, isLoading, isError, error, refetch } = useAdminWineries(
     page,
     ADMIN_WINERIES_PAGE_SIZE,
     activeSearch || undefined,
     selectedFilterCountryName || undefined,
     selectedFilterRegionName || undefined,
+    sort,
   )
+  useInvalidSortReset(error, clearSort)
 
   const { mutateAsync: fetchWineryDetail } = useAdminWineryDetailMutation()
   const createMutation = useCreateAdminWinery()
@@ -171,6 +177,8 @@ export function useAdminWineriesViewModel() {
     isAdmin,
     page,
     setPage,
+    sort,
+    toggleSort,
     search,
     setSearch,
     filterCountryId,

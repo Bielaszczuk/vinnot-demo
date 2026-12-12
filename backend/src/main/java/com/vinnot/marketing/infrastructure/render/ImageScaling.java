@@ -31,7 +31,33 @@ final class ImageScaling {
         return cropped;
     }
 
+    /**
+     * {@code source} scaled to fit inside {@code maxWidth x maxHeight} with premultiplied alpha all the way. Transparent
+     * pixels of watercolor spots still carry colour; resampling them unpremultiplied would bleed that colour into a fringe
+     * around the subject.
+     */
+    static BufferedImage fitPremultiplied(BufferedImage source, int maxWidth, int maxHeight) {
+        double scale = Math.min((double) maxWidth / source.getWidth(), (double) maxHeight / source.getHeight());
+        BufferedImage premultiplied = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB_PRE);
+        Graphics2D graphics = premultiplied.createGraphics();
+        try {
+            graphics.drawImage(source, 0, 0, null);
+        } finally {
+            graphics.dispose();
+        }
+        try {
+            return scale(premultiplied, (int) Math.round(source.getWidth() * scale), (int) Math.round(source.getHeight() * scale),
+                    BufferedImage.TYPE_INT_ARGB_PRE);
+        } finally {
+            premultiplied.flush();
+        }
+    }
+
     static BufferedImage scale(BufferedImage source, int width, int height) {
+        return scale(source, width, height, BufferedImage.TYPE_INT_ARGB);
+    }
+
+    private static BufferedImage scale(BufferedImage source, int width, int height, int imageType) {
         int targetWidth = Math.max(1, width);
         int targetHeight = Math.max(1, height);
         BufferedImage current = source;
@@ -40,7 +66,7 @@ final class ImageScaling {
         do {
             currentWidth = currentWidth / 2 >= targetWidth ? currentWidth / 2 : targetWidth;
             currentHeight = currentHeight / 2 >= targetHeight ? currentHeight / 2 : targetHeight;
-            BufferedImage next = new BufferedImage(currentWidth, currentHeight, BufferedImage.TYPE_INT_ARGB);
+            BufferedImage next = new BufferedImage(currentWidth, currentHeight, imageType);
             Graphics2D graphics = next.createGraphics();
             try {
                 graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);

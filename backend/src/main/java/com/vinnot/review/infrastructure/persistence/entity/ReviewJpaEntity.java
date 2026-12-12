@@ -7,9 +7,11 @@ import com.vinnot.review.domain.model.PublicationStatus;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.Formula;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -39,6 +41,11 @@ public class ReviewJpaEntity {
     private BigDecimal rating;
 
     private String title;
+
+    /** The title for staff ordering: an empty or blank title counts as none, so it goes last. Read-only. */
+    @Formula("NULLIF(BTRIM(title), '')")
+    @Setter(AccessLevel.NONE)
+    private String titleSortKey;
 
     private String comment;
 

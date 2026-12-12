@@ -16,6 +16,13 @@ contractuales están en el módulo [Legal](../modules/legal/README.md).
 | Sesiones y enlaces | Solo hashes SHA-256 de refresh tokens y tokens de acción | `refresh_tokens`, `user_action_tokens` | ídem |
 | Dispositivos | Token push de Expo por dispositivo | `push_devices` | [V46__push_devices.sql](../../../backend/src/main/resources/db/migration/V46__push_devices.sql) |
 | Actividad | Reseñas, comentarios, cava, puntos, propuestas de vinos, inscripciones a eventos | tablas de cada módulo | [modelo de datos](../backend/data/database-model.md) |
+| Perfil público | Biografía (hasta 160 caracteres) y visibilidad de la cava (`PUBLIC`, `FOLLOWERS` o `PRIVATE`) | `users.bio`, `users.cellar_visibility` | [V87__social_follows_bio_and_cellar_visibility.sql](../../../backend/src/main/resources/db/migration/V87__social_follows_bio_and_cellar_visibility.sql) |
+| Seguimientos | Quién sigue a quién y desde cuándo | `user_follows` | [V87__social_follows_bio_and_cellar_visibility.sql](../../../backend/src/main/resources/db/migration/V87__social_follows_bio_and_cellar_visibility.sql) |
+| Perfil de gusto | Puntaje y vinos calificados por uva y tipo de vino, recalculados cada noche con las puntuaciones de reseñas y cava, y actualizados a pedido para un miembro cuyas reseñas o cava cambiaron desde entonces (al leer el estado de su cuestionario, un perfil o sus sugerencias) | `user_taste_affinities` | [V52__user_taste_affinities.sql](../../../backend/src/main/resources/db/migration/V52__user_taste_affinities.sql) |
+| Cuestionario de gusto | Estado (`COMPLETED` o `SKIPPED`) y las cinco respuestas; solo la persona dueña ve los rasgos que sugieren | `user_taste_quiz` | [V88__user_taste_quiz.sql](../../../backend/src/main/resources/db/migration/V88__user_taste_quiz.sql) |
+| Ajustes de gusto | Valor manual de estructura (0 a 100) por rasgo | `user_taste_adjustments` | [V89__user_taste_adjustments.sql](../../../backend/src/main/resources/db/migration/V89__user_taste_adjustments.sql) |
+| Señales de actividad | Fichas abiertas, última actividad, aperturas de la app y notificaciones abiertas; se eliminan a los 180 días | `content_views`, `user_activity`, `app_opens`, `push_opens` | [V66__engagement_signals.sql](../../../backend/src/main/resources/db/migration/V66__engagement_signals.sql) |
+| Puntos | Saldo, otorgamientos y movimientos | `user_points`, `user_point_awards`, `user_point_movements` | [V70__points_and_wax_seal_emblems.sql](../../../backend/src/main/resources/db/migration/V70__points_and_wax_seal_emblems.sql) |
 | Eventos de seguridad | Tipo de evento, cuenta, IP, navegador (user agent recortado) y fecha; se purgan a los 180 días | `security_events` | [V73__security_events.sql](../../../backend/src/main/resources/db/migration/V73__security_events.sql) |
 | Bloqueo temporal | Contador de contraseñas incorrectas seguidas y fin del bloqueo | `users.failed_login_attempts`, `users.login_locked_until` | [V72__login_lockout.sql](../../../backend/src/main/resources/db/migration/V72__login_lockout.sql) |
 | Aceptación legal | Tipo de documento, versión, idioma, revisión, hash del contenido y fecha | `user_legal_acceptances` | [V21__versioned_terms_acceptance.sql](../../../backend/src/main/resources/db/migration/V21__versioned_terms_acceptance.sql) |
@@ -23,6 +30,21 @@ contractuales están en el módulo [Legal](../modules/legal/README.md).
 Vinnot no guarda datos de tarjeta: el pago ocurre en Mercado Pago. Tampoco cifra
 estos datos a nivel de aplicación; la protección en reposo es el volumen EBS
 cifrado ([Defensa en profundidad](defense-in-depth.md#datos)).
+
+## Qué ven otras personas
+
+`GET /users/{id}/profile` exige sesión. Otra persona con sesión ve el nombre de
+usuario, el nombre, la foto, la biografía, el sello, la fecha de alta, las reseñas
+aprobadas y su cantidad, la cantidad y las listas de seguidores y seguidos, si se
+siguen entre sí, la cava solo según su visibilidad y, desde cinco vinos
+calificados, la rueda de gusto, la afinidad de gusto y la estructura y las familias
+de aromas de los vinos que le gustaron, ajustes manuales incluidos. El correo, el
+teléfono, los roles y la configuración de la cava nunca forman parte del perfil, y
+nada derivado del cuestionario de gusto llega a nadie más que a su dueño
+([GetSocialQueryHandler.java](../../../backend/src/main/java/com/vinnot/community/application/query/handler/GetSocialQueryHandler.java),
+[PublicUserProfileResponse.java](../../../backend/src/main/java/com/vinnot/user/application/query/response/PublicUserProfileResponse.java)).
+La política de privacidad del centro legal (sección «Tu perfil público») lo
+explica a las personas.
 
 ## Terceros que reciben datos
 

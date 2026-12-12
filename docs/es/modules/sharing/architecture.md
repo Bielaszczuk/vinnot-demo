@@ -40,7 +40,8 @@ Todas aceptan `HEAD` y responden HTML. El español es el idioma inicial; `?lang=
 también elige inglés. Un tipo desconocido o un ID que no es UUID devuelve 404 sin
 consultar la base. Se muestran vinos activos, rutas `PUBLISHED` y eventos publicados
 alguna vez que no estén en `DRAFT`, aunque luego se hayan cancelado; lo demás devuelve
-404 con una página neutra.
+404 con una página neutra que dice que el enlace ya no está disponible, junto a la
+acuarela 404 que usan las apps (`/share-assets/404.webp`, decorativa con `alt` vacío).
 
 ### Contenido de la página
 
@@ -61,7 +62,7 @@ con `false` se vuelve a mostrar «Próximamente en Google Play». Un origen de A
 ### Seguridad
 
 Solo `GET` y `HEAD` de estas rutas son anónimos (`SecurityConfig`); usan el límite del
-catálogo público (180 por minuto). Cada respuesta lleva `Cache-Control: no-store`, una
+catálogo público (180 por minuto) y su [cupo diario del catálogo](../../backend/architecture/security-and-authorization.md#cupo-diario-del-catálogo) de 1500 por día por dirección. Cada respuesta lleva `Cache-Control: no-store`, una
 CSP estricta, `nosniff`, `Referrer-Policy: no-referrer` y `X-Robots-Tag: noindex,
 nofollow`. En producción el CDN envía `/share` a la API sin query strings, cookies ni
 sesión; la [activación de enlaces públicos](../../infra/guides/public-sharing.md)
@@ -69,7 +70,7 @@ detalla el CDN, los archivos de asociación y los builds.
 
 ### Pruebas
 
-- `SharedLinkControllerTest` y `SharedLinkHtmlRendererTest`: metadatos, enlaces, escape, imágenes, cabeceras y página general.
+- `SharedLinkControllerTest` y `SharedLinkHtmlRendererTest`: metadatos, enlaces, escape, imágenes, cabeceras, página general y la página ilustrada de enlace no disponible.
 - `GetSharedContentQueryHandlerTest`: delega solo la proyección pública y conserva la ausencia de contenido.
 - `SharedContentHttpPostgresIntegrationTest`: visibilidad con PostgreSQL migrado, `HEAD`, ausencia de datos privados y `POST` rechazado.
 
@@ -90,8 +91,9 @@ la ruta solo muestran «Compartir» cuando tienen página pública. Para el even
 ### Página de vista previa
 
 La SPA no tiene ruta `/share`: la página la sirve la API. La web aporta los recursos
-estáticos de `public/share-assets/` (estilos, elección de idioma según el dispositivo y
-botón de descarga según iOS o Android) y genera por entorno
+estáticos de `public/share-assets/` (estilos, elección de idioma según el dispositivo,
+botón de descarga según iOS o Android y `404.webp`, copia idéntica byte a byte de la
+ilustración 404 compartida) y genera por entorno
 `/.well-known/apple-app-site-association` y `/.well-known/assetlinks.json` desde
 `config/link-associations.mjs`. «Continuar en la web» abre el detalle, que exige sesión:
 `ProtectedRoute` lleva a `/login?returnUrl=…` y después vuelve al contenido.

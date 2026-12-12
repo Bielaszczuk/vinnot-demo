@@ -4,6 +4,7 @@ import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import es from '@i18n/locales/es-AR.json'
+import { illustrations } from '@shared/illustrations'
 import { WineRouteDetailsPage } from './WineRouteDetailsPage'
 import { useWineRouteDetailsViewModel } from './useWineRouteDetailsViewModel'
 
@@ -67,5 +68,6 @@ it('shows the page loader while the route loads', () => {
 it('offers the routes list when the route does not exist', () => {
   mount({})
   expect(screen.getByRole('heading', { name: es.routes.notFound })).toBeInTheDocument()
+  expect(document.querySelector(`img[src="${illustrations.notFound}"]`)).not.toBeNull()
   expect(screen.getByRole('link', { name: es.routes.explore })).toHaveAttribute('href', '/wine-routes')
 })

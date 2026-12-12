@@ -30,7 +30,7 @@ export function ComparisonBestFor({ bestFor, ...names }: WineNames & { bestFor?:
   const sides = SIDES.filter((side) => !!bestFor?.[sideKey(side)]?.length);
   if (!bestFor || sides.length === 0) return null;
   return (
-    <SectionCard title={t("compare.bestFor", "Para quién es")}>
+    <SectionCard title={t("compare.bestFor")}>
       {sides.map((side) => (
         <View key={side} style={styles.group}>
           <WinePill label={wineNameFor(side, names)} tint={side} />
@@ -45,15 +45,13 @@ export function ComparisonChooseIf({ choices, ...names }: WineNames & { choices?
   const { t } = useTranslation();
   if (!choices?.length) return null;
   return (
-    <SectionCard title={t("compare.chooseIf.title", "Según tu gusto")}>
+    <SectionCard title={t("compare.chooseIf.title")}>
       {SIDES.map((side) => {
         const picked = choices.filter((choice) => choice.pick === side);
         if (picked.length === 0) return null;
         return (
           <View key={side} style={styles.group}>
-            <WinePill tint={side} label={t("compare.chooseIf.pick", {
-              wine: wineNameFor(side, names), defaultValue: "Andá por {{wine}}",
-            })} />
+            <WinePill tint={side} label={t("compare.chooseIf.pick", { wine: wineNameFor(side, names) })} />
             {picked.map((choice) => (
               <DetailItem key={choice.situation} title={choice.situation} detail={choice.why} />
             ))}
@@ -68,7 +66,7 @@ export function ComparisonPairingsSection({ pairings, ...names }: WineNames & { 
   const { t } = useTranslation();
   if (!pairings) return null;
   return (
-    <SectionCard title={t("compare.pairings.title", "Maridajes")}>
+    <SectionCard title={t("compare.pairings.title")}>
       {SIDES.map((side) => {
         const dishes = pairings[sideKey(side)];
         if (dishes.length === 0) return null;
@@ -81,7 +79,7 @@ export function ComparisonPairingsSection({ pairings, ...names }: WineNames & { 
       })}
       {!!pairings.shared && (
         <View style={styles.group}>
-          <WinePill label={t("compare.pairings.shared", "Para los dos")} tint="shared" />
+          <WinePill label={t("compare.pairings.shared")} tint="shared" />
           <DetailItem title={pairings.shared.dish} detail={pairings.shared.why} shared />
         </View>
       )}
@@ -96,7 +94,7 @@ export function ComparisonServingAging({
   const sides = SIDES.filter((side) => !!serving?.[sideKey(side)] || !!aging?.[sideKey(side)]);
   if (sides.length === 0) return null;
   return (
-    <SectionCard title={t("compare.serving.title", "Servicio y guarda")}>
+    <SectionCard title={t("compare.serving.title")}>
       {sides.map((side) => {
         const wineServing = serving?.[sideKey(side)];
         const wineAging = aging?.[sideKey(side)];
@@ -105,12 +103,12 @@ export function ComparisonServingAging({
             <WinePill label={wineNameFor(side, names)} tint={side} />
             <View style={styles.infoGrid}>
               {!!wineServing?.temperature && (
-                <InfoCell label={t("compare.serving.temperature", "Temperatura")} value={wineServing.temperature} />
+                <InfoCell label={t("compare.serving.temperature")} value={wineServing.temperature} />
               )}
               {!!wineServing?.decanting && (
-                <InfoCell label={t("compare.serving.decanting", "Decantación")} value={wineServing.decanting} />
+                <InfoCell label={t("compare.serving.decanting")} value={wineServing.decanting} />
               )}
-              {!!wineAging && <InfoCell label={t("compare.serving.aging", "Guarda")} value={wineAging} />}
+              {!!wineAging && <InfoCell label={t("compare.serving.aging")} value={wineAging} />}
             </View>
           </View>
         );

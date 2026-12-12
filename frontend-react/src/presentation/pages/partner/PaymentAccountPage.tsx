@@ -7,12 +7,28 @@ import { Button } from '@components/ui/Button'
 import { Icon } from '@components/ui/Icon'
 import { LinkButton } from '@components/ui/LinkButton'
 import { PageLoader } from '@components/ui/PageLoader'
+import { Navigate } from 'react-router-dom'
 import { usePaymentAccountConnection } from '@hooks/usePaymentAccountConnection'
+import type { IllustrationKey } from '@shared/illustrations'
+
+type ConnectionView = ReturnType<typeof usePaymentAccountConnection>
+
+/** The scene of each connection state; signing in and the role check stay plain. */
+function connectionIllustration(vm: ConnectionView): IllustrationKey | undefined {
+  if (vm.callbackPage) {
+    if (vm.status === 'success') return 'paymentConfirmed'
+    return vm.status === 'error' ? 'paymentNotCompleted' : 'timeout'
+  }
+  if (vm.isInitializing || !vm.allowed) return undefined
+  if (vm.status === 'error') return 'paymentNotCompleted'
+  return vm.connected ? 'paymentConfirmed' : 'partnerEvents'
+}
 
 export function PaymentAccountPage() {
   const vm = usePaymentAccountConnection()
   return (
     <AuthActionLayout
+      illustration={connectionIllustration(vm)}
       title={vm.t('payments.title')}
       description={vm.t('payments.description')}
     >
@@ -54,6 +70,9 @@ export function PaymentAccountPage() {
         </div>
       ) : vm.isInitializing ? (
         <PageLoader compact />
+      ) : vm.signedIn && !vm.allowed ? (
+        // Signed in without the partner role: signing in again cannot help, so say it is not allowed.
+        <Navigate to="/403" replace />
       ) : !vm.allowed ? (
         <>
           <p className="text-sm leading-6 text-gray-600">

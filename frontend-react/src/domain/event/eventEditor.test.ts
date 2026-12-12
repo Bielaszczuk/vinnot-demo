@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { editorEventStatus, requestedEventStatus, validateEventDraft, type EventDraft } from './eventEditor';
+import { editorEventStatus, endDateFollowingStart, requestedEventStatus, validateEventDraft, type EventDraft } from './eventEditor';
 const valid: EventDraft = {
   title: 'Cata', startDate: '2027-02-10T18:00', endDate: '2027-02-10T20:00',
   latitude: null, longitude: null, price: null, maxAttendees: '',
@@ -68,5 +68,18 @@ describe('editor status', () => {
     expect(requestedEventStatus('PUBLISHED', 'COMPLETED')).toBe('COMPLETED')
     expect(requestedEventStatus(undefined, 'PUBLISHED')).toBe('PUBLISHED')
     expect(requestedEventStatus(undefined, '')).toBe('DRAFT')
+  })
+})
+
+describe('end date following the start', () => {
+  it('keeps the duration when the start moves', () => {
+    expect(endDateFollowingStart('2027-02-10T18:00', '2027-02-11T19:30', '2027-02-10T21:00')?.getTime())
+      .toBe(new Date('2027-02-11T22:30').getTime())
+  })
+
+  it('starts two hours later when there was no valid end, and leaves the end alone for an invalid start', () => {
+    expect(endDateFollowingStart('2027-02-10T18:00', '2027-02-10T19:00', '')?.getTime()).toBe(new Date('2027-02-10T21:00').getTime())
+    expect(endDateFollowingStart('2027-02-10T18:00', '2027-02-10T19:00', '2027-02-10T17:00')?.getTime()).toBe(new Date('2027-02-10T21:00').getTime())
+    expect(endDateFollowingStart('2027-02-10T18:00', '', '2027-02-10T20:00')).toBeNull()
   })
 })

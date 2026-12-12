@@ -13,9 +13,9 @@ describe('partner event cancellation contract', () => {
   })
 
   it('sends the cancellation reason as the DELETE body', async () => {
-    await partnerClient.deleteEvent('event', { reason: 'WEATHER' })
+    await partnerClient.deleteEvent('event', { reasonCode: 'WEATHER', reason: 'WEATHER' })
     expect(transport.delete).toHaveBeenCalledExactlyOnceWith(`${API_ENDPOINTS.PARTNER.EVENTS}/event`, {
-      data: { reason: 'WEATHER' },
+      data: { reasonCode: 'WEATHER', reason: 'WEATHER' },
     })
   })
 

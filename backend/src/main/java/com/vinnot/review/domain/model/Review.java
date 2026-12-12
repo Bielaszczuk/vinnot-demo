@@ -197,31 +197,31 @@ public class Review extends AggregateRoot<UUID> {
         this.updatedAt = Instant.now();
     }
 
+    /*
+     * Counters are reactions of other people, not edits of the review: they leave updatedAt alone, which clients
+     * compare with createdAt to show a review as edited.
+     */
     public void incrementHelpfulCount() {
         this.helpfulCount++;
-        this.updatedAt = Instant.now();
     }
 
     public void incrementLikesCount() {
         this.likesCount++;
-        this.updatedAt = Instant.now();
     }
 
     public void decrementLikesCount() {
         if (this.likesCount > 0) {
             this.likesCount--;
-            this.updatedAt = Instant.now();
         }
     }
 
     /**
-     * Sets the likes count directly.
+     * Sets the likes count directly, without marking the review as edited.
      *
      * @param count the new count
      */
     public void setLikesCount(int count) {
         this.likesCount = Math.max(0, count);
-        this.updatedAt = Instant.now();
     }
 
     public static class Builder {

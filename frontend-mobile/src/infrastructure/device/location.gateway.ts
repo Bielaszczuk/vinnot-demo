@@ -11,7 +11,27 @@ export interface DevicePlace {
   isoCountryCode: string | null;
 }
 
+export type DeviceLocationPermissionStatus = "granted" | "undetermined" | "denied";
+
+export interface DeviceLocationPermission {
+  status: DeviceLocationPermissionStatus;
+  /** False once the system no longer shows its prompt: only the settings can grant it. */
+  canAskAgain: boolean;
+}
+
 export const locationGateway = {
+  /** Reads the foreground permission without showing the system prompt. */
+  async getForegroundPermission(): Promise<DeviceLocationPermission> {
+    const current = await Location.getForegroundPermissionsAsync();
+    const status: DeviceLocationPermissionStatus = current.granted
+      ? "granted"
+      : current.status === "undetermined"
+        ? "undetermined"
+        : "denied";
+    return { status, canAskAgain: current.canAskAgain };
+  },
+
+
   async requestForegroundPermission(): Promise<boolean> {
     if (Platform.OS === "android") {
       const current = await Location.getForegroundPermissionsAsync();

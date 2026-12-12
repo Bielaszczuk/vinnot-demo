@@ -1,5 +1,4 @@
 import { useState, useCallback, useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useWineSearch } from '@hooks/queries/wine/useWineSearch'
 import { useGrapeTypes } from '@hooks/queries/wine/useGrapeTypes'
@@ -8,72 +7,91 @@ import { useRegions } from '@hooks/queries/wine/useRegions'
 import { useLocationCountry } from '@hooks/useLocationCountry'
 import { useCountryName } from '@hooks/useCountryName'
 import { useReducedMotion } from '@hooks/useReducedMotion'
+import { useUrlFilters } from '@hooks/useUrlFilters'
 import { useWineTypes } from '@hooks/queries/wine/useWineTypes'
 import { wineTypeLabel } from '@shared/i18n/wineTypeLabel'
+import { resolveStoredCountryName } from '@domain/location/countryNames'
+import { SEARCH_MAX_LENGTH } from '@domain/search/searchLimits'
+import { sortByLabel, sortTexts } from '@shared/utils/sortByLabel'
 import type { WineFilter, WineType } from '@domain/wine/wine.types'
 
 const PAGE_SIZE = 20
+// `search` is the legacy spelling of `q`; it is read on arrival and dropped on the next search.
+const FILTER_KEYS = ['q', 'search', 'type', 'grape', 'country', 'region'] as const
+// `country=` (empty) means "all countries": the visitor turned the located country off.
+const KEEP_EMPTY = ['country'] as const
+const CATCH_ALL_LABELS = { BLEND: 'wines.grapeBlend', OTHER: 'wines.grapeOther' } as const
 
+/**
+ * Wine catalog state. Search text, type, grape, country, region and page live in
+ * the URL, so Back, reloads and shared links restore the same results.
+ */
 export function useWineSearchViewModel() {
   const { t, i18n } = useTranslation()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const { values, page, update, has } = useUrlFilters(FILTER_KEYS, { keepEmpty: KEEP_EMPTY })
   const reducedMotion = useReducedMotion()
   const countryName = useCountryName()
 
-  const initialSearch = searchParams.get('q') ?? searchParams.get('search') ?? ''
-  const initialType = (searchParams.get('type') ?? '') as WineType | ''
-  const initialGrape = searchParams.get('grape') ?? ''
-  const initialPage = Number(searchParams.get('page') ?? '0')
-
-  const [search, setSearch] = useState(initialSearch)
-  const [selectedType, setSelectedType] = useState<WineType | ''>(initialType)
-  const [selectedGrape, setSelectedGrape] = useState('')
-  const [selectedCountry, setSelectedCountry] = useState(searchParams.get('country') ?? '')
-  const [ignoreLocationCountry, setIgnoreLocationCountry] = useState(searchParams.has('country'))
-  const [selectedRegion, setSelectedRegion] = useState(searchParams.get('region') ?? '')
-  const [page, setPage] = useState(searchParams.has('country') ? initialPage : 0)
+  const urlGrape = values.grape
+  const [search, setSearch] = useState(() => (values.q || values.search).slice(0, SEARCH_MAX_LENGTH))
+  const selectedType = values.type as WineType | ''
+  const selectedRegion = values.region
   const { data: grapeTypes = [] } = useGrapeTypes()
   const { data: wineTypes = [] } = useWineTypes()
   const { data: countries = [], isPending: countriesPending } = useCountries()
   const { data: regions = [] } = useRegions()
-  const automaticCountryEnabled = !ignoreLocationCountry && !searchParams.has('country')
-  const locationCountry = useLocationCountry(countries, automaticCountryEnabled)
-  const effectiveCountry = searchParams.has('country') ? searchParams.get('country') ?? '' : selectedCountry || locationCountry.country
-  const resolvingCountry = automaticCountryEnabled && (countriesPending || locationCountry.loading)
+  const countryChosen = has('country')
+  const locationCountry = useLocationCountry(countries, !countryChosen)
+  const storedCountryNames = useMemo(() => countries.map((country) => country.name), [countries])
+  const effectiveCountry = countryChosen
+    ? resolveStoredCountryName(values.country, storedCountryNames)
+    : locationCountry.country
+  // A linked country may be written in English ("Bhutan"): the catalog waits for the country list to resolve it to the
+  // stored name, so the first request already carries the right filter.
+  const resolvingCountry = countryChosen
+    ? !!values.country && countriesPending
+    : countriesPending || locationCountry.loading
 
-  const normalizedInitialGrape = useMemo(() => {
-    if (!initialGrape || grapeTypes.length === 0) return ''
-    const match = grapeTypes.find(
-      (grape) =>
-        grape.name === initialGrape
-        || grape.name.toLowerCase() === initialGrape.toLowerCase(),
-    )
+  // A grape from a link (the home pills) matches the catalog ignoring case; an unknown one becomes search text.
+  const selectedGrape = useMemo(() => {
+    if (!urlGrape) return ''
+    const match = grapeTypes.find((grape) => grape.name.toLowerCase() === urlGrape.toLowerCase())
     return match?.name ?? ''
-  }, [grapeTypes, initialGrape])
+  }, [grapeTypes, urlGrape])
 
-  const effectiveSelectedGrape = selectedGrape || normalizedInitialGrape
   const effectiveSearch = useMemo(() => {
     if (search) return search
-    if (!initialGrape) return ''
-    return effectiveSelectedGrape ? '' : initialGrape
-  }, [effectiveSelectedGrape, initialGrape, search])
+    return selectedGrape ? '' : urlGrape
+  }, [search, urlGrape, selectedGrape])
 
   const filters = useMemo<Omit<WineFilter, 'search'>>(
     () => ({
       type: selectedType || undefined,
-      grapeVariety: effectiveSelectedGrape || undefined,
+      grapeVariety: selectedGrape || undefined,
       country: effectiveCountry || undefined,
       region: selectedRegion || undefined,
     }),
-    [selectedType, effectiveSelectedGrape, effectiveCountry, selectedRegion],
+    [selectedType, selectedGrape, effectiveCountry, selectedRegion],
   )
 
   const { data, isLoading, isError, error, refetch } = useWineSearch(effectiveSearch, filters, page, PAGE_SIZE, !resolvingCountry)
 
-  // The value stays the stored name the API filters by; only the label follows the interface language.
-  const countryOptions = useMemo(() => {
-    return countries.map((country) => ({ value: country.name, label: countryName(country.name) }))
-  }, [countries, countryName])
+  const language = i18n?.language
+  const english = language?.startsWith('en') === true
+
+  // The value stays the stored name the API filters by; the label follows the interface language and sets the order.
+  const countryOptions = useMemo(
+    () => sortByLabel(countries.map((country) => ({ value: country.name, label: countryName(country.name) })), language),
+    [countries, countryName, language],
+  )
+
+  const grapeOptions = useMemo(
+    () => sortByLabel(grapeTypes.map((grape) => ({
+      value: grape.name,
+      label: grape.catchAll ? t(CATCH_ALL_LABELS[grape.catchAll]) : grape.name,
+    })), language),
+    [grapeTypes, language, t],
+  )
 
   const regionOptions = useMemo(() => {
     if (!effectiveCountry) return []
@@ -81,93 +99,61 @@ export function useWineSearchViewModel() {
       (country) => country.name === effectiveCountry || country.id === effectiveCountry,
     )
     if (!selectedCountryEntity) return []
-    return regions
-      .filter((region) => region.countryId === selectedCountryEntity.id)
-      .map((region) => region.name)
-      .sort()
-  }, [countries, regions, effectiveCountry])
+    return sortTexts(
+      regions.filter((region) => region.countryId === selectedCountryEntity.id).map((region) => region.name),
+      language,
+    )
+  }, [countries, regions, effectiveCountry, language])
 
   const wines = data?.wines ?? []
   const pagination = data?.pagination
-  const totalWines = pagination?.totalItems ?? wines.length
+  // No figure while the country is located, the first page loads or the search failed: "0 wines" would be wrong.
+  const catalogTotal = resolvingCountry || isError || !data ? null : data.total
   const totalPages = pagination?.totalPages ?? 1
   const hasActiveFilters = !!(
     effectiveSearch
     || selectedType
-    || effectiveSelectedGrape
+    || selectedGrape
     || effectiveCountry
     || selectedRegion
   )
 
-  const updateUrl = useCallback(
-    (q: string, p: number) => {
-      const params = new URLSearchParams()
-      if (effectiveCountry || ignoreLocationCountry) params.set('country', effectiveCountry)
-      if (selectedRegion) params.set('region', selectedRegion)
-      if (q) params.set('q', q)
-      if (p > 0) params.set('page', String(p))
-      setSearchParams(params, { replace: true })
-    },
-    [setSearchParams, effectiveCountry, selectedRegion, ignoreLocationCountry],
+  // Paging or searching pins the located country in the URL, so a shared link shows the same results.
+  const pinnedCountry = useMemo(
+    () => (countryChosen || !effectiveCountry ? {} : { country: effectiveCountry }),
+    [countryChosen, effectiveCountry],
   )
 
   const handlePageChange = useCallback(
     (newPage: number) => {
-      setPage(newPage)
-      updateUrl(search, newPage)
+      update({ ...pinnedCountry, page: newPage })
       window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
     },
-    [search, updateUrl, reducedMotion],
+    [update, pinnedCountry, reducedMotion],
   )
 
   const clearFilters = useCallback(() => {
     setSearch('')
-    setSelectedType('')
-    setSelectedGrape('')
-    setSelectedCountry('')
-    setIgnoreLocationCountry(true)
-    setSelectedRegion('')
-    setPage(0)
-    setSearchParams(new URLSearchParams({ country: '' }), { replace: true })
-  }, [setSearchParams])
+    update({ q: null, search: null, type: null, grape: null, country: '', region: null })
+  }, [update])
 
   const handleSearchChange = useCallback(
     (value: string) => {
-      setSearch(value)
-      setPage(0)
-      updateUrl(value, 0)
+      const next = value.slice(0, SEARCH_MAX_LENGTH)
+      setSearch(next)
+      update({ ...pinnedCountry, q: next, search: null })
     },
-    [updateUrl],
+    [update, pinnedCountry],
   )
 
-  const handleTypeChange = useCallback((value: string) => {
-    setSelectedType(value as WineType | '')
-    setPage(0)
-  }, [])
+  const handleTypeChange = useCallback((value: string) => update({ type: value }), [update])
 
-  const handleGrapeChange = useCallback((value: string) => {
-    setSelectedGrape(value)
-    setPage(0)
-  }, [])
+  const handleGrapeChange = useCallback((value: string) => update({ grape: value }), [update])
 
-  const handleCountryChange = useCallback((value: string) => {
-    setIgnoreLocationCountry(true)
-    setSelectedCountry(value)
-    setSelectedRegion('')
-    setPage(0)
-    const params = new URLSearchParams(searchParams)
-    params.set('country', value)
-    params.delete('region')
-    params.delete('page')
-    setSearchParams(params, { replace: true })
-  }, [searchParams, setSearchParams])
+  const handleCountryChange = useCallback((value: string) => update({ country: value, region: null }), [update])
 
-  const handleRegionChange = useCallback((value: string) => {
-    setSelectedRegion(value)
-    setPage(0)
-  }, [])
+  const handleRegionChange = useCallback((value: string) => update({ region: value }), [update])
 
-  const english = i18n?.language?.startsWith('en') === true
   const typeOptions = wineTypes.map((item) => ({
     value: item.value,
     label: wineTypeLabel(t, item.value, english ? item.names.en : item.names.es),
@@ -177,8 +163,10 @@ export function useWineSearchViewModel() {
     t,
     locationStatus: resolvingCountry ? 'locating' : effectiveCountry ? 'country' : 'global',
     search,
+    searchMaxLength: SEARCH_MAX_LENGTH,
+    searchAtLimit: search.length >= SEARCH_MAX_LENGTH,
     selectedType,
-    selectedGrape: effectiveSelectedGrape,
+    selectedGrape,
     selectedCountry: effectiveCountry,
     selectedCountryLabel: countryName(effectiveCountry),
     selectedRegion,
@@ -189,10 +177,10 @@ export function useWineSearchViewModel() {
     retry: refetch,
     error,
     pagination,
-    totalWines,
+    catalogTotal,
     totalPages,
     hasActiveFilters,
-    grapeTypes,
+    grapeOptions,
     countryOptions,
     regionOptions,
     typeOptions,

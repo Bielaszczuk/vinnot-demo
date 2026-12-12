@@ -12,27 +12,14 @@ export type {
   NotificationPreferences,
 } from './user.types'
 
-
 export {
-  userRoleSchema,
-  themeSchema,
-  priceRangeSchema,
-  notificationPreferencesSchema,
-  userPreferencesSchema,
-  userSchema,
   registerUserSchema,
   loginUserSchema,
-  updateUserProfileSchema,
-  changePasswordSchema,
 } from './user.validators'
-
 
 export type {
   RegisterUserInput,
   LoginUserInput,
-  UpdateUserProfileInput,
-  ChangePasswordInput,
-  UserPreferencesInput,
 } from './user.validators'
 
 export {

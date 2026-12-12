@@ -8,6 +8,7 @@
  *   - Single active refresh at a time (isRefreshing flag)
  *   - Delegated refresh/session policy through an injected application handler
  *   - Dependency injection via configureHttpAuth() (avoids circular imports)
+ *   - Accept-Language from the app language, injected via configureHttpLanguage()
  *   - Typed error mapping
  *   - Request cancellation helpers
  *
@@ -74,6 +75,18 @@ export function configureHttpAuth(handlers: HttpAuthHandlers): void {
   adminProof = undefined;
 }
 
+// ─── Language injection ───────────────────────────────────────────────────────
+
+let getRequestLanguage: (() => string) | null = null;
+
+/**
+ * Called at app boot with a reader of the current app language (`es` or `en`). It is read on every
+ * request, so a language switch applies to the next call; the backend localizes texts from it.
+ */
+export function configureHttpLanguage(getLanguage: () => string): void {
+  getRequestLanguage = getLanguage;
+}
+
 // ─── Token Refresh Queue ──────────────────────────────────────────────────────
 
 type QueueEntry = {
@@ -112,6 +125,9 @@ http.interceptors.request.use(
       throw new Error("Session changed");
     }
     session._sessionGeneration = authHandlers?.getSessionGeneration?.();
+    if (getRequestLanguage && !config.headers.has("Accept-Language")) {
+      config.headers.set("Accept-Language", getRequestLanguage());
+    }
     if (adminProof && adminProof.generation === session._sessionGeneration) {
       config.headers.set("X-Admin-Reauthentication", adminProof.value);
     } else {

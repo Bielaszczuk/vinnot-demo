@@ -3,9 +3,12 @@ import { SheetInputContext, SheetFieldFocusContext } from "./SheetInputContext";
 /**
  * TextField & SearchField — form input components with animated focus ring.
  */
-import { forwardRef, useContext, useRef, useState } from "react";
+import { forwardRef, useContext, useId, useRef, useState } from "react";
 import {
+  InputAccessoryView,
+  Keyboard,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -22,6 +25,7 @@ import { useTranslation } from "react-i18next";
 import { lightTokens, iconStrokes, radii } from "@/shared/theme/tokens";
 import { textStyles, fontFamilies, fontSizes } from "@/shared/theme/typography";
 import { shadows } from "@/shared/theme/shadows";
+import { SEARCH_MAX_LENGTH } from "@/shared/config/constants";
 import { type ReactNode } from "react";
 
 interface TextFieldProps extends TextInputProps {
@@ -69,6 +73,10 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(
     // Evaluate platform check outside the worklet — Platform.select() is not
     // worklet-compatible and running it on the UI thread causes a Hermes crash.
     const isIos = Platform.OS === "ios";
+    const { t } = useTranslation();
+    const accessoryId = useId();
+    // iOS number and phone pads have no return key: a Done bar above them hides the keyboard.
+    const withDoneKey = isIos && !props.inputAccessoryViewID && KEYBOARDS_WITHOUT_RETURN.has(props.keyboardType ?? "default");
 
     const animatedBorderStyle = useAnimatedStyle(() => {
       const base = {
@@ -130,6 +138,7 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(
             placeholderTextColor={lightTokens.inputPlaceholder}
             onFocus={handleFocus}
             onBlur={handleBlur}
+            inputAccessoryViewID={withDoneKey ? accessoryId : undefined}
             {...props}
           />
           {rightIcon && <View style={styles.iconRight}>{rightIcon}</View>}
@@ -141,11 +150,23 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(
         ) : hint ? (
           <Text style={styles.hint}>{hint}</Text>
         ) : null}
+        {withDoneKey && (
+          <InputAccessoryView nativeID={accessoryId}>
+            <View style={styles.accessory}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t("common.done")} hitSlop={8}
+                onPress={() => Keyboard.dismiss()} style={styles.accessoryButton}>
+                <Text style={styles.accessoryText}>{t("common.done")}</Text>
+              </Pressable>
+            </View>
+          </InputAccessoryView>
+        )}
       </View>
     );
   },
 );
 TextField.displayName = "TextField";
+
+const KEYBOARDS_WITHOUT_RETURN: ReadonlySet<string> = new Set(["number-pad", "decimal-pad", "numeric", "phone-pad"]);
 
 // ─── SearchField ───────────────────────────────────────────────────────────────
 interface SearchFieldProps extends Omit<TextInputProps, "style"> {
@@ -184,6 +205,7 @@ export function SearchField({
         value={value}
         clearButtonMode="never"
         returnKeyType="search"
+        maxLength={SEARCH_MAX_LENGTH}
         {...props}
         onFocus={(event) => {
           focusSheetField(nativeInput.current);
@@ -249,6 +271,17 @@ const styles = StyleSheet.create({
 
   error: { ...textStyles.caption, color: lightTokens.danger, lineHeight: 17 },
   hint: { ...textStyles.caption, color: lightTokens.textTertiary, lineHeight: 17 },
+  accessory: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: lightTokens.borderDefault,
+    backgroundColor: lightTokens.surfaceReadingMuted,
+  },
+  accessoryButton: { minHeight: 36, minWidth: 44, justifyContent: "center", paddingHorizontal: 8 },
+  accessoryText: { ...textStyles.labelLarge, color: lightTokens.textBrand },
 
   searchContainer: {
     flexDirection: "row",

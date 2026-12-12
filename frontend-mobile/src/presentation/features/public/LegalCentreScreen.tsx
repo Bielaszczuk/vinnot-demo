@@ -13,19 +13,18 @@ import { lightTokens, editorial, radii } from "@/shared/theme/tokens";
 import { textStyles } from "@/shared/theme/typography";
 
 export function LegalCentreScreen() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const locale = publicLocale(i18n.language);
-  const en = locale === "en";
   const categories = [
-    { key: "terms", title: en ? "Using Vinnot" : "Usar Vinnot" },
-    { key: "platform", title: en ? "Community and trust" : "Comunidad y confianza" },
-    { key: "privacy", title: en ? "Privacy and controls" : "Privacidad y controles" },
+    { key: "terms", title: t("publicScreens.legal.categories.terms") },
+    { key: "platform", title: t("publicScreens.legal.categories.platform") },
+    { key: "privacy", title: t("publicScreens.legal.categories.privacy") },
   ];
   return (
     <View style={styles.screen}>
-      <PublicHeader title={en ? "Legal and privacy" : "Legal y privacidad"} />
+      <PublicHeader title={t("publicScreens.legal.title")} />
       <ScrollView contentContainerStyle={styles.content}>
-        <PublicHero eyebrow={en ? "Clear rules, thoughtful choices" : "Reglas claras, decisiones propias"} title={en ? "Legal, privacy and trust" : "Legal, privacidad y confianza"} summary={en ? "Understand the service, your choices and the rules of our community." : "Conocé el servicio, tus opciones y las reglas de nuestra comunidad."} />
+        <PublicHero eyebrow={t("publicScreens.legal.eyebrow")} title={t("publicScreens.legal.heroTitle")} summary={t("publicScreens.legal.summary")} />
         {categories.map(category => <View key={category.key} style={styles.group}>
           <Text accessibilityRole="header" style={styles.heading}>{category.title}</Text>
           {publicPages.filter(page => page.category === category.key).map((page) => (
@@ -37,7 +36,7 @@ export function LegalCentreScreen() {
           ))}
         </View>)}
         <View style={styles.card}>
-          <Text style={styles.heading}>{en ? "Operator and contact" : "Titular y contacto"}</Text>
+          <Text style={styles.heading}>{t("publicScreens.legal.operator")}</Text>
           <Text style={styles.body}>
             {publicContact.operator} · {publicContact.country}
           </Text>
@@ -46,13 +45,13 @@ export function LegalCentreScreen() {
           </Link>
         </View>
         <Link href="/help" style={styles.link}>
-          {en ? "Help and FAQs" : "Ayuda y preguntas frecuentes"}
+          {t("publicScreens.legal.help")}
         </Link>
         <Link href="/contact" style={styles.link}>
-          {en ? "Contact and reports" : "Contacto y reportes"}
+          {t("publicScreens.legal.contact")}
         </Link>
         <Link href="/about" style={styles.link}>
-          {en ? "About Vinnot" : "Acerca de Vinnot"}
+          {t("publicScreens.legal.about")}
         </Link>
       </ScrollView>
     </View>

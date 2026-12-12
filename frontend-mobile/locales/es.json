@@ -1,0 +1,13 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Vinnot usa tu cámara para escanear etiquetas de vino y sacar fotos para tu perfil o tus vinos.",
+    "NSPhotoLibraryUsageDescription": "Vinnot usa tus fotos para que elijas tu foto de perfil o la foto de un vino.",
+    "NSLocationWhenInUseUsageDescription": "Vinnot usa tu ubicación para encontrar bodegas y eventos cercanos.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Vinnot usa tu ubicación para encontrar bodegas y eventos cercanos.",
+    "NSLocationAlwaysUsageDescription": "Vinnot usa tu ubicación para encontrar bodegas y eventos cercanos.",
+    "NSMicrophoneUsageDescription": "Permití que Vinnot acceda a tu micrófono.",
+    "NSMotionUsageDescription": "Permití que Vinnot detecte tu actividad física.",
+    "NSFaceIDUsageDescription": "Permití que Vinnot use Face ID.",
+    "NSLocalNetworkUsageDescription": "Vinnot se conecta al servidor de desarrollo de tu red local."
+  }
+}

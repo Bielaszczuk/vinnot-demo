@@ -68,6 +68,22 @@ class SharedLinkHtmlRendererTest {
                     "<meta property=\"og:image:alt\" content=\"Vinnot\">");
         }
     }
+    @Test void unavailableLinksShowTheDecorativeNotFoundIllustrationInBothLanguages() throws Exception {
+        var renderer = new SharedLinkHtmlRenderer("https://vinnot.com", "https://api.vinnot.com", false);
+        var illustration = "<img class=\"brand-image\" src=\"https://vinnot.com/share-assets/404.webp\" alt=\"\" loading=\"lazy\">";
+        var english = renderer.render(SharedContentKind.WINES, id, null, true);
+        assertThat(english).contains(illustration, "<h2>This link is no longer available</h2>",
+                        "<p>The content may have been removed or is not public.</p>", "<span class=\"eyebrow\">WINE</span>")
+                .doesNotContain("vinnot-logo.png\" alt=\"This link");
+        assertThat(renderer.render(SharedContentKind.EVENTS, id, null, false)).contains(illustration,
+                "<h2>Este enlace ya no está disponible</h2>", "<p>El contenido puede haber sido retirado o no ser público.</p>");
+        assertThat(renderer.render(SharedContentKind.WINES, id, new SharedContent("Mural Tinto", "A wine", null), false))
+                .contains("<img class=\"brand-image\" src=\"https://vinnot.com/share-assets/vinnot-logo.png\" alt=\"Mural Tinto\" loading=\"lazy\">")
+                .doesNotContain("404.webp");
+        assertThat(renderer.render(null, null, null, true))
+                .contains("<img class=\"brand-image\" src=\"https://vinnot.com/share-assets/vinnot-logo.png\" alt=\"Vinnot\" loading=\"lazy\">")
+                .doesNotContain("404.webp");
+    }
     @Test void invalidOriginsFailAtCompositionTime() {
         for (var value : new String[]{"javascript:alert(1)", "http://vinnot.com", "https://u:p@vinnot.com", "https://vinnot.com?x=1", "https://vinnot.com/path"}) {
             assertThatThrownBy(() -> new SharedLinkHtmlRenderer(value, "https://api.vinnot.com", false)).isInstanceOf(IllegalArgumentException.class);

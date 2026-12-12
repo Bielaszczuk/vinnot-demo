@@ -38,6 +38,9 @@ services:
         -XX:+ExitOnOutOfMemoryError
         -XX:+UseContainerSupport
       APP_SHARING_API_ORIGIN: https://api-dev.vinnot.com
+      # Development keeps the Gemini budget for production: no catalog-wide label embedding (USD 0.00012 per image).
+      # Scans on development use text retrieval and the labels embedded before. Production turns it back on.
+      WINE_LABEL_VISUAL_INDEX_ENABLED: "false"
       APP_SHARING_ANDROID_AVAILABLE: "true"
       APP_AUTH_FRONTEND_BASE_URL: https://dev.vinnot.com
       APP_PUBLIC_API_BASE_URL: https://api-dev.vinnot.com/api
@@ -101,7 +104,7 @@ services:
 
   proxy:
     # Exact version + multi-arch index digest; bump deliberately.
-    image: caddy:2.11.6-alpine@sha256:d44355d3c2149dc580ce2cac735955d1c08d3d00882c30489c241aa51a5c10d9
+    image: caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
     container_name: vinnot-dev-proxy
     restart: unless-stopped
     ports:

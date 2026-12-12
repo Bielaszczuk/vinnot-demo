@@ -21,6 +21,8 @@ vi.mock('@/application/services/paymentAccount.instance', () => ({
     readCallback: vi.fn(),
     callbackFailed: vi.fn(),
     returnToApp: vi.fn(),
+    returnToAppFailed: vi.fn(),
+    onMobileDevice: vi.fn(),
     clearCallback: vi.fn(),
     status: vi.fn(),
     connect: vi.fn(),
@@ -92,6 +94,31 @@ describe('payment connection callback', () => {
     await waitFor(() => expect(result.current.status).toBe('error'))
     expect(result.current.callbackPage).toBe(true)
     expect(service.complete).not.toHaveBeenCalled()
+  })
+  it('offers to return to the app after a failed link on a phone, opening the app with the error result', async () => {
+    service.onMobileDevice.mockReturnValue(true)
+    service.readCallback.mockReturnValue({ state: 'state', code: 'code' })
+    service.complete.mockRejectedValue(new PaymentConnectionError('expired'))
+    const { result } = renderHook(usePaymentAccountConnection)
+    await waitFor(() => expect(result.current.status).toBe('error'))
+    expect(result.current.returnToApp).toBe(true)
+    act(() => result.current.openApp())
+    expect(service.returnToAppFailed).toHaveBeenCalledOnce()
+    expect(service.returnToApp).not.toHaveBeenCalled()
+  })
+  it('offers the return to the app after a cancelled or refused authorization on a phone', async () => {
+    service.onMobileDevice.mockReturnValue(true)
+    service.callbackFailed.mockReturnValue(true)
+    const { result } = renderHook(usePaymentAccountConnection)
+    await waitFor(() => expect(result.current.status).toBe('error'))
+    expect(result.current.returnToApp).toBe(true)
+  })
+  it('keeps no app button after a failure on a computer', async () => {
+    service.onMobileDevice.mockReturnValue(false)
+    service.callbackFailed.mockReturnValue(true)
+    const { result } = renderHook(usePaymentAccountConnection)
+    await waitFor(() => expect(result.current.status).toBe('error'))
+    expect(result.current.returnToApp).toBe(false)
   })
   it('does not call protected APIs for visitors', async () => {
     auth.isAuthenticated = false
@@ -165,5 +192,14 @@ describe('payment connection callback', () => {
     await waitFor(() =>
       expect(result.current.message).toBe('payments.unavailable'),
     )
+  })
+})
+
+describe('who may connect', () => {
+  it('tells a signed-in account without the partner role apart from an anonymous visitor', () => {
+    auth.hasAnyRole.mockReturnValue(false)
+    expect(renderHook(usePaymentAccountConnection).result.current).toMatchObject({ allowed: false, signedIn: true })
+    auth.isAuthenticated = false
+    expect(renderHook(usePaymentAccountConnection).result.current).toMatchObject({ allowed: false, signedIn: false })
   })
 })

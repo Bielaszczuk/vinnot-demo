@@ -1,10 +1,13 @@
 import { AdminTableScroll } from '@components/features/admin/AdminTableScroll'
+import { EmptyState } from '@components/ui/EmptyState'
 import { Star } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AdminPagination } from '@components/features/admin/AdminPagination'
 import { Spinner } from '@components/ui/Spinner'
 import { GlassRating } from '@components/ui/rating/GlassRating'
 import type { AdminWine } from '@domain/admin/admin.types'
+import type { AdminWineSortKey, ListSort } from '@domain/admin/adminListSort'
+import { SortableHeader } from '@components/features/admin/SortableHeader'
 import { wineTypeLabel } from '@shared/i18n/wineTypeLabel'
 import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
@@ -28,6 +31,8 @@ interface AdminWinesTableProps {
   totalPages: number
   totalItems: number
   setPage: (page: number) => void
+  sort: ListSort<AdminWineSortKey> | undefined
+  onSort: (key: AdminWineSortKey) => void
   openEdit: (wine: AdminWine) => void
   onAiProfileAction: (wineId: string) => void
   setConfirmDeleteId: (wineId: string | null) => void
@@ -42,6 +47,8 @@ export function AdminWinesTable({
   totalPages,
   totalItems,
   setPage,
+  sort,
+  onSort,
   openEdit,
   onAiProfileAction,
   setConfirmDeleteId,
@@ -51,17 +58,17 @@ export function AdminWinesTable({
       {isLoading ? (
         <div className="p-12 text-center"><Spinner /></div>
       ) : wines.length === 0 ? (
-        <div className="p-12 text-center"><p className="text-sm text-gray-500">{t('admin.wines.noWines')}</p></div>
+        <EmptyState compact illustration="noWines" title={t('admin.wines.noWines')} />
       ) : (
         <AdminTableScroll><table className="w-full min-w-[720px] text-sm">
           <thead>
             <tr className="border-b border-gray-100">
-              <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">{t('admin.wines.name')}</th>
-              <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">{t('admin.wines.type')}</th>
+              <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500" label={t('admin.wines.name')} sortKey="name" sort={sort} onSort={onSort} />
+              <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500" label={t('admin.wines.type')} sortKey="wineType" sort={sort} onSort={onSort} />
               <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">{t('admin.wines.winery')}</th>
               <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">{t('wines.price')}</th>
-              <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">{t('admin.wines.rating')}</th>
-              <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">{t('admin.common.status')}</th>
+              <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500" label={t('admin.wines.rating')} sortKey="ratingAverage" sort={sort} onSort={onSort} />
+              <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500" label={t('admin.common.status')} sortKey="isActive" sort={sort} onSort={onSort} />
               <th className="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">{t('admin.common.actions')}</th>
             </tr>
           </thead>

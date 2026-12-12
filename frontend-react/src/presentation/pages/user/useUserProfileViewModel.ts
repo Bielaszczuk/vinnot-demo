@@ -1,5 +1,5 @@
 import { isInternationalPhoneInput } from '@domain/user/contactPhone'
-import { useState, useCallback, useRef, useEffect, type DragEvent, type ChangeEvent } from 'react'
+import { useState, useCallback, useRef, type DragEvent, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@hooks/useAuth'
@@ -15,11 +15,14 @@ import { useDeactivateAccount } from '@hooks/queries/user/useDeactivateAccount'
 import { useDeleteAccount } from '@hooks/queries/user/useDeleteAccount'
 import { useRequestEmailChange } from '@hooks/queries/user/useRequestEmailChange'
 import { emailChangeErrorMessage } from '@presentation/feedback/emailChangeErrorMessage'
+import { profileUpdateErrorMessage } from '@presentation/feedback/profileUpdateErrorMessage'
 import { apiErrorMessage } from '@presentation/feedback/apiErrorMessage'
 import { useConfirm } from '@hooks/useConfirm'
 import { useAuthStore } from '@stores/auth.store'
-import { usernameSchema } from '@domain/user/user.validators'
+import { passwordPolicySchema, usernameSchema } from '@domain/user/user.validators'
+import { normalizeError } from '@shared/utils/apiError'
 import { socialAuthService } from '@services/socialAuth.service'
+import { isIdentityConfirmationCancelled } from '@services/reauthentication.service'
 import { useQueryClient } from '@tanstack/react-query'
 
 export type TabKey = 'profile' | 'stats' | 'security' | 'notifications' | 'account'
@@ -33,18 +36,24 @@ function isTabKey(value: string | null): value is TabKey {
 export function useUserProfileViewModel() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const { user, isAuthenticated } = useAuth()
+  const { user, isAuthenticated, logout } = useAuth()
   const { addToast } = useToast()
   const { confirm } = useConfirm()
   const clearSession = useAuthStore((state) => state.clearSession)
   const queryClient = useQueryClient()
 
-  const [searchParams] = useSearchParams()
-  // `?tab=` opens a tab directly, e.g. notifications from an unsubscribe link.
-  const [activeTab, setActiveTab] = useState<TabKey>(() => {
-    const requested = searchParams.get('tab')
-    return isTabKey(requested) ? requested : 'profile'
-  })
+  const [searchParams, setSearchParams] = useSearchParams()
+  // The URL (`?tab=`) holds the open tab: links open one directly (notifications from an unsubscribe link)
+  // and reload, share or Back keep it.
+  const requestedTab = searchParams.get('tab')
+  const activeTab: TabKey = isTabKey(requestedTab) ? requestedTab : 'profile'
+  const setActiveTab = useCallback((tab: TabKey) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      next.set('tab', tab)
+      return next
+    }, { replace: true })
+  }, [setSearchParams])
   const [profileUsername, setProfileUsername] = useState(() => user?.username || '')
   const [profileFirstName, setProfileFirstName] = useState(() => user?.firstName || '')
   const [profilePhone, setProfilePhone] = useState(() => user?.phoneNumber || '')
@@ -84,12 +93,6 @@ export function useUserProfileViewModel() {
     { key: 'account', label: t('profile.tabs.account'), icon: 'settings' },
   ]
 
-  useEffect(() => {
-    if (!isAuthenticated) {
-      navigate('/login')
-    }
-  }, [isAuthenticated, navigate])
-
   const handleSaveProfile = useCallback(async () => {
     if (profilePhone.trim() && !isInternationalPhoneInput(profilePhone)) {
       addToast({ type: 'warning', message: t('contactPhone.invalid') })
@@ -97,7 +100,12 @@ export function useUserProfileViewModel() {
     }
     const usernameResult = usernameSchema.safeParse(profileUsername)
     if (!usernameResult.success) {
-      addToast({ type: 'warning', message: t('profile.toastUsernameInvalid') })
+      // The rule that failed (length or allowed characters), not always the length.
+      addToast({ type: 'warning', message: t(usernameResult.error.issues[0]!.message) })
+      return
+    }
+    if (!profileFirstName.trim()) {
+      addToast({ type: 'warning', message: t('auth.firstNameRequired') })
       return
     }
     try {
@@ -107,14 +115,14 @@ export function useUserProfileViewModel() {
         lastName: profileLastName.trim(),
         phoneNumber: profilePhone.trim(),
       })
+      // Show what was saved (the username is stored trimmed and in lowercase).
+      setProfileUsername(updatedUser.username)
+      setProfileFirstName(updatedUser.firstName)
+      setProfileLastName(updatedUser.lastName)
       setProfilePhone(updatedUser.phoneNumber ?? '')
       addToast({ type: 'success', message: t('profile.toastProfileUpdated') })
     } catch (error) {
-      addToast({
-        type: 'error',
-        message: typeof error === 'object' && error !== null && 'code' in error && error.code === 'INVALID_PHONE_NUMBER'
-          ? t('contactPhone.invalid') : t('profile.toastProfileError'),
-      })
+      addToast({ type: 'error', message: profileUpdateErrorMessage(error, t) })
     }
   }, [
     profileUsername,
@@ -195,8 +203,10 @@ export function useUserProfileViewModel() {
       addToast({ type: 'warning', message: t('profile.toastPasswordMismatch') })
       return
     }
-    if (newPassword.length < 8) {
-      addToast({ type: 'warning', message: t('profile.toastPasswordTooShort') })
+    // Same policy as registration and reset, so the backend never answers WEAK_PASSWORD for a typo we can catch.
+    const policy = passwordPolicySchema.safeParse(newPassword)
+    if (!policy.success) {
+      addToast({ type: 'warning', message: t(policy.error.issues[0]!.message) })
       return
     }
 
@@ -205,14 +215,24 @@ export function useUserProfileViewModel() {
         currentPassword,
         newPassword,
       })
-      setCurrentPassword('')
-      setNewPassword('')
-      setConfirmPassword('')
-      setShowPasswordForm(false)
-      addToast({ type: 'success', message: t('profile.toastPasswordChanged') })
-    } catch {
-      addToast({ type: 'error', message: t('profile.toastPasswordError') })
+    } catch (error) {
+      const { code } = normalizeError(error)
+      const message = code === 'E2001'
+        ? t('profile.toastPasswordError')
+        : code === 'WEAK_PASSWORD'
+          ? t('auth.passwordHint')
+          : apiErrorMessage(error, t, 'profile.toastPasswordChangeFailed')
+      addToast({ type: 'error', message })
+      return
     }
+    // Changing the password ends every session, this one included: say so and sign in again.
+    setCurrentPassword('')
+    setNewPassword('')
+    setConfirmPassword('')
+    setShowPasswordForm(false)
+    addToast({ type: 'success', message: t('profile.toastPasswordChanged') })
+    await logout()
+    navigate('/login', { replace: true })
   }, [
     currentPassword,
     newPassword,
@@ -220,6 +240,8 @@ export function useUserProfileViewModel() {
     changePasswordMutation,
     addToast,
     t,
+    logout,
+    navigate,
   ])
 
   const handleRequestPasswordSetup = useCallback(async () => {
@@ -248,10 +270,11 @@ export function useUserProfileViewModel() {
 
     try {
       await deactivateAccountMutation.mutateAsync()
-      clearSession()
+      clearSession({ byUser: true })
       addToast({ type: 'success', message: t('profile.toastAccountDeactivated') })
-      navigate('/login', { replace: true })
+      navigate('/', { replace: true })
     } catch (error) {
+      if (isIdentityConfirmationCancelled(error)) return
       addToast({
         type: 'error',
         message: apiErrorMessage(error, t, 'profile.toastAccountDeactivationError'),
@@ -311,9 +334,12 @@ export function useUserProfileViewModel() {
         : undefined
       await deleteAccountMutation.mutateAsync(appleCredential)
       queryClient.clear()
-      clearSession()
-      navigate('/login', { replace: true })
+      clearSession({ byUser: true })
+      addToast({ type: 'success', message: t('profile.toastAccountDeleted') })
+      navigate('/', { replace: true })
     } catch (error) {
+      // Closing the identity confirmation is a choice, not a failure.
+      if (isIdentityConfirmationCancelled(error)) return
       addToast({
         type: 'error',
         message: apiErrorMessage(error, t, 'profile.toastAccountDeletionError'),

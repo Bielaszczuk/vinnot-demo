@@ -75,3 +75,17 @@ export function requestedEventStatus(stored: string | null | undefined, chosen: 
   if (stored && editorEventStatus(stored) === next) return undefined;
   return next;
 }
+
+const DEFAULT_EVENT_DURATION_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * New end when the start moves: the end keeps the event's duration, or starts two hours later when
+ * there was no valid end after the previous start. Null leaves the end as it is (invalid new start).
+ */
+export function endDateFollowingStart(previousStart: string, nextStart: string, currentEnd: string): Date | null {
+  const next = Date.parse(nextStart);
+  if (!Number.isFinite(next)) return null;
+  const previous = Date.parse(previousStart), end = Date.parse(currentEnd);
+  const duration = Number.isFinite(previous) && Number.isFinite(end) && end > previous ? end - previous : DEFAULT_EVENT_DURATION_MS;
+  return new Date(next + duration);
+}

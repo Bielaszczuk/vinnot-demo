@@ -5,7 +5,7 @@ import { useCommunityActions } from "@/presentation/hooks/queries/community/useC
 import type { ReportTargetType } from "@/domain/community/community.types";
 import { lightTokens, wine } from "@/shared/theme/tokens";
 import { communityErrorKey } from "./communityErrorKey";
-import { CommunityActionsMenu, type CommunityActionOptions } from "./CommunityActionsMenu";
+import { CommunityActionsMenu, reportLabelKey, type CommunityActionOptions } from "./CommunityActionsMenu";
 import { CommunityReportForm, toReportInput, type ReportDraft } from "./CommunityReportForm";
 
 export function CommunityActions({
@@ -80,7 +80,7 @@ function CommunityActionLinks({
           onPress={() => start(targetType)}
           style={styles.action}
         >
-          <Text style={styles.link}>{t("community.report")}</Text>
+          <Text style={styles.link}>{t(reportLabelKey(targetType))}</Text>
         </Pressable>
         {canReportUser && (
           <Pressable

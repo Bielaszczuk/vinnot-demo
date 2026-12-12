@@ -92,7 +92,6 @@ export interface UserProfileDto {
   username: string
   fullName: string | null
   avatarUrl: string | null
-  roles: string[]
   createdAt: string
   bio: string | null
   /** Current wax-seal tier key. */
@@ -110,7 +109,10 @@ export interface UserProfileDto {
   affinityPercent: number | null
   /** Null when the user has rated fewer than 5 wines. */
   tasteWheel: TasteWheelEntryDto[] | null
-  /** Null under the same 5-rated-wines threshold as the wheel. */
+  /**
+   * Null under the same 5-rated-wines threshold as the wheel. Quiz-derived values reach only the owner: for any
+   * other viewer the traits hold review-derived values only (`fromQuiz` false) or are null.
+   */
   tasteTraits: TasteTraitsDto | null
 }
 
@@ -213,21 +215,6 @@ export interface ChangePasswordRequestDto {
   new_password: string
 }
 
-/**
- * User filter/search parameters (admin)
- */
-export interface UserFilterParamsDto {
-  search?: string
-  role?: UserRoleDto | UserRoleDto[]
-  is_verified?: boolean
-  is_active?: boolean
-  created_after?: string
-  created_before?: string
-  sort_by?: 'name' | 'email' | 'created_at' | 'last_login_at'
-  sort_order?: 'asc' | 'desc'
-  page?: number
-  page_size?: number
-}
 
 
 

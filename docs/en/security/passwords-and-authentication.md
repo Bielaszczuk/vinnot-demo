@@ -119,7 +119,7 @@ account, even when the attacker spreads the attempts over many IPs
 | Response | 423 `ACCOUNT_TEMPORARILY_LOCKED` with `Retry-After` in seconds, whatever the password, so the answer never tells whether the password was right ([LoginLockoutExceptionHandler.java](../../../backend/src/main/java/com/vinnot/user/infrastructure/web/error/LoginLockoutExceptionHandler.java)) |
 | Notice | One `ACCOUNT_LOGIN_LOCKED` security email per lock |
 | Reset | A right password resets the count; a password reset clears the lock and the count |
-| Scope | Password sign-in and password re-authentication. Google or Apple sign-in is unaffected |
+| Scope | Password sign-in, password re-authentication and the browser sign-in of the API documentation (Swagger/OpenAPI). Google or Apple sign-in is unaffected |
 | Unknown accounts | Compared against a dummy BCrypt hash, so they take as long as a wrong password and timing does not reveal which accounts exist |
 | Data | `users.failed_login_attempts` and `users.login_locked_until` ([V72__login_lockout.sql](../../../backend/src/main/resources/db/migration/V72__login_lockout.sql)); separate from the administrative suspension `users.locked` |
 | Events | `LOGIN_FAILED`, `LOGIN_LOCKED` and `LOGIN_SUCCEEDED` in the [security-event log](privacy-and-data-protection.md#security-events-log) |
@@ -298,7 +298,11 @@ The proof can be reused within its 5 minutes; see
   rest of `/admin/**` allows ADMIN or MODERATOR; catalog reads require a session;
   everything not listed as public requires authentication.
 - Swagger/OpenAPI has its own chain with HTTP Basic and the ADMIN role
-  ([ApiDocumentationSecurityConfig.java](../../../backend/src/main/java/com/vinnot/shared/infrastructure/config/ApiDocumentationSecurityConfig.java)).
+  ([ApiDocumentationSecurityConfig.java](../../../backend/src/main/java/com/vinnot/shared/infrastructure/config/ApiDocumentationSecurityConfig.java));
+  its password check goes through the temporary sign-in lockout: a wrong password
+  records `LOGIN_FAILED` (and `LOGIN_LOCKED` when it locks the account), while a
+  successful check records no `LOGIN_SUCCEEDED` event because it opens no session
+  ([ApiDocumentationAccessService.java](../../../backend/src/main/java/com/vinnot/user/application/service/ApiDocumentationAccessService.java)).
 
 The full permission and ownership matrix is in
 [roles, permissions, and ownership](../backend/architecture/security-and-authorization.md#roles-permissions-and-ownership).

@@ -6,15 +6,17 @@
  */
 
 import type { BadgeTier } from '@domain/points/points.types'
+import type { GrapeShare } from '@domain/wine/wine.grapeComposition'
 
 export interface AdminStats {
-  users: number
+  /** Total users; `null` for moderators, who do not receive user totals. */
+  users: number | null
   wines: number
   events: number
   routes: number
   reviews: number
   wineries: number
-  /** Users with active = true (subset of total users) */
+  /** Users with active = true (subset of total users); `null` for moderators. */
   activeUsers: number | null
   /** Events with status = PUBLISHED */
   publishedEvents: number | null
@@ -48,6 +50,11 @@ export interface AdminWine {
   tanninScore: number | null
   bodyScore: number | null
   sweetnessScore: number | null
+  /** Each grape with its share of the blend (#568); null when no composition is stored. */
+  grapeComposition?: GrapeShare[] | null
+  /** Altitude of the wine's own vineyards in meters (#568); a single value has min = max. */
+  vineyardAltitudeMinMeters?: number | null
+  vineyardAltitudeMaxMeters?: number | null
 }
 
 export interface AdminWinePayload {
@@ -70,6 +77,10 @@ export interface AdminWinePayload {
   tanninScore?: number | null
   bodyScore?: number | null
   sweetnessScore?: number | null
+  /** When present it also sets `grapes`; null clears a stored composition. */
+  grapeComposition?: GrapeShare[] | null
+  vineyardAltitudeMinMeters?: number | null
+  vineyardAltitudeMaxMeters?: number | null
 }
 
 export interface AdminWinery {
@@ -332,6 +343,8 @@ export interface AdminWineSubmission {
   imageAvailable: boolean
   status: AdminWineSubmissionStatus
   reviewReason: string | null
+  /** Preset code of the administrator's decision (QM5-9); with `OTHER`, `reviewReason` holds the note. */
+  decisionReasonCode: string | null
   reviewConfidence: number | null
   matchedWineId: string | null
   createdWineId: string | null
@@ -347,7 +360,10 @@ export interface AdminWineSubmission {
 
 export interface AdminWineSubmissionDecisionInput {
   decision: AdminWineSubmissionDecision
-  reason: string
+  /** Preset code of the decision (QM5-9); translated wherever it is shown. */
+  reasonCode: string
+  /** Free text, only with `OTHER` (optional, up to 500 characters). */
+  note?: string
   targetWineId?: string
   wineName?: string
   wineryName?: string

@@ -19,6 +19,7 @@ import type {
   AiProfileStatus,
   AiWineProfile,
   PaginatedResult,
+  ReviewLikeResult,
   Wine,
   WineComparison,
   WineFilter,
@@ -85,12 +86,14 @@ export const winesService = {
     await winesClient.deleteWineReview(wineId, reviewId);
   },
 
-  async markReviewHelpful(wineId: string, reviewId: string): Promise<void> {
-    await winesClient.markReviewHelpful(wineId, reviewId);
+  async markReviewHelpful(wineId: string, reviewId: string): Promise<ReviewLikeResult> {
+    const dto = await winesClient.markReviewHelpful(wineId, reviewId);
+    return { liked: dto?.liked ?? true, likesCount: dto?.likesCount ?? null };
   },
 
-  async unmarkReviewHelpful(wineId: string, reviewId: string): Promise<void> {
-    await winesClient.unmarkReviewHelpful(wineId, reviewId);
+  async unmarkReviewHelpful(wineId: string, reviewId: string): Promise<ReviewLikeResult> {
+    const dto = await winesClient.unmarkReviewHelpful(wineId, reviewId);
+    return { liked: dto?.liked ?? false, likesCount: dto?.likesCount ?? null };
   },
 
   async getMyReviewStatus(wineId: string): Promise<{ hasReview: boolean }> {
@@ -204,6 +207,7 @@ export const winesService = {
         status: submission.status,
         reviewReason: submission.reviewReason ?? null,
         reasonCode: submission.reasonCode ?? null,
+        decisionReasonCode: submission.decisionReasonCode ?? null,
         matchedWineId: submission.matchedWineId ?? null,
         createdWineId: submission.createdWineId ?? null,
         reviewedAt: submission.reviewedAt ? new Date(submission.reviewedAt) : null,

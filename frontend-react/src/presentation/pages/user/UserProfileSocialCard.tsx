@@ -37,12 +37,11 @@ export function UserProfileSocialCard() {
             label={t('social.publicProfile.bio')}
             placeholder={t('social.publicProfile.bioPlaceholder')}
             value={vm.bio}
-            maxLength={vm.bioMax}
             rows={3}
             onChange={(event) => vm.setBio(event.target.value)}
           />
           <p className="mt-1 text-right text-xs tabular-nums text-gray-500" aria-live="polite">
-            {t('social.publicProfile.bioCounter', { count: vm.bio.length, max: vm.bioMax })}
+            {t('social.publicProfile.bioCounter', { count: vm.bioLength, max: vm.bioMax })}
           </p>
         </div>
 

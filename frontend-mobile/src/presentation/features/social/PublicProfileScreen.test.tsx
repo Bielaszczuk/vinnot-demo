@@ -12,11 +12,13 @@ const mockRefetch = jest.fn();
 const mockAuth = { user: { id: "viewer" } as { id: string } | null };
 let mockProfile: PublicProfile;
 let mockCellarError: unknown;
+let mockProfileError: unknown;
 let mockQuizResult: { data: unknown } | undefined;
 const mockRequests: Request[] = [];
+let mockRouteId = "11111111-2222-3333-4444-555555555555";
 
 jest.mock("expo-router", () => ({
-  useLocalSearchParams: () => ({ id: "u-1" }),
+  useLocalSearchParams: () => ({ id: mockRouteId }),
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true, replace: jest.fn() }),
 }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
@@ -54,6 +56,7 @@ jest.mock("./TasteWheel", () => {
   return { TasteWheel: ({ slices }: { slices: unknown[] }) => <Text>{`wheel:${slices.length}`}</Text> };
 });
 jest.mock("@/presentation/store/mutationAdapter", () => ({
+  ...jest.requireActual<typeof import("@/presentation/store/mutationAdapter")>("@/presentation/store/mutationAdapter"),
   useOperationMutation: (factory: (arg: unknown) => Request) => ({
     mutate: (arg: unknown, callbacks?: Callbacks) => mockMutate(factory(arg), callbacks),
     isPending: false,
@@ -69,10 +72,12 @@ const mockReviewsPage = mockPage([
     comment: null,
     vintage: null,
     createdAt: new Date("2026-11-01"),
-    reviewer: { id: "u-1", username: "ana", displayName: "Ana", avatarUrl: null, tier: null },
+    reviewer: { id: "11111111-2222-3333-4444-555555555555", username: "ana", displayName: "Ana", avatarUrl: null, tier: null },
     wine: { id: "w-1", name: "Catena Malbec", imageUrl: null, type: "red", wineryName: "Catena" },
   },
 ]);
+const mockEmptyPage = mockPage([]);
+let mockEmptyLists = false;
 const mockCellarPage = mockPage([
   { id: "c-1", wine: { id: "w-2", name: "Zuccardi", imageUrl: null, type: "red", wineryName: null }, vintage: 2018, rating: 5, addedAt: new Date("2026-10-01") },
 ]);
@@ -84,11 +89,14 @@ jest.mock("@/presentation/store/api", () => {
       if (request === skipToken) return idle;
       const { key } = request as Request;
       mockRequests.push(request as Request);
-      if (key === "social.profile") return { ...idle, data: mockProfile };
-      if (key === "social.reviews") return { ...idle, data: mockReviewsPage };
+      if (key === "social.profile")
+        return mockProfileError ? { ...idle, data: mockProfile, isError: true, error: mockProfileError } : { ...idle, data: mockProfile };
+      if (key === "social.reviews") return { ...idle, data: mockEmptyLists ? mockEmptyPage : mockReviewsPage };
       if (key === "social.tasteQuiz") return mockQuizResult ?? idle;
       if (key === "social.cellar")
-        return mockCellarError ? { ...idle, isError: true, error: mockCellarError } : { ...idle, data: mockCellarPage };
+        return mockCellarError
+          ? { ...idle, isError: true, error: mockCellarError }
+          : { ...idle, data: mockEmptyLists ? mockEmptyPage : mockCellarPage };
       return idle;
     },
   };
@@ -96,7 +104,7 @@ jest.mock("@/presentation/store/api", () => {
 
 function profile(overrides: Partial<PublicProfile> = {}): PublicProfile {
   return {
-    id: "u-1",
+    id: "11111111-2222-3333-4444-555555555555",
     username: "ana",
     displayName: "Ana Pérez",
     avatarUrl: null,
@@ -123,7 +131,17 @@ beforeEach(() => {
   mockAuth.user = { id: "viewer" };
   mockProfile = profile();
   mockCellarError = undefined;
+  mockProfileError = undefined;
   mockQuizResult = undefined;
+  mockEmptyLists = false;
+  mockRouteId = "11111111-2222-3333-4444-555555555555";
+});
+
+it("shows not found for a malformed profile id without requesting it", () => {
+  mockRouteId = "not-a-user";
+  render(<ProfileRoute />);
+  expect(screen.getByText("illustratedState.notFound.title")).toBeTruthy();
+  expect(mockRequests.filter((request) => request.key === "social.profile")).toEqual([]);
 });
 
 it("renders the profile fields, counters, affinity and the taste wheel", () => {
@@ -139,13 +157,13 @@ it("renders the profile fields, counters, affinity and the taste wheel", () => {
   expect(screen.getByText("wheel:1")).toBeTruthy();
   expect(screen.getByText("Catena Malbec")).toBeTruthy();
   expect(screen.getByText("actions:USER")).toBeTruthy();
-  expect(mockRequests).toContainEqual({ key: "social.profile", params: { userId: "u-1" } });
+  expect(mockRequests).toContainEqual({ key: "social.profile", params: { userId: "11111111-2222-3333-4444-555555555555" } });
 });
 
 it("follows with an optimistic button and follower count", () => {
   render(<ProfileRoute />);
   fireEvent.press(screen.getByText("social.follow"));
-  expect(mockMutate).toHaveBeenCalledWith({ key: "social.follow", params: { userId: "u-1" } }, expect.any(Object));
+  expect(mockMutate).toHaveBeenCalledWith({ key: "social.follow", params: { userId: "11111111-2222-3333-4444-555555555555" } }, expect.any(Object));
   expect(screen.getByText("social.following")).toBeTruthy();
   expect(screen.getByText("13")).toBeTruthy();
 });
@@ -154,7 +172,7 @@ it("unfollows someone already followed and goes back when it fails", () => {
   mockProfile = profile({ following: true });
   render(<ProfileRoute />);
   fireEvent.press(screen.getByText("social.following"));
-  expect(mockMutate).toHaveBeenCalledWith({ key: "social.unfollow", params: { userId: "u-1" } }, expect.any(Object));
+  expect(mockMutate).toHaveBeenCalledWith({ key: "social.unfollow", params: { userId: "11111111-2222-3333-4444-555555555555" } }, expect.any(Object));
   expect(screen.getByText("11")).toBeTruthy();
   act(() => mockMutate.mock.calls[0]![1]?.onError?.());
   expect(screen.getByText("social.following")).toBeTruthy();
@@ -162,7 +180,7 @@ it("unfollows someone already followed and goes back when it fails", () => {
 });
 
 it("shows Edit profile instead of Follow on one's own profile", () => {
-  mockAuth.user = { id: "u-1" };
+  mockAuth.user = { id: "11111111-2222-3333-4444-555555555555" };
   mockProfile = profile({ followsYou: false, affinityPercent: null });
   render(<ProfileRoute />);
   expect(screen.queryByText("social.follow")).toBeNull();
@@ -233,7 +251,7 @@ it("shows only the wheel, or the locked state, without taste traits", () => {
 });
 
 it("speaks to the member on their own taste profile", () => {
-  mockAuth.user = { id: "u-1" };
+  mockAuth.user = { id: "11111111-2222-3333-4444-555555555555" };
   mockProfile = profile({ tasteTraits: { structure: [...traits.structure], families: [...traits.families], fromQuiz: false } });
   render(<ProfileRoute />);
   expect(screen.getByText("social.taste.titleOwn")).toBeTruthy();
@@ -247,8 +265,8 @@ it("opens the followers and following lists from the counters and a reviewed win
   fireEvent.press(screen.getByTestId("counter-following"));
   fireEvent.press(screen.getByLabelText("Catena Malbec"));
   expect(mockPush.mock.calls.map((call) => call[0])).toEqual([
-    { pathname: "/(app)/users/[id]/followers", params: { id: "u-1" } },
-    { pathname: "/(app)/users/[id]/following", params: { id: "u-1" } },
+    { pathname: "/(app)/users/[id]/followers", params: { id: "11111111-2222-3333-4444-555555555555" } },
+    { pathname: "/(app)/users/[id]/following", params: { id: "11111111-2222-3333-4444-555555555555" } },
     { pathname: "/(app)/(tabs)/wines/[id]", params: { id: "w-1" } },
   ]);
 });
@@ -277,6 +295,25 @@ it("locks the cellar when the server answers 403 CELLAR_NOT_VISIBLE", () => {
   expect(screen.queryByText("Zuccardi")).toBeNull();
 });
 
+it("draws empty reviews, an empty cellar and a private cellar with their illustrations", () => {
+  const { Image } = jest.requireActual("expo-image");
+  const { illustrations } = jest.requireActual("@/shared/illustrations");
+  const sources = () => screen.UNSAFE_queryAllByType(Image).map((image) => image.props.source);
+  mockEmptyLists = true;
+  render(<ProfileRoute />);
+  expect(screen.getByRole("header", { name: "social.noReviews" })).toBeTruthy();
+  expect(sources()).toContain(illustrations.noReviews);
+  fireEvent.press(screen.getByText("social.sections.cellar"));
+  expect(screen.getByRole("header", { name: "social.cellarEmpty" })).toBeTruthy();
+  expect(sources()).toContain(illustrations.emptyCellar);
+  screen.unmount();
+  mockProfile = profile({ cellarVisible: false, cellarCount: null });
+  render(<ProfileRoute />);
+  fireEvent.press(screen.getByText("social.sections.cellar"));
+  expect(screen.getByRole("header", { name: "social.cellarLockedTitle" })).toBeTruthy();
+  expect(sources()).toContain(illustrations.privateCellar);
+});
+
 // RTK Query hands back the same result until it changes; so do these quiz stand-ins.
 const quizResult = (status: "PENDING" | "COMPLETED" | "SKIPPED") => ({
   data: { status, answers: null, shouldPrompt: false },
@@ -291,7 +328,7 @@ const SKIPPED_QUIZ = quizResult("SKIPPED");
 const COMPLETED_QUIZ = quizResult("COMPLETED");
 
 it("invites the member to take the taste quiz on their own profile until it is completed", () => {
-  mockAuth.user = { id: "u-1" };
+  mockAuth.user = { id: "11111111-2222-3333-4444-555555555555" };
   for (const result of [undefined, PENDING_QUIZ, SKIPPED_QUIZ]) {
     mockQuizResult = result;
     const { unmount } = render(<ProfileRoute />);
@@ -303,7 +340,7 @@ it("invites the member to take the taste quiz on their own profile until it is c
 });
 
 it("offers a retake once the quiz is completed and opens the quiz", () => {
-  mockAuth.user = { id: "u-1" };
+  mockAuth.user = { id: "11111111-2222-3333-4444-555555555555" };
   mockQuizResult = COMPLETED_QUIZ;
   render(<ProfileRoute />);
   expect(screen.queryByText("social.taste.quizTake")).toBeNull();
@@ -325,7 +362,7 @@ it("notes when the taste profile comes from the quiz, worded for the owner or a 
   expect(screen.getByText("social.taste.fromQuiz")).toBeTruthy();
   expect(screen.queryByText("social.taste.fromQuizOwn")).toBeNull();
   unmount();
-  mockAuth.user = { id: "u-1" };
+  mockAuth.user = { id: "11111111-2222-3333-4444-555555555555" };
   render(<ProfileRoute />);
   expect(screen.getByText("social.taste.fromQuizOwn")).toBeTruthy();
 });
@@ -345,7 +382,7 @@ it("keeps the card unchanged without the quiz note when the profile comes from r
 });
 
 it("shows the quiz traits with a compact locked-wheel hint instead of the empty wheel state", () => {
-  mockAuth.user = { id: "u-1" };
+  mockAuth.user = { id: "11111111-2222-3333-4444-555555555555" };
   mockProfile = profile({
     tasteWheel: null,
     tasteTraits: { structure: [...traits.structure], families: [...traits.families], fromQuiz: true },
@@ -358,7 +395,7 @@ it("shows the quiz traits with a compact locked-wheel hint instead of the empty 
 });
 
 it("puts the locked wheel where the wheel goes, above the traits, with its lock", () => {
-  mockAuth.user = { id: "u-1" };
+  mockAuth.user = { id: "11111111-2222-3333-4444-555555555555" };
   mockProfile = profile({
     tasteWheel: null,
     tasteTraits: { structure: [...traits.structure], families: [...traits.families], fromQuiz: true },
@@ -373,7 +410,7 @@ it("puts the locked wheel where the wheel goes, above the traits, with its lock"
 
 describe("adjusting the own palate", () => {
   const ownTraits = (structure: NonNullable<PublicProfile["tasteTraits"]>["structure"] = [...traits.structure]) => {
-    mockAuth.user = { id: "u-1" };
+    mockAuth.user = { id: "11111111-2222-3333-4444-555555555555" };
     mockProfile = profile({ tasteTraits: { structure, families: [...traits.families], fromQuiz: false } });
   };
   // The app root wraps every screen in a GestureHandlerRootView; the sliders need it.
@@ -492,7 +529,7 @@ describe("adjusting the own palate", () => {
   });
 
   it("lets the member set a structure by hand when the profile has none yet", () => {
-    mockAuth.user = { id: "u-1" };
+    mockAuth.user = { id: "11111111-2222-3333-4444-555555555555" };
     mockProfile = profile({ tasteWheel: null, tasteTraits: null });
     show();
     expect(screen.getByTestId("taste-locked")).toBeTruthy();
@@ -501,4 +538,28 @@ describe("adjusting the own palate", () => {
     fireEvent.press(screen.getByTestId("taste-save"));
     expect(adjustCalls()).toEqual([{ key: "social.tasteTraits.adjust", params: { structure: { BODY: 55 } } }]);
   });
+});
+
+// QM4-1: after a block the profile answers 404; the cached copy must not stay on screen.
+it("shows not found instead of the cached profile once it answers 404", () => {
+  mockProfileError = { status: 404, code: "NOT_FOUND" };
+  render(<ProfileRoute />);
+  expect(screen.getByText("illustratedState.notFound.title")).toBeTruthy();
+  expect(screen.queryByText("Ana Pérez")).toBeNull();
+  expect(screen.queryByText("Gran Malbec")).toBeNull();
+});
+
+it("keeps the cached profile when a refresh fails for another reason", () => {
+  mockProfileError = { status: 500, code: "INTERNAL" };
+  render(<ProfileRoute />);
+  expect(screen.getByText("Ana Pérez")).toBeTruthy();
+});
+
+// QM4-8: each counter reads its number with its name; a hidden cellar says it is not visible.
+it("names every counter for screen readers, the hidden cellar included", () => {
+  mockProfile = profile({ cellarCount: null, cellarVisible: false });
+  render(<ProfileRoute />);
+  expect(screen.getByTestId("counter-reviews").props.accessibilityLabel).toBe("8 social.counters.reviews");
+  expect(screen.getByTestId("counter-cellar").props.accessibilityLabel)
+    .toBe("social.counters.cellar: social.cellarCountHidden");
 });

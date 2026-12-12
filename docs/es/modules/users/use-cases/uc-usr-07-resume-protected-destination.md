@@ -8,7 +8,7 @@
 | Actores | Visitante, Usuario autenticado |
 | IDs en Lucidchart | [WEB UC-AUTH-07](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [APK UC-AUTH-08](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit) |
 | Requisitos | [`RF-WEB-USR-12`](../requirements.md), [`RF-APK-USR-14`](../requirements.md) |
-| Casos de prueba | [`CP-USR-23`](../testing.md), [`CP-USR-24`](../testing.md) |
+| Casos de prueba | [`CP-USR-23`](../testing.md), [`CP-USR-24`](../testing.md), [`CP-USR-74`](../testing.md) |
 
 ## Precondiciones
 
@@ -16,7 +16,7 @@
 
 ## Postcondiciones
 
-- Después de iniciar sesión, términos y onboarding, el cliente abre el destino pedido.
+- Después de iniciar sesión, términos y onboarding, el cliente abre el destino pedido; a un miembro al que el servidor todavía le ofrece el cuestionario de gusto se le ofrece una vez encima de ese destino.
 
 ## Flujo principal
 
@@ -25,10 +25,12 @@
 3. La persona inicia sesión (UC-USR-03 o UC-USR-04).
 4. Si faltan términos u onboarding, se completan primero.
 5. El cliente valida el destino y lo abre.
+6. Cuando el servidor ofrece el cuestionario de gusto (`shouldPrompt`, [UC-COM-12](../../community/use-cases/uc-com-12-take-taste-quiz.md)), el cliente lo abre una vez por sesión: en la web pasa a `/taste-quiz` y guarda el destino como `returnUrl`; en la app abre el cuestionario sobre el destino. Salir del cuestionario sin terminarlo vuelve al destino; terminarlo abre el perfil propio.
 
 ## Flujos alternativos
 
 - 5a. Destino inválido (externo, con esquema, doble barra o caracteres de control): se usa el destino por defecto.
+- 6a. No se ofrece el cuestionario (ya completado u omitido, cinco vinos calificados o más, o ya ofrecido en esta sesión): el destino queda abierto.
 
 ## Reglas de negocio
 
@@ -45,9 +47,10 @@ sequenceDiagram
     C->>C: Guarda destino y va al login
     U->>C: Inicia sesión
     C->>C: Valida y abre el destino
+    C->>C: Ofrece el cuestionario de gusto una vez si el servidor lo pide
 ```
 
-[Ver diagrama de «UC-USR-07 · Abrir un destino protegido y retomarlo después de iniciar sesión» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-users-use-cases-uc-usr-07-resume-protected-destination-e40e86bdcc03.svg)
+[Ver diagrama de «UC-USR-07 · Abrir un destino protegido y retomarlo después de iniciar sesión» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-users-use-cases-uc-usr-07-resume-protected-destination-332c0ba33275.svg)
 
 Diagrama de componentes en Lucidchart: [WEB UC-AUTH-07](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [APK UC-AUTH-08](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit).
 

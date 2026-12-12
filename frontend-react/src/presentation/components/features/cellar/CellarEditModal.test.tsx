@@ -7,7 +7,8 @@ const mutate = vi.hoisted(() => vi.fn())
 const state = vi.hoisted(() => ({ pending: false, confirm: vi.fn() }))
 vi.mock('@hooks/queries/cellar/useUpdateCellarEntry', () => ({ useUpdateCellarEntry: () => ({ mutate, isPending: state.pending }) }))
 vi.mock('@hooks/useConfirm', () => ({ useConfirm: () => ({ confirm: state.confirm }) }))
-vi.mock('@hooks/useToast', () => ({ useToast: () => ({ addToast: vi.fn() }) }))
+const addToast = vi.hoisted(() => vi.fn())
+vi.mock('@hooks/useToast', () => ({ useToast: () => ({ addToast }) }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, options?: { year?: number }) => options?.year ? `${key}:${options.year}` : key }),
 }))
@@ -118,3 +119,47 @@ describe('CellarEditModal rating', () => {
   })
 })
 
+
+describe('CellarEditModal limits and failures', () => {
+  beforeEach(() => { mutate.mockReset(); addToast.mockReset(); state.pending = false })
+  const priceField = () => screen.getByLabelText('cellar.purchasePrice')
+
+  it('keeps a negative price out of the request and explains it on the field', () => {
+    render(<CellarEditModal entry={entry} onClose={() => {}} />)
+    expect(priceField()).toHaveAttribute('min', '0')
+    expect(screen.getByLabelText('cellar.notes')).toHaveAttribute('maxLength', '10000')
+    fireEvent.change(priceField(), { target: { value: '-5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    expect(mutate).not.toHaveBeenCalled()
+    expect(priceField()).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('cellar.errors.priceNegative')).toBeInTheDocument()
+    fireEvent.change(priceField(), { target: { value: '5' } })
+    expect(screen.queryByText('cellar.errors.priceNegative')).not.toBeInTheDocument()
+  })
+
+  it('shows the server field errors on their fields instead of a generic toast', () => {
+    mutate.mockImplementation((_input, options: { onError: (error: unknown) => void }) => options.onError({
+      status: 400, code: 'INVALID_REQUEST', message: '', details: [{ field: 'purchasePrice', message: 'must be greater than or equal to 0' }],
+    }))
+    render(<CellarEditModal entry={entry} onClose={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    expect(screen.getByText('cellar.errors.priceInvalid')).toBeInTheDocument()
+    expect(addToast).not.toHaveBeenCalled()
+  })
+
+  it('closes and says so when the entry was removed elsewhere', () => {
+    const onClose = vi.fn()
+    mutate.mockImplementation((_input, options: { onError: (error: unknown) => void }) => options.onError({ status: 404, code: 'NOT_FOUND', message: '' }))
+    render(<CellarEditModal entry={entry} onClose={onClose} />)
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    expect(addToast).toHaveBeenCalledWith({ type: 'info', message: 'cellar.alreadyRemoved' })
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('keeps a translated toast for other failures', () => {
+    mutate.mockImplementation((_input, options: { onError: (error: unknown) => void }) => options.onError({ status: 0, code: 'NETWORK_ERROR', message: '' }))
+    render(<CellarEditModal entry={entry} onClose={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    expect(addToast).toHaveBeenCalledWith({ type: 'error', message: 'errors.api.network' })
+  })
+})

@@ -7,7 +7,6 @@ import {
   type HapticImpact,
   type HapticNotification,
 } from "@/application/services/haptics.service";
-import { locationService } from "@/application/services/location.service";
 
 // ─── useDebounce ──────────────────────────────────────────────────────────────
 export function useDebounce<T>(value: T, delay = 400): T {
@@ -17,18 +16,6 @@ export function useDebounce<T>(value: T, delay = 400): T {
     return () => clearTimeout(handler);
   }, [value, delay]);
   return debouncedValue;
-}
-
-// ─── useDebouncedCallback ─────────────────────────────────────────────────────
-export function useDebouncedCallback<T extends (...args: unknown[]) => void>(fn: T, delay = 400): T {
-  const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-  return useCallback(
-    ((...args: unknown[]) => {
-      if (timeout.current) clearTimeout(timeout.current);
-      timeout.current = setTimeout(() => fn(...args), delay);
-    }) as T,
-    [fn, delay],
-  );
 }
 
 // ─── useHaptics ───────────────────────────────────────────────────────────────
@@ -69,52 +56,7 @@ export function useTimeout(callback: () => void, delay: number | null) {
 }
 
 // ─── useGeolocation ───────────────────────────────────────────────────────────
-export type GeolocationState = {
-  latitude: number | null;
-  longitude: number | null;
-  error: string | null;
-  loading: boolean;
-};
+export { useGeolocation, type GeolocationState } from "./useGeolocation";
 
-export function useGeolocation(): GeolocationState {
-  const [state, updateGeoState] = useState<GeolocationState>({
-    latitude: null,
-    longitude: null,
-    error: null,
-    loading: false,
-  });
-
-  useEffect(() => {
-    let mounted = true;
-
-    async function resolveLocation() {
-      updateGeoState((s) => ({ ...s, loading: true, error: null }));
-      const result = await locationService.getCurrentLocation();
-      if (!mounted) return;
-
-      if (result.ok) {
-        updateGeoState({
-          latitude: result.latitude,
-          longitude: result.longitude,
-          error: null,
-          loading: false,
-        });
-        return;
-      }
-
-      updateGeoState({
-        latitude: null,
-        longitude: null,
-        error: result.reason,
-        loading: false,
-      });
-    }
-
-    void resolveLocation();
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  return state;
-}
+// ─── useShortScreen ───────────────────────────────────────────────────────────
+export { isShortScreen, SHORT_SCREEN_MAX_HEIGHT, useShortScreen } from "./useShortScreen";

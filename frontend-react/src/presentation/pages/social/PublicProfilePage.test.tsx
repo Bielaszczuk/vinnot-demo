@@ -6,6 +6,7 @@ import { socialService } from '@services/social.service'
 import { tasteQuizService } from '@services/tasteQuiz.service'
 import { tasteTraitsService } from '@services/tasteTraits.service'
 import { PublicProfilePage } from './PublicProfilePage'
+import { illustrations } from '@shared/illustrations'
 import { profileFixture, renderWithProviders, reviewFixture, tasteTraitsFixture, translate } from './socialTestUtils'
 
 const auth = { user: { id: 'me' } as { id: string } | null }
@@ -14,7 +15,11 @@ vi.mock('@hooks/useAuth', () => ({ useAuth: () => ({ user: auth.user, isAuthenti
 vi.mock('@hooks/useToast', () => ({ useToast: () => ({ addToast: vi.fn() }) }))
 vi.mock('@hooks/useReducedMotion', () => ({ useReducedMotion: () => motion.reduced }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: translate, i18n: { language: 'es-AR' } }) }))
-vi.mock('@components/features/community/CommunityActions', () => ({ CommunityActions: () => null }))
+vi.mock('@components/features/community/CommunityActions', () => ({
+  CommunityActions: (props: { variant?: string; targetType: string; targetId: string; authorId?: string; tone?: string }) => (
+    <span data-testid="profile-actions">{[props.variant, props.targetType, props.targetId, props.authorId, props.tone].join(':')}</span>
+  ),
+}))
 vi.mock('@services/users.service', () => ({
   usersService: { getUserProfile: vi.fn(), getUserReviews: vi.fn(), getUserCellar: vi.fn() },
 }))
@@ -52,8 +57,8 @@ describe('PublicProfilePage', () => {
     expect(followers).toHaveAttribute('href', '/users/u2/followers')
     expect(followers).toHaveTextContent('12')
     expect(screen.getByRole('link', { name: /social.counters.following/ })).toHaveAttribute('href', '/users/u2/following')
-    expect(screen.getByText('social.counters.reviews').parentElement).toHaveTextContent('8')
-    expect(screen.getByText('social.counters.cellar').parentElement).toHaveTextContent('20')
+    expect(screen.getByText('social.counters.reviews:8').parentElement).toHaveTextContent('8')
+    expect(screen.getByText('social.counters.cellar:20').parentElement).toHaveTextContent('20')
   })
 
   it('lists the reviews and the cellar wines', async () => {
@@ -100,6 +105,9 @@ describe('PublicProfilePage', () => {
     vi.mocked(usersService.getUserProfile).mockResolvedValue(profileFixture({ cellarVisible: false, cellarCount: null }))
     mount()
     expect(await screen.findByText('social.cellarLocked')).toBeInTheDocument()
+    const locked = screen.getByRole('heading', { name: 'social.cellarLocked' }).parentElement!
+    expect(locked.querySelector('img')).toHaveAttribute('src', illustrations.privateCellar)
+    expect(locked.querySelector('img')).toHaveAttribute('alt', '')
     expect(screen.getByText('social.counters.cellar').parentElement).toHaveTextContent('—')
     expect(usersService.getUserCellar).not.toHaveBeenCalled()
   })
@@ -182,6 +190,26 @@ describe('PublicProfilePage', () => {
     expect(within(wheel).getByText('Malbec')).toBeInTheDocument()
     expect(within(wheel).queryByText('wines.types.red')).toBeNull()
     expect(screen.getByRole('tab', { name: 'social.tasteWheelKinds.GRAPE' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('shows the illustrated error with a retry when the reviews fail to load', async () => {
+    vi.mocked(usersService.getUserReviews).mockRejectedValueOnce({ status: 503 })
+    mount()
+    const reviews = (await screen.findByRole('heading', { name: 'social.reviewsTitle' })).closest('section') as HTMLElement
+    expect(await within(reviews).findByRole('heading', { name: 'El servicio no está disponible' })).toBeInTheDocument()
+    fireEvent.click(within(reviews).getByRole('button', { name: /^common.retry/ }))
+    expect(await within(reviews).findByText('Fresco y frutado')).toBeInTheDocument()
+    expect(usersService.getUserReviews).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows the illustrated error with a retry when the cellar fails to load', async () => {
+    vi.mocked(usersService.getUserCellar).mockRejectedValueOnce({ code: 'NETWORK_ERROR' })
+    mount()
+    const cellar = (await screen.findByRole('heading', { name: 'social.cellarTitle' })).closest('section') as HTMLElement
+    expect(await within(cellar).findByRole('heading', { name: 'No pudimos conectarnos' })).toBeInTheDocument()
+    fireEvent.click(within(cellar).getByRole('button', { name: /^common.retry/ }))
+    expect(await within(cellar).findByText('Torrontés Alto')).toBeInTheDocument()
+    expect(usersService.getUserCellar).toHaveBeenCalledTimes(2)
   })
 
   it('shows empty reviews and cellar states', async () => {
@@ -417,4 +445,39 @@ describe('PublicProfilePage', () => {
     mount()
     expect(await screen.findByText('social.notFound')).toBeInTheDocument()
   })
+
+  it('labels each counter with its own count, so one follower reads in the singular', async () => {
+    vi.mocked(usersService.getUserProfile).mockResolvedValue(profileFixture({ followersCount: 1, reviewsCount: 1 }))
+    mount()
+    expect(await screen.findByRole('link', { name: /social.counters.followers:1/ })).toBeInTheDocument()
+    expect(screen.getByText('social.counters.reviews:1')).toBeInTheDocument()
+  })
+
+  it('treats a malformed profile id the server refused as not available', async () => {
+    vi.mocked(usersService.getUserProfile).mockRejectedValue(Object.assign(new Error('Bad id'), { status: 400 }))
+    mount('abc')
+    expect(await screen.findByText('social.notFound')).toBeInTheDocument()
+  })
+
+  it('offers a retry instead of "not available" when the profile could not load', async () => {
+    vi.mocked(usersService.getUserProfile).mockRejectedValueOnce(Object.assign(new Error('Network Error'), { status: 0, code: 'NETWORK_ERROR' }))
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: /common.retry/ }))
+    expect(screen.queryByText('social.notFound')).toBeNull()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ana Pérez' })).toBeInTheDocument()
+    expect(usersService.getUserProfile).toHaveBeenCalledTimes(2)
+  })
+
+  it('lets a visitor report or block the person from the profile menu, as in the app', async () => {
+    mount()
+    expect(await screen.findByTestId('profile-actions')).toHaveTextContent('menu:USER:u2:u2:onDark')
+  })
+
+  it('offers no report or block on the own profile', async () => {
+    vi.mocked(usersService.getUserProfile).mockResolvedValue(profileFixture({ id: 'me' }))
+    mount('me')
+    expect(await screen.findByRole('link', { name: /social.editProfile/ })).toBeInTheDocument()
+    expect(screen.queryByTestId('profile-actions')).toBeNull()
+  })
 })
+

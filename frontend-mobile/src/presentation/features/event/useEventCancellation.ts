@@ -11,7 +11,7 @@ interface CancellableEvent {
 interface UseEventCancellationOptions {
   cancel: (input: { id: string; cancellation: EventCancellationRequest }) => Promise<unknown>;
   onSuccess: () => void;
-  onError: () => void;
+  onError: (error: unknown) => void;
 }
 
 /** Drives the cancel sheet: one target event, one in-flight cancellation, retry on failure. */

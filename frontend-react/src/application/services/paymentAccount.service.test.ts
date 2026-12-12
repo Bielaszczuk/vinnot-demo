@@ -3,7 +3,10 @@ import { createPaymentAccountService } from './paymentAccount.service'
 
 function fixture() {
   const client = { status: vi.fn(), connect: vi.fn(), complete: vi.fn() }
-  const browser = { readCallback: vi.fn(), clearCallback: vi.fn(), openAuthorization: vi.fn(), callbackFailed: vi.fn(), returnToApp: vi.fn() }
+  const browser = {
+    readCallback: vi.fn(), clearCallback: vi.fn(), openAuthorization: vi.fn(), callbackFailed: vi.fn(), returnToApp: vi.fn(),
+    returnToAppFailed: vi.fn(), onMobileDevice: vi.fn(),
+  }
   return { client, browser, service: createPaymentAccountService(client, browser) }
 }
 describe('payment account service', () => {
@@ -14,6 +17,10 @@ describe('payment account service', () => {
     expect(service.readCallback()).toEqual(callback)
     service.callbackFailed(); service.returnToApp()
     expect(browser.returnToApp).toHaveBeenCalledOnce()
+    service.returnToAppFailed()
+    expect(browser.returnToAppFailed).toHaveBeenCalledOnce()
+    browser.onMobileDevice.mockReturnValue(true)
+    expect(service.onMobileDevice()).toBe(true)
     service.clearCallback()
     expect(browser.clearCallback).toHaveBeenCalledOnce()
     client.status.mockResolvedValue({ connected: false, environment: 'SANDBOX' })

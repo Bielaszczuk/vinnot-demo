@@ -35,6 +35,7 @@ export interface AdminUserDto {
   active?: boolean;
   locked?: boolean;
   lockReason?: string | null;
+  emailVerified?: boolean;
   lastLoginAt?: string | null;
   createdAt?: string;
   points?: number | null;
@@ -63,6 +64,11 @@ export interface AdminWineDto {
   countryName?: string;
   style?: string | null;
   grapes?: string[];
+  /** Each grape with its share (#568); in a request it also sets `grapes`. */
+  grapeComposition?: Array<{ grape: string; percent: number | null }> | null;
+  /** Vineyard altitude in meters, 0..6000, min <= max. */
+  vineyardAltitudeMinMeters?: number | null;
+  vineyardAltitudeMaxMeters?: number | null;
   allergens?: string[];
   alcoholContent?: number | null;
   descriptionEn?: string | null;
@@ -89,6 +95,11 @@ export interface AdminWinePayloadDto {
   vintage?: number | null;
   style?: string | null;
   grapes?: string[];
+  /** Each grape with its share (#568); in a request it also sets `grapes`. */
+  grapeComposition?: Array<{ grape: string; percent: number | null }> | null;
+  /** Vineyard altitude in meters, 0..6000, min <= max. */
+  vineyardAltitudeMinMeters?: number | null;
+  vineyardAltitudeMaxMeters?: number | null;
   allergens?: string[];
   alcoholContent?: number | null;
   descriptionEn?: string | null;
@@ -326,6 +337,8 @@ export interface AdminWineSubmissionDto {
   status: "PENDING" | "APPROVED" | "DUPLICATE" | "REJECTED" | "NEEDS_REVIEW" | "CHANGES_REQUESTED";
   reviewReason?: string | null;
   reasonCode?: string | null;
+  /** Preset of a moderator decision; with OTHER, `reviewReason` is the note. */
+  decisionReasonCode?: string | null;
   reviewConfidence?: number | null;
   matchedWineId?: string | null;
   createdWineId?: string | null;
@@ -342,7 +355,10 @@ export interface AdminWineSubmissionDto {
 
 export interface AdminWineSubmissionDecisionRequestDto {
   decision: "APPROVE_NEW" | "MERGE_EXISTING" | "REJECT" | "REQUEST_CORRECTIONS";
-  reason: string;
+  /** Preset code valid for the decision; OTHER is valid for all (V101). */
+  reasonCode: string;
+  /** Up to 500 characters, only with OTHER. */
+  note?: string;
   targetWineId?: string;
   wineName?: string;
   wineryName?: string;

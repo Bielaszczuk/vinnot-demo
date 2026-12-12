@@ -49,6 +49,11 @@ export function usePaymentAccountSetup(active = true) {
       unsubscribe();
     };
   }, [active, allowed, owner, refreshStatus]);
+  // A link that came back with an error is reported where the person started it.
+  useEffect(() => {
+    if (!active || !allowed) return;
+    return paymentReturnNavigation.onLinkFailure(() => showError(t("eventEditor.paymentsLinkFailed")));
+  }, [active, allowed, showError, t]);
   const open = async () => {
     if (!allowed || inFlight.current) return;
     inFlight.current = true;

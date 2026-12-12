@@ -21,6 +21,30 @@ describe("event.mappers", () => {
     expect(mapped.type).toBe("TASTING");
     expect(mapped.status).toBe("PUBLISHED");
     expect(mapped.location.name).toBe("Bodega Norte");
+    expect(mapped.heldAttendees).toBe(0);
+  });
+
+  it("reads held spots on summaries, the organizer website and the organizer note code", () => {
+    expect(mapEventSummaryFromDto({ id: "e", title: "t", heldAttendees: 2, availableSpots: 0 }).heldAttendees).toBe(2);
+    expect(mapEventFromDto({ id: "e", title: "t", websiteUrl: "https://bodega.com", organizerName: "Bodega" }).organizer)
+      .toMatchObject({ name: "Bodega", website: "https://bodega.com" });
+    const registration = mapEventRegistrationFromDto({
+      id: "r", eventId: "e", userId: "u", attendeeCount: 1, status: "REJECTED", paymentStatus: "NOT_REQUIRED",
+      currency: "ARS", createdAt: "2026-05-30T10:00:00.000Z", updatedAt: "2026-05-30T10:00:00.000Z",
+      organizerNoteCode: "EVENT_FULL",
+    });
+    expect(registration.organizerNoteCode).toBe("EVENT_FULL");
+    expect(registration.lastPaymentAttemptStatus).toBeNull();
+  });
+
+  it("keeps a known last payment attempt status and drops an unknown one", () => {
+    const base = {
+      id: "r", eventId: "e", userId: "u", attendeeCount: 1, status: "AWAITING_PAYMENT" as const, paymentStatus: "PENDING" as const,
+      currency: "ARS", createdAt: "2026-05-30T10:00:00.000Z", updatedAt: "2026-05-30T10:00:00.000Z",
+    };
+    expect(mapEventRegistrationFromDto({ ...base, lastPaymentAttemptStatus: "REJECTED" }).lastPaymentAttemptStatus).toBe("REJECTED");
+    expect(mapEventRegistrationFromDto({ ...base, lastPaymentAttemptStatus: "CHARGED_BACK" }).lastPaymentAttemptStatus).toBe("CHARGED_BACK");
+    expect(mapEventRegistrationFromDto({ ...base, lastPaymentAttemptStatus: "EXPIRED" }).lastPaymentAttemptStatus).toBeNull();
   });
 
   it("maps a registration and its lifecycle dates", () => {

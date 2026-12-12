@@ -1,15 +1,12 @@
 import axios from 'axios'
 import { PaymentConnectionError } from '@/application/ports/PaymentAccount'
-import http from '@infrastructure/http/http'
+import http, { createPublicApiHttp } from '@infrastructure/http/http'
 import type {
   PaymentAccountClient,
   PaymentAccountStatusDto,
 } from '@/application/ports/PaymentAccount'
 
-const callbackHttp = axios.create({
-  baseURL: http.defaults.baseURL,
-  timeout: 30000,
-})
+const callbackHttp = createPublicApiHttp(30000)
 const base = '/payments/mercadopago/account'
 export const paymentAccountClient: PaymentAccountClient = {
   async status() {

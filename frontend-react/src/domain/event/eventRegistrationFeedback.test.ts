@@ -48,6 +48,10 @@ describe('event registration availability', () => {
     expect(eventRegistrationAvailability({ ...base, isAvailable: false, currentAttendees: 10, availableSpots: 0 })).toBe('SOLD_OUT');
     expect(eventRegistrationAvailability({ ...base, isAvailable: false, status: 'SOLD_OUT' })).toBe('SOLD_OUT');
   });
+  it('is sold out when places held for pending registrations fill the capacity', () => {
+    expect(eventRegistrationAvailability({ ...base, isAvailable: false, currentAttendees: 0, heldAttendees: 10, availableSpots: null })).toBe('SOLD_OUT');
+    expect(eventRegistrationAvailability({ ...base, heldAttendees: 3 })).toBe('OPEN');
+  });
   it('is closed when unavailable with free capacity (deadline passed or event started)', () => {
     expect(eventRegistrationAvailability({ ...base, isAvailable: false })).toBe('CLOSED');
     expect(eventRegistrationAvailability({ ...base, isAvailable: false, maxAttendees: null, availableSpots: null })).toBe('CLOSED');

@@ -1,5 +1,8 @@
 package com.vinnot.review.application.command.handler;
 
+import static org.mockito.Mockito.times;
+import java.time.Instant;
+import com.vinnot.review.application.query.response.ReviewLikeStateResponse;
 import com.vinnot.review.application.port.out.ReviewPointsPort;
 import com.vinnot.review.application.command.model.AddReviewCommentCommand;
 import com.vinnot.review.application.command.model.CreateReviewCommand;
@@ -186,28 +189,81 @@ class ReviewInteractionHandlersTest {
     }
 
     @Test
-    void likesAndUnlikesReviewWithDuplicateProtection() {
+    void likesAndUnlikesReviewIdempotentlyWithoutMarkingItEdited() {
         ReviewLikeRepositoryPort likes = mock(ReviewLikeRepositoryPort.class);
         Review review = Review.create(UUID.randomUUID(), UUID.randomUUID(), BigDecimal.ONE);
+        Instant editedAt = review.getUpdatedAt();
         UUID userId = UUID.randomUUID();
         when(reviews.findByIdForUpdate(review.getId())).thenReturn(Optional.of(review));
         lenient().when(reviews.findWineId(review.getId())).thenReturn(Optional.of(review.getWineId()));
 
-        new LikeReviewCommandHandler(reviews, likes, points).execute(
-                new LikeReviewCommand(review.getId(), userId));
+        assertThat(new LikeReviewCommandHandler(reviews, likes, points).execute(
+                new LikeReviewCommand(review.getId(), userId))).isEqualTo(new ReviewLikeStateResponse(true, 1));
+        assertThat(review.getLikesCount()).isEqualTo(1);
+        assertThat(review.getUpdatedAt()).isEqualTo(editedAt);
+
+        // Liking again (another device, a stale screen) keeps the like and answers the current state.
+        when(likes.existsByReviewIdAndUserId(review.getId(), userId)).thenReturn(true);
+        assertThat(new LikeReviewCommandHandler(reviews, likes, points).execute(
+                new LikeReviewCommand(review.getId(), userId))).isEqualTo(new ReviewLikeStateResponse(true, 1));
+        verify(likes, times(1)).save(review.getId(), userId);
         assertThat(review.getLikesCount()).isEqualTo(1);
 
-        when(likes.existsByReviewIdAndUserId(review.getId(), userId)).thenReturn(true);
-        assertThatThrownBy(() -> new LikeReviewCommandHandler(reviews, likes, points).execute(
-                new LikeReviewCommand(review.getId(), userId)))
-                .isInstanceOf(BusinessRuleViolationException.class);
-
-        new UnlikeReviewCommandHandler(reviews, likes, points).execute(
-                new UnlikeReviewCommand(review.getId(), userId));
+        assertThat(new UnlikeReviewCommandHandler(reviews, likes, points).execute(
+                new UnlikeReviewCommand(review.getId(), userId))).isEqualTo(new ReviewLikeStateResponse(false, 0));
         assertThat(review.getLikesCount()).isZero();
+        assertThat(review.getUpdatedAt()).isEqualTo(editedAt);
+
         when(likes.existsByReviewIdAndUserId(review.getId(), userId)).thenReturn(false);
-        assertThatThrownBy(() -> new UnlikeReviewCommandHandler(reviews, likes, points).execute(
-                new UnlikeReviewCommand(review.getId(), userId)))
-                .isInstanceOf(BusinessRuleViolationException.class);
+        assertThat(new UnlikeReviewCommandHandler(reviews, likes, points).execute(
+                new UnlikeReviewCommand(review.getId(), userId))).isEqualTo(new ReviewLikeStateResponse(false, 0));
+        verify(likes, times(1)).deleteByReviewIdAndUserId(review.getId(), userId);
+        verify(points, times(1)).likeRemoved(review.getUserId(), review.getId(), userId);
+        assertThat(review.getLikesCount()).isZero();
+    }
+
+    @Test
+    void unlikingWithoutALikeAReviewTheViewerCannotInteractWithAnswersNotFoundWithoutTheCount() {
+        ReviewLikeRepositoryPort likes = mock(ReviewLikeRepositoryPort.class);
+        Review review = Review.create(UUID.randomUUID(), UUID.randomUUID(), BigDecimal.ONE);
+        UUID userId = UUID.randomUUID();
+        when(reviews.findByIdForUpdate(review.getId())).thenReturn(Optional.of(review));
+        // Pending, rejected, or written by someone in a block with the viewer.
+        when(reviews.isInteractionBlocked(review.getId(), userId)).thenReturn(true);
+
+        assertThatThrownBy(() -> new UnlikeReviewCommandHandler(reviews, likes, points)
+                .execute(new UnlikeReviewCommand(review.getId(), userId)))
+                .isInstanceOf(EntityNotFoundException.class);
+        verify(likes, never()).deleteByReviewIdAndUserId(any(), any());
+        verify(reviews, never()).save(any());
+        verifyNoInteractions(points);
+    }
+
+    @Test
+    void anExistingOwnLikeCanStillBeRemovedFromAReviewTheViewerCannotInteractWith() {
+        ReviewLikeRepositoryPort likes = mock(ReviewLikeRepositoryPort.class);
+        Review review = Review.create(UUID.randomUUID(), UUID.randomUUID(), BigDecimal.ONE);
+        review.incrementLikesCount();
+        UUID userId = UUID.randomUUID();
+        when(reviews.findByIdForUpdate(review.getId())).thenReturn(Optional.of(review));
+        lenient().when(reviews.isInteractionBlocked(review.getId(), userId)).thenReturn(true);
+        when(likes.existsByReviewIdAndUserId(review.getId(), userId)).thenReturn(true);
+
+        assertThat(new UnlikeReviewCommandHandler(reviews, likes, points).execute(
+                new UnlikeReviewCommand(review.getId(), userId))).isEqualTo(new ReviewLikeStateResponse(false, 0));
+        verify(likes).deleteByReviewIdAndUserId(review.getId(), userId);
+        verify(points).likeRemoved(review.getUserId(), review.getId(), userId);
+    }
+
+    @Test
+    void unlikingAMissingReviewAnswersNotFound() {
+        ReviewLikeRepositoryPort likes = mock(ReviewLikeRepositoryPort.class);
+        UUID reviewId = UUID.randomUUID();
+        when(reviews.findByIdForUpdate(reviewId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> new UnlikeReviewCommandHandler(reviews, likes, points)
+                .execute(new UnlikeReviewCommand(reviewId, UUID.randomUUID())))
+                .isInstanceOf(EntityNotFoundException.class);
+        verifyNoInteractions(likes, points);
     }
 }

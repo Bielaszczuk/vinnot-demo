@@ -33,6 +33,7 @@ it('shows a retry instead of "not found" when the winery could not load', async 
 it('keeps the not-found state with a link to the catalogue for a missing winery', async () => {
   await mount({})
   expect(screen.getByText(es.wineries.notFound)).toBeInTheDocument()
+  expect(document.querySelector(`img[src="${illustrations.notFound}"]`)).not.toBeNull()
   expect(screen.getByRole('link', { name: es.wineDetails.browseCatalog })).toHaveAttribute('href', '/wines')
 })
 

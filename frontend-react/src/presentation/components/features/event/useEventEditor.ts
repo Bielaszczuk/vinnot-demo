@@ -7,11 +7,12 @@ import { useTranslation } from 'react-i18next'
 import { useToast } from '@hooks/useToast'
 import { useGeocoding } from '@hooks/useGeocoding'
 import type { Event } from '@domain/event/event.types'
-import { editorEventStatus } from '@domain/event/eventEditor'
+import { editorEventStatus, endDateFollowingStart } from '@domain/event/eventEditor'
+import { toDatetimeLocal } from '@utils/dateTime'
 import { eventEditorSection, type EventEditorSection } from './eventEditorSections'
 import {
   EVENT_FORM_DEFAULT_VALUES, createEventFormDefaultValues,
-  createEventFormSchema, toDatetimeLocal, type EventFormData,
+  createEventFormSchema, type EventFormData,
 } from './EventFormConfig'
 
 interface EventEditorOptions {
@@ -48,6 +49,7 @@ export function useEventEditor({ isOpen, event, saving, onClose, onSave }: Event
     setValue,
     getValues,
     watch,
+    getFieldState,
     formState: { errors },
   } = form
 
@@ -220,6 +222,11 @@ export function useEventEditor({ isOpen, event, saving, onClose, onSave }: Event
     setExpanded(current => [...new Set([...current, ...Object.keys(invalid).map(eventEditorSection)])])
   })
 
+  const followStartDate = (previous: string, next: string) => {
+    const end = endDateFollowingStart(previous, next, getValues('endDate'))
+    if (end) setValue('endDate', toDatetimeLocal(end), { shouldDirty: true, shouldValidate: getFieldState('endDate').invalid })
+  }
+
   const changeSearchAddress = (value: string) => {
     geocodeRevision.current += 1
     setGeocoding(false)
@@ -229,6 +236,6 @@ export function useEventEditor({ isOpen, event, saving, onClose, onSave }: Event
     register, control, errors, watch, setValue, getValues, draft,
     latitude, longitude, searchAddress, geocoding, pricingMode,
     imageUploading, setImageUploading, section, submit, handleClose,
-    changeSearchAddress, geocodeAddress, handleLocationChanged,
+    changeSearchAddress, geocodeAddress, handleLocationChanged, followStartDate,
   }
 }

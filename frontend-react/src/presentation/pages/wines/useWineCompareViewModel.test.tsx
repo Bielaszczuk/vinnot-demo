@@ -4,7 +4,7 @@ import type { WineSummary } from '@domain/wine/wine.types'
 import { useWineCompareViewModel } from './useWineCompareViewModel'
 
 const mocks = vi.hoisted(() => ({
-  navigate: vi.fn(), comparison: vi.fn(), params: { wineAId: 'a' as string | undefined }, search: '',
+  navigate: vi.fn(), comparison: vi.fn(), params: { wineAId: 'a' as string | undefined }, search: '', wineSearch: vi.fn(),
 }))
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mocks.navigate,
@@ -19,7 +19,10 @@ vi.mock('@hooks/queries/wine/useWineComparison', () => ({
 }))
 const wine = (id: string) => ({ id, name: `Wine ${id}` }) as WineSummary
 vi.mock('@hooks/queries/wine/useWineSearch', () => ({
-  useWineSearch: () => ({ data: { wines: [wine('a'), wine('c')], pagination: { hasNext: false } }, isLoading: false, isFetching: false }),
+  useWineSearch: (...args: unknown[]) => {
+    mocks.wineSearch(...args)
+    return { data: { wines: [wine('a'), wine('c')], pagination: { hasNext: false } }, isLoading: false, isFetching: false }
+  },
 }))
 
 beforeEach(() => {
@@ -35,6 +38,15 @@ async function searchForSlotB() {
   await waitFor(() => expect(view.result.current.searchResults.length).toBeGreaterThan(0))
   return view
 }
+
+describe('wine picker requests', () => {
+  it('searches the catalog only while the picker is open and only for typed text, never the unfiltered list', () => {
+    const view = renderHook(useWineCompareViewModel)
+    expect(mocks.wineSearch).toHaveBeenLastCalledWith('', {}, 0, 20, false, true)
+    act(() => view.result.current.openSearchModal('B'))
+    expect(mocks.wineSearch).toHaveBeenLastCalledWith('', {}, 0, 20, true, true)
+  })
+})
 
 describe('comparing a wine with itself', () => {
   it('leaves the wine already in the other slot out of the results', async () => {

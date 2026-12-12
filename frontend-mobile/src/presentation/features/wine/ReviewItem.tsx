@@ -22,6 +22,7 @@ import { lightTokens, wine } from "@/shared/theme/tokens";
 import { textStyles } from "@/shared/theme/typography";
 import type { WineReview } from "@/domain/wine/wine.types";
 import { ReviewComments } from "./ReviewComments";
+import { getMutationErrorStatus } from "@/presentation/store/mutationAdapter";
 import { useFormatters } from "@/presentation/hooks/ui/useFormatters";
 
 interface ReviewItemProps {
@@ -54,18 +55,19 @@ export function ReviewItem({ wineId, review, expandedComments, onToggleComments,
     if (toggleLike.isPending) return;
     toggleLike.mutate(
       { wineId, reviewId: review.id, liked: review.likedByCurrentUser },
-      { onError: () => showError(t("reviews.errorLike")) },
+      // A 404 means the review was deleted or hidden meanwhile; the list refreshes on its own.
+      { onError: (error) => showError(t(getMutationErrorStatus(error) === 404 ? "reviews.likeUnavailable" : "reviews.errorLike")) },
     );
   };
 
   const confirmDelete = () => {
     Alert.alert(
-      t("wines.deleteReview", "Eliminar reseña"),
-      t("wines.deleteReviewConfirm", "¿Querés eliminar esta reseña?"),
+      t("wines.deleteReview"),
+      t("wines.deleteReviewConfirm"),
       [
         { text: t("common.cancel"), style: "cancel" },
         {
-          text: t("common.delete", "Eliminar"),
+          text: t("common.delete"),
           style: "destructive",
           onPress: () =>
             deleteReview.mutate(
@@ -154,13 +156,13 @@ export function ReviewItem({ wineId, review, expandedComments, onToggleComments,
                 leftIcon={<Pencil size={14} color={wine[700]} />}
                 onPress={onEdit}
               >
-                {t("common.edit", "Editar")}
+                {t("common.edit")}
               </Button>
             )}
             {canDelete && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t("wines.deleteReview", "Eliminar reseña")}
+                accessibilityLabel={t("wines.deleteReview")}
                 accessibilityState={{ disabled: deleteReview.isPending }}
                 disabled={deleteReview.isPending}
                 onPress={confirmDelete}

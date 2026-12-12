@@ -65,6 +65,8 @@ type HomeScreenViewProps = {
   onWineReviewsPress?: (id: string) => void;
   onSeeAllEvents: () => void;
   onEventPress: (id: string) => void;
+  /** Turns the location on from the nearby events section while it is unknown. */
+  eventsLocationAction?: { label: string; onPress: () => void } | null;
   onSeeAllRoutes: () => void;
   onRoutePress: (id: string) => void;
   /** «De gente que seguís» and «Personas para seguir»; only for a signed-in user. */
@@ -100,6 +102,7 @@ export function HomeScreenView({
   onWineReviewsPress,
   onSeeAllEvents,
   onEventPress,
+  eventsLocationAction,
   onSeeAllRoutes,
   onRoutePress,
   social,
@@ -281,7 +284,7 @@ export function HomeScreenView({
         <Animated.View entering={FadeInDown.duration(560).delay(260)} style={styles.section}>
           <HomeCtaBanner
             title={t("home.ctaTitle")}
-            description={t("home.ctaDescription")}
+            description={isAuthenticated ? t("home.ctaDescriptionSignedIn") : t("home.ctaDescription")}
             buttonLabel={isAuthenticated ? t("home.startExploring") : t("home.createFreeAccount")}
             onPress={onCtaPress}
           />
@@ -308,6 +311,7 @@ export function HomeScreenView({
           onRetry={onRetryEvents}
           onSeeAll={onSeeAllEvents}
           onEventPress={onEventPress}
+          locationAction={eventsLocationAction}
         />
 
         <HomeRoutesSection

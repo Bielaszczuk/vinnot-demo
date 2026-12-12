@@ -1,9 +1,15 @@
 import type { ReactNode } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { Alert } from "react-native";
 import { CommunityActions } from "./CommunityActions";
 
 const mockPresent = jest.fn();
+const mockSheetProps: { showBackButton?: boolean; snapPoints?: (string | number)[] }[] = [];
+let mockWindowHeight = 844;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: 375, height: mockWindowHeight, scale: 2, fontScale: 1 }),
+}));
 const mockDismiss = jest.fn();
 const mockSuccess = jest.fn();
 const mockError = jest.fn();
@@ -30,9 +36,33 @@ jest.mock("@/presentation/components/ui/BottomSheet", () => {
   const { forwardRef, useImperativeHandle } = jest.requireActual("react");
   return {
     BottomSheetBackdrop: () => null,
-    BottomSheetScrollView: ({ children }: { children: ReactNode }) => children,
+    BottomSheetScrollView: ({
+      children,
+      onContentSizeChange,
+    }: {
+      children: ReactNode;
+      onContentSizeChange?: (width: number, height: number) => void;
+    }) => {
+      const { View } = jest.requireActual("react-native");
+      return <View testID="sheet-scroll" onContentSizeChange={onContentSizeChange}>{children}</View>;
+    },
+    BottomSheetStickyFooter: ({ children }: { children: ReactNode }) => {
+      const { View } = jest.requireActual("react-native");
+      return <View testID="sheet-footer">{children}</View>;
+    },
     BottomSheetModal: forwardRef(
-      ({ children, onDismiss }: { children: ReactNode; onDismiss?: () => void }, ref: unknown) => {
+      (
+        { children, onDismiss, footerComponent: Footer, showBackButton, snapPoints }:
+          {
+            children: ReactNode;
+            onDismiss?: () => void;
+            footerComponent?: (props: object) => ReactNode;
+            showBackButton?: boolean;
+            snapPoints?: (string | number)[];
+          },
+        ref: unknown,
+      ) => {
+        mockSheetProps.push({ showBackButton, snapPoints });
         useImperativeHandle(ref, () => ({
           present: mockPresent,
           dismiss: () => {
@@ -40,7 +70,7 @@ jest.mock("@/presentation/components/ui/BottomSheet", () => {
             onDismiss?.();
           },
         }));
-        return children;
+        return <>{children}{Footer ? <Footer /> : null}</>;
       },
     ),
   };
@@ -50,6 +80,8 @@ const MORE = "community.moreOptions";
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockWindowHeight = 844;
+  mockSheetProps.length = 0;
   mockState.user = { id: "reader" };
   Object.assign(mockState.report, { isPending: false, isError: false, error: undefined });
   Object.assign(mockState.block, { isPending: false, isError: false, error: undefined });
@@ -83,9 +115,26 @@ describe("community actions menu", () => {
   ] as const)("lists only the permitted options %s", (_case, props, reportUser, blockUser) => {
     render(<CommunityActions variant="menu" targetId="target" {...props} />);
 
-    expect(screen.getByText("community.report")).toBeTruthy();
-    expect(!!screen.queryByText("community.reportUser")).toBe(reportUser);
+    expect(screen.getByText(props.targetType === "USER" ? "community.reportUser" : "community.report")).toBeTruthy();
+    expect(screen.queryAllByText("community.reportUser").length > (props.targetType === "USER" ? 1 : 0)).toBe(reportUser);
     expect(!!screen.queryByText("community.block")).toBe(blockUser);
+  });
+
+  it("calls the report on a user profile Report user, like the sheet title and the web", async () => {
+    mockState.report.mutateAsync.mockResolvedValueOnce({ id: "receipt" });
+    render(<CommunityActions variant="menu" targetType="USER" targetId="author" authorId="author" />);
+    openMenu();
+
+    expect(screen.queryByText("community.report")).toBeNull();
+    expect(screen.getAllByText("community.reportUser")).toHaveLength(1);
+    fireEvent.press(screen.getByText("community.reportUser"));
+    expect(screen.getAllByText("community.reportUser")).toHaveLength(1);
+    await act(async () => {
+      fireEvent.press(screen.getByText("community.send"));
+    });
+    expect(mockState.report.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ targetType: "USER", targetId: "author" }),
+    );
   });
 
   it("hides the menu from anonymous visitors, the author and the owner", () => {
@@ -102,7 +151,7 @@ describe("community actions menu", () => {
     expect(screen.queryByRole("button", { name: MORE })).toBeNull();
   });
 
-  it("reports the content from the sheet, then dismisses it and confirms with a toast", async () => {
+  it("reports the content from the sheet, then confirms it inside the sheet with its illustration", async () => {
     mockState.report.mutateAsync.mockResolvedValueOnce({ id: "receipt" });
     render(<CommunityActions variant="menu" targetType="COMMENT" targetId="comment" authorId="author" />);
     openMenu();
@@ -121,9 +170,35 @@ describe("community actions menu", () => {
       reason: "HARASSMENT",
       description: "Insults",
     });
-    expect(mockDismiss).toHaveBeenCalledTimes(1);
-    expect(mockSuccess).toHaveBeenCalledWith("community.sent");
     expect(screen.queryByLabelText("community.details")).toBeNull();
+    expect(mockSuccess).not.toHaveBeenCalled();
+    expect(mockDismiss).not.toHaveBeenCalled();
+    const { Image } = jest.requireActual("expo-image");
+    const { illustrations } = jest.requireActual("@/shared/illustrations");
+    expect(screen.UNSAFE_getByType(Image).props.source).toBe(illustrations.community);
+    expect(screen.getByRole("header", { name: "community.sent" })).toBeTruthy();
+    expect(screen.getByText("community.receiptHelp")).toBeTruthy();
+    expect(screen.queryByTestId("sheet-footer")).toBeNull();
+    fireEvent.press(screen.getByRole("button", { name: "common.close" }));
+    expect(mockDismiss).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("community.sent")).toBeNull();
+  });
+
+  it("grows the receipt to its content on an iPhone SE so Close is not cut off", async () => {
+    mockWindowHeight = 667;
+    mockState.report.mutateAsync.mockResolvedValueOnce({ id: "receipt" });
+    render(<CommunityActions variant="menu" targetType="COMMENT" targetId="comment" authorId="author" />);
+    openMenu();
+    fireEvent.press(screen.getByText("community.report"));
+    await act(async () => {
+      fireEvent.press(screen.getByText("community.send"));
+    });
+    expect(mockSheetProps.at(-1)?.snapPoints).toEqual(["56%"]);
+    act(() => {
+      fireEvent(screen.getByTestId("sheet-scroll"), "contentSizeChange", 375, 420);
+    });
+    // 56% of 667 points is 373.5; 420 of content and the 24-point handle need 444.
+    expect(mockSheetProps.at(-1)?.snapPoints).toEqual([444]);
   });
 
   it("reports the author as a user target", async () => {
@@ -164,6 +239,38 @@ describe("community actions menu", () => {
     expect(mockSuccess).not.toHaveBeenCalled();
     expect(screen.getByLabelText("community.details").props.value).toBe("Context");
     expect(screen.getByRole("alert").props.children).toBe("community.errors.reportLimit");
+  });
+
+  // QM4-9: the sheet has its own Cancel, so it shows no Back button as well.
+  it("offers Cancel without a second Back button", () => {
+    render(<CommunityActions variant="menu" targetType="REVIEW" targetId="review" authorId="author" />);
+    openMenu();
+    expect(mockSheetProps.length).toBeGreaterThan(0);
+    expect(mockSheetProps.every((props) => props.showBackButton === false)).toBe(true);
+  });
+
+  // QM4-9: a disabled send explains why: "Other" needs a few words.
+  it("explains why send is disabled for Other until details are written", () => {
+    render(<CommunityActions variant="menu" targetType="REVIEW" targetId="review" authorId="author" />);
+    openMenu();
+    fireEvent.press(screen.getByText("community.report"));
+    expect(screen.queryByText("community.detailsRequired")).toBeNull();
+    fireEvent.press(screen.getByText("community.reasons.OTHER"));
+    expect(screen.getByText("community.detailsRequired")).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText("community.details"), "Spam link");
+    expect(screen.queryByText("community.detailsRequired")).toBeNull();
+  });
+
+  // Send stays pinned above the keyboard while the details are typed (QM4-9).
+  it("pins send and cancel in the sheet footer while reporting, and only then", () => {
+    render(<CommunityActions variant="menu" targetType="REVIEW" targetId="review" authorId="author" />);
+    openMenu();
+    expect(screen.queryByTestId("sheet-footer")).toBeNull();
+    fireEvent.press(screen.getByText("community.report"));
+
+    const footer = within(screen.getByTestId("sheet-footer"));
+    expect(footer.getByText("community.send")).toBeTruthy();
+    expect(footer.getByText("community.cancel")).toBeTruthy();
   });
 
   it("returns to the option list when the report is cancelled", () => {

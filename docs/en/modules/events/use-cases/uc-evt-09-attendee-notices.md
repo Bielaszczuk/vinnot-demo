@@ -20,8 +20,8 @@
 
 ## Main flow
 
-1. On registration, the person gets `EVENT_REGISTRATION_ATTENDEE` and the organizer `EVENT_REGISTRATION_ORGANIZER`, by email and push.
-2. If the organizer changes the date or the venue of a published event, attendees get `EVENT_CHANGED_ATTENDEE` and reminders are rescheduled.
+1. On registration, the person gets `EVENT_REGISTRATION_ATTENDEE` by email and push, and the organizer `EVENT_REGISTRATION_ORGANIZER` by email; the organizer's push is the 15-minute grouped digest (UC-PAR-06).
+2. If the organizer changes the date or the venue of a published event, attendees holding a spot (confirmed, or awaiting payment or their own confirmation) get `EVENT_CHANGED_ATTENDEE` and reminders are rescheduled.
 3. If the event is cancelled, every active registration is cancelled and each attendee gets `EVENT_CANCELLED_ATTENDEE` with the reason and what happens to their money.
 4. Every five minutes, the reminder job sends `EVENT_REMINDER` by email and push to confirmed attendees between 24 and 1 hour before the start, and another push between 2 hours and 15 minutes before.
 5. The first time an event is published with open registration, people whose notice area matches get an `EVENT_NEARBY` push.

@@ -24,9 +24,9 @@ export function ComparisonTastingNotes({ notes, ...names }: ComparisonTastingNot
   if (!note) return null;
 
   return (
-    <SectionCard title={t("compare.tastingNotes.title", "Notas de cata")}>
+    <SectionCard title={t("compare.tastingNotes.title")}>
       {sides.length > 1 ? (
-        <View accessibilityRole="tablist" accessibilityLabel={t("compare.tastingNotes.switchLabel", "Elegí qué vino ver")}
+        <View accessibilityRole="tablist" accessibilityLabel={t("compare.tastingNotes.switchLabel")}
           style={styles.segmented}>
           {sides.map((side) => {
             const isActive = side === active;

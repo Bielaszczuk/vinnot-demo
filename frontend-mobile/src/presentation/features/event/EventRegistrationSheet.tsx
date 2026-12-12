@@ -1,4 +1,5 @@
 import { useEventRegistrationForm } from "./useEventRegistrationForm";
+import { formatHoldDuration } from "./holdDuration";
 import { useEffect, useMemo, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Link, useRouter, type Href } from "expo-router";
@@ -112,21 +113,16 @@ export function EventRegistrationSheet({
         </View>
 
         <Text style={styles.notice}>
-          {t(`eventBooking.${notice}`, { minutes: event.registration.holdMinutes })}
+          {t(`eventBooking.${notice}`, { duration: formatHoldDuration(event.registration.holdMinutes, t) })}
         </Text>
 
         <View style={styles.counterBlock}>
           <View>
             <Text style={styles.fieldLabel}>
-              {t("events.registration.attendeeCount", {
-                defaultValue: "Cantidad de asistentes",
-              })}
+              {t("events.registration.attendeeCount")}
             </Text>
             <Text style={styles.hint}>
-              {t("events.registration.maximum", {
-                defaultValue: "Máximo {{count}} por inscripción",
-                count: maxTickets,
-              })}
+              {t("events.registration.maximum", { count: maxTickets })}
             </Text>
           </View>
           <View style={styles.counter}>
@@ -135,9 +131,7 @@ export function EventRegistrationSheet({
               disabled={attendeeCount <= 1}
               style={[styles.counterButton, attendeeCount <= 1 && styles.disabled]}
               accessibilityRole="button"
-              accessibilityLabel={t("common.decrease", {
-                defaultValue: "Disminuir",
-              })}
+              accessibilityLabel={t("common.decrease")}
             >
               <Minus size={17} color={vinnotColors.brand} />
             </MotionPressable>
@@ -147,9 +141,7 @@ export function EventRegistrationSheet({
               disabled={attendeeCount >= maxTickets}
               style={[styles.counterButton, attendeeCount >= maxTickets && styles.disabled]}
               accessibilityRole="button"
-              accessibilityLabel={t("common.increase", {
-                defaultValue: "Aumentar",
-              })}
+              accessibilityLabel={t("common.increase")}
             >
               <Plus size={17} color={vinnotColors.brand} />
             </MotionPressable>
@@ -163,7 +155,7 @@ export function EventRegistrationSheet({
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
           <View style={{ flex: 1 }}>
             <PhoneNumberField value={contactPhone} onChange={setContactPhone} disabled={submitting || phoneLocked}
-              error={error === "phone" ? t("contactPhone.invalid") : undefined} />
+              error={error === "phone" ? t("contactPhone.invalidForCountry") : undefined} />
           </View>
           {phoneLocked ? (
             <Pressable
@@ -196,17 +188,13 @@ export function EventRegistrationSheet({
         {event.price ? (
           <View style={styles.totalBox}>
             <Text style={styles.totalLabel}>
-              {t("events.registration.estimatedTotal", {
-                defaultValue: "Total estimado",
-              })}
+              {t("events.registration.estimatedTotal")}
             </Text>
             <Text style={styles.totalValue}>
               {event.registration.currency} {total.toLocaleString(i18n.language)}
             </Text>
             <Text style={styles.hint}>
-              {t("events.registration.paymentNotice", {
-                defaultValue: "Pagá de forma segura con Mercado Pago.",
-              })}
+              {t("events.registration.paymentNotice")}
             </Text>
           </View>
         ) : null}

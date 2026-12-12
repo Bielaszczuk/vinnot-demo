@@ -6,7 +6,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,8 +16,8 @@ public interface CellarWineJpaRepository extends JpaRepository<CellarWineJpaEnti
 
     Page<CellarWineJpaEntity> findByUserId(UUID userId, Pageable pageable);
 
-    List<CellarWineJpaEntity> findAllByUserId(UUID userId);
-
     boolean existsByUserIdAndWineId(UUID userId, UUID wineId);
+
+    long countByUserId(UUID userId);
 }
 

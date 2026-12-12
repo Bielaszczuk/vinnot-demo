@@ -47,12 +47,16 @@ export type PasswordResetTokenStatus = PasswordResetTokenStatusDto
 
 const TERMINAL_SESSION_CODES = new Set([
   'INVALID_TOKEN',
-  'ACCOUNT_DISABLED',
   'ACCOUNT_DEACTIVATED',
   'ACCOUNT_LOCKED',
   'EMAIL_NOT_VERIFIED',
   'USER_NOT_FOUND',
 ])
+
+/** Field errors arrive as 400 `INVALID_REQUEST` (bean validation) or 422, with `details: [{ field, message }]`. */
+function hasFieldDetails(error: { status: number; details?: unknown }): boolean {
+  return (error.status === 400 || error.status === 422) && !!error.details
+}
 
 /**
  * Auth validation error class
@@ -125,7 +129,7 @@ export const authService = {
           ? 'Verificá tu correo antes de iniciar sesión.'
           : error.message || 'Login failed'
 
-        if (error.status === 422 && error.details) {
+        if (hasFieldDetails(error)) {
           throw new AuthValidationError(message, normalizeFieldErrors(error.details))
         }
         throw new AuthApiError(message, error.status, false, error.code)
@@ -164,7 +168,7 @@ export const authService = {
     } catch (error: unknown) {
       if (isHttpError(error)) {
         const message = error.message || 'Registration failed'
-        if (error.status === 422 && error.details) {
+        if (hasFieldDetails(error)) {
           throw new AuthValidationError(message, normalizeFieldErrors(error.details))
         }
         throw new AuthApiError(message, error.status, false, error.code)
@@ -298,6 +302,10 @@ export const authService = {
         onboardingCompleted: response.onboardingCompleted,
         bio: response.bio,
         cellarVisibility: response.cellarVisibility,
+        // The saved contact phone prefills the next event registration.
+        phoneNumber: response.phoneNumber,
+        preferredLanguage: response.preferredLanguage,
+        timezone: response.timezone,
         createdAt: response.createdAt ?? new Date().toISOString(),
         updatedAt: response.updatedAt ?? new Date().toISOString(),
       })
@@ -325,6 +333,7 @@ function mapAuthResponse(response: AuthResponseDto): AuthResult {
       onboardingCompleted: response.user.onboardingCompleted,
       bio: response.user.bio,
       cellarVisibility: response.user.cellarVisibility,
+      phoneNumber: response.user.phoneNumber,
       createdAt: response.user.createdAt ?? new Date().toISOString(),
       updatedAt: response.user.updatedAt ?? new Date().toISOString(),
     }),

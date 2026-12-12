@@ -6,13 +6,16 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Button } from '@components/ui/Button'
 import {
   ILLUSTRATION_FALLBACK_REASONS,
   MEDIA_RENDER_ERRORS,
   SOCIAL_FORMATS,
   SOCIAL_LANGUAGES,
+  renderedSlides,
   slideFileName,
+  type RenderedSlide,
   type SocialFormat,
   type SocialLanguage,
   type SocialPostCopy,
@@ -44,6 +47,25 @@ const CHIP = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-m
 const TOGGLE_GROUP = 'inline-flex rounded-lg bg-gray-100 p-0.5'
 const toggle = (pressed: boolean) =>
   `min-h-8 rounded-md px-3 text-xs font-medium transition-colors ${pressed ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`
+
+/**
+ * The alt text of a rendered slide, built from what it draws (its layout, title and spots), so it never describes art
+ * the slide does not show. The free alt text of the copy is what the networks publish.
+ */
+function slideDescription(t: TFunction, slide: RenderedSlide): string {
+  if (slide.kind === 'cover') return t('admin.socialPosts.media.alt.cover', { hook: slide.hook })
+  if (slide.kind === 'closing') return t('admin.socialPosts.media.alt.closing', { cta: slide.cta })
+  const { title, design } = slide
+  const spot = (code: string) => t(`admin.socialPosts.design.spots.${code}`)
+  if (design?.layout === 'VERSUS' && design.spot && design.versusSpot) {
+    return t('admin.socialPosts.media.alt.versus', { title, a: spot(design.spot), b: spot(design.versusSpot) })
+  }
+  if (design?.layout === 'CHART' && design.chart) {
+    return t('admin.socialPosts.media.alt.chart', { title, rows: design.chart.rows.map((row) => row.label).join(', ') })
+  }
+  if (design?.layout === 'SPOT' && design.spot) return t('admin.socialPosts.media.alt.spot', { title, spot: spot(design.spot) })
+  return t('admin.socialPosts.media.alt.plain', { title })
+}
 
 function knownCode(codes: readonly string[], code: string | null): string {
   return code !== null && codes.includes(code) ? code : 'OTHER'
@@ -141,11 +163,11 @@ export function SlideGallery({
         </div>
       ) : urls.length > 0 ? (
         <ol className="flex snap-x gap-3 overflow-x-auto pb-2" aria-label={t('admin.socialPosts.media.slides', { format: formatName })}>
-          {urls.map((url, index) => (
-            <li key={url} className={`${layout.card} shrink-0 snap-start`}>
+          {renderedSlides(copy, urls.length).map((slide, index) => (
+            <li key={urls[index]} className={`${layout.card} shrink-0 snap-start`}>
               <img
-                src={url}
-                alt={t('admin.socialPosts.media.slideAlt', { alt: copy.altText || copy.hook, index: index + 1, total: urls.length })}
+                src={urls[index]}
+                alt={t('admin.socialPosts.media.slideAlt', { alt: slideDescription(t, slide), index: index + 1, total: urls.length })}
                 width={layout.width}
                 height={layout.height}
                 loading="lazy"

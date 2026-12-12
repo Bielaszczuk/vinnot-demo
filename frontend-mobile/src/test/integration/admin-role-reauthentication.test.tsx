@@ -222,7 +222,7 @@ it("continues event cancellation exactly once after password confirmation withou
   await waitFor(() => expect(mockSuccess).toHaveBeenCalledTimes(1));
   expect(roleAttempts).toBe(2);
   expect(appliedChanges).toBe(1);
-  expect(deleteBodies).toEqual([{ reason: "WEATHER" }, { reason: "WEATHER" }]);
+  expect(deleteBodies).toEqual([{ reasonCode: "WEATHER" }, { reasonCode: "WEATHER" }]);
   expect(mockError).not.toHaveBeenCalled();
   expect(view.queryByLabelText("reauthentication.password")).toBeNull();
   expect(view.getByText("Cancel event")).toBeTruthy();

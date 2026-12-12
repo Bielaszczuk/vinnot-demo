@@ -20,7 +20,7 @@ import {
   type TasteTraitScore,
   type TasteTraits,
 } from "@/domain/social/social.types";
-import { tasteTraitLevel } from "@/domain/social/socialRules";
+import { tasteTraitLevel, wholePercents } from "@/domain/social/socialRules";
 import { Button } from "@/presentation/components/ui/Button";
 import { Card } from "@/presentation/components/ui/Card";
 import { useAppearProgress } from "@/presentation/features/wine/profileArt/useAppearProgress";
@@ -61,6 +61,8 @@ export function TasteProfileCard({ wheel, traits, isOwn, quizEntry, editor }: Ta
   const { t } = useTranslation();
   const structure = traits?.structure ?? [];
   const families = traits?.families ?? [];
+  // Rounded together so the shown percents keep their total (never 101%).
+  const familyPercents = wholePercents(families.map((share) => share.percent));
   const hasTraits = structure.length > 0 || families.length > 0;
 
   return (
@@ -103,8 +105,8 @@ export function TasteProfileCard({ wheel, traits, isOwn, quizEntry, editor }: Ta
             {t(isOwn ? "social.taste.aromasTitleOwn" : "social.taste.aromasTitle")}
           </Text>
           <View style={styles.chips}>
-            {families.map((share) => (
-              <FamilyChip key={share.family} share={share} />
+            {families.map((share, index) => (
+              <FamilyChip key={share.family} share={share} percent={familyPercents[index] ?? 0} />
             ))}
           </View>
         </View>
@@ -249,10 +251,9 @@ function TraitRow({ row }: { row: TasteTraitScore }) {
   );
 }
 
-function FamilyChip({ share }: { share: TasteFamilyShare }) {
+function FamilyChip({ share, percent }: { share: TasteFamilyShare; percent: number }) {
   const { t } = useTranslation();
   const name = t(`social.taste.families.${share.family}`);
-  const percent = Math.round(share.percent);
   return (
     <View
       style={styles.chip}

@@ -1,5 +1,6 @@
 import type { WineColorIntensity, WineColorTone } from "./wine.color-tone"
 import type { ProfileArt } from "./wine.profile-art"
+import type { GrapeShare } from "./wine.grapeComposition"
 /**
  * Wine domain types
  *
@@ -31,6 +32,11 @@ export interface Wine {
   region: string
   country: string
   grapeVarieties: string[]
+  /** Each grape with its share of the blend (#568); null when no composition is stored. */
+  grapeComposition?: GrapeShare[] | null
+  /** Altitude of the wine's own vineyards in meters (#568); a single value has min = max. */
+  vineyardAltitudeMinMeters?: number | null
+  vineyardAltitudeMaxMeters?: number | null
   vintage: number | null
   alcoholContent: number | null
   style: string | null
@@ -49,6 +55,8 @@ export interface Wine {
   bottleImageUrl: string | null
   externalUrl: string | null
   foodPairing: string | null
+  /** Language the catalog `foodPairing` text is written in (`"es"`); null when unknown or absent. */
+  foodPairingLanguage?: string | null
   seoName: string | null
   bestVintageYear: number | null
   bestVintageRating: number | null
@@ -154,6 +162,12 @@ export interface WineReview {
   } | null
   createdAt: Date
   updatedAt: Date
+}
+
+/** Like state of one review for the reader, as the server settled it. */
+export interface ReviewLikeState {
+  liked: boolean
+  likesCount: number
 }
 
 export interface WineReviewComment {

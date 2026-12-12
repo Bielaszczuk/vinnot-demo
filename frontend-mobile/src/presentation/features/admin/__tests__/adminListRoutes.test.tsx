@@ -44,12 +44,16 @@ const mockWinery = {
   winesCount: 4,
 };
 const mockUser = { id: "user-1", name: "Ana", email: "ana@vinnot.com" };
-const page = (item: unknown) => ({
-  data: { items: [item], totalItems: 1 },
-  isLoading: false,
-  isError: false,
-  refetch: jest.fn(),
-});
+let mockListMode: "page" | "empty" | "error" = "page";
+const page = (item: unknown) =>
+  mockListMode === "error"
+    ? { data: undefined, isLoading: false, isError: true, error: { code: "NETWORK_ERROR" }, refetch: jest.fn() }
+    : {
+        data: mockListMode === "empty" ? { items: [], totalItems: 0 } : { items: [item], totalItems: 1 },
+        isLoading: false,
+        isError: false,
+        refetch: jest.fn(),
+      };
 
 const mockReplace = jest.fn();
 const mockHistory = { canGoBack: true };
@@ -113,17 +117,20 @@ jest.mock("@shopify/flash-list", () => {
       renderItem,
       ListHeaderComponent,
       ListFooterComponent,
+      ListEmptyComponent,
     }: {
       data: { id: string }[];
       renderItem: ({ item }: { item: { id: string } }) => React.ReactNode;
       ListHeaderComponent?: React.ReactNode;
       ListFooterComponent?: React.ReactNode;
+      ListEmptyComponent?: React.ReactNode;
     }) =>
       mockReact.createElement(
         "View",
         null,
         ListHeaderComponent ?? null,
         ...data.map((item) => mockReact.createElement("View", { key: item.id }, renderItem({ item }))),
+        data.length === 0 ? (ListEmptyComponent ?? null) : null,
         ListFooterComponent ?? null,
       ),
   };
@@ -194,6 +201,7 @@ describe("admin list routes", () => {
     jest.clearAllMocks();
     mockHasRole.mockReturnValue(true);
     mockHistory.canGoBack = true;
+    mockListMode = "page";
     alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
   });
   afterEach(() => alertSpy.mockRestore());
@@ -276,5 +284,32 @@ describe("admin list routes", () => {
     expect(screen.getByTestId("user-sheet").props.children).toBe("closed");
     fireEvent.press(screen.getByTestId("user-row"));
     expect(screen.getByTestId("user-sheet").props.children).toBe("open:Ana");
+  });
+
+  describe("empty and failed lists", () => {
+    const { Image } = jest.requireActual<typeof import("expo-image")>("expo-image");
+    const { illustrations } = jest.requireActual<typeof import("@/shared/illustrations")>("@/shared/illustrations");
+    const cases = [
+      ["events", AdminEventsRoute, illustrations.event],
+      ["routes", AdminRoutesRoute, illustrations.route],
+      ["wineries", AdminWineriesRoute, illustrations.winery],
+      ["users", AdminUsersRoute, illustrations.community],
+    ] as const;
+
+    it.each(cases)("draws an empty %s list with its illustration next to No results", (_name, Route, art) => {
+      mockListMode = "empty";
+      const screen = render(<Route />);
+      const image = screen.UNSAFE_getByType(Image);
+      expect(image.props.source).toBe(art);
+      expect(image.props.style).toEqual(expect.objectContaining({ height: 120 }));
+      expect(screen.getByRole("header", { name: "common.noResults" })).toBeTruthy();
+    });
+
+    it.each(cases)("draws a failed %s list with the illustration of the failure", (_name, Route, _art) => {
+      mockListMode = "error";
+      const screen = render(<Route />);
+      expect(screen.UNSAFE_getByType(Image).props.source).toBe(illustrations.offline);
+      expect(screen.getByRole("header", { name: "admin.feedback.loadError" })).toBeTruthy();
+    });
   });
 });

@@ -27,6 +27,7 @@ export function HomePage() {
   const {
     t,
     isAuthenticated,
+    sessionPending,
     heroVisible,
     sectionsVisible,
     features,
@@ -82,7 +83,7 @@ export function HomePage() {
                 {t('home.scanWine')}
               </LinkButton>
 
-              {!isAuthenticated ? (
+              {sessionPending ? null : !isAuthenticated ? (
                 <LinkButton to="/register" variant="onDark" size="lg" className={heroCta}>
                   {t('home.getStartedFree')}
                 </LinkButton>
@@ -206,9 +207,10 @@ export function HomePage() {
               {t('home.ctaTitle')}
             </h2>
             <p className="text-wine-200 text-xs sm:text-sm md:text-base mb-6 sm:mb-8 max-w-lg mx-auto leading-relaxed">
-              {t('home.ctaDescription')}
+              {/* "Free to start" speaks to visitors; members are invited to keep exploring. */}
+              {t(isAuthenticated ? 'home.ctaDescriptionMember' : 'home.ctaDescription')}
             </p>
-            {!isAuthenticated ? (
+            {sessionPending ? null : !isAuthenticated ? (
               <LinkButton to="/register" variant="secondary" size="lg" className="border-white shadow-lg shadow-wine-950/30">
                 {t('home.createFreeAccount')}
               </LinkButton>

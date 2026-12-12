@@ -217,3 +217,43 @@ it("rates a new cellar wine with the pour control", async () => {
   await waitFor(() => expect(mockAdd).toHaveBeenCalledTimes(1));
   expect(mockAdd.mock.calls[0]?.[0].rating).toBe(4.3);
 });
+
+it("asks before discarding an edited note on Cancel and closes right away when nothing changed", async () => {
+  const { Alert } = jest.requireActual<typeof import("react-native")>("react-native");
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+  const onClose = jest.fn();
+  const entry = { id: "entry-1", wine: wine("owned"), rating: 4, purchasePrice: null, notes: "Nota", vintage: 2018 };
+  const untouched = render(<CellarAddSheet visible onClose={onClose} entry={entry as never} />);
+  fireEvent.press(untouched.getByText("common.cancel"));
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(alert).not.toHaveBeenCalled();
+  untouched.unmount();
+
+  onClose.mockClear();
+  const edited = render(<CellarAddSheet visible onClose={onClose} entry={entry as never} />);
+  fireEvent.changeText(edited.getByDisplayValue("Nota"), "Nota nueva");
+  fireEvent.press(edited.getByText("common.cancel"));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith(
+    "common.unsavedChanges.title", "common.unsavedChanges.message", expect.any(Array), expect.any(Object),
+  ));
+  expect(onClose).not.toHaveBeenCalled();
+  alert.mockRestore();
+});
+
+it("caps the notes at the length the API accepts", () => {
+  const view = render(<CellarAddSheet visible onClose={jest.fn()} />);
+  expect(view.getByPlaceholderText("cellar.notesPlaceholder").props.maxLength).toBe(10000);
+});
+
+it("says the entry is gone when its edit answers 404", async () => {
+  const entry = { id: "entry-1", wine: wine("owned"), rating: 4, purchasePrice: null, notes: "Nota", vintage: 2018 };
+  const onClose = jest.fn();
+  const view = render(<CellarAddSheet visible onClose={onClose} entry={entry as never} />);
+
+  fireEvent.press(view.getByText("common.save"));
+  await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
+  mockUpdate.mock.calls[0][1].onError({ status: 404, code: "NOT_FOUND" });
+
+  expect(mockShowError).toHaveBeenCalledWith("cellar.entryGone");
+  expect(onClose).toHaveBeenCalled();
+});

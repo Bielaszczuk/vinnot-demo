@@ -3,6 +3,7 @@ package com.vinnot.user.infrastructure.persistence.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
+import org.hibernate.annotations.BatchSize;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
@@ -24,6 +25,9 @@ import jakarta.persistence.Version;
 @Entity
 @Table(name = "users")
 public class UserJpaEntity {
+
+    /** Users (or roles) whose collections load in one query; a page at PageQuery.MAX_SIZE (200) needs two. */
+    static final int ROLE_BATCH_SIZE = 100;
 
     @Id
     private UUID id;
@@ -65,7 +69,9 @@ public class UserJpaEntity {
     @Column(name = "cellar_visibility", nullable = false, length = 20)
     private String cellarVisibility = "PUBLIC";
 
+    // Loading a page of users (review authors, admin lists) fetches their roles in one query, not one per user.
     @ManyToMany(fetch = FetchType.EAGER)
+    @BatchSize(size = UserJpaEntity.ROLE_BATCH_SIZE)
     @JoinTable(
             name = "user_roles",
             joinColumns = @JoinColumn(name = "user_id"),

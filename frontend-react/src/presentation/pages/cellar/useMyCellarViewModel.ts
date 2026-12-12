@@ -6,6 +6,8 @@ import { useRemoveCellarEntry } from '@hooks/queries/cellar/useRemoveCellarEntry
 import { useToast } from '@hooks/useToast'
 import { useConfirm } from '@hooks/useConfirm'
 import { formatDecimal } from '@utils/format'
+import { isNotFoundError } from '@presentation/feedback/illustratedState'
+import { apiErrorMessage } from '@presentation/feedback/apiErrorMessage'
 import { summarizeCellar } from '@domain/cellar/cellar.stats'
 import type { CellarWine } from '@domain/cellar/cellar.types'
 
@@ -56,8 +58,10 @@ export function useMyCellarViewModel() {
       onSuccess: () => {
         addToast({ type: 'success', message: t('cellar.removeSuccess') })
       },
-      onError: () => {
-        addToast({ type: 'error', message: t('errors.generic', 'Error') })
+      onError: (error) => {
+        // Already removed elsewhere: the mutation refreshes the cellar, so the card goes away.
+        if (isNotFoundError(error)) addToast({ type: 'info', message: t('cellar.alreadyRemoved') })
+        else addToast({ type: 'error', message: apiErrorMessage(error, t, 'errors.generic') })
       },
     })
   }, [addToast, confirm, removeMutation, t])

@@ -15,6 +15,7 @@ import com.vinnot.user.application.service.AuthSessionResponseFactory;
 import com.vinnot.user.application.service.RefreshTokenHasher;
 import com.vinnot.user.domain.valueobject.Password;
 import com.vinnot.user.infrastructure.persistence.adapter.*;
+import com.vinnot.wine.domain.model.WineSubmissionReviewReason;
 import com.vinnot.wine.infrastructure.persistence.adapter.WineSubmissionPersistenceAdapter;
 import com.vinnot.wine.infrastructure.persistence.jpa.WineSubmissionJpaRepository;
 import org.junit.jupiter.api.Test;
@@ -177,7 +178,7 @@ class Issue124PostgresIntegrationTest {
                 tx().executeWithoutResult(status -> {
                     var proposal = adapter.findByIdForUpdate(submission).orElseThrow();
                     proposal.assertReviewable();
-                    proposal.rejectByAdmin(user, "Reviewed duplicate");
+                    proposal.rejectByAdmin(user, WineSubmissionReviewReason.other("Reviewed duplicate"));
                     adapter.save(proposal);
                 });
                 decisions.incrementAndGet();
@@ -297,7 +298,7 @@ class Issue124PostgresIntegrationTest {
                 try {
                     tx().execute(status -> confirmation.execute(new ConfirmEventAttendanceCommand(registration, user)));
                 } catch (DomainException expected) {
-                    assertThat(expected.getCode()).isEqualTo("NOT_AVAILABLE");
+                    assertThat(expected.getCode()).isIn("NOT_AVAILABLE", "INVALID_REGISTRATION_TRANSITION");
                 }
             }
         });

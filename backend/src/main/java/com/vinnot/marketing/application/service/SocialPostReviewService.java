@@ -43,10 +43,10 @@ public class SocialPostReviewService implements ReviewSocialPostUseCase {
     }
 
     @Override
-    public SocialPostAdminResponse reject(UUID postId, UUID reviewer, String reason, Instant now) {
+    public SocialPostAdminResponse reject(UUID postId, UUID reviewer, String reason, String detail, Instant now) {
         SocialPost post = load(postId);
         SocialPostStatus read = post.status();
-        post.reject(reviewer, reason, now);
+        post.reject(reviewer, reason, detail, now);
         saveOver(post, read);
         return presenter.present(post);
     }
@@ -56,9 +56,10 @@ public class SocialPostReviewService implements ReviewSocialPostUseCase {
         SocialPost post = load(postId);
         SocialPostStatus read = post.status();
         List<PostCopy.Slide> slides = Objects.isNull(command.slides()) ? null
-                : command.slides().stream().map(slide -> new PostCopy.Slide(slide.title(), slide.body())).toList();
+                : command.slides().stream().map(slide -> new PostCopy.Slide(slide.title(), slide.body(), slide.layout(), slide.spot(),
+                        slide.versusSpot(), slide.chart())).toList();
         post.edit(command.language(), PostCopy.of(command.language(), command.hook(), slides, command.caption(), command.hashtags(),
-                command.altText(), command.cta()), editor, now);
+                command.altText(), command.cta()).requireVersusSpots(), editor, now);
         saveOver(post, read);
         renders.requestFor(post);
         return presenter.present(post);

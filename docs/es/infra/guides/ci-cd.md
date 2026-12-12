@@ -93,7 +93,7 @@ primer nivel fuera de las carpetas de componentes (`backend/`, `frontend-react/`
 | Componente | Entradas dentro de las carpetas de componentes |
 |---|---|
 | `backend` | `backend/` |
-| `web` | `frontend-react/` y `frontend-mobile/assets/` (los tests web comparan las piezas de marca e ilustraciones con las copias de mobile) |
+| `web` | `frontend-react/`, `frontend-mobile/assets/`, `frontend-mobile/src/shared/illustrations.ts` y `backend/src/main/resources/marketing/render/spots/` (los tests web comparan las piezas de marca, las ilustraciones y su lista con las copias de mobile, y las ilustraciones del editor de slides con las del renderer del backend) |
 | `mobile` | `frontend-mobile/` y `docs-site/scripts/security-backports/` (los tests de backports leen el manifiesto fijado del sitio) |
 | `docs` | `docs/`, `docs-site/` y `frontend-mobile/scripts/apply-security-backports.mjs` (el sitio instala a través de él) |
 

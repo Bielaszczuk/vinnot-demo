@@ -35,17 +35,17 @@ const post: SocialPost = {
   wineDay: { code: 'MERLOT', nameEs: 'Día del Merlot', nameEn: 'Merlot Day', date: '2026-11-07' },
   copies: { es: spanish, en: english },
   generation: { provider: 'openai', model: 'gpt-4o-mini', mock: true, attempts: 2, generatedAt: '2026-11-02T12:00:00Z', factCheck: 'FLAGGED', issues: ['1853 es discutido'], error: null },
-  review: { reviewedBy: 'admin@vinnot.test', reviewedAt: '2026-11-02T13:00:00Z', reason: 'Tono', editedBy: 'editor@vinnot.test', automatic: false },
+  review: { reviewedBy: 'admin@vinnot.test', reviewedAt: '2026-11-02T13:00:00Z', reason: 'Tono', reasonDetail: null, editedBy: 'editor@vinnot.test', automatic: false },
   media: null, publishing: null, publications: [], canReschedule: false, canPublishNow: false, networkSchedule: [], createdAt: '2026-11-02T12:00:00Z', updatedAt: '2026-11-02T13:00:00Z',
 }
 
 const handlers = {
-  onApprove: vi.fn(), onStartReject: vi.fn(), onReasonChange: vi.fn(), onConfirmReject: vi.fn(),
+  onApprove: vi.fn(), onStartReject: vi.fn(), onRejectReasonChange: vi.fn(), onRejectNoteChange: vi.fn(), onConfirmReject: vi.fn(),
   onCancelReject: vi.fn(), onEdit: vi.fn(), onRegenerate: vi.fn(), onNewIllustration: vi.fn(), onLanguageChange: vi.fn(),
   onRetryPublication: vi.fn(),
 }
 const base = {
-  post, language: 'es' as const, actions: ['approve', 'reject', 'edit', 'regenerate'] as const, working: false, rejecting: false, reason: '',
+  post, language: 'es' as const, actions: ['approve', 'reject', 'edit', 'regenerate'] as const, working: false, rejecting: false, rejectReason: 'FACT_ERROR' as const, rejectNote: '',
   canRequestIllustration: true, formatDate: (iso: string) => `date:${iso}`, formatNumber: (value: number) => `n:${value}`,
   retryingNetwork: null, ...handlers,
 }
@@ -70,6 +70,12 @@ describe('social post detail', () => {
     expect(screen.getByText('admin.socialPosts.review.editedBy {"by":"editor@vinnot.test"}')).toBeInTheDocument()
     expect(screen.getByText('admin.socialPosts.review.reason {"reason":"Tono"}')).toBeInTheDocument()
     expect(screen.getByText('admin.socialPosts.detail.scheduledFor {"date":"date:2026-11-03T22:00:00Z"}')).toBeInTheDocument()
+  })
+
+  it('says a failed post failed instead of announcing it as scheduled', () => {
+    render(<SocialPostDetail {...base} post={{ ...post, status: 'FAILED' }} actions={[]} />)
+    expect(screen.getByText('admin.socialPosts.detail.failedScheduledFor {"date":"date:2026-11-03T22:00:00Z"}')).toBeInTheDocument()
+    expect(screen.queryByText(/admin\.socialPosts\.detail\.scheduledFor/)).toBeNull()
   })
 
   it('shows the rendered slides of a post with media and requests a new illustration', () => {
@@ -106,13 +112,21 @@ describe('social post detail', () => {
     expect(screen.queryByText('admin.socialPosts.actions.regenerateApprovedHint')).toBeNull()
   })
 
-  it('shows the reason form while rejecting and confirms or cancels it', () => {
-    render(<SocialPostDetail {...base} actions={['reject']} rejecting reason="Tono" />)
+  it('offers the preset reasons as chips while rejecting and confirms or cancels it', () => {
+    const { rerender } = render(<SocialPostDetail {...base} actions={['reject']} rejecting />)
     expect(screen.queryByText('admin.socialPosts.actions.reject')).not.toBeInTheDocument()
-    const reason = screen.getByLabelText('admin.socialPosts.actions.rejectReason')
-    expect(reason).toHaveValue('Tono')
-    fireEvent.change(reason, { target: { value: 'Otro' } })
-    expect(handlers.onReasonChange).toHaveBeenCalledWith('Otro')
+    expect(screen.getByRole('group', { name: 'admin.socialPosts.actions.rejectReason' })).toBeInTheDocument()
+    expect(screen.getAllByRole('radio')).toHaveLength(7)
+    expect(screen.getByRole('radio', { name: 'admin.socialPosts.rejectReasons.FACT_ERROR' })).toBeChecked()
+    expect(screen.queryByLabelText('admin.socialPosts.actions.rejectDetail')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'admin.socialPosts.rejectReasons.OTHER' }))
+    expect(handlers.onRejectReasonChange).toHaveBeenCalledWith('OTHER')
+    rerender(<SocialPostDetail {...base} actions={['reject']} rejecting rejectReason="OTHER" rejectNote="Fechas" />)
+    const detail = screen.getByLabelText('admin.socialPosts.actions.rejectDetail')
+    expect(detail).toHaveValue('Fechas')
+    expect(detail).toHaveAttribute('maxLength', '500')
+    fireEvent.change(detail, { target: { value: 'Fechas mal' } })
+    expect(handlers.onRejectNoteChange).toHaveBeenCalledWith('Fechas mal')
     fireEvent.click(screen.getByText('admin.socialPosts.actions.confirmReject'))
     fireEvent.click(screen.getByText('common.cancel'))
     expect(handlers.onConfirmReject).toHaveBeenCalledTimes(1)
@@ -123,7 +137,7 @@ describe('social post detail', () => {
     const bare: SocialPost = {
       ...post, status: 'DRAFT', pillar: null, wineDay: null, copies: { es: null, en: null },
       generation: { provider: null, model: null, mock: false, attempts: 0, generatedAt: null, factCheck: null, issues: [], error: 'provider down' },
-      review: { reviewedBy: null, reviewedAt: null, reason: null, editedBy: null, automatic: false },
+      review: { reviewedBy: null, reviewedAt: null, reason: null, reasonDetail: null, editedBy: null, automatic: false },
     }
     const { rerender } = render(<SocialPostDetail {...base} post={bare} actions={[]} />)
     expect(screen.getByRole('status')).toHaveTextContent('admin.socialPosts.detail.noCopy')
@@ -137,7 +151,7 @@ describe('social post detail', () => {
     expect(screen.getByText('admin.socialPosts.detail.legalMissing')).toBeInTheDocument()
     expect(screen.getByText('admin.socialPosts.actions.approve')).toBeDisabled()
 
-    rerender(<SocialPostDetail {...base} post={{ ...post, review: { reviewedBy: 'admin@vinnot.test', reviewedAt: null, reason: null, editedBy: null, automatic: false } }} actions={[]} />)
+    rerender(<SocialPostDetail {...base} post={{ ...post, review: { reviewedBy: 'admin@vinnot.test', reviewedAt: null, reason: null, reasonDetail: null, editedBy: null, automatic: false } }} actions={[]} />)
     expect(screen.getByText('admin.socialPosts.review.reviewedBy {"by":"admin@vinnot.test","date":"—"}')).toBeInTheDocument()
   })
 
@@ -171,7 +185,7 @@ describe('social post detail', () => {
   it('says the system approved the post instead of naming a reviewer, without the internal reason', () => {
     render(<SocialPostDetail {...base} post={{
       ...post, status: 'APPROVED',
-      review: { reviewedBy: null, reviewedAt: '2026-11-02T22:00:00Z', reason: 'AUTO_APPROVED', editedBy: null, automatic: true },
+      review: { reviewedBy: null, reviewedAt: '2026-11-02T22:00:00Z', reason: 'AUTO_APPROVED', reasonDetail: null, editedBy: null, automatic: true },
     }} actions={[]} />)
     const review = within(screen.getByRole('region', { name: 'admin.socialPosts.review.heading' }))
     expect(review.getByText('admin.socialPosts.review.automatic {"date":"date:2026-11-02T22:00:00Z"}')).toBeInTheDocument()
@@ -207,5 +221,17 @@ describe('social post detail', () => {
     render(<SocialPostDetail {...base} actions={[...base.actions]} />)
     expect(screen.queryByRole('list', { name: 'admin.socialPosts.publications.heading' })).not.toBeInTheDocument()
     expect(screen.getByText('admin.socialPosts.actions.approve')).toBeInTheDocument()
+  })
+})
+
+describe('social post rejection reason in the review', () => {
+  it('translates a preset reason and adds the detail of Other', () => {
+    render(<SocialPostDetail {...base} post={{ ...post, review: { reviewedBy: 'a@vinnot.test', reviewedAt: null, reason: 'OTHER', reasonDetail: 'Fechas', editedBy: null, automatic: false } }} actions={[]} />)
+    expect(screen.getByText('admin.socialPosts.review.reason {"reason":"admin.socialPosts.rejectReasons.OTHER: Fechas"}')).toBeInTheDocument()
+  })
+
+  it('translates a preset reason without detail', () => {
+    render(<SocialPostDetail {...base} post={{ ...post, review: { reviewedBy: 'a@vinnot.test', reviewedAt: null, reason: 'CONFUSING', reasonDetail: null, editedBy: null, automatic: false } }} actions={[]} />)
+    expect(screen.getByText('admin.socialPosts.review.reason {"reason":"admin.socialPosts.rejectReasons.CONFUSING"}')).toBeInTheDocument()
   })
 })

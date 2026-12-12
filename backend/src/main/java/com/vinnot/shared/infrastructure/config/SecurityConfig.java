@@ -66,7 +66,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint(authenticationEntryPoint))
+                        .authenticationEntryPoint(authenticationEntryPoint)
+                        .accessDeniedHandler(authenticationEntryPoint))
                 .authorizeHttpRequests(auth -> auth
                         // Preserve the original status during the container's internal error dispatch.
                         // This does not make a direct request to /error public.
@@ -105,9 +106,11 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/health",
                                 "/version",
-                                "/actuator/health",
-                                "/uploads/**"
+                                "/actuator/health"
                         ).permitAll()
+                        // Stored files are publicly readable; every write needs a session plus its method rule.
+                        .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/uploads/**").permitAll()
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         // Product functionality requires a session, including reference data.
                         .requestMatchers(HttpMethod.GET,

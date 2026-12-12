@@ -20,6 +20,7 @@ import org.hibernate.type.SqlTypes;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import jakarta.persistence.Version;
 
@@ -55,6 +56,17 @@ public class WineJpaEntity {
 
     @JdbcTypeCode(SqlTypes.JSON)
     private List<String> allergens;
+
+    /** Each grape with its share (#568): [{"grape": name, "percent": share or null}], highest share first. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "grape_composition")
+    private List<Map<String, Object>> grapeComposition;
+
+    @Column(name = "vineyard_altitude_min_m")
+    private Integer vineyardAltitudeMinMeters;
+
+    @Column(name = "vineyard_altitude_max_m")
+    private Integer vineyardAltitudeMaxMeters;
 
     @Column(name = "description_es")
     private String descriptionEs;

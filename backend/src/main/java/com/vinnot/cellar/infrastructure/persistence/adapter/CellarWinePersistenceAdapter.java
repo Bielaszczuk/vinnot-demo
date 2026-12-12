@@ -10,7 +10,6 @@ import com.vinnot.shared.domain.valueobject.PageResult;
 import com.vinnot.shared.infrastructure.persistence.PageMapper;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -40,13 +39,6 @@ public class CellarWinePersistenceAdapter implements CellarWineRepositoryPort {
     }
 
     @Override
-    public List<CellarWine> findAllByUserId(UUID userId) {
-        return jpaRepository.findAllByUserId(userId).stream()
-                .map(mapper::toDomain)
-                .toList();
-    }
-
-    @Override
     public CellarWine save(CellarWine cellarWine) {
         CellarWineJpaEntity entity = mapper.toEntity(cellarWine);
         CellarWineJpaEntity saved = jpaRepository.save(entity);
@@ -65,7 +57,7 @@ public class CellarWinePersistenceAdapter implements CellarWineRepositoryPort {
 
     @Override
     public long countByUserId(UUID userId) {
-        return jpaRepository.findAllByUserId(userId).size();
+        return jpaRepository.countByUserId(userId);
     }
 }
 

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import '@i18n/index'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { i18nReady } from '@i18n/index'
 import { authService } from '@services/auth.service'
 import { ResetPasswordPage } from '@pages/public/ResetPasswordPage'
 
@@ -18,6 +18,8 @@ vi.mock('@services/auth.service', async (importOriginal) => {
 })
 
 describe('Password reset link validation', () => {
+  beforeAll(() => i18nReady)
+
   beforeEach(() => {
     vi.clearAllMocks()
   })

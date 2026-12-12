@@ -163,6 +163,14 @@ app:
     enforce-acceptance: ${LEGAL_ENFORCE_ACCEPTANCE:false}
   name: Vinnot
   version: 1.0.0
+  catalog-suggestions:
+    # Pages a catalog researcher cites are fetched to verify each suggestion (#568): https only, public addresses,
+    # at most max-redirects checked hops, bounded time and size.
+    sources:
+      connect-timeout: ${CATALOG_SOURCES_CONNECT_TIMEOUT:5s}
+      read-timeout: ${CATALOG_SOURCES_READ_TIMEOUT:5s}
+      max-bytes: ${CATALOG_SOURCES_MAX_BYTES:1572864}
+      max-redirects: ${CATALOG_SOURCES_MAX_REDIRECTS:3}
   wine-label:
     # Threads that let a scan's local lookup and label recognition overlap.
     scan-threads: ${WINE_LABEL_SCAN_THREADS:8}
@@ -179,6 +187,17 @@ app:
       backfill-delay-ms: ${WINE_LABEL_VISUAL_INDEX_BACKFILL_DELAY_MS:60000}
       initial-delay-ms: ${WINE_LABEL_VISUAL_INDEX_INITIAL_DELAY_MS:30000}
       image-timeout: ${WINE_LABEL_VISUAL_INDEX_IMAGE_TIMEOUT:10s}
+      # Once a pass reaches the end of the catalog, the next one waits this long, so images that cannot be
+      # read are retried once per interval instead of every run; new labels are embedded within this interval.
+      pass-interval: ${WINE_LABEL_VISUAL_INDEX_PASS_INTERVAL:24h}
+      catalog-store:
+        # Reads catalog label images straight from the R2 bucket behind images.vinnot.com with a read-only key for
+        # that bucket, so the backfill never spends the CDN Worker's daily request limit (Workers Free, 100,000 a
+        # day for every image in the app). Without the key, images are fetched from the CDN as before.
+        account-id: ${CATALOG_IMAGES_R2_ACCOUNT_ID:}
+        bucket: ${CATALOG_IMAGES_R2_BUCKET:vinnot-catalog-images}
+        access-key-id: ${CATALOG_IMAGES_R2_ACCESS_KEY_ID:}
+        secret-access-key: ${CATALOG_IMAGES_R2_SECRET_ACCESS_KEY:}
       # Cosine similarity a catalog label needs to count as a visual candidate.
       min-similarity: ${WINE_LABEL_VISUAL_INDEX_MIN_SIMILARITY:0.6}
       search-threads: ${WINE_LABEL_VISUAL_INDEX_SEARCH_THREADS:2}
@@ -305,6 +324,8 @@ app:
       max-reserved-bytes: ${APP_STORAGE_R2_MAX_RESERVED_BYTES:536870912}
       max-monthly-writes: ${APP_STORAGE_R2_MAX_MONTHLY_WRITES:5000}
       max-monthly-reads: ${APP_STORAGE_R2_MAX_MONTHLY_READS:100000}
+      # Reads of public catalog label images (visual index) have their own monthly allowance, max 3,000,000.
+      catalog-max-monthly-reads: ${APP_STORAGE_R2_CATALOG_MAX_MONTHLY_READS:600000}
       # Rendered social media (slides and hero images) has its own monthly byte allowance, max 4 GiB.
       social-max-monthly-bytes: ${APP_STORAGE_R2_SOCIAL_MAX_MONTHLY_BYTES:1073741824}
     s3:
@@ -313,6 +334,10 @@ app:
       avatar-prefix: ${APP_STORAGE_S3_AVATAR_PREFIX:avatars}
       wine-label-prefix: ${APP_STORAGE_S3_WINE_LABEL_PREFIX:wine-labels}
       wine-label-quarantine-prefix: ${APP_STORAGE_S3_WINE_LABEL_QUARANTINE_PREFIX:wine-label-quarantine}
+  events:
+    # Event images are managed cover uploads or https URLs on the storage public host (app.storage.r2.public-base-url)
+    # or on these extra comma-separated hosts.
+    image-hosts: ${EVENT_IMAGE_HOSTS:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
     allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
@@ -485,7 +510,7 @@ app:
       queue-url: ${EMAIL_FEEDBACK_QUEUE_URL:}
       poll-ms: ${EMAIL_FEEDBACK_POLL_MS:60000}
   auth:
-    frontend-base-url: ${APP_AUTH_FRONTEND_BASE_URL:http://localhost:5173}
+    frontend-base-url: ${APP_AUTH_FRONTEND_BASE_URL:http://localhost:3000}
     email-verification-token-minutes: ${EMAIL_VERIFICATION_TOKEN_MINUTES:1440}
     email-change-token-minutes: ${EMAIL_CHANGE_TOKEN_MINUTES:60}
     password-reset-token-minutes: ${PASSWORD_RESET_TOKEN_MINUTES:60}
@@ -524,6 +549,17 @@ services:
       embedding-dimensions: ${GEMINI_EMBEDDING_DIMENSIONS:768}
       connect-timeout: ${GEMINI_CONNECT_TIMEOUT:3s}
       timeout: ${GEMINI_TIMEOUT:8s}
+      # Catalog suggestion research (#568): grounded Google Search lookups of a wine's missing grapes, region,
+      # country and vineyard altitude. Off without GEMINI_API_KEY (no suggestions then). Priced per call as tokens
+      # plus one grounded request; review the prices when the model changes.
+      research-model: ${GEMINI_RESEARCH_MODEL:gemini-3.8-flash}
+      research-timeout: ${GEMINI_RESEARCH_TIMEOUT:45s}
+      research-max-output-tokens: ${GEMINI_RESEARCH_MAX_OUTPUT_TOKENS:8192}
+      research-pricing:
+        input-per-million-usd: ${GEMINI_RESEARCH_INPUT_PER_MILLION_USD:0.50}
+        output-per-million-usd: ${GEMINI_RESEARCH_OUTPUT_PER_MILLION_USD:3.00}
+        grounded-request-usd: ${GEMINI_RESEARCH_GROUNDED_REQUEST_USD:0.014}
+        maximum-input-tokens: ${GEMINI_RESEARCH_MAXIMUM_INPUT_TOKENS:32000}
     maps:
       api-key: ${GOOGLE_MAPS_API_KEY:}
       connect-timeout: ${GOOGLE_MAPS_CONNECT_TIMEOUT:3s}
@@ -567,7 +603,8 @@ ai:
     interactive-wait: ${AI_INTERACTIVE_WAIT:4s}
   spending:
     monthly-limit-usd: ${AI_MONTHLY_LIMIT_USD:10}
-    daily-limit-usd: ${AI_DAILY_LIMIT_USD:0}
+    # Backstop: a runaway day spends at most a fifth of the default monthly cap. 0 turns this daily limit off.
+    daily-limit-usd: ${AI_DAILY_LIMIT_USD:2}
     paid-calls-enabled: ${AI_PAID_CALLS_ENABLED:true}
   profile-refresh:
     # Background regeneration of stored profiles made with an older prompt (fingerprint version) or older

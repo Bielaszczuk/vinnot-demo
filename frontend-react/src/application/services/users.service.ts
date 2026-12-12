@@ -5,15 +5,8 @@ import type { CellarVisibility, PublicCellar, SocialPage, SocialReview } from '@
 import { mapUserFromDto, mapUserProfileFromDto, mapUserStatsFromDto } from '@domain/user/user.mappers'
 import { toPreferredLanguage } from '@domain/user/accountLocale'
 import type { User, UserProfile, UserStats } from '@domain/user/user.types'
-import type { PaginationMeta } from '@api/api.types'
-import type { UserFilterParamsDto } from '@api/dto/users.dto'
 import { timezoneGateway } from '@infrastructure/device/timezone.gateway'
 import { isHttpError } from '@infrastructure/http/errors'
-
-export interface UsersResult {
-  users: User[]
-  pagination: PaginationMeta
-}
 
 export interface UpdateUserInput {
   phoneNumber?: string
@@ -41,18 +34,6 @@ export interface DeleteAccountInput {
  * Users service
  */
 export const usersService = {
-  /**
-   * Get paginated list of users (admin only)
-   */
-  async getUsers(params?: UserFilterParamsDto): Promise<UsersResult> {
-    const response = await usersClient.getUsers(params)
-
-    return {
-      users: response.data.map(mapUserFromDto),
-      pagination: response.pagination,
-    }
-  },
-
   /**
    * Get a user by ID
    */

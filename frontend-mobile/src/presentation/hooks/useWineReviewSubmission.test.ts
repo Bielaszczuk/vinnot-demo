@@ -4,9 +4,10 @@ import { useWineReviewSubmission } from "./useWineReviewSubmission";
 
 const mockCreate = jest.fn();
 const mockUpdate = jest.fn();
+const mockShowSuccess = jest.fn();
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock("@/presentation/providers/ToastProvider", () => ({
-  useToast: () => ({ showSuccess: jest.fn(), showError: jest.fn() }),
+  useToast: () => ({ showSuccess: mockShowSuccess, showError: jest.fn() }),
 }));
 jest.mock("./queries/wine/useWines", () => ({
   useCreateWineReview: () => ({ mutateAsync: mockCreate }),
@@ -52,4 +53,11 @@ it("leaves an untouched vintage out of the update", async () => {
   await submit(review, 2018);
   expect(mockUpdate.mock.calls[0]?.[0]).not.toHaveProperty("vintage");
   expect(mockUpdate.mock.calls[0]?.[0]).toMatchObject({ wineId: "wine-1", reviewId: "review-1", rating: 4, comment: "Texto" });
+});
+
+it("says the review was published when it is new and updated when it is edited", async () => {
+  await submit(null, null);
+  expect(mockShowSuccess).toHaveBeenLastCalledWith("community.reviewPublished");
+  await submit(review, 2018);
+  expect(mockShowSuccess).toHaveBeenLastCalledWith("wines.reviewUpdated");
 });

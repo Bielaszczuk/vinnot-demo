@@ -20,6 +20,8 @@ public final class OpenAiTestFixtures {
                 new AiProviderAdmissionPort.Permit(UUID.randomUUID(), "test", UUID.randomUUID()));
         when(admission.acquireInteractive(anyString(), any(), any())).thenAnswer(invocation ->
                 new AiProviderAdmissionPort.Permit(UUID.randomUUID(), "test", UUID.randomUUID()));
+        when(admission.acquireLowPriority(anyString(), any())).thenAnswer(invocation ->
+                new AiProviderAdmissionPort.Permit(UUID.randomUUID(), "test", UUID.randomUUID()));
         return admission;
     }
 

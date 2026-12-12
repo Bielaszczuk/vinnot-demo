@@ -5,6 +5,7 @@ import { MotionPressable } from "@/presentation/components/ui/MotionPressable";
 import { radii, iconStrokes, shadowColors } from "@/shared/theme/tokens";
 import { vinnotColors, vinnotFonts } from "@/shared/theme/vinnotTheme";
 import { fontSizes } from "@/shared/theme/typography";
+import { SEARCH_MAX_LENGTH } from "@/shared/config/constants";
 
 type SearchFilterBarProps = {
   value: string;
@@ -51,6 +52,7 @@ export function SearchFilterBar({
         autoCorrect={autoCorrect}
         spellCheck={false}
         returnKeyType="search"
+        maxLength={SEARCH_MAX_LENGTH}
         style={styles.input}
       />
       {value.length > 0 && onClear ? (

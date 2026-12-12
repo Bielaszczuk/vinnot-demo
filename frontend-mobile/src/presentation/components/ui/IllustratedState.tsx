@@ -2,21 +2,11 @@ import { illustrations } from "@/shared/illustrations";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { illustratedStateCopyKeys, type IllustratedStateKind } from "@/presentation/feedback/illustratedState";
+import { illustratedStateCopyKeys, illustrationForState, type IllustratedStateKind } from "@/presentation/feedback/illustratedState";
 import { ImageWithFallback } from "./ImageWithFallback";
 import { lightTokens } from "@/shared/theme/tokens";
 import { textStyles } from "@/shared/theme/typography";
 
-const images = {
-  forbidden: illustrations.forbidden,
-  notFound: illustrations.notFound,
-  server: illustrations.server,
-  unavailable: illustrations.unavailable,
-  rateLimit: illustrations.rateLimit,
-  offline: illustrations.offline,
-  timeout: illustrations.timeout,
-  emptyCellar: illustrations.emptyCellar,
-};
 export function IllustratedState({
   kind,
   children,
@@ -30,12 +20,18 @@ export function IllustratedState({
   const copy = illustratedStateCopyKeys(kind);
   return (
     <View style={styles.container}>
-      {kind !== "session" && (
+      {/* Decorative: the heading and description below carry the meaning. */}
+      <View
+        style={styles.art}
+        accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
         <ImageWithFallback
-          fallbackSource={images[kind]}
+          fallbackSource={illustrations[illustrationForState(kind)]}
           style={{ width: "100%", height: compact ? 150 : 240 }}
         />
-      )}
+      </View>
       <Text accessibilityRole="header" style={styles.title}>
         {t(copy.title)}
       </Text>
@@ -53,6 +49,7 @@ const styles = StyleSheet.create({
     gap: 16,
     alignItems: "center",
   },
+  art: { width: "100%" },
   title: { ...textStyles.headingSmall, textAlign: "center", color: lightTokens.textPrimary },
   description: { ...textStyles.bodyMedium, textAlign: "center", color: lightTokens.textSecondary },
   actions: { width: "100%", maxWidth: 360, gap: 12, marginTop: 8 },

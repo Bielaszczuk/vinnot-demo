@@ -159,7 +159,11 @@ export function WineSubmissionForm({
               keyboardType="number-pad"
               value={field.value}
               onChangeText={field.onChange}
-              error={errors.vintage ? t("scan.submissionForm.invalid") : undefined}
+              error={
+                errors.vintage
+                  ? t("scan.submissionForm.vintageRange", { max: new Date().getFullYear() + 1 })
+                  : undefined
+              }
             />
           )}
         />
@@ -173,7 +177,7 @@ export function WineSubmissionForm({
               keyboardType="decimal-pad"
               value={field.value}
               onChangeText={field.onChange}
-              error={errors.alcoholContent ? t("scan.submissionForm.invalid") : undefined}
+              error={errors.alcoholContent ? t("scan.submissionForm.alcoholRange") : undefined}
             />
           )}
         />
@@ -209,11 +213,12 @@ export function WineSubmissionForm({
         )}
       />
 
-      <View style={styles.notice}>
-        <Text style={styles.noticeText}>
-          {t("scan.submissionForm.notice")}
-        </Text>
-      </View>
+      {/* Without a photo the heading already says an administrator checks it; no automatic-validation promise. */}
+      {imageUri ? (
+        <View style={styles.notice}>
+          <Text style={styles.noticeText}>{t("scan.submissionForm.notice")}</Text>
+        </View>
+      ) : null}
       <Button fullWidth size="lg" loading={submitMutation.isPending} onPress={submit}>
         {t("scan.submissionForm.submit")}
       </Button>

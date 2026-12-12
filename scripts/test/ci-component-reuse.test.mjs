@@ -14,6 +14,8 @@ const files = {
   'frontend-react/src/App.tsx': 'web',
   'frontend-mobile/src/Screen.tsx': 'mobile',
   'frontend-mobile/assets/brand/logo.svg': '<svg/>',
+  'frontend-mobile/src/shared/illustrations.ts': 'export {};',
+  'backend/src/main/resources/marketing/render/spots/rain.png': 'png',
   'frontend-mobile/scripts/apply-security-backports.mjs': 'backports',
   'docs/en/index.md': '# Docs',
   'docs-site/package.json': '{}',
@@ -61,6 +63,9 @@ test('component keys change only with the component inputs or with anything outs
     // Cross-component inputs: web tests compare the mobile artwork, mobile tests read the site's
     // backport manifest, and the site installs through mobile's backport script.
     [{ 'frontend-mobile/assets/brand/logo.svg': '<svg id="2"/>' }, ['web', 'mobile']],
+    // Web tests also check the mobile illustration list and the backend slide spot art.
+    [{ 'frontend-mobile/src/shared/illustrations.ts': 'export const a = 1;' }, ['web', 'mobile']],
+    [{ 'backend/src/main/resources/marketing/render/spots/rain.png': 'png 2' }, ['backend', 'web']],
     [{ 'docs-site/scripts/security-backports/manifest.json': '{"b":1}' }, ['mobile', 'docs']],
     [{ 'frontend-mobile/scripts/apply-security-backports.mjs': 'backports 2' }, ['mobile', 'docs']],
     // A removed input is part of the key too.

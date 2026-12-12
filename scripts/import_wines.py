@@ -56,6 +56,7 @@ COUNTRY_NAMES = {
     "es": "España",
     "fr": "Francia",
     "it": "Italia",
+    "mg": "Madagascar",
     "pt": "Portugal",
     "us": "Estados Unidos",
     "au": "Australia",

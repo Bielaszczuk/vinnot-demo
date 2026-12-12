@@ -28,8 +28,16 @@ and body refresh persisted through SecureStore. Product APIs do not authenticate
 by cookie: they require Bearer.
 
 Browser migration accepts a legacy refresh body only when no cookie exists.
-Rotation invalidates that token and emits the cookie. Failed refresh does not
-clear cookies, preventing an older response from removing a newer session.
+Rotation invalidates that token and emits the cookie. A refresh that fails with a
+rotated token that is still live does not clear the cookie, so a parallel refresh
+that lost the race never removes the winner's newer session. A token that can
+never refresh again (`RefreshSessionEndedException`: unknown, expired, revoked for
+any reason other than rotation, an older session version, or an account that can
+no longer refresh) expires the cookie in the same 422 response (#556), so a
+browser left with a dead cookie, for example after a password change, stops
+repeating the refresh on every anonymous load. Only a token the request carried
+as its cookie is expired this way: an ended token from the legacy body leaves the
+cookie alone, because a concurrent login may already have installed a new one.
 Logout revokes refresh and expires the cookie.
 
 <a id="admin-reauthentication"></a>
@@ -260,9 +268,11 @@ an account cannot sign in with a password for 15 minutes
   directly. `AuthSessionIssuer` stores the sign-in and the refresh token in one
   short transaction. Each sign-in uses at most one connection at a time.
 - A right password clears the count, even when a later rule (unverified email,
-  suspension) refuses the sign-in. It first checks the database for a lock that
-  started after the account was loaded: then it answers 423 and the lock
-  stays. A password reset clears it too, because the
+  suspension) refuses the sign-in. The same statement checks the database for a
+  lock that started after the account was loaded: then it answers 423 and the
+  lock stays. With no count or ended lock to clear it writes nothing, so a right
+  password costs one read (the Swagger browser sign-in sends one with every
+  asset request). A password reset clears it too, because the
   lock notice tells the owner to reset the password.
 - While locked, every attempt answers HTTP 423 `ACCOUNT_TEMPORARILY_LOCKED` with
   a `Retry-After` header in seconds (`LoginLockoutExceptionHandler`). The answer
@@ -474,6 +484,11 @@ The main tables are `users`, `roles`, `permissions`, `user_roles`,
 `role_permissions`, `social_identities`, `refresh_tokens`, and
 `user_action_tokens`. Adapters map JPA entities to domain models; handlers do not
 import Spring Data repositories.
+
+Roles and their permissions load eagerly with `@BatchSize(100)` on both
+collections, so loading a list of users (for example the authors of a page of
+reviews through `findAllByIds`) costs one query for the users, one for their
+roles and one for those roles' permissions, instead of one roles query per user.
 
 The `users.password` column holds a BCrypt hash at Spring Security's default
 cost (10), because the

@@ -1,6 +1,7 @@
 /**
  * Inline copy editor (#489) with the S4 limits: hook, 3 to 7 slides, caption, hashtags, alt text and CTA. It edits
- * one content language at a time (#497) and names the legal line that closes that language's caption.
+ * one content language at a time (#497) and names the legal line that closes that language's caption. Each slide has
+ * its optional design (#556): layout, spot illustrations and mini-chart.
  */
 import { useTranslation } from 'react-i18next'
 import { Button } from '@components/ui/Button'
@@ -16,8 +17,9 @@ import {
   type SocialLanguage,
   type SocialPostCopyDraft,
   type SocialPostDraftError,
-  type SocialPostSlide,
 } from '@domain/admin/socialPost'
+import type { SlideDesign } from '@domain/admin/socialSlide'
+import { SlideDesignFields } from './SlideDesignFields'
 
 type DraftTextField = Exclude<keyof SocialPostCopyDraft, 'slides'>
 
@@ -28,7 +30,8 @@ interface SocialPostEditFormProps {
   errors: SocialPostDraftError[]
   saving: boolean
   onChange: (field: DraftTextField, value: string) => void
-  onSlideChange: (index: number, field: keyof SocialPostSlide, value: string) => void
+  onSlideChange: (index: number, field: 'title' | 'body', value: string) => void
+  onSlideDesignChange: (index: number, design: SlideDesign | null) => void
   onAddSlide: () => void
   onRemoveSlide: (index: number) => void
   onSave: () => unknown
@@ -44,7 +47,7 @@ function Counter({ value, max }: { value: string; max: number }) {
 }
 
 export function SocialPostEditForm({
-  draft, language, errors, saving, onChange, onSlideChange, onAddSlide, onRemoveSlide, onSave, onCancel,
+  draft, language, errors, saving, onChange, onSlideChange, onSlideDesignChange, onAddSlide, onRemoveSlide, onSave, onCancel,
 }: SocialPostEditFormProps) {
   const { t } = useTranslation()
   return (
@@ -79,6 +82,7 @@ export function SocialPostEditForm({
               <div className="flex items-center justify-between"><label htmlFor={`social-post-slide-${index}-body`} className="text-xs text-gray-600">{t('admin.socialPosts.editor.slideBody')}</label><Counter value={slide.body} max={MAX_SLIDE_BODY_LENGTH} /></div>
               <textarea id={`social-post-slide-${index}-body`} value={slide.body} onChange={(event) => onSlideChange(index, 'body', event.target.value)} rows={2} className={`${FIELD} bg-white`} />
             </div>
+            <SlideDesignFields index={index} design={slide.design} onChange={(design) => onSlideDesignChange(index, design)} />
           </div>
         ))}
         {draft.slides.length < MAX_SLIDES && (

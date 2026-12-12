@@ -54,12 +54,13 @@ public final class InstagramPublisher implements SocialPublisher {
         String account = token.accountId();
         requireQuota(account, token.accessToken());
         List<String> children = new ArrayList<>();
-        for (String imageUrl : request.imageUrls()) {
+        for (int index = 0; index < request.imageUrls().size(); index++) {
             Map<String, String> item = new LinkedHashMap<>();
-            item.put("image_url", imageUrl);
+            item.put("image_url", request.imageUrls().get(index));
             item.put("is_carousel_item", "true");
-            if (altText && Objects.nonNull(request.altText()) && !request.altText().isBlank()) {
-                item.put("alt_text", request.altText());
+            String imageAltText = request.altTextOf(index);
+            if (altText && Objects.nonNull(imageAltText) && !imageAltText.isBlank()) {
+                item.put("alt_text", imageAltText);
             }
             children.add(SocialAdapters.requiredId(graph.post(account, "media", item, token.accessToken(), true),
                     "id", "carousel item"));

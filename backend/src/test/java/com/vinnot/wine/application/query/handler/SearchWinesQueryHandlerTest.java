@@ -3,6 +3,7 @@ package com.vinnot.wine.application.query.handler;
 import com.vinnot.shared.domain.valueobject.PageQuery;
 import com.vinnot.shared.domain.valueobject.PageResult;
 import com.vinnot.wine.application.port.out.WineRepositoryPort;
+import com.vinnot.wine.application.port.out.WineSearchRefinement;
 import com.vinnot.wine.application.port.out.WineryQueryPort;
 import com.vinnot.wine.application.query.model.SearchWinesQuery;
 import com.vinnot.wine.application.query.response.WineSummaryResponse;
@@ -74,7 +75,8 @@ class SearchWinesQueryHandlerTest {
                 eq(REGION),
                 eq(GRAPE),
                 eq(PageQuery.of(FIRST_PAGE, DEFAULT_PAGE_SIZE)),
-                eq(false)
+                eq(false),
+                eq(WineSearchRefinement.none())
         )).thenReturn(PageResult.of(List.of(wine), FIRST_PAGE, DEFAULT_PAGE_SIZE, TOTAL_RESULTS));
         when(wineryQueryPort.findAllByIds(List.of(wineryId)))
                 .thenReturn(List.of(winery(wineryId)));
@@ -103,7 +105,8 @@ class SearchWinesQueryHandlerTest {
                 eq(null),
                 eq(null),
                 eq(PageQuery.of(FIRST_PAGE, DEFAULT_PAGE_SIZE)),
-                eq(false)
+                eq(false),
+                eq(WineSearchRefinement.none())
         )).thenReturn(PageResult.of(List.of(firstWine, secondWine), FIRST_PAGE, DEFAULT_PAGE_SIZE, DEFAULT_PAGE_SIZE));
         when(wineryQueryPort.findAllByIds(anyList()))
                 .thenReturn(List.of(winery(wineryId)));
@@ -124,7 +127,8 @@ class SearchWinesQueryHandlerTest {
                 eq(null),
                 eq(null),
                 eq(PageQuery.of(FIRST_PAGE, DEFAULT_PAGE_SIZE)),
-                eq(false)
+                eq(false),
+                eq(WineSearchRefinement.none())
         )).thenReturn(PageResult.empty());
         when(wineryQueryPort.findAllByIds(List.of())).thenReturn(List.of());
 
@@ -141,14 +145,36 @@ class SearchWinesQueryHandlerTest {
         when(wineRepository.searchAdvanced(
                 eq(null), eq(null), eq(null), eq(null), eq(null), eq(null),
                 eq(PageQuery.of(FIRST_PAGE, DEFAULT_PAGE_SIZE)),
-                eq(true)
+                eq(true),
+                eq(WineSearchRefinement.none())
         )).thenReturn(PageResult.empty());
         when(wineryQueryPort.findAllByIds(List.of())).thenReturn(List.of());
 
         assertThat(handler.execute(query).isEmpty()).isTrue();
         verify(wineRepository).searchAdvanced(
                 null, null, null, null, null, null,
-                PageQuery.of(FIRST_PAGE, DEFAULT_PAGE_SIZE), true);
+                PageQuery.of(FIRST_PAGE, DEFAULT_PAGE_SIZE), true, WineSearchRefinement.none());
+    }
+
+    @Test
+    void executeForwardsTheRefinementFiltersAndOrder() {
+        SearchWinesQuery query = new SearchWinesQuery(
+                null, null, null, null, null, null,
+                2020, new BigDecimal("10"), new BigDecimal("50"), new BigDecimal("4"), true,
+                "priceMax", "DESC", false, FIRST_PAGE, DEFAULT_PAGE_SIZE);
+        WineSearchRefinement refinement = new WineSearchRefinement(
+                2020, new BigDecimal("10"), new BigDecimal("50"), new BigDecimal("4"), true,
+                WineSearchRefinement.SortField.PRICE_MAX, true);
+        when(wineRepository.searchAdvanced(
+                eq(null), eq(null), eq(null), eq(null), eq(null), eq(null),
+                eq(PageQuery.of(FIRST_PAGE, DEFAULT_PAGE_SIZE)), eq(false), eq(refinement)
+        )).thenReturn(PageResult.empty());
+        when(wineryQueryPort.findAllByIds(List.of())).thenReturn(List.of());
+
+        assertThat(handler.execute(query).isEmpty()).isTrue();
+        verify(wineRepository).searchAdvanced(
+                null, null, null, null, null, null,
+                PageQuery.of(FIRST_PAGE, DEFAULT_PAGE_SIZE), false, refinement);
     }
 
     private static Wine wine(UUID wineId, UUID wineryId, String name) {

@@ -107,16 +107,17 @@ describe("admin social post operations", () => {
     await expect(executeMutationOperation({ key: "admin.socialPosts.approve", params: { id: "p1" } })).resolves.toBe(
       "result",
     );
-    await executeMutationOperation({ key: "admin.socialPosts.reject", params: { id: "p1", reason: "Tono" } });
-    await executeMutationOperation({ key: "admin.socialPosts.reject", params: { id: "p1" } });
+    await executeMutationOperation({
+      key: "admin.socialPosts.reject",
+      params: { id: "p1", rejection: { reason: "OTHER", detail: "Tono" } },
+    });
     await executeMutationOperation({ key: "admin.socialPosts.update", params: { id: "p1", language: "en", draft } });
     await executeMutationOperation({ key: "admin.socialPosts.regenerate", params: { id: "p1" } });
     await executeMutationOperation({ key: "admin.socialPosts.illustration", params: { id: "p1" } });
     await executeMutationOperation({ key: "admin.socialPosts.plan" });
 
     expect(service.approve).toHaveBeenCalledWith("p1");
-    expect(service.reject).toHaveBeenNthCalledWith(1, "p1", "Tono");
-    expect(service.reject).toHaveBeenNthCalledWith(2, "p1", "");
+    expect(service.reject).toHaveBeenCalledWith("p1", { reason: "OTHER", detail: "Tono" });
     expect(service.updateCopy).toHaveBeenCalledWith("p1", "en", draft);
     expect(service.regenerate).toHaveBeenCalledWith("p1");
     expect(service.newIllustration).toHaveBeenCalledWith("p1");

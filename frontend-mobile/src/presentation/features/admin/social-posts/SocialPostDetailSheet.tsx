@@ -16,7 +16,9 @@ import {
   SOCIAL_POST_LANGUAGES,
   SOCIAL_POST_REJECT_REASONS,
   captionHasLegalLine,
+  isRejectReason,
   localizedName,
+  scheduleSubtitleKey,
 } from "@/domain/admin/socialPost";
 import { AdminDetailSheet } from "../AdminDetailSheet";
 import { AdminQueryError } from "../AdminQueryError";
@@ -38,12 +40,12 @@ export function SocialPostDetailSheet({ vm }: { vm: ViewModel }) {
     <AdminDetailSheet
       visible={vm.selectedId !== null && !vm.editing}
       title={copy?.hook ?? t("admin.socialPosts.detail.title")}
-      subtitle={post ? t("admin.socialPosts.detail.scheduledFor", { date: vm.formatDate(post.scheduledFor) }) : undefined}
+      subtitle={post ? t(scheduleSubtitleKey(post.status), { date: vm.formatDate(post.scheduledFor) }) : undefined}
       busy={vm.working}
       onClose={vm.closePost}
     >
       {vm.isDetailError ? (
-        <AdminQueryError retry={vm.refetchDetail} />
+        <AdminQueryError compact retry={vm.refetchDetail} />
       ) : !post ? (
         <Spinner />
       ) : (
@@ -193,7 +195,18 @@ export function SocialPostDetailSheet({ vm }: { vm: ViewModel }) {
                 <Text style={styles.help}>{t("admin.socialPosts.review.editedBy", { by: post.review.editedBy })}</Text>
               )}
               {post.review.reason && !post.review.automatic && (
-                <Text style={styles.help}>{t("admin.socialPosts.review.reason", { reason: post.review.reason })}</Text>
+                <Text style={styles.help}>
+                  {t("admin.socialPosts.review.reason", {
+                    reason: isRejectReason(post.review.reason)
+                      ? t(`admin.socialPosts.rejectReasons.${post.review.reason}`)
+                      : post.review.reason,
+                  })}
+                </Text>
+              )}
+              {post.review.reasonDetail && !post.review.automatic && (
+                <Text selectable style={styles.help}>
+                  {t("admin.socialPosts.review.reasonDetail", { detail: post.review.reasonDetail })}
+                </Text>
               )}
             </View>
           )}
@@ -214,7 +227,6 @@ export function SocialPostDetailSheet({ vm }: { vm: ViewModel }) {
                     noteLabel={t("admin.socialPosts.reject.note")}
                     notePlaceholder={t("admin.socialPosts.reject.notePlaceholder")}
                     maxNoteLength={MAX_REJECT_NOTE_LENGTH}
-                    noteError={vm.rejectNoteError}
                     disabled={vm.working}
                   />
                   <Button variant="ghost" disabled={vm.working} onPress={vm.cancelReject}>

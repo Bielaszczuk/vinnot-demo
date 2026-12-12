@@ -32,8 +32,9 @@ export const queryKeys = {
       [...queryKeys.wines.aiProfiles(wineId), language] as const,
     aiProfileStatus: (wineId: string, language: string) =>
       [...queryKeys.wines.detail(wineId), 'ai-profile-status', language] as const,
+    searches: () => [...queryKeys.wines.all, 'search'] as const,
     search: (params: Record<string, unknown>) =>
-      [...queryKeys.wines.all, 'search', params] as const,
+      [...queryKeys.wines.searches(), params] as const,
     comparison: (wineAId: string, wineBId: string, language: string) =>
       [...queryKeys.compare.all, wineAId, wineBId, language] as const,
     grapeTypes: () => [...queryKeys.wines.all, 'grape-types'] as const,
@@ -55,14 +56,50 @@ export const queryKeys = {
       [...queryKeys.events.lists(), filters] as const,
     details: () => [...queryKeys.events.all, 'detail'] as const,
     detail: (id: string) => [...queryKeys.events.details(), id] as const,
+    allNearby: () => [...queryKeys.events.all, 'nearby'] as const,
     nearby: (params: Record<string, unknown>) =>
-      [...queryKeys.events.all, 'nearby', params] as const,
+      [...queryKeys.events.allNearby(), params] as const,
+    allDiscovery: () => [...queryKeys.events.all, 'discovery'] as const,
     discovery: (params: Record<string, unknown>) =>
-      [...queryKeys.events.all, 'discovery', params] as const,
+      [...queryKeys.events.allDiscovery(), params] as const,
     myRegistration: (eventId: string) =>
       [...queryKeys.events.detail(eventId), 'registration', 'mine'] as const,
     registrations: (eventId: string, params: Record<string, unknown>) =>
       [...queryKeys.events.detail(eventId), 'registrations', params] as const,
+    organizerPayments: (eventId: string, registrationIds: string[]) =>
+      [...queryKeys.events.all, eventId, 'organizerPayments', registrationIds] as const,
+  },
+
+  tickets: {
+    all: ['myTickets'] as const,
+    list: (page: number) => [...queryKeys.tickets.all, page] as const,
+    detail: (id: string | undefined) => [...queryKeys.tickets.all, 'detail', id] as const,
+  },
+
+  payments: {
+    receipt: (token: string | null) => ['paymentReceipt', token] as const,
+    account: (userId: string | undefined) => ['paymentAccount', userId] as const,
+  },
+
+  device: {
+    location: () => ['device-location'] as const,
+    country: (latitude: number | null | undefined, longitude: number | null | undefined) =>
+      ['location-country', latitude, longitude] as const,
+  },
+
+  community: {
+    all: ['community'] as const,
+    member: (userId: string | undefined) => [...queryKeys.community.all, userId] as const,
+    reports: (userId: string | undefined, page: number) =>
+      [...queryKeys.community.member(userId), 'reports', page] as const,
+    blocks: (userId: string | undefined, page: number) =>
+      [...queryKeys.community.member(userId), 'blocks', page] as const,
+    moderation: (userId: string | undefined, status: string, page: number) =>
+      [...queryKeys.community.member(userId), 'moderation', status, page] as const,
+    publications: (userId: string | undefined, page: number) =>
+      [...queryKeys.community.member(userId), 'publications', page] as const,
+    overview: (userId: string | undefined, moderation: boolean) =>
+      [...queryKeys.community.member(userId), moderation ? 'moderationOverview' : 'overview'] as const,
   },
 
   wineries: {
@@ -193,6 +230,12 @@ export const queryKeys = {
       reach: (params: Record<string, unknown>) =>
         [...queryKeys.admin.notifications.all(), 'reach', params] as const,
       history: () => [...queryKeys.admin.notifications.all(), 'history'] as const,
+      announcement: (id: string | null) => [...queryKeys.admin.notifications.all(), 'announcement', id] as const,
+    },
+    catalogSuggestions: {
+      all: () => [...queryKeys.admin.all, 'catalog-suggestions'] as const,
+      list: (params: { page: number; size: number }) =>
+        [...queryKeys.admin.catalogSuggestions.all(), 'list', params] as const,
     },
     appVersions: () => [...queryKeys.admin.all, 'app-versions'] as const,
     countries: () => [...queryKeys.admin.all, 'countries'] as const,
@@ -200,3 +243,12 @@ export const queryKeys = {
       [...queryKeys.admin.all, 'regions', countryId] as const,
   },
 } as const
+
+/**
+ * Queries whose responses carry text the backend localizes from Accept-Language (only the wine submission
+ * reason labels today). They are refetched after a language switch (`useLocalizedQueryRefresh`); add a key
+ * here when another endpoint starts localizing its response.
+ */
+export const languageDependentQueryKeys: readonly (readonly unknown[])[] = [
+  queryKeys.admin.wineSubmissions.all(),
+]

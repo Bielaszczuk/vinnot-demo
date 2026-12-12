@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { AdminCountry, AdminWinery } from "@/domain/admin/admin.types";
-import { adminFormErrorKey } from "@/domain/admin/adminFormError";
+import { ADMIN_WINERY_ERROR_KEYS, adminFormErrorKey } from "@/domain/admin/adminFormError";
 import { toQuickWineryPayload, validateQuickWinery, type QuickWineryDraft } from "@/domain/admin/quickWinery";
 import { domainResolver, useGuardedSubmit } from "@/presentation/hooks/forms";
 import { useAdminCountries, useAdminRegions, useAdminWineryMutations } from "@/presentation/hooks/queries/admin";
@@ -52,7 +52,7 @@ export function useInlineWineryCreator(initialName: string, onCreated: (winery: 
         showSuccess(t("admin.wines.inlineWinery.created", { name: winery.name }));
         onCreated(winery);
       } catch (error) {
-        showError(t(adminFormErrorKey(getMutationErrorCode(error), "admin.wineries.saveError")));
+        showError(t(adminFormErrorKey(getMutationErrorCode(error), "admin.wineries.saveError", ADMIN_WINERY_ERROR_KEYS)));
       }
     }),
   );

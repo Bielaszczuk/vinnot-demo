@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { memo } from "react";
 import { AccessibilityInfo, Animated, Button, View } from "react-native";
 import { ModalScreenToastHost, ToastProvider, useToast } from "./ToastProvider";
 
@@ -98,4 +99,20 @@ it("keeps using the root host outside a modal", async () => {
   await show("Success");
   expect(screen.getByText("Bienvenido de nuevo")).toBeTruthy();
   expect(within(screen.getByTestId("screen")).queryByText("Bienvenido de nuevo")).toBeNull();
+});
+
+it("does not re-render the screens that only call the toast API when a notice appears", async () => {
+  const renders = jest.fn();
+  const Consumer = memo(function Consumer() {
+    const { showInfo } = useToast();
+    renders();
+    return <Button title="Notify" onPress={() => showInfo("Guardado")} />;
+  });
+  render(<ToastProvider><Consumer /></ToastProvider>);
+  expect(renders).toHaveBeenCalledTimes(1);
+
+  await show("Notify");
+
+  expect(screen.getByText("Guardado")).toBeTruthy();
+  expect(renders).toHaveBeenCalledTimes(1);
 });

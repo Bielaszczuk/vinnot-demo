@@ -93,6 +93,15 @@ it("translates an automatic review reason and keeps a moderator's own words", ()
   expect(unknown.getByText("Server text")).toBeTruthy();
 });
 
+it("translates a moderator's preset reason and shows the note given under Other", () => {
+  const preset = renderDetail({ decisionReasonCode: "NOT_A_WINE", reviewReason: "La foto no corresponde a un vino" });
+  expect(preset.getByText("admin.submissions.reasons.NOT_A_WINE")).toBeTruthy();
+  expect(preset.queryByText("La foto no corresponde a un vino")).toBeNull();
+  cleanup();
+  const other = renderDetail({ decisionReasonCode: "OTHER", reviewReason: "Foto de otra bodega" });
+  expect(other.getByText("Foto de otra bodega")).toBeTruthy();
+});
+
 it("gives every status chip its visible label as accessible name", () => {
   const view = renderDetail({});
   expect(view.getByLabelText("admin.submissions.status.PENDING")).toBeTruthy();
@@ -102,4 +111,21 @@ it("offers the decision only while the submission is still open", () => {
   expect(renderDetail({}).getByText("decision-panel")).toBeTruthy();
   cleanup();
   expect(renderDetail({ status: "APPROVED" }).queryByText("decision-panel")).toBeNull();
+});
+
+it("draws an empty queue with the no wines illustration next to No results, and a failed queue with its failure art", () => {
+  const { Image } = jest.requireActual("expo-image");
+  const { illustrations } = jest.requireActual("@/shared/illustrations");
+  const base = {
+    t: (key: string) => key, status: "NEEDS_REVIEW", search: "", detail: {}, selectedId: null, catalogValues: [],
+    image: {}, draft: {}, decision: "REJECT", page: 0, totalPages: 0,
+  };
+  mockViewModel.mockReturnValue({ ...base, list: { currentData: { items: [], totalItems: 0 } } });
+  const empty = render(<AdminSubmissionsScreen />);
+  expect(empty.UNSAFE_getByType(Image).props.source).toBe(illustrations.noWines);
+  expect(empty.getByRole("header", { name: "common.noResults" })).toBeTruthy();
+  empty.unmount();
+  mockViewModel.mockReturnValue({ ...base, list: { isError: true, error: { status: 503 }, refetch: jest.fn() } });
+  const failed = render(<AdminSubmissionsScreen />);
+  expect(failed.UNSAFE_getByType(Image).props.source).toBe(illustrations.unavailable);
 });

@@ -24,6 +24,8 @@ type UserInput = {
   username?: string
   email: string
   phoneNumber?: string | null
+  preferredLanguage?: string | null
+  timezone?: string | null
   firstName?: string | null
   lastName?: string | null
   fullName?: string | null
@@ -114,6 +116,8 @@ export function mapUserFromDto(dto: UserInput): User {
     username: dto.username ?? '',
     email: dto.email,
     phoneNumber: dto.phoneNumber ?? null,
+    preferredLanguage: dto.preferredLanguage ?? null,
+    timezone: dto.timezone ?? null,
     firstName: dto.firstName ?? '',
     lastName: dto.lastName ?? '',
     name: dto.fullName ?? dto.name

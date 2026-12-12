@@ -58,7 +58,10 @@ flowchart TD
 [View the full “Search and pagination” diagram](https://images.vinnot.com/docs/diagrams/v1/en/frontend-mobile-diagrams-product-processes-6be19ed1f890.svg)
 
 Pages start at zero. Mobile accumulation and web page navigation are different
-presentations of the same paginated contract.
+presentations of the same paginated contract. The mobile wine catalog and the
+wineries list accept only the response of the page currently requested, keep pages
+by number and merge them by ID: a repeated or late page never duplicates cards, and
+a failed next page keeps the loaded results and is retried instead of skipped.
 
 ## AI profile and localized representation
 

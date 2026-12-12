@@ -34,7 +34,7 @@ export function useRegisterForEvent() {
       )
       void queryClient.invalidateQueries({ queryKey: queryKeys.events.detail(eventId) })
       void queryClient.invalidateQueries({ queryKey: queryKeys.events.lists() })
-      void queryClient.invalidateQueries({ queryKey: [...queryKeys.events.all, 'nearby'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.events.allNearby() })
       invalidateMyPoints(queryClient)
     },
   })

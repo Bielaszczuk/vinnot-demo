@@ -26,6 +26,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('@hooks/useToast', () => ({ useToast: () => ({ addToast: mocks.toast }) }))
 vi.mock('@services/adminSocialPosts.service', () => ({
   isSocialPostConflict: (error: unknown) => (error as { status?: number }).status === 409,
+  socialPostCopyError: (error: unknown) => ((error as { code?: string }).code === 'INVALID_POST_COPY' ? 'SLIDE_VERSUS_SPOTS' : null),
 }))
 vi.mock('@hooks/queries/admin/useAdminSocialPosts', () => ({
   useAdminSocialPosts: (...args: unknown[]) => mocks.list(...args),
@@ -94,8 +95,11 @@ describe('social posts view model', () => {
     expect(result.current.totalPages).toBe(2)
 
     act(() => result.current.setPage(1))
+    act(() => result.current.selectPost('p1'))
     act(() => result.current.setStatus('APPROVED'))
     expect(result.current.page).toBe(0)
+    // Another tab, even an empty one, never keeps showing the post picked in the previous one.
+    expect(result.current.selectedId).toBeUndefined()
     expect(mocks.list).toHaveBeenLastCalledWith(0, 20, 'APPROVED', false)
   })
 
@@ -123,6 +127,32 @@ describe('social posts view model', () => {
     expect(result.current.formatDate('2026-11-03T22:00:00Z')).toEqual(expect.any(String))
     expect(result.current.formatDay('2026-11-07')).toContain('7')
     act(() => result.current.refetchWineDays())
+  })
+
+  it('sends the detail only under Other and forgets it when another preset is picked', async () => {
+    const { result } = renderHook(() => useAdminSocialPostsViewModel(today))
+    act(() => result.current.selectPost('p1'))
+    act(() => { result.current.startReject(); result.current.setRejectReason('OTHER'); result.current.setRejectNote('  Dates are wrong  ') })
+    await act(async () => { await result.current.confirmReject() })
+    expect(mocks.reject).toHaveBeenLastCalledWith({ id: 'p1', rejection: { reason: 'OTHER', detail: 'Dates are wrong' } })
+    expect(result.current.rejectNote).toBe('')
+
+    act(() => { result.current.startReject(); result.current.setRejectReason('OTHER'); result.current.setRejectNote('Draft') })
+    act(() => result.current.setRejectReason('REPETITIVE'))
+    expect(result.current.rejectNote).toBe('')
+    act(() => result.current.cancelReject())
+    expect(result.current.rejectReason).toBe('FACT_ERROR')
+  })
+
+  it('sends one approval when Approve is pressed twice before the first answer', async () => {
+    const { result } = renderHook(() => useAdminSocialPostsViewModel(today))
+    act(() => result.current.selectPost('p1'))
+    await act(async () => { await Promise.all([result.current.approve(), result.current.approve()]) })
+    expect(mocks.approve).toHaveBeenCalledTimes(1)
+    expect(mocks.toast).toHaveBeenCalledTimes(1)
+    expect(mocks.toast).toHaveBeenCalledWith({ type: 'success', message: 'admin.socialPosts.actions.approved' })
+    await act(async () => { await result.current.approve() })
+    expect(mocks.approve).toHaveBeenCalledTimes(2)
   })
 
   it('selects a post, exposes its allowed actions and approves it', async () => {
@@ -156,12 +186,13 @@ describe('social posts view model', () => {
     expect(mocks.update).not.toHaveBeenCalled()
   })
 
-  it('rejects with the typed reason and clears the form, keeping it open when the backend refuses', async () => {
+  it('rejects with the picked preset and clears the form, keeping it open when the backend refuses', async () => {
     mocks.reject.mockRejectedValueOnce(Object.assign(new Error('Invalid transition'), { status: 409 }))
     const { result } = renderHook(() => useAdminSocialPostsViewModel(today))
     act(() => result.current.selectPost('p1'))
     act(() => result.current.startReject())
-    act(() => result.current.setReason('Tono'))
+    expect(result.current.rejectReason).toBe('FACT_ERROR')
+    act(() => result.current.setRejectReason('OFF_TONE'))
     expect(result.current.rejecting).toBe(true)
 
     await act(async () => { await result.current.confirmReject() })
@@ -169,9 +200,9 @@ describe('social posts view model', () => {
     expect(result.current.rejecting).toBe(true)
 
     await act(async () => { await result.current.confirmReject() })
-    expect(mocks.reject).toHaveBeenLastCalledWith({ id: 'p1', reason: 'Tono' })
+    expect(mocks.reject).toHaveBeenLastCalledWith({ id: 'p1', rejection: { reason: 'OFF_TONE', detail: null } })
     expect(result.current.rejecting).toBe(false)
-    expect(result.current.reason).toBe('')
+    expect(result.current.rejectReason).toBe('FACT_ERROR')
 
     act(() => result.current.startReject())
     act(() => result.current.cancelReject())
@@ -233,11 +264,31 @@ describe('social posts view model', () => {
     act(() => result.current.updateSlide(3, 'title', 'Cuarta'))
     act(() => result.current.updateSlide(3, 'body', 'Placa extra.'))
     expect(result.current.draft.slides[3]).toEqual({ title: 'Cuarta', body: 'Placa extra.' })
+    act(() => result.current.updateSlideDesign(3, { layout: 'SPOT', spot: 'rain', versusSpot: null, chart: null }))
+    expect(result.current.draft.slides[3]).toEqual({ title: 'Cuarta', body: 'Placa extra.', design: { layout: 'SPOT', spot: 'rain', versusSpot: null, chart: null } })
+    act(() => result.current.updateSlideDesign(3, null))
+    expect(result.current.draft.slides[3]!.design).toBeNull()
     act(() => result.current.removeSlide(3))
     expect(result.current.draft.slides).toHaveLength(3)
 
     await act(async () => { await result.current.saveEdit() })
     expect(mocks.update).toHaveBeenCalledWith({ id: 'p1', language: 'es', draft: expect.objectContaining({ hook: 'Nuevo gancho' }) })
+    expect(result.current.editing).toBe(false)
+  })
+
+  it('shows a VERSUS slide the backend refused as the editor error until the draft changes', async () => {
+    mocks.update.mockRejectedValueOnce(Object.assign(new Error('refused'), { status: 400, code: 'INVALID_POST_COPY' }))
+    const { result } = renderHook(() => useAdminSocialPostsViewModel(today))
+    act(() => result.current.selectPost('p1'))
+    act(() => result.current.startEdit())
+    await act(async () => { await result.current.saveEdit() })
+    expect(result.current.editing).toBe(true)
+    expect(result.current.draftErrors).toEqual(['SLIDE_VERSUS_SPOTS'])
+    expect(mocks.toast).not.toHaveBeenCalledWith({ type: 'error', message: 'admin.socialPosts.actions.error' })
+
+    act(() => result.current.updateSlideDesign(0, { layout: 'VERSUS', spot: 'rain', versusSpot: 'sun-climate', chart: null }))
+    expect(result.current.draftErrors).toEqual([])
+    await act(async () => { await result.current.saveEdit() })
     expect(result.current.editing).toBe(false)
   })
 

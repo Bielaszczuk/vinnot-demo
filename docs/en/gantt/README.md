@@ -132,7 +132,7 @@ gantt
 | Fix the critical and high findings of both audits | November 19 to 25 | Code-quality audit | Planned |
 | Observability: Sentry on the backend and the web, Grafana Cloud with Alloy and dashboards, a k6 load baseline, Semgrep and OWASP ZAP in CI | November 26 to December 4 | Fix of findings | Planned |
 | Social backend: follows, public profile, cellar visibility (public by default, followers only or private), follower points with anti-abuse controls, taste-affinity percentage, people to follow, new-follower notification and following feed | December 7 to 16 | Observability | Planned |
-| December native build: Sentry in the app, React Native 0.88.1 (#484) and store review | December 14 to 18 | Observability | Planned |
+| December native build: Sentry in the app and store review; React Native 0.88.1 (#484) moved forward to app 0.2.3 | December 14 to 18 | Observability | Planned (React Native 0.88.1 implemented in app 0.2.3) |
 | Social web and app UI: public profile, animated taste wheel, follower lists and feed | December 17 to 30 | Social backend | Planned |
 | New data collection: optional age range, optional price paid and place when rating, aggregated internal search logging, privacy policy and store privacy labels | January 4 to 6 | Social UI | Planned |
 | Winery backend: WINERY role (includes PARTNER), winery members, verified profile claim, ownership guard on own wines, audit, verified-winery badge and official reply to reviews | January 7 to 18 | New data collection | Planned |

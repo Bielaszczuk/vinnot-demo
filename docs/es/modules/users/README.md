@@ -51,16 +51,22 @@ stateDiagram-v2
     Activa --> Desactivada: la persona la desactiva
     Desactivada --> Activa: reactiva al iniciar sesión
     Activa --> Bloqueada: un administrador la bloquea
+    Activa --> Bloqueada: agota el cupo diario del catálogo
     Bloqueada --> Activa: un administrador la desbloquea
     Activa --> [*]: eliminación definitiva
     Desactivada --> [*]: eliminación definitiva
 ```
 
-[Ver diagrama de «Estados de la cuenta» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-users-readme-e19dff35e7f8.svg)
+[Ver diagrama de «Estados de la cuenta» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-users-readme-aca268c038f4.svg)
 
 `active`, `locked`, `email_verified` y `onboarding_completed` son columnas
 independientes de `users`; el diagrama muestra los recorridos que habilita el
-código. Bloquear y desbloquear pertenecen al módulo de administración.
+código. Bloquear y desbloquear pertenecen al módulo de administración. Una cuenta
+que agota el cupo diario del catálogo también se bloquea automáticamente, con la
+misma suspensión que aplica un administrador (motivo `TERMS_VIOLATION`, evento de
+seguridad `ACCOUNT_AUTO_SUSPENDED`); administradores y moderadores están exentos y
+sólo un administrador la desbloquea
+([cupo diario](../../backend/architecture/security-and-authorization.md#cupo-diario-del-catálogo)).
 
 ## Dónde vive
 
@@ -79,7 +85,8 @@ aplicación ([Legal](../legal/README.md)).
 ## Datos
 
 Tablas del módulo, creadas en `V1__baseline_schema.sql` y `V5` y ampliadas en
-`V6`, `V7`, `V15`, `V17`, `V28`, `V39`, `V57` y `V62`. Las solicitudes de recuperación
+`V6`, `V7`, `V15`, `V17`, `V28`, `V39`, `V57`, `V62`, `V72` (bloqueo temporal de
+ingreso), `V73` (eventos de seguridad) y `V87` (biografía y visibilidad de la cava). Las solicitudes de recuperación
 no tienen tabla propia: usan el outbox compartido de efectos externos.
 
 ```mermaid
@@ -90,6 +97,7 @@ erDiagram
     permissions ||--o{ role_permissions : in
     users ||--o{ refresh_tokens : owns
     users ||--o{ social_identities : links
+    users |o--o{ security_events : records
     users ||--o{ user_action_tokens : receives
     users {
         uuid id PK
@@ -111,6 +119,10 @@ erDiagram
         bigint session_version
         bigint revision
         timestamptz last_login_at
+        integer failed_login_attempts
+        timestamptz login_locked_until
+        varchar bio
+        varchar cellar_visibility
     }
     roles {
         uuid id PK
@@ -153,9 +165,26 @@ erDiagram
         timestamptz expires_at
         timestamptz used_at
     }
+    security_events {
+        bigint id PK
+        uuid user_id FK
+        varchar event_type
+        varchar ip_address
+        varchar user_agent
+        timestamptz created_at
+    }
 ```
 
-[Ver diagrama de «Usuarios y cuenta · Datos» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-users-readme-67bb728fdda2.svg)
+[Ver diagrama de «Usuarios y cuenta · Datos» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-users-readme-821af4c3b225.svg)
 
-Todas las claves foráneas hacia `users` usan `ON DELETE CASCADE`. El modelo
+La mayoría de las claves foráneas hacia `users` usan `ON DELETE CASCADE`, así los
+datos propios de la cuenta se van con ella. Los registros que deben sobrevivir a la
+cuenta usan `ON DELETE SET NULL` y sólo pierden el vínculo con la persona:
+`security_events.user_id` (V73), las denuncias y decisiones de moderación
+(`community_reports`, `community_report_actions`, V24, y
+`review_publication_decisions`, V26), los intentos de cobro (comprador y
+organizador, V77), quien revisó una propuesta de vino (V11), quien cargó un vino
+del catálogo (`wines.created_by`, V1) y las columnas del equipo en anuncios,
+interruptores de push, versiones mínimas de la app y publicaciones sociales (V59,
+V60, V69, V78). El modelo
 completo está en el [DER del backend](../../backend/data/database-model.md).

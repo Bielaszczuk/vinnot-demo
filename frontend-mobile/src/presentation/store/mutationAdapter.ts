@@ -2,6 +2,7 @@ import type { MutationRequest } from "@/application/operations";
 import { useExecuteMutationMutation } from "@/presentation/store/api";
 import { useCallback, useRef } from "react";
 import { errorMessageKey } from "@/shared/i18n/localizeMessage";
+import { serverFieldErrors } from "@/domain/validation/serverFieldErrors";
 
 type MutationCallbacks<TResult, TArg> = {
   onSuccess?: (data: TResult, variables: TArg) => void;
@@ -43,6 +44,19 @@ export function getMutationErrorCode(error: unknown): string | undefined {
     return error.code;
   }
   return undefined;
+}
+
+export function getMutationErrorStatus(error: unknown): number | undefined {
+  return typeof error === "object" && error !== null && "status" in error && typeof error.status === "number"
+    ? error.status
+    : undefined;
+}
+
+/** Translation keys per rejected field of a failed mutation (400 `E1001`/`INVALID_REQUEST` details). */
+export function getMutationFieldErrors(error: unknown): Record<string, string[]> {
+  return typeof error === "object" && error !== null && "details" in error
+    ? serverFieldErrors(error.details)
+    : {};
 }
 
 export function useMutationAdapter<TResult, TArg>(

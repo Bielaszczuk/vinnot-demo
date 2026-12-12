@@ -1,7 +1,12 @@
 import {
+  canCancelRegistration,
   canRegisterAgain,
   canStartOnlinePayment,
+  declinedPaymentAttempt,
+  isPaidAdmission,
+  organizerNoteKey,
   registrationAvailability,
+  takenSpots,
   registrationStatusTone,
   type RegistrationStatusTone,
 } from '@/domain/event/eventRegistrationActions';
@@ -21,6 +26,8 @@ import {
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/presentation/components/ui/Button";
+import { ImageWithFallback } from "@/presentation/components/ui/ImageWithFallback";
+import { illustrations } from "@/shared/illustrations";
 import { Card } from "@/presentation/components/ui/Card";
 import { shadows } from "@/shared/theme/shadows";
 import { radii, spacing } from "@/shared/theme/tokens";
@@ -56,9 +63,10 @@ export function ReserveCTA({
   const availability = registrationAvailability(event);
   const isSoldOut = availability === "soldOut";
   const unavailable = availability !== "open";
-  const capacityPercent = event.maxAttendees
-    ? Math.min(100, (event.currentAttendees / event.maxAttendees) * 100)
-    : 0;
+  // Spots held by pending reservations count as taken, so a full event never reads "0 / 2".
+  const taken = takenSpots(event);
+  const capacityPercent = event.maxAttendees ? Math.min(100, (taken / event.maxAttendees) * 100) : 0;
+  const ended = event.status === "COMPLETED";
   const location = [event.location.name, event.location.city].filter(Boolean).join(", ");
 
   return (
@@ -70,7 +78,18 @@ export function ReserveCTA({
 
       <View style={styles.body}>
         {event.status === "CANCELLED" && (
-          <Text accessibilityRole="alert" style={styles.cancelledNotice}>{t("events.cancelledNotice")}</Text>
+          <>
+            {/* Decorative: the alert below carries the meaning. */}
+            <View
+              style={styles.cancelledArt}
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <ImageWithFallback fallbackSource={illustrations.eventCancelled} style={styles.cancelledArtImage} />
+            </View>
+            <Text accessibilityRole="alert" style={styles.cancelledNotice}>{t("events.cancelledNotice")}</Text>
+          </>
         )}
         <Info
           icon={<CalendarDays size={17} color={vinnotColors.brand} />}
@@ -83,10 +102,13 @@ export function ReserveCTA({
         <Info
           icon={<Users size={17} color={vinnotColors.brand} />}
           value={t("events.attendeeCount", {
-            count: event.maxAttendees ?? event.currentAttendees,
-            value: `${event.currentAttendees}${event.maxAttendees ? ` / ${event.maxAttendees}` : ""}`,
+            count: event.maxAttendees ?? taken,
+            value: `${taken}${event.maxAttendees ? ` / ${event.maxAttendees}` : ""}`,
           })}
         />
+        {event.heldAttendees > 0 && (
+          <Text style={styles.heldNote}>{t("events.heldSpots", { count: event.heldAttendees })}</Text>
+        )}
 
         {!!event.maxAttendees && (
           <View style={styles.capacityBlock}>
@@ -102,6 +124,13 @@ export function ReserveCTA({
             )}
           </View>
         )}
+
+        {isSoldOut && !ended && event.status !== "CANCELLED" && (
+          <Text accessibilityRole="alert" style={styles.warning}>
+            {t(event.heldAttendees > 0 ? "events.soldOutByHolds" : "events.soldOutNotice")}
+          </Text>
+        )}
+        {ended && <Text style={styles.endedNotice}>{t("events.endedNotice")}</Text>}
 
         {registration ? (
           <><RegistrationStatus
@@ -121,7 +150,7 @@ export function ReserveCTA({
             disabled={unavailable}
             onPress={onReserve}
           >
-            {t(RESERVE_LABEL_KEYS[availability])}
+            {t(ended ? "events.ended" : RESERVE_LABEL_KEYS[availability])}
           </Button>
         )}
       </View>
@@ -145,19 +174,23 @@ function RegistrationStatus({
   onCancelRegistration?: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const canCancel = !["CANCELLED", "REJECTED", "EXPIRED"].includes(registration.status);
+  const canCancel = canCancelRegistration(registration);
   const canPay = canStartOnlinePayment(registration);
+  const declinedAttempt = declinedPaymentAttempt(registration);
+  const noteKey = organizerNoteKey(registration);
 
   return (
     <View style={styles.registrationBox}>
       <View style={styles.registrationHeader}>
         <StatusIcon tone={registrationStatusTone(registration.status)} />
         <Text style={styles.registrationEyebrow}>
-          {t("events.registration.yours", { defaultValue: "Tu inscripción" })}
+          {t("events.registration.yours")}
         </Text>
       </View>
       <Text style={styles.registrationTitle}>
-        {t(`events.registration.statuses.${registration.status}`)} ·{" "}
+        {declinedAttempt
+          ? t(`events.registration.paymentAttempt.${declinedAttempt}`)
+          : t(`events.registration.statuses.${registration.status}`)} ·{" "}
         {t("events.registration.attendee", { count: registration.attendeeCount })}
       </Text>
       {registration.expiresAt ? (
@@ -172,6 +205,7 @@ function RegistrationStatus({
           </Text>
         </View>
       ) : null}
+      {noteKey ? <Text style={styles.organizerNote}>{t(noteKey)}</Text> : null}
       {registration.organizerNote ? (
         <Text style={styles.organizerNote}>{registration.organizerNote}</Text>
       ) : null}
@@ -199,6 +233,9 @@ function RegistrationStatus({
         <Button fullWidth variant="ghost" disabled={loading} onPress={onCancelRegistration}>
           {t("events.registration.cancelRegistration")}
         </Button>
+      ) : null}
+      {isPaidAdmission(registration) ? (
+        <Text style={styles.organizerNote}>{t("events.registration.paidRequiresOrganizer")}</Text>
       ) : null}
     </View>
   );
@@ -254,6 +291,20 @@ const styles = StyleSheet.create({
     color: vinnotColors.ink,
   },
   body: { gap: 13, padding: spacing[5] },
+  heldNote: {
+    fontFamily: vinnotFonts.regular,
+    fontSize: fontSizes["2xs"],
+    lineHeight: 16,
+    color: vinnotColors.muted,
+  },
+  endedNotice: {
+    fontFamily: vinnotFonts.medium,
+    fontSize: fontSizes.xs,
+    lineHeight: 18,
+    color: vinnotColors.muted,
+  },
+  cancelledArt: { alignItems: "center" },
+  cancelledArtImage: { width: "100%", maxWidth: 240, height: 120 },
   cancelledNotice: {
     borderRadius: radii.md,
     backgroundColor: vinnotColors.dangerSoft,

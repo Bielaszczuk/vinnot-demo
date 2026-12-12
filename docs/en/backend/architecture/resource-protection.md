@@ -62,7 +62,8 @@ the limit plus one detection byte. Oversize returns 413
 Catalog-image JSON admits two simultaneous requests per instance without
 queuing. The permit covers reading, deserialization, and execution, and is
 released even if a controller or S3 fails. It complements the decoding limit.
-Multipart retains its own reader and limits.
+Multipart retains its own reader and limits: 10 MB per file and 15 MB per request
+(`spring.servlet.multipart.*`); exceeding them also returns 413 `REQUEST_BODY_TOO_LARGE`.
 
 | Mutable content | Maximum |
 |---|---:|
@@ -200,7 +201,7 @@ sequenceDiagram
 | `AI_MAXIMUM_CONCURRENT_REQUESTS` | 3 | simultaneous paid attempts across replicas sharing a DB; range 1–20; with 3 or more, the last slot is kept for interactive label scans |
 | `AI_INTERACTIVE_WAIT` | 4s | longest wait of an interactive request (label scan) for a free slot |
 | `AI_MONTHLY_LIMIT_USD` | 10 | UTC calendar-month window |
-| `AI_DAILY_LIMIT_USD` | 0 | optional UTC daily window; 0 disables only this additional limit |
+| `AI_DAILY_LIMIT_USD` | 2 | UTC daily backstop: a runaway day (a loop, a prompt change that refreshes every profile, abuse) spends at most a fifth of the default monthly cap, so the month survives several bad days while a normal day stays far below it; 0 disables only this additional limit |
 | `AI_PAID_CALLS_ENABLED` | true | pauses new paid calls without invalidating cache |
 | `AI_PROFILE_REFRESH_ENABLED` | true | background regeneration of stale AI profiles; never runs in mock mode |
 | `AI_PROFILE_REFRESH_INTERVAL` | 2m | delay between refresh runs |
@@ -217,6 +218,15 @@ Background work (profiles, comparisons, refresh) has no queue: unavailable slots
 cause immediate rejection. With three or more slots, the last one is reserved for
 interactive requests: a label scan tries it first and then polls every slot for up
 to `AI_INTERACTIVE_WAIT` before answering 503 `AI_CAPACITY_EXCEEDED`.
+Optional work that must never cost a profile, comparison or scan its slot (the
+#563 catalog suggestion lookups) takes a separate single lane,
+`provider-capacity:low-priority`, outside those slots: it fails fast when busy,
+adds at most one paid call in flight cluster-wide and shares the spending limits.
+Since #568 that lane carries the Gemini catalog research, priced by
+`GeminiResearchPricingPolicy` (`services.google.gemini.research-pricing.*`): it
+reserves the whole input bound (32,000 tokens), every requested output token and
+the grounded-request fee, settles prompt, tool, thinking and answer tokens when the
+response reports them, and keeps the reservation otherwise.
 The `provider-capacity:<slot>` leases last two minutes, above the 60-second
 maximum for one OpenAI operation. They differ from per-wine/pair single-flight,
 which retains its finite wait to reuse an ongoing generation.
@@ -272,6 +282,26 @@ The codes `AI_CAPACITY_EXCEEDED`, `AI_BUDGET_EXHAUSTED`,
 `AI_PAID_CALLS_PAUSED`, `AI_ADMISSION_UNAVAILABLE`, and `AI_PRICING_UNAVAILABLE`
 are operational failures, not “no match.” Stored profiles/comparisons remain
 available without generating new calls.
+
+## Outbound catalog source fetches
+
+The catalog research (#568) cites web pages, and `SafeCatalogSourcePageFetcher`
+reads them from the backend, so a URL chosen outside Vinnot never reaches an
+internal address.
+
+| Rule | Value |
+|------|-------|
+| Scheme and port | `https` on the default port only; no user info in the URL |
+| Address | every address the host resolves to must be public: loopback, private, link-local, multicast, carrier-grade NAT, documentation, benchmarking, reserved, unique-local IPv6, NAT64 and IPv4-mapped private ranges are refused |
+| Redirects | followed by hand, at most 3 (`CATALOG_SOURCES_MAX_REDIRECTS`), each hop checked again |
+| Bounds | 5 s connect (`CATALOG_SOURCES_CONNECT_TIMEOUT`), 5 s for the whole response (`CATALOG_SOURCES_READ_TIMEOUT`), 1.5 MiB body (`CATALOG_SOURCES_MAX_BYTES`) |
+| Content | `text/html`, `application/xhtml+xml` or `text/plain`; scripts, styles and comments are dropped and only the title and visible text are kept |
+| Volume | at most 6 pages per value and 10 per lookup, on the single background lookup thread |
+
+A refused or failed page is simply not a source. Known limit: the HTTP client
+resolves the host again when it connects, so a DNS answer that changes between the
+check and the connection (DNS rebinding) is not ruled out; the impact is bounded to
+reading text from a GET with no credentials, never shown or returned raw.
 
 ## AWS clients and nearby events
 

@@ -18,6 +18,7 @@ export function RegisterPage() {
   const {
     t,
     agreement,
+    consentReminder,
     isAuthenticated,
     authenticatedDestination,
     loginPath,
@@ -100,7 +101,7 @@ export function RegisterPage() {
                 label={t('auth.email')}
                 type="email"
                 autoComplete="email"
-                placeholder="your@email.com"
+                placeholder={t('common.examples.email')}
                 error={fieldErrorMessage(t, errors.email)}
                 {...register('email')}
               />
@@ -140,7 +141,7 @@ export function RegisterPage() {
               {...register('confirmPassword')}
             />
 
-            <TermsReview agreement={agreement} />
+            <TermsReview agreement={agreement} consentReminder={consentReminder} />
 
             <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full">
               {t('auth.createAccountButton')}

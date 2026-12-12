@@ -41,7 +41,7 @@ moderación y el listado de reseñas para el equipo, en
 | Bloqueos | Un bloqueo oculta reseñas y comentarios y corta likes y comentarios en ambos sentidos | [Comunidad](../community/README.md) |
 | Cava | Publicar una reseña agrega el vino a la cava con su puntaje; el comentario reemplaza las notas solo si existe, así que una reseña sin comentario conserva las notas privadas; la añada de la reseña se copia a la cava y una reseña sin añada conserva la de la cava; eliminarla no toca la cava | [`CellarCommandAdapter.java`](../../../../backend/src/main/java/com/vinnot/review/infrastructure/persistence/adapter/CellarCommandAdapter.java) |
 | Avisos | Aviso por cada comentario; resumen de likes por push a las 19:00 y por email los domingos a las 10:00 (hora de Argentina) | [`ReviewLikeSummaryScheduler.java`](../../../../backend/src/main/java/com/vinnot/review/infrastructure/scheduling/ReviewLikeSummaryScheduler.java) |
-| Límites de uso | 60 lecturas por minuto y 300 escrituras por minuto | [`RateLimitPolicyResolver.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/security/RateLimitPolicyResolver.java) |
+| Límites de uso | 60 lecturas por minuto y 1500 por día ([cupo diario del catálogo](../../backend/architecture/security-and-authorization.md#cupo-diario-del-catálogo): al superarlo, 429 y se bloquea la cuenta con sesión), y 300 escrituras por minuto | [`RateLimitPolicyResolver.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/security/RateLimitPolicyResolver.java) |
 
 ## Estados de publicación
 
@@ -71,8 +71,9 @@ inmediata; la cola de decisión está en [Administración](../admin/README.md).
 ## Datos
 
 Tablas creadas en `V1__baseline_schema.sql` y ampliadas por los estados de
-publicación (`V26`), los motivos de decisión (`V53`) y el cursor de los resúmenes
-de likes (`V55`).
+publicación (`V26`), los motivos de decisión (`V53`), el cursor de los resúmenes
+de likes (`V55`) y la cosecha probada opcional (`V64`, `reviews.vintage` entre 1800 y
+2100; el dominio además rechaza años posteriores al próximo).
 
 ```mermaid
 erDiagram
@@ -133,4 +134,6 @@ erDiagram
 
 `reviews` es única por vino y persona, y `review_likes` por reseña y persona.
 El promedio y la cantidad de reseñas aprobadas se guardan en
-`wines.rating_average` y `wines.rating_count`.
+`wines.rating_average` y `wines.rating_count`. Cada mutación de reseñas bloquea
+el vino y recalcula ambos; las migraciones V96 y V103 realinearon las filas que se habían
+desviado antes.

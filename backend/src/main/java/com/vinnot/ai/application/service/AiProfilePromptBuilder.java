@@ -29,7 +29,7 @@ import com.vinnot.ai.domain.valueobject.AiContentProvenance;
 public class AiProfilePromptBuilder {
 
     /** Version of the profile prompt; see {@link #contextFingerprint(Wine)}. */
-    private static final String PROFILE_PROMPT_VERSION = "profile-v13";
+    private static final String PROFILE_PROMPT_VERSION = "profile-v14";
 
     private static final Logger LOG = LoggerFactory.getLogger(AiProfilePromptBuilder.class);
     private static final double PROVIDER_TEMPERATURE = 0.2;
@@ -124,7 +124,7 @@ public class AiProfilePromptBuilder {
     }
 
     private String buildWineInfo(Wine wine, Winery winery) {
-        return WineCatalogFacts.of(wine, winery).stream()
+        return WineCatalogFacts.profileFacts(wine, winery).stream()
                 .map(WineCatalogFacts.Fact::render).collect(Collectors.joining(", "));
     }
 
@@ -141,6 +141,9 @@ public class AiProfilePromptBuilder {
                 # Content and depth
                 Complete EVERY section using catalog context AND your wine knowledge of this specific wine.
                 The catalog is context, not the limit of the analysis. Distinguish producer, cuvee, grape and vintage carefully.
+                Write from your knowledge of this specific wine: its producer, cuvee and tier.
+                Never mention that the grape, region, country or any other information is missing, unspecified or unknown, \
+                never refer to the catalog or to data you were or were not given, and never explain how the profile was derived.
                 summary: the main description, a complete description of the wine in 80-120 words per language,
                 about five or six natural sentences.
                 Cover its style, grape, origin and structure, and winemaking only when the catalog states it:
@@ -154,7 +157,6 @@ public class AiProfilePromptBuilder {
                 Replace vague praise such as 'unique experience', 'perfect for any occasion', 'elegant and balanced'
                 or 'robust and expressive' with an actual sensory observation.
                 Do not pad to reach a word count, repeat the name, list every section or invent winery history.
-                If identity is unfamiliar, naturally frame the style-based reading once, not every sentence.
 
                 # Summary style examples (fictional illustrations, NOT facts about the catalog wine)
                 Learn the specificity and narrative rhythm, never copy grapes, wineries or tasting claims from examples.
@@ -223,7 +225,8 @@ public class AiProfilePromptBuilder {
                 servingRecommendations: useful temperature, glass shape, whether/how long to aerate with a reason,
                 and a nuanced aging assessment based on structure and vintage, not a guaranteed expiry date.
                 Do not force oak or fermentation notes when no such character is supported.
-                For unfamiliar wines, use the grape/style to explain a plausible sensory profile in natural prose;
+                When you know little about this wine, describe the sensory profile its type, style and tier make \
+                likely as a plain description of the wine, never saying what is unknown or how you arrived at it;
                 do not invent producer history, origin, exact alcohol percentages, allergens, awards, vineyard age
                 or barrel durations. Never infer a country from the grape or response language.
                 Fill four numeric sensory intensity scores from 0 to 100. Copy known scores exactly, including zero.

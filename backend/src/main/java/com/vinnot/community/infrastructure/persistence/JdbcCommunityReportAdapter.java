@@ -81,13 +81,23 @@ public class JdbcCommunityReportAdapter implements CommunityReportRepositoryPort
         return jdbc
                 .query(
                         "SELECT * FROM community_reports WHERE reporter_id=? AND target_type=? AND"
-                                + " target_id=? AND status IN ('OPEN','IN_REVIEW')",
+                                + " target_id=? AND status IN ('OPEN','IN_REVIEW') FOR UPDATE",
                         this::read,
                         reporter,
                         target.type().name(),
                         target.id())
                 .stream()
                 .findFirst();
+    }
+
+    @Override
+    public void restate(CommunityReport report) {
+        jdbc.update(
+                "UPDATE community_reports SET reason=?, description=?, updated_at=? WHERE id=?",
+                report.reason().name(),
+                report.description(),
+                Timestamp.from(report.updatedAt()),
+                report.id());
     }
 
     @Override

@@ -6,7 +6,7 @@
  * serving recommendations grid, food pairings, and floating action bar.
  */
 import type { ReactNode } from 'react'
-import { ArrowLeft, CalendarDays, Check, Clock, Eye, FileText, Flower2, GlassWater, Lightbulb, Sparkles, Thermometer, TriangleAlert, UtensilsCrossed, Wine, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Check, Clock, Eye, FileText, Flower2, GlassWater, Lightbulb, Sparkles, Thermometer, UtensilsCrossed, Wine, type LucideIcon } from 'lucide-react'
 import { AiProfileLoadingSteps } from '@components/features/wine/AiProfileLoadingSteps'
 import { Button } from '@components/ui/Button'
 import { Icon } from '@components/ui/Icon'
@@ -15,6 +15,8 @@ import { wineDefaultImage, formatWineDisplayName } from '@utils/wine'
 import { resolveBarScore } from '@utils/wine-score'
 import { sensoryBarWidth } from '@utils/sensory-bar'
 import { apiErrorMessage } from '@/presentation/feedback/apiErrorMessage'
+import { resolveIllustratedState, stateIllustration } from '@/presentation/feedback/illustratedState'
+import { illustrationAspectRatio, illustrations, type IllustrationKey } from '@shared/illustrations'
 import { AiProfileActionBar } from './AiProfileActionBar'
 import { useAiProfileViewModel } from './useAiProfileViewModel'
 import { WineColorSwatch } from '@/presentation/components/ui/WineColorSwatch'
@@ -22,6 +24,21 @@ import { RotatingVignette, type VignetteItem } from '@/presentation/components/u
 import { ServingThermometer } from '@/presentation/components/ui/ServingThermometer'
 import { EMPTY_PROFILE_ART_VIEW } from './aiProfileArt'
 import { useCountryName } from '@hooks/useCountryName'
+
+const STATE_ART_HEIGHT = 112
+
+/** Decorative watercolor of the empty and error cards; the heading beside it carries the meaning. */
+function StateArt({ illustration }: { illustration: IllustrationKey }) {
+  return (
+    <img
+      src={illustrations[illustration]}
+      alt=""
+      width={Math.round(STATE_ART_HEIGHT * illustrationAspectRatio(illustration))}
+      height={STATE_ART_HEIGHT}
+      className="mx-auto mb-4 h-28 w-auto object-contain"
+    />
+  )
+}
 
 export function AiProfilePage() {
   const countryName = useCountryName()
@@ -51,9 +68,7 @@ export function AiProfilePage() {
           {t('common.back')}
         </Button>
         <div className="rounded-2xl border border-border bg-white py-16 px-6 text-center shadow-sm">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-wine-50 text-wine-700">
-            <Icon icon={Lightbulb} size="xl" />
-          </div>
+          <StateArt illustration="aiProfileEmpty" />
           <h2 className="mb-2 text-lg font-semibold text-ink">{t('aiProfile.emptyTitle')}</h2>
           <p className="mb-6 text-sm text-gray-500">{t('aiProfile.emptyDescription')}</p>
           <div className="flex justify-center gap-3">
@@ -73,9 +88,7 @@ export function AiProfilePage() {
           {t('common.back')}
         </Button>
         <div className="rounded-2xl border border-border bg-white py-16 px-6 text-center shadow-sm">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-danger-soft text-danger">
-            <Icon icon={TriangleAlert} size="xl" />
-          </div>
+          <StateArt illustration={stateIllustration[resolveIllustratedState(error)]} />
           <h2 className="mb-2 text-lg font-semibold text-ink">{t('aiProfile.errorTitle')}</h2>
           <p className="mb-6 text-sm text-gray-500">{apiErrorMessage(error, t, 'errors.serverErrorDescription')}</p>
           <div className="flex justify-center gap-3">

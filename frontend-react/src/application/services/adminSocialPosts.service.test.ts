@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HttpError } from '@infrastructure/http/errors'
 import { LEGAL_LINES, draftFromCopy } from '@domain/admin/socialPost'
-import { adminSocialPostsService, isLastRotatingPillar, isPublishingOff, isSocialPostConflict, scheduleActionError } from './adminSocialPosts.service'
+import { adminSocialPostsService, isLastRotatingPillar, isPublishingOff, isSocialPostConflict, scheduleActionError, socialPostCopyError } from './adminSocialPosts.service'
 
 const client = vi.hoisted(() => ({
   list: vi.fn(),
@@ -62,7 +62,7 @@ describe('admin social posts service', () => {
         wineDay: { code: 'MERLOT', nameEs: 'Día del Merlot', nameEn: 'Merlot Day', date: '2026-11-07' },
         copies: { es: { ...copy, illustration: null }, en: { ...english, illustration: null } },
         generation: { provider: 'openai', model: 'gpt-4o-mini', mock: false, attempts: 2, generatedAt: '2026-11-02T12:00:00Z', factCheck: 'FLAGGED', issues: ['1853 es discutido'], error: null },
-        review: { reviewedBy: 'admin@vinnot.test', reviewedAt: '2026-11-02T13:00:00Z', reason: null, editedBy: null, automatic: false },
+        review: { reviewedBy: 'admin@vinnot.test', reviewedAt: '2026-11-02T13:00:00Z', reason: null, reasonDetail: null, editedBy: null, automatic: false },
         media: null,
         publishing: null,
         publications: [],
@@ -93,7 +93,7 @@ describe('admin social posts service', () => {
     const bare = await adminSocialPostsService.getPost('p1')
     expect(bare.pillar).toBeNull()
     expect(bare.generation.mock).toBe(false)
-    expect(bare.review).toEqual({ reviewedBy: null, reviewedAt: null, reason: null, editedBy: null, automatic: false })
+    expect(bare.review).toEqual({ reviewedBy: null, reviewedAt: null, reason: null, reasonDetail: null, editedBy: null, automatic: false })
   })
 
   it('maps a post that still misses one language, and treats absent copies as both pending', async () => {
@@ -114,8 +114,36 @@ describe('admin social posts service', () => {
     })
 
     expect((await adminSocialPostsService.getPost('p1')).review).toEqual({
-      reviewedBy: 'ana@vinnot.com', reviewedAt: null, reason: null, editedBy: 'u-2', automatic: false,
+      reviewedBy: 'ana@vinnot.com', reviewedAt: null, reason: null, reasonDetail: null, editedBy: 'u-2', automatic: false,
     })
+  })
+
+  it('names the editor by username, with the email only when the account has no username to show', async () => {
+    client.get.mockResolvedValue({
+      ...dto,
+      review: { reviewedBy: 'u-1', reviewedByEmail: 'ana@vinnot.com', reviewedAt: null, reason: null, editedBy: 'u-2', editedByEmail: 'leo@vinnot.com', editedByName: 'leo' },
+    })
+    expect((await adminSocialPostsService.getPost('p1')).review?.editedBy).toBe('leo')
+
+    client.get.mockResolvedValue({
+      ...dto,
+      review: { reviewedBy: 'u-1', reviewedAt: null, reason: null, editedBy: 'u-2', editedByEmail: 'leo@vinnot.com', editedByName: null },
+    })
+    expect((await adminSocialPostsService.getPost('p1')).review?.editedBy).toBe('leo@vinnot.com')
+  })
+
+  it('names the reviewer by username, with the email only when the account has no username to show', async () => {
+    client.get.mockResolvedValue({
+      ...dto,
+      review: { reviewedBy: 'u-1', reviewedByEmail: 'ana@vinnot.com', reviewedByName: 'ana', reviewedAt: null, reason: null },
+    })
+    expect((await adminSocialPostsService.getPost('p1')).review?.reviewedBy).toBe('ana')
+
+    client.get.mockResolvedValue({
+      ...dto,
+      review: { reviewedBy: 'u-1', reviewedByEmail: 'ana@vinnot.com', reviewedByName: null, reviewedAt: null, reason: null },
+    })
+    expect((await adminSocialPostsService.getPost('p1')).review?.reviewedBy).toBe('ana@vinnot.com')
   })
 
   it('maps the illustration subject and the rendered media of each language and format', async () => {
@@ -190,19 +218,19 @@ describe('admin social posts service', () => {
     await expect(adminSocialPostsService.planNow()).resolves.toEqual({ created: 6, from: '2026-11-02', to: '2026-11-15' })
   })
 
-  it('approves, rejects with an optional trimmed reason, and regenerates', async () => {
+  it('approves, rejects with a preset reason and an optional detail under Other, and regenerates', async () => {
     client.approve.mockResolvedValue({ ...dto, status: 'APPROVED' })
     client.reject.mockResolvedValue({ ...dto, status: 'REJECTED' })
     client.regenerate.mockResolvedValue(dto)
 
     await expect(adminSocialPostsService.approve('p1')).resolves.toMatchObject({ status: 'APPROVED' })
-    await expect(adminSocialPostsService.reject('p1', '  Tono  ')).resolves.toMatchObject({ status: 'REJECTED' })
-    await adminSocialPostsService.reject('p1', '   ')
+    await expect(adminSocialPostsService.reject('p1', { reason: 'OFF_TONE', detail: null })).resolves.toMatchObject({ status: 'REJECTED' })
+    await adminSocialPostsService.reject('p1', { reason: 'OTHER', detail: 'Dates are wrong' })
     await expect(adminSocialPostsService.regenerate('p1')).resolves.toMatchObject({ id: 'p1' })
 
     expect(client.approve).toHaveBeenCalledWith('p1')
-    expect(client.reject).toHaveBeenNthCalledWith(1, 'p1', { reason: 'Tono' })
-    expect(client.reject).toHaveBeenNthCalledWith(2, 'p1', {})
+    expect(client.reject).toHaveBeenNthCalledWith(1, 'p1', { reason: 'OFF_TONE' })
+    expect(client.reject).toHaveBeenNthCalledWith(2, 'p1', { reason: 'OTHER', detail: 'Dates are wrong' })
     expect(client.regenerate).toHaveBeenCalledWith('p1')
   })
 
@@ -233,7 +261,10 @@ describe('admin social posts service', () => {
       { code: 'ODD', nameEs: 'Raro', nameEn: 'Odd', kind: 'HOLIDAY', priority: 3, countryCode: null, date: '2026-04-18' },
       { code: 'SYRAH', nameEs: 'Syrah', nameEn: 'Syrah', kind: 'GRAPE', priority: 2, countryCode: undefined, date: '2026-02-16' },
     ])
-    client.getPillars.mockResolvedValue([{ code: 'QUIZ', nameEs: 'Quiz', nameEn: 'Quiz', weight: 1 }])
+    client.getPillars.mockResolvedValue([
+      { code: 'QUIZ', nameEs: 'Quiz', nameEn: 'Quiz', weight: 1 },
+      { code: 'HUMOR', nameEs: 'Humor', nameEn: 'Humour', weight: 1, autoApproveGloballyEnabled: false },
+    ])
 
     await expect(adminSocialPostsService.getWineDays(2026)).resolves.toEqual([
       { code: 'MALBEC', nameEs: 'Día Mundial del Malbec', nameEn: 'Malbec World Day', kind: 'GRAPE', priority: 1, countryCode: 'AR', date: '2026-04-17' },
@@ -241,7 +272,10 @@ describe('admin social posts service', () => {
     ])
     await expect(adminSocialPostsService.getPillars()).resolves.toEqual([{
       code: 'QUIZ', nameEs: 'Quiz', nameEn: 'Quiz', weight: 1, active: true, autoApprove: false,
-      performance: { measuredPosts: 0, views: 0, interactions: 0, factor: 1 },
+      performance: { measuredPosts: 0, views: 0, interactions: 0, factor: 1 }, autoApproveGloballyEnabled: true,
+    }, {
+      code: 'HUMOR', nameEs: 'Humor', nameEn: 'Humour', weight: 1, active: true, autoApprove: false,
+      performance: { measuredPosts: 0, views: 0, interactions: 0, factor: 1 }, autoApproveGloballyEnabled: false,
     }])
     expect(client.getWineDays).toHaveBeenCalledWith(2026)
   })
@@ -264,7 +298,9 @@ describe('admin social posts service', () => {
 
     const post = await adminSocialPostsService.getPost('p1')
     expect(post.publishing).toEqual({ startedAt: '2026-11-03T22:00:00Z', finishedAt: '2026-11-03T22:05:00Z', error: null })
-    expect(post.review).toEqual({ reviewedBy: null, reviewedAt: '2026-11-02T22:00:00Z', reason: 'AUTO_APPROVED', editedBy: null, automatic: true })
+    expect(post.review).toEqual({
+      reviewedBy: null, reviewedAt: '2026-11-02T22:00:00Z', reason: 'AUTO_APPROVED', reasonDetail: null, editedBy: null, automatic: true,
+    })
     expect(post.publications).toEqual([
       { network: 'INSTAGRAM', status: 'PUBLISHED', externalId: 'ig-1', permalink: 'https://instagram.com/p/1', attempts: 2, error: null, publishedAt: '2026-11-03T22:01:00Z',
         metrics: { views: 1200, reach: 900, likes: 80, comments: 4, saves: 10, shares: 3, follows: null } },
@@ -290,7 +326,7 @@ describe('admin social posts service', () => {
   it('switches auto-approval and planning of a pillar and maps the pillar it returns', async () => {
     const pillar = {
       code: 'TERROIR', nameEs: 'Terruño', nameEn: 'Terroir', weight: 3, active: false, autoApprove: true,
-      performance: { measuredPosts: 4, views: 5000, interactions: 300, factor: 1.25 },
+      performance: { measuredPosts: 4, views: 5000, interactions: 300, factor: 1.25 }, autoApproveGloballyEnabled: false,
     }
     client.setPillarAutoApprove.mockResolvedValue(pillar)
     client.setPillarActive.mockResolvedValue(pillar)
@@ -305,6 +341,15 @@ describe('admin social posts service', () => {
     expect(isLastRotatingPillar(new HttpError(409, 'LAST_ROTATING_PILLAR', 'Last one'))).toBe(true)
     expect(isLastRotatingPillar(new HttpError(409, 'CONFLICT', 'Other'))).toBe(false)
     expect(isLastRotatingPillar(new Error('offline'))).toBe(false)
+  })
+
+  it('maps a VERSUS slide the backend refused for a missing spot to the editor error, and nothing else', () => {
+    const versus = [{ field: 'slides[2]', reason: 'SLIDE_VERSUS_SPOTS', message: 'a VERSUS slide requires spot and versusSpot' }]
+    expect(socialPostCopyError(new HttpError(400, 'INVALID_POST_COPY', 'slides[2]: a VERSUS slide requires spot and versusSpot', versus))).toBe('SLIDE_VERSUS_SPOTS')
+    expect(socialPostCopyError(new HttpError(400, 'INVALID_POST_COPY', 'Hook too long', null))).toBeNull()
+    expect(socialPostCopyError(new HttpError(400, 'INVALID_POST_COPY', 'Other', [{ field: 'hook', reason: 'OTHER' }]))).toBeNull()
+    expect(socialPostCopyError(new HttpError(400, 'INVALID_REQUEST', 'Other', versus))).toBeNull()
+    expect(socialPostCopyError(new Error('offline'))).toBeNull()
   })
 
   it('recognises a retry refused because publishing or the network is off', () => {
@@ -373,5 +418,55 @@ describe('admin social posts service', () => {
     expect(isSocialPostConflict(new HttpError(409, 'CONFLICT', 'Invalid transition'))).toBe(true)
     expect(isSocialPostConflict(new HttpError(500, 'INTERNAL_ERROR', 'Boom'))).toBe(false)
     expect(isSocialPostConflict(new Error('offline'))).toBe(false)
+  })
+})
+
+describe('social post rejection read back', () => {
+  it('reads the preset reason and the detail of Other from the review', async () => {
+    client.get.mockResolvedValue({ ...dto, status: 'REJECTED', review: { reviewedBy: 'u-1', reason: 'OTHER', reasonDetail: 'Dates are wrong' } })
+    const post = await adminSocialPostsService.getPost('p1')
+    expect(post.review).toMatchObject({ reason: 'OTHER', reasonDetail: 'Dates are wrong' })
+  })
+})
+
+describe('social slide designs', () => {
+  const chart = { kind: 'DOTS', from: null, to: null, rows: [{ label: 'Cuerpo', value: 4, versus: null }] }
+
+  it('reads each slide design, dropping an unknown layout, spot or chart kind', async () => {
+    client.get.mockResolvedValue({
+      ...dto,
+      copies: {
+        es: {
+          ...copy,
+          slides: [
+            { title: 'Suelo', body: 'Arcilla.', layout: 'chart', spot: 'soil-clay', versusSpot: null, chart },
+            { title: 'Copas', body: 'Blanco y tinto.', layout: 'VERSUS', spot: 'glass-white', versusSpot: 'glass-red', chart: { ...chart, rows: [{ label: 'Taninos', value: 1, versus: 5 }] } },
+            { title: 'Raro', body: 'Desconocido.', layout: 'COLLAGE', spot: 'soil-clay', chart: null },
+            { title: 'Pizza', body: 'Sin arte.', layout: 'SPOT', spot: 'pizza', chart: { ...chart, kind: 'PIE' } },
+          ],
+        },
+        en: null,
+      },
+    })
+    const slides = (await adminSocialPostsService.getPost('p1')).copies.es!.slides
+    expect(slides[0]).toEqual({ title: 'Suelo', body: 'Arcilla.', design: { layout: 'CHART', spot: 'soil-clay', versusSpot: null, chart } })
+    expect(slides[1]!.design).toEqual({
+      layout: 'VERSUS', spot: 'glass-white', versusSpot: 'glass-red', chart: { ...chart, rows: [{ label: 'Taninos', value: 1, versus: 5 }] },
+    })
+    expect(slides[2]).toEqual({ title: 'Raro', body: 'Desconocido.' })
+    expect(slides[3]!.design).toEqual({ layout: 'SPOT', spot: null, versusSpot: null, chart: null })
+  })
+
+  it('sends each designed slide with its layout, spots and chart, and plain slides as before', async () => {
+    client.update.mockResolvedValue(dto)
+    const draft = draftFromCopy({
+      ...copy,
+      slides: [{ title: 'Suelo', body: 'Arcilla.', design: { layout: 'CHART', spot: 'soil-clay', versusSpot: null, chart: { kind: 'DOTS', from: null, to: null, rows: [{ label: 'Cuerpo', value: 4, versus: null }] } } }, ...copy.slides.slice(1)],
+      illustration: null,
+    })
+    await adminSocialPostsService.updateCopy('p1', 'es', draft)
+    const sent = client.update.mock.calls[0]![1].slides
+    expect(sent[0]).toEqual({ title: 'Suelo', body: 'Arcilla.', layout: 'CHART', spot: 'soil-clay', versusSpot: null, chart })
+    expect(sent[1]).toEqual(copy.slides[1])
   })
 })

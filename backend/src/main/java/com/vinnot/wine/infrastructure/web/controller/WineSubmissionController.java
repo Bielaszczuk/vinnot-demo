@@ -9,16 +9,19 @@ import com.vinnot.wine.application.query.model.GetWineSubmissionQuery;
 import com.vinnot.wine.application.query.response.WineSubmissionDetailsResponse;
 import com.vinnot.shared.domain.valueobject.PageResult;
 import com.vinnot.wine.application.query.response.WineSubmissionResponse;
+import com.vinnot.wine.infrastructure.web.RequestLanguage;
 import com.vinnot.wine.infrastructure.web.WineLabelUploadValidator;
 import com.vinnot.wine.infrastructure.web.request.WineSubmissionForm;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -48,19 +51,21 @@ public class WineSubmissionController {
     public ResponseEntity<PageResult<WineSubmissionDetailsResponse>> listMine(
             @AuthenticationPrincipal String principal,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(getMySubmissionsUseCase.execute(
-                new GetMyWineSubmissionsQuery(UUID.fromString(principal), page, size)));
+            @RequestParam(defaultValue = "20") int size,
+            @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage) {
+        return ResponseEntity.ok(getMySubmissionsUseCase.execute(new GetMyWineSubmissionsQuery(
+                UUID.fromString(principal), page, size, RequestLanguage.fromAcceptLanguage(acceptLanguage))));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Get one wine submission owned by the current user")
     public ResponseEntity<WineSubmissionDetailsResponse> getMine(
             @AuthenticationPrincipal String principal,
-            @PathVariable UUID id) {
+            @PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage) {
         UUID userId = UUID.fromString(principal);
         return ResponseEntity.ok(getSubmissionUseCase.execute(
-                new GetWineSubmissionQuery(id, userId, false)));
+                new GetWineSubmissionQuery(id, userId, false, RequestLanguage.fromAcceptLanguage(acceptLanguage))));
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

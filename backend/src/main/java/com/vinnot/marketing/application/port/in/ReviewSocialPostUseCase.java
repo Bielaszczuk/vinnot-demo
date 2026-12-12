@@ -10,7 +10,8 @@ import java.util.UUID;
 public interface ReviewSocialPostUseCase {
     SocialPostAdminResponse approve(UUID postId, UUID reviewer, Instant now);
 
-    SocialPostAdminResponse reject(UUID postId, UUID reviewer, String reason, Instant now);
+    /** Rejects with an optional {@code RejectReason} code and, for {@code OTHER}, an optional detail (#556). */
+    SocialPostAdminResponse reject(UUID postId, UUID reviewer, String reason, String detail, Instant now);
 
     SocialPostAdminResponse edit(UUID postId, EditSocialPostCommand command, UUID editor, Instant now);
 

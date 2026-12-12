@@ -3,7 +3,7 @@
  * Callers own the mutation; the form only keeps the draft while it is mounted.
  */
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/presentation/components/ui/Button";
 import { Chip } from "@/presentation/components/ui/Chip";
@@ -37,10 +37,61 @@ export function toReportInput(
   };
 }
 
+/** The report draft, owned by whoever renders the send action (the sheet pins it in its footer). */
+export function useReportDraft() {
+  const [reason, setReason] = useState<ReportReason>("SPAM");
+  const [description, setDescription] = useState("");
+  return {
+    reason,
+    setReason,
+    description,
+    setDescription,
+    /** "Other" needs a few words saying what is wrong. */
+    needsDetails: reason === "OTHER" && !description.trim(),
+    value: { reason, description } as ReportDraft,
+    reset: () => {
+      setReason("SPAM");
+      setDescription("");
+    },
+  };
+}
+
+export type ReportDraftState = ReturnType<typeof useReportDraft>;
+
+/** Send and cancel for a report draft; the sheet renders them in its pinned footer. */
+export function ReportFormActions({
+  draft,
+  pending,
+  loading,
+  onSubmit,
+  onCancel,
+  style,
+}: {
+  draft: ReportDraftState;
+  pending: boolean;
+  loading?: boolean;
+  onSubmit: (draft: ReportDraft) => void;
+  onCancel: () => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View style={style ?? styles.actions}>
+      <Button fullWidth loading={loading} disabled={pending || draft.needsDetails} onPress={() => onSubmit(draft.value)}>
+        {t(pending && !loading ? "community.pending" : "community.send")}
+      </Button>
+      <Button variant="ghost" fullWidth disabled={pending} onPress={onCancel}>
+        {t("community.cancel")}
+      </Button>
+    </View>
+  );
+}
+
 export function CommunityReportForm({
   pending,
   layout = "inline",
   error,
+  draft: ownedDraft,
   onSubmit,
   onCancel,
 }: {
@@ -49,15 +100,16 @@ export function CommunityReportForm({
   layout?: "inline" | "sheet";
   /** Already translated error, shown inside the form (sheet layout). */
   error?: string;
+  /** A draft owned by the caller, which then renders `ReportFormActions` itself. */
+  draft?: ReportDraftState;
   onSubmit: (draft: ReportDraft) => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
-  const [reason, setReason] = useState<ReportReason>("SPAM");
-  const [description, setDescription] = useState("");
+  const localDraft = useReportDraft();
+  const draft = ownedDraft ?? localDraft;
+  const { reason, setReason, description, setDescription } = draft;
   const inSheet = layout === "sheet";
-  const cannotSend = pending || (reason === "OTHER" && !description.trim());
-  const submit = () => onSubmit({ reason, description });
   return (
     <View style={inSheet ? styles.sheetForm : styles.form}>
       <Text style={styles.note}>{t("community.privacy")}</Text>
@@ -81,6 +133,8 @@ export function CommunityReportForm({
         multiline
         editable={!pending}
         onChangeText={setDescription}
+        // "Other" cannot be sent without a few words: say so instead of only disabling Send.
+        hint={draft.needsDetails ? t("community.detailsRequired") : undefined}
         style={styles.details}
       />
       {inSheet && !!error && (
@@ -88,14 +142,10 @@ export function CommunityReportForm({
           {error}
         </Text>
       )}
-      <View style={styles.actions}>
-        <Button fullWidth loading={inSheet && pending} disabled={cannotSend} onPress={submit}>
-          {t(pending && !inSheet ? "community.pending" : "community.send")}
-        </Button>
-        <Button variant="ghost" fullWidth disabled={pending} onPress={onCancel}>
-          {t("community.cancel")}
-        </Button>
-      </View>
+      {!ownedDraft && (
+        <ReportFormActions draft={draft} pending={pending} loading={inSheet && pending}
+          onSubmit={onSubmit} onCancel={onCancel} />
+      )}
     </View>
   );
 }

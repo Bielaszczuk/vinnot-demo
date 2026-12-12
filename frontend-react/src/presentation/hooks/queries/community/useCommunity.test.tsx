@@ -73,3 +73,25 @@ it("invalidates overview counts together with receipts after submitting a report
   unmount();
   cache.clear();
 });
+
+it("forgets the blocked person's cached profile, lists, suggestions and feed, so nothing of theirs stays on screen", async () => {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const social = [
+    queryKeys.social.profile("author"),
+    queryKeys.social.reviews("author", 0),
+    queryKeys.social.followers("author", 0),
+    queryKeys.social.suggestions(6),
+    queryKeys.social.feed(0, 10),
+  ];
+  for (const key of social) cache.setQueryData(key, "cached");
+  const wrapper = ({ children }: PropsWithChildren) =>
+    createElement(QueryClientProvider, { client: cache }, children);
+  const { result, unmount } = renderHook(() => useCommunityActions(), { wrapper });
+  vi.spyOn(communityService, "block").mockResolvedValueOnce(undefined);
+  await act(async () => {
+    await result.current.block.mutateAsync("author");
+  });
+  for (const key of social) expect(cache.getQueryData(key)).toBeUndefined();
+  unmount();
+  cache.clear();
+});

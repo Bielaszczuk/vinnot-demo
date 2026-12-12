@@ -1,31 +1,25 @@
 /**
- * Cellar domain validators (Zod schemas)
+ * Limits of a cellar entry, mirroring the API (`UpdateCellarEntryRequest`:
+ * price zero or more, notes up to 10,000 characters; prices are stored as
+ * numeric(10,2)). Errors are i18n keys the forms translate where they show them.
  */
+export const CELLAR_NOTES_MAX_LENGTH = 10000
+export const CELLAR_PRICE_MAX = 99_999_999.99
 
-import { z } from 'zod'
-import { ratingSchema, tastedVintageSchema } from '@domain/wine/wine.validators'
+export type CellarPriceError = 'cellar.errors.priceNegative' | 'cellar.errors.priceTooHigh' | 'cellar.errors.priceInvalid'
 
-/**
- * Schema for adding a wine to the cellar
- */
-export const addToCellarSchema = z.object({
-  wineId: z.string().min(1, 'Wine ID is required'),
-  rating: ratingSchema.nullable().optional(),
-  purchasePrice: z.number().min(0).nullable().optional(),
-  notes: z.string().max(1000).nullable().optional(),
-  vintage: tastedVintageSchema,
-})
+/** Checks a purchase price as typed; an empty value means "no price" and is valid. */
+export function validateCellarPrice(value: string | number | null | undefined): CellarPriceError | null {
+  if (value === null || value === undefined || value === '') return null
+  const price = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(price)) return 'cellar.errors.priceInvalid'
+  if (price < 0) return 'cellar.errors.priceNegative'
+  if (price > CELLAR_PRICE_MAX) return 'cellar.errors.priceTooHigh'
+  return null
+}
 
-/**
- * Schema for updating a cellar entry
- */
-export const updateCellarEntrySchema = z.object({
-  rating: ratingSchema.nullable().optional(),
-  purchasePrice: z.number().min(0).nullable().optional(),
-  notes: z.string().max(1000).nullable().optional(),
-  vintage: tastedVintageSchema,
-})
+export type CellarNotesError = 'cellar.errors.notesTooLong'
 
-export type AddToCellarInput = z.infer<typeof addToCellarSchema>
-export type UpdateCellarEntryInput = z.infer<typeof updateCellarEntrySchema>
-
+export function validateCellarNotes(value: string | null | undefined): CellarNotesError | null {
+  return (value?.length ?? 0) > CELLAR_NOTES_MAX_LENGTH ? 'cellar.errors.notesTooLong' : null
+}

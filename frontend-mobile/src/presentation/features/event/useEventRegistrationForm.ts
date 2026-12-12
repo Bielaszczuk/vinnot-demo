@@ -63,7 +63,11 @@ export function useEventRegistrationForm(
     contactName,
     contactEmail,
     contactPhone,
-    setContactPhone,
+    // Typing a new number clears the phone error instead of leaving the old one under the field.
+    setContactPhone: (value: string) => {
+      setContactPhone(value);
+      setError((current) => (current === "phone" ? null : current));
+    },
     saveContactPhone,
     setSaveContactPhone,
     phoneLocked,

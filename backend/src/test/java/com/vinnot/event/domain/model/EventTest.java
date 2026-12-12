@@ -22,9 +22,9 @@ class EventTest {
         draft.cancel();
         assertThat(draft.isPublishedOnce()).isFalse();
         assertThat(draft.isPubliclyVisible()).isFalse();
-        Event completedDraft = futureEvent();
-        completedDraft.complete();
-        assertThat(completedDraft.isPubliclyVisible()).isFalse();
+        Event neverOffered = futureEvent();
+        assertThatThrownBy(neverOffered::complete).isInstanceOf(DomainException.class);
+        assertThat(neverOffered.isPubliclyVisible()).isFalse();
         Event published = futureEvent();
         published.publish();
         published.transitionTo(EventStatus.POSTPONED);
@@ -84,6 +84,7 @@ class EventTest {
                 .isEqualTo("CANNOT_PUBLISH");
 
         Event completed = futureEvent();
+        completed.publish();
         completed.complete();
         assertThatThrownBy(completed::cancel)
                 .isInstanceOf(DomainException.class)
@@ -111,6 +112,31 @@ class EventTest {
         cancelled.cancel();
         assertThat(cancelled.getCapacity().getHeldAttendees()).isZero();
         assertThatThrownBy(() -> cancelled.confirmHeldAttendees(1)).isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void readmittingALapsedPaidHoldTakesFreeSpotsOnlyWhileTheEventIsAvailable() {
+        Event event = futureEvent();
+        event.updateCapacity(2);
+        event.publish();
+        event.readmitAttendees(2);
+        assertThat(event.getCapacity().getCurrentAttendees()).isEqualTo(2);
+        assertThat(event.getCapacity().getHeldAttendees()).isZero();
+        assertThat(event.getStatus()).isEqualTo(EventStatus.SOLD_OUT);
+
+        Event full = futureEvent();
+        full.updateCapacity(2);
+        full.publish();
+        full.holdAttendees(2);
+        assertThatThrownBy(() -> full.readmitAttendees(1))
+                .isInstanceOf(DomainException.class).extracting("code").isEqualTo("EVENT_SOLD_OUT");
+        assertThat(full.getCapacity().getCurrentAttendees()).isZero();
+
+        Event cancelled = futureEvent();
+        cancelled.publish();
+        cancelled.cancel();
+        assertThatThrownBy(() -> cancelled.readmitAttendees(1))
+                .isInstanceOf(DomainException.class).extracting("code").isEqualTo("NOT_AVAILABLE");
     }
 
     private Event futureEvent() {

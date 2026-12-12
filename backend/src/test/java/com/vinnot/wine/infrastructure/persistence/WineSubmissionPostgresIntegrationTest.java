@@ -1,5 +1,6 @@
 package com.vinnot.wine.infrastructure.persistence;
 
+import com.vinnot.wine.domain.model.WineSubmissionReviewReasonCode;
 import com.vinnot.wine.domain.model.WineSubmissionStatus;
 import com.vinnot.wine.infrastructure.persistence.entity.WineSubmissionJpaEntity;
 import com.vinnot.wine.infrastructure.persistence.jpa.WineSubmissionJpaRepository;
@@ -65,6 +66,7 @@ class WineSubmissionPostgresIntegrationTest {
         entity.setWineryName("Bodega Norte");
         entity.setGrapes(List.of("Malbec"));
         entity.setStatus(WineSubmissionStatus.NEEDS_REVIEW);
+        entity.setReviewReasonCode(WineSubmissionReviewReasonCode.MISSING_DETAILS);
         entity.setImageQuarantined(true);
         entity.setCreatedAt(Instant.now());
         entity.setUpdatedAt(Instant.now());
@@ -76,5 +78,7 @@ class WineSubmissionPostgresIntegrationTest {
         assertThat(result.getTotalElements()).isEqualTo(1);
         assertThat(result.getContent().getFirst().getGrapes()).containsExactly("Malbec");
         assertThat(result.getContent().getFirst().isImageQuarantined()).isTrue();
+        assertThat(jdbcTemplate.queryForObject("SELECT review_reason_code FROM wine_submissions WHERE id = ?",
+                String.class, entity.getId())).isEqualTo("MISSING_DETAILS");
     }
 }

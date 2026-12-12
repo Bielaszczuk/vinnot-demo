@@ -151,13 +151,18 @@ existing one. A synchronization or rating failure propagates and rolls back the 
 ### Likes
 
 - one row per `reviewId` and `userId`;
-- a second like is rejected even when concurrent taps arrive;
+- like and unlike are idempotent: a second like (another device, a stale screen, concurrent taps) keeps the
+  single like, and an unlike without a like changes nothing; both answer 200 with the message, `liked` and
+  `likesCount` after the operation;
 - like increments and unlike decrements without allowing a negative counter;
+- likes and helpful votes do not change the review's `updatedAt`, which clients compare with `createdAt` to show a
+  review as edited;
 - the materialized counter speeds reads, while relation rows remain rebuildable
   truth;
 - unlike only removes the principal's relation;
 - new likes require an approved review and no account block. Removing an
-  existing own like remains allowed.
+  existing own like remains allowed; an unlike without an own like on a review that is not approved or is
+  behind a block answers 404, like a like does, so it never reveals that review's `likesCount`.
 
 ```mermaid
 stateDiagram-v2
@@ -242,10 +247,10 @@ moderation screens are in [Administration](../admin/README.md).
 
 | Piece | What it does |
 |---|---|
-| [`ReviewsList.tsx`](../../../../frontend-react/src/presentation/components/features/wine/ReviewsList.tsx) | Pages of 20 in recent or popular order, the person's own review first, create and edit, confirmation before deleting and an optimistic like that is reverted when it fails |
+| [`ReviewsList.tsx`](../../../../frontend-react/src/presentation/components/features/wine/ReviewsList.tsx) | Pages of 20 in recent or popular order, the person's own review first, create and edit, confirmation before deleting and an optimistic like that is reverted when it fails; the server answer `{liked, likesCount}` replaces the optimistic value, and a like on a review deleted or hidden meanwhile (404) says so and reloads the list |
 | [`ReviewCard.tsx`](../../../../frontend-react/src/presentation/components/features/wine/ReviewCard.tsx) | Author with photo (or a person icon when it is missing or fails to load), name and seal, with their `@username` below in gray; the photo and the name open their public profile (`/users/{id}`). Stars, text, date, counts and status label; like and comments disabled when the review is not approved |
 | [`ReviewForm.tsx`](../../../../frontend-react/src/presentation/components/features/wine/ReviewForm.tsx) | Bottle control from 0.1 to 5.0, a title of up to 255 characters, a comment and the immediate-publication notice |
-| [`ReviewComments.tsx`](../../../../frontend-react/src/presentation/components/features/wine/ReviewComments.tsx) | Comment list with the author's photo (or a person icon), name, seal and `@username` below in gray; new comments of up to 2000 characters and deletion with confirmation |
+| [`ReviewComments.tsx`](../../../../frontend-react/src/presentation/components/features/wine/ReviewComments.tsx) | Comment list with the author's photo (or a person icon), name, seal and `@username` below in gray; new comments of up to 2000 characters, sent once even after a quick double Enter, and deletion with confirmation, a success notice and the focus back on the comment field |
 | [`hooks/queries/wine`](../../../../frontend-react/src/presentation/hooks/queries/wine/) | Queries and mutations; creating or deleting reloads the wine page, the catalog, the cellar and the community data |
 | [`wines.service.ts`](../../../../frontend-react/src/application/services/wines.service.ts) | Maps the DTOs; a 409 or 422 when creating or editing is treated as a state conflict and reloads the list |
 | [`wines.reviews.client.ts`](../../../../frontend-react/src/infrastructure/api/clients/wines.reviews.client.ts) | Endpoints of `/wines/{wineId}/reviews` |
@@ -263,9 +268,9 @@ does that scroll. The cellar can also publish a note as a review
 | Piece | What it does |
 |---|---|
 | [`ReviewsList.tsx`](../../../../frontend-mobile/src/presentation/features/wine/ReviewsList.tsx) | Pages of 10 with “Previous” and “Next”, “Most recent” or “Most popular” order when there is more than one review, the person's own review first on the first page and the form while there is no own review yet |
-| [`ReviewItem.tsx`](../../../../frontend-mobile/src/presentation/features/wine/ReviewItem.tsx) | Author with photo (their initials when it is missing or fails to load), name, seal and `@username` below in gray; tapping the author opens their public profile. Rating in glasses filled by fraction, text, status label, like, edit and deletion with confirmation |
+| [`ReviewItem.tsx`](../../../../frontend-mobile/src/presentation/features/wine/ReviewItem.tsx) | Author with photo (their initials when it is missing or fails to load), name, seal and `@username` below in gray; tapping the author opens their public profile. Rating in glasses filled by fraction, text, status label, like, edit and deletion with confirmation. The like applies the server's `{liked, likesCount}`; on a review deleted or hidden meanwhile (404) it says «This review is no longer available.» and the reviews refresh |
 | [`ReviewForm.tsx`](../../../../frontend-mobile/src/presentation/features/wine/ReviewForm.tsx) and [`ReviewFormFields.tsx`](../../../../frontend-mobile/src/presentation/features/wine/ReviewFormFields.tsx) | Bottle control above the glasses, from 0.1 to 5.0 (a glass can also be tapped), a title of up to 255 characters, a comment and the immediate-publication notice |
-| [`ReviewComments.tsx`](../../../../frontend-mobile/src/presentation/features/wine/ReviewComments.tsx) | Comment list with the author's photo (or their initials), name, seal and `@username` below in gray; new comments of up to 2000 characters and deletion with confirmation |
+| [`ReviewComments.tsx`](../../../../frontend-mobile/src/presentation/features/wine/ReviewComments.tsx) | Comment list with the author's photo (or their initials), name, seal and `@username` below in gray; new comments of up to 2000 characters, with the send button disabled while one is posted, and deletion with confirmation and a success notice |
 | [`useWines.ts`](../../../../frontend-mobile/src/presentation/hooks/queries/wine/useWines.ts) | Queries and mutations for reviews, likes and comments |
 | [`wines.service.ts`](../../../../frontend-mobile/src/application/services/wines.service.ts) | Maps the DTOs to app models |
 | [`wines.client.ts`](../../../../frontend-mobile/src/infrastructure/api/clients/wines.client.ts) | Endpoints of `/wines/{wineId}/reviews` |

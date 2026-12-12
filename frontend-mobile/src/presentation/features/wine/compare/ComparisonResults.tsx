@@ -30,7 +30,7 @@ export function ComparisonResults({ comparison, ...names }: ComparisonResultsPro
     <>
       {!!comparison.summary && (
         <Card radius={radii["2xl"]} style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>{t("compare.aiSummary", "Resumen")}</Text>
+          <Text style={styles.sectionTitle}>{t("compare.aiSummary")}</Text>
           <Text style={styles.bodyText}>{comparison.summary}</Text>
         </Card>
       )}
@@ -40,7 +40,7 @@ export function ComparisonResults({ comparison, ...names }: ComparisonResultsPro
           <WineComparisonAttributeTable
             wineAName={wineAName}
             wineBName={wineBName}
-            attributesLabel={t("compare.attributes", "Atributos")}
+            attributesLabel={t("compare.attributes")}
             attributes={comparison.attributeComparison.attributes}
           />
         </Card>
@@ -48,18 +48,18 @@ export function ComparisonResults({ comparison, ...names }: ComparisonResultsPro
 
       {!!comparison.tastingNotes && <ComparisonTastingNotes notes={comparison.tastingNotes} {...names} />}
 
-      <ComparisonList title={t("compare.keyDifferences", "Diferencias clave")} items={comparison.keyDifferences ?? []} />
-      <ComparisonList title={t("compare.similarities", "Similitudes")} items={comparison.similarities ?? []} />
+      <ComparisonList title={t("compare.keyDifferences")} items={comparison.keyDifferences ?? []} />
+      <ComparisonList title={t("compare.similarities")} items={comparison.similarities ?? []} />
 
       <ComparisonBestFor bestFor={comparison.bestFor} {...names} />
       <ComparisonChooseIf choices={comparison.chooseIf} {...names} />
       <ComparisonPairingsSection pairings={comparison.pairings} {...names} />
       <ComparisonServingAging serving={comparison.serving} aging={comparison.aging} {...names} />
-      {!!comparison.value && <Callout eyebrow={t("compare.value", "Relación precio-calidad")} text={comparison.value} />}
+      {!!comparison.value && <Callout eyebrow={t("compare.value")} text={comparison.value} />}
 
       {!!(comparison.recommendationWineA || comparison.recommendationWineB) && (
         <Card radius={radii["2xl"]} style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>{t("compare.recommendation", "Recomendación")}</Text>
+          <Text style={styles.sectionTitle}>{t("compare.recommendation")}</Text>
           {!!comparison.recommendationWineA && (
             <View>
               <Text style={styles.sectionTitle}>{wineAName}</Text>
@@ -75,7 +75,7 @@ export function ComparisonResults({ comparison, ...names }: ComparisonResultsPro
         </Card>
       )}
       {!!comparison.recommendation && (
-        <Callout eyebrow={t("compare.verdict", "Veredicto")} text={comparison.recommendation} />
+        <Callout eyebrow={t("compare.verdict")} text={comparison.recommendation} />
       )}
     </>
   );

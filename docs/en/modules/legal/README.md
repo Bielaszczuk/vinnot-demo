@@ -79,9 +79,15 @@ The other seven sections of `2026-10-29.1` are identical to those of
 [UC-LEG-08](use-cases/uc-leg-08-publish-terms-version.md#release-revision-terms-2).
 
 The rest of the legal centre has no version of its own: `content/public-pages.json`
-carries a single `version` date (`2026-10-29` since this change). On that day the
-privacy page added Mercado Pago, the payment records and the security log, and
-the payments page stopped saying there were no payments or commission.
+carries a single `version` date, and changing those pages never asks anyone to
+accept anything again, because only the terms have an acceptance revision
+(`LegalAgreementService` and `JdbcLegalRepository` read `document_type = 'terms'`
+only).
+
+| Date | Change |
+|---|---|
+| `2026-10-29` | The privacy page added Mercado Pago, the payment records and the security log, and the payments page stopped saying there were no payments or commission |
+| `2026-11-13` | The privacy page added "Your public profile" (what signed-in members see: counts and follow lists, the taste wheel, affinity and traits worked out from ratings, never the taste quiz, email, phone or roles), and "Recommendations based on your taste" no longer says the taste profile is never shown to others (#556) |
 
 ## Configuration
 

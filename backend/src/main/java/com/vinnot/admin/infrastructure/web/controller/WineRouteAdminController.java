@@ -46,6 +46,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import com.vinnot.wineroute.application.query.model.WineRouteSortField;
+import com.vinnot.shared.infrastructure.web.sort.SortParameters;
 
 @RestController
 @RequestMapping("/admin/routes")
@@ -68,9 +70,12 @@ public class WineRouteAdminController {
     public ResponseEntity<PageResult<WineRouteSummaryResponse>> list(
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(required = false) String sortDirection) {
         PageResult<WineRouteSummaryResponse> response = searchAllUseCase.execute(
-                new SearchAllWineRoutesQuery(search, page, size));
+                new SearchAllWineRoutesQuery(search, page, size,
+                        SortParameters.parse(sortBy, sortDirection, WineRouteSortField.class)));
         return ResponseEntity.ok(response);
     }
 

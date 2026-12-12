@@ -21,7 +21,10 @@ import { appStore, type RootState } from './reduxStore'
 export interface AuthActions {
   setUser: (user: User | null) => void
   setTokens: (accessToken: string, refreshToken: string) => void
-  clearSession: () => void
+  /** `byUser` marks a sign-out the person chose (deactivation, deletion), so guards send them home. */
+  clearSession: (options?: { byUser?: boolean }) => void
+  /** Forgets where the person signed out from, once they moved on. */
+  forgetSignOut: () => void
   markSessionExpired: () => void
 
   initSession: () => Promise<void>
@@ -35,6 +38,7 @@ export interface AuthActions {
 export type AuthStore = AuthState & AuthActions
 
 const selectAuthSlice = (root: RootState): AuthState => root.auth
+const currentPath = () => window.location.pathname
 let initInFlight: { generation: number; promise: Promise<void> } | undefined
 let refreshInFlight: { generation: number; promise: Promise<string> } | undefined
 
@@ -53,9 +57,16 @@ function createAuthActions(
     setTokens: (accessToken, refreshToken) => {
       dispatch(authActions.setTokens({ accessToken, refreshToken }))
     },
-    clearSession: () => {
-      dispatch(authActions.clearSession())
+    clearSession: (options) => {
+      dispatch(authActions.clearSession(options?.byUser ? { signedOutFrom: currentPath() } : undefined))
       dispatch(authActions.setSessionExpired(false))
+      // A sign-out the person chose (deactivation, deletion) also ends the browser session: the refresh cookie of a
+      // closed account would otherwise be rejected on the next start and read as "your session expired". The server
+      // answer does not matter, the person is leaving anyway.
+      if (options?.byUser) void Promise.resolve(authService.logout()).catch(() => undefined)
+    },
+    forgetSignOut: () => {
+      dispatch(authActions.forgetSignOut())
     },
     markSessionExpired: () => {
       dispatch(authActions.markSessionExpired())
@@ -141,7 +152,7 @@ function createAuthActions(
 
     logout: async () => {
       const { refreshToken } = selectAuthSlice(getRootState())
-      dispatch(authActions.clearSession())
+      dispatch(authActions.clearSession({ signedOutFrom: currentPath() }))
       dispatch(authActions.setSessionExpired(false))
       try {
         await authService.logout(refreshToken ?? undefined)

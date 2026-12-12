@@ -24,4 +24,22 @@ describe('payment callback browser adapter', () => {
       expect(browser.readCallback()).toBeNull()
     }
   })
+  it('opens the app with the error result after a failed link', () => {
+    const assign = vi.fn()
+    vi.stubGlobal('window', { location: { assign } })
+    browser.returnToAppFailed()
+    expect(assign).toHaveBeenCalledWith('vinnot://payments/connected?result=error')
+  })
+  it('recognizes iOS and Android browsers only', () => {
+    for (const [userAgent, mobile] of [
+      ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', true],
+      ['Mozilla/5.0 (Linux; Android 15; Pixel 9)', true],
+      ['Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)', true],
+      ['Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)', false],
+    ] as const) {
+      vi.stubGlobal('window', { navigator: { userAgent } })
+      expect(browser.onMobileDevice()).toBe(mobile)
+    }
+  })
 })
+

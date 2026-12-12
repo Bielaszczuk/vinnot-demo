@@ -1,6 +1,5 @@
-import { CheckCircle2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Icon } from '@components/ui/Icon'
+import { illustrations } from '@shared/illustrations'
 import { LinkButton } from '@components/ui/LinkButton'
 import { usePaymentAccountStatus } from '@/presentation/hooks/usePaymentAccountStatus'
 import { formatNumber } from '@/shared/utils/format'
@@ -24,7 +23,7 @@ export function PaymentAccountStatus() {
           role="status"
           className="flex items-start gap-3 rounded-xl border border-success/20 bg-success-soft p-4"
         >
-          <Icon icon={CheckCircle2} size="md" className="mt-0.5 text-success" />
+          <img src={illustrations.paymentConfirmed} alt="" width={48} height={48} className="h-12 w-12 shrink-0 object-contain" />
           <div>
             <p className="text-sm font-semibold text-success">
               {t('eventEditor.paymentsConnected')}
@@ -34,15 +33,14 @@ export function PaymentAccountStatus() {
             </p>
           </div>
         </div>
+      ) : account.isError && !account.isLoading ? (
+        <p role="status" className="flex items-center gap-3 text-sm text-gray-600">
+          <img src={illustrations.server} alt="" width={48} height={48} className="h-12 w-12 shrink-0 object-contain" />
+          <span>{t('eventEditor.paymentsStatusError')}</span>
+        </p>
       ) : (
         <p role="status" className="text-sm text-gray-600">
-          {t(
-            account.isLoading
-              ? 'eventEditor.checkingPayments'
-              : account.isError
-                ? 'eventEditor.paymentsStatusError'
-                : 'eventEditor.connectPaymentsWeb',
-          )}
+          {t(account.isLoading ? 'eventEditor.checkingPayments' : 'eventEditor.connectPaymentsWeb')}
         </p>
       )}
       {!account.isLoading && (

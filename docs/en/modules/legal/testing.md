@@ -12,6 +12,7 @@ Test cases of the module: one for the main flow of each use case and one for eac
 | `CP-LEG-04` | [`UC-LEG-02`](use-cases/uc-leg-02-accept-at-sign-up.md) | Main flow → 1a. The terms do not load | A "Reload terms" notice is shown and sign-up cannot be sent. |
 | `CP-LEG-05` | [`UC-LEG-02`](use-cases/uc-leg-02-accept-at-sign-up.md) | Main flow → 3a. The box is not checked | The form is not sent. |
 | `CP-LEG-06` | [`UC-LEG-02`](use-cases/uc-leg-02-accept-at-sign-up.md) | Main flow → 5a. The version or hash is no longer current | The API answers 422 `TERMS_VERSION_CHANGED`, does not create the account, and the client shows a translated message, reloads the terms and clears the box. |
+| `CP-LEG-28` | [`UC-LEG-02`](use-cases/uc-leg-02-accept-at-sign-up.md) | Main flow → 5b. The language is not `es` or `en` | The API answers 422 `LEGAL_LOCALE_INVALID` and does not create the account. |
 | `CP-LEG-07` | [`UC-LEG-02`](use-cases/uc-leg-02-accept-at-sign-up.md) | Main flow → 1b. The person signs up with Google or Apple from that screen | No terms are sent and they are asked for after sign-in ([UC-LEG-04](use-cases/uc-leg-04-accept-current-version.md)). |
 | `CP-LEG-08` | [`UC-LEG-03`](use-cases/uc-leg-03-check-acceptance.md) | 1) The person enters a private part of the application or the complete-profile step. 2) The terms gate asks the API for the acceptance status. 3) While waiting it shows "Checking your account…". 4) The API works out the status: if the account accepted the current revision, nothing is needed; if it accepted an earlier revision and the notice period has not ended, nothing is needed either, and the deadline (`requiredFrom`) is reported; otherwise acceptance is required. 5) If no acceptance is needed, the client shows the application. | The client knows whether the terms must be accepted; the application is shown only when they need not be. |
 | `CP-LEG-09` | [`UC-LEG-03`](use-cases/uc-leg-03-check-acceptance.md) | Main flow → 4a. Acceptance is required | Continue with [UC-LEG-04](use-cases/uc-leg-04-accept-current-version.md). |
@@ -39,7 +40,7 @@ Test cases of the module: one for the main flow of each use case and one for eac
 | Use case | Requirements | Test cases | Backend | Web | App |
 |---|---|---|---|---|---|
 | [`UC-LEG-01`](use-cases/uc-leg-01-legal-centre.md) | RF-WEB-LEG-01, RF-APK-LEG-01 | CP-LEG-01, CP-LEG-02 | 2 | 1 | 1 |
-| [`UC-LEG-02`](use-cases/uc-leg-02-accept-at-sign-up.md) | RF-WEB-LEG-02, RF-APK-LEG-02 | CP-LEG-03, CP-LEG-04, CP-LEG-05, CP-LEG-06, CP-LEG-07 | 3 | 3 | 3 |
+| [`UC-LEG-02`](use-cases/uc-leg-02-accept-at-sign-up.md) | RF-WEB-LEG-02, RF-APK-LEG-02 | CP-LEG-03, CP-LEG-04, CP-LEG-05, CP-LEG-06, CP-LEG-07, CP-LEG-28 | 3 | 3 | 3 |
 | [`UC-LEG-03`](use-cases/uc-leg-03-check-acceptance.md) | RF-WEB-LEG-03, RF-APK-LEG-03 | CP-LEG-08, CP-LEG-09, CP-LEG-10, CP-LEG-11 | 2 | 3 | 3 |
 | [`UC-LEG-04`](use-cases/uc-leg-04-accept-current-version.md) | RF-WEB-LEG-04, RF-WEB-LEG-05, RF-WEB-LEG-06, RF-APK-LEG-04, RF-APK-LEG-05, RF-APK-LEG-06 | CP-LEG-12, CP-LEG-13, CP-LEG-14, CP-LEG-15 | 4 | 3 | 3 |
 | [`UC-LEG-05`](use-cases/uc-leg-05-decline-and-sign-out.md) | RF-WEB-LEG-07, RF-APK-LEG-07 | CP-LEG-16, CP-LEG-17 | 0 | 1 | 1 |

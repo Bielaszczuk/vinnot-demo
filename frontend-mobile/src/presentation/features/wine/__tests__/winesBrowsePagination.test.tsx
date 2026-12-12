@@ -101,10 +101,21 @@ async function debounce() {
   });
 }
 const ids = (wines: WineSummary[]) => wines.map((item) => item.id);
+type GeolocationFields = Pick<ReturnType<typeof useGeolocation>, "latitude" | "longitude" | "loading" | "error">
+  & { needsPermission?: boolean };
+function mockGeolocation(fields: GeolocationFields) {
+  jest.mocked(useGeolocation).mockReturnValue({
+    needsPermission: false,
+    canAskAgain: true,
+    requestPermission: jest.fn(async () => undefined),
+    openSettings: jest.fn(),
+    ...fields,
+  });
+}
 
 beforeEach(() => {
   jest.useFakeTimers();
-  jest.mocked(useGeolocation).mockReturnValue({ latitude: null, longitude: null, loading: false, error: "permission_denied" });
+  mockGeolocation({ latitude: null, longitude: null, loading: false, error: "permission_denied" });
   jest.mocked(locationService.resolveCountry).mockResolvedValue(null);
   pending = [];
   stores = [];
@@ -413,7 +424,7 @@ it("skips private cellar/catalog while anonymous and clears badges and pages on 
 
 
 it("requests the initial catalog only once, after the automatic country has resolved", async () => {
-  jest.mocked(useGeolocation).mockReturnValue({
+  mockGeolocation({
     latitude: null, longitude: null, loading: true, error: null,
   });
   jest.mocked(executeQueryOperation).mockImplementation((request) =>
@@ -430,7 +441,7 @@ it("requests the initial catalog only once, after the automatic country has reso
   await act(async () => { await jest.advanceTimersByTimeAsync(0); });
   expect(result.current.isLoading).toBe(true);
   expect(pending).toHaveLength(0);
-  jest.mocked(useGeolocation).mockReturnValue({
+  mockGeolocation({
     latitude: -34.6, longitude: -58.4, loading: false, error: null,
   });
   rerender({});
@@ -452,7 +463,7 @@ it("requests the initial catalog only once, after the automatic country has reso
 it.each([null, { country: "Unknown", countryCode: "XX" }])(
   "falls back to one global catalog request when the country cannot be matched: %p",
   async (place) => {
-    jest.mocked(useGeolocation).mockReturnValue({ latitude: 0, longitude: 0, loading: false, error: null });
+    mockGeolocation({ latitude: 0, longitude: 0, loading: false, error: null });
     jest.mocked(locationService.resolveCountry).mockResolvedValue(place);
     jest.mocked(executeQueryOperation).mockImplementation((request) =>
       request.key === "wine.list"
@@ -473,7 +484,7 @@ it.each([null, { country: "Unknown", countryCode: "XX" }])(
 
 it("preserves the iOS deadline and ignores a late country instead of querying the catalog again", async () => {
   jest.replaceProperty(Platform, "OS", "ios");
-  jest.mocked(useGeolocation).mockReturnValue({ latitude: -34.6, longitude: -58.4, loading: false, error: null });
+  mockGeolocation({ latitude: -34.6, longitude: -58.4, loading: false, error: null });
   jest.mocked(executeQueryOperation).mockImplementation((request) =>
     request.key === "wine.list"
       ? new Promise((resolve, reject) => pending.push({ request, resolve, reject }))
@@ -504,7 +515,7 @@ describe("Android country detection after reopening", () => {
   afterEach(() => jest.restoreAllMocks());
 
   it.each(["coordinates", "geocoding"])("applies late %s after the catalog wait expires", async stage => {
-    jest.mocked(useGeolocation).mockReturnValue(stage === "coordinates"
+    mockGeolocation(stage === "coordinates"
       ? { latitude: null, longitude: null, loading: true, error: null }
       : { latitude: -34.6, longitude: -58.4, loading: false, error: null });
     jest.mocked(executeQueryOperation).mockImplementation(request =>
@@ -519,7 +530,7 @@ describe("Android country detection after reopening", () => {
     expect(pending).toHaveLength(1);
     await respond(0, page(0, ["global"]));
     expect(ids(result.current.wines)).toEqual(["global"]);
-    jest.mocked(useGeolocation).mockReturnValue({ latitude: -34.6, longitude: -58.4, loading: false, error: null });
+    mockGeolocation({ latitude: -34.6, longitude: -58.4, loading: false, error: null });
     rerender({});
     await act(async () => {
       finishCountry({ country: "Argentina", countryCode: "AR" });
@@ -535,7 +546,7 @@ describe("Android country detection after reopening", () => {
   });
 
   it.each(["Chile", ""])("preserves an explicit country choice %p after the deadline", async country => {
-    jest.mocked(useGeolocation).mockReturnValue({ latitude: -34.6, longitude: -58.4, loading: false, error: null });
+    mockGeolocation({ latitude: -34.6, longitude: -58.4, loading: false, error: null });
     jest.mocked(executeQueryOperation).mockImplementation(request =>
       request.key === "wine.list"
         ? new Promise((resolve, reject) => pending.push({ request, resolve, reject }))
@@ -557,7 +568,7 @@ describe("Android country detection after reopening", () => {
 });
 
 it.each(["Chile", ""])("uses the manual country %p once and ignores a late location", async (country) => {
-  jest.mocked(useGeolocation).mockReturnValue({ latitude: -34.6, longitude: -58.4, loading: false, error: null });
+  mockGeolocation({ latitude: -34.6, longitude: -58.4, loading: false, error: null });
   jest.mocked(executeQueryOperation).mockImplementation((request) =>
     request.key === "wine.list"
       ? new Promise((resolve, reject) => pending.push({ request, resolve, reject }))
@@ -599,4 +610,19 @@ it("offers the wine types read from the reference catalog, orange included", asy
   expect(result.current.wineTypes.map((type) => type.value)).toEqual(["red", "orange"]);
   act(() => result.current.setSelectedType("orange"));
   expect(pending.at(-1)?.request.params).toEqual({ filter: { type: "orange" }, page: 0, pageSize: 20 });
+});
+
+it("shows the global catalog at once while the location permission was never asked", async () => {
+  mockGeolocation({ latitude: null, longitude: null, loading: false, error: null, needsPermission: true });
+  jest.mocked(executeQueryOperation).mockImplementation((request) =>
+    request.key === "wine.list"
+      ? new Promise((resolve, reject) => pending.push({ request, resolve, reject }))
+      : Promise.resolve(request.key === "ref.countries"
+        ? [{ id: "ar", code: "AR", name: "Argentina" }] : []),
+  );
+  mount();
+  await act(async () => { await jest.advanceTimersByTimeAsync(0); });
+
+  expect(pending.map(({ request }) => request.params)).toEqual([{ filter: {}, page: 0, pageSize: 20 }]);
+  expect(locationService.resolveCountry).not.toHaveBeenCalled();
 });

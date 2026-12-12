@@ -18,3 +18,23 @@ export function isSafeExternalUrl(value: unknown): value is string {
   if (scheme === "mailto" || scheme === "tel") return value.length > scheme.length + 1;
   return false;
 }
+
+/** Phone link with the formatting removed: spaces and separators would make it unsafe to open. */
+export function telUrl(phone: string): string {
+  return `tel:${phone.replace(/[^\d+*#,;]/g, "")}`;
+}
+
+export function mailtoUrl(email: string): string {
+  return `mailto:${email.trim()}`;
+}
+
+/**
+ * Map search for a free-text place or a "lat,lng" pair. iOS gets an Apple Maps link and other platforms a
+ * Google Maps universal link: both open the installed maps app instead of the web page.
+ */
+export function mapsSearchUrl(query: string, platform?: string): string {
+  const encoded = encodeURIComponent(query);
+  return platform === "ios"
+    ? `https://maps.apple.com/?q=${encoded}`
+    : `https://www.google.com/maps/search/?api=1&query=${encoded}`;
+}

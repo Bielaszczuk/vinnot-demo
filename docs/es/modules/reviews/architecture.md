@@ -150,13 +150,18 @@ Una falla de sincronización o de rating se propaga y revierte la transacción.
 ### Likes
 
 - una fila por `reviewId` y `userId`;
-- un segundo like se rechaza aunque dos taps lleguen en paralelo;
+- like y unlike son idempotentes: un segundo like (otro dispositivo, una pantalla desactualizada, taps en
+  paralelo) conserva el único like, y un unlike sin like no cambia nada; ambos responden 200 con el mensaje,
+  `liked` y `likesCount` después de la operación;
 - like incrementa contador y unlike lo decrementa sin permitir negativo;
+- los likes y los votos útiles no cambian el `updatedAt` de la reseña, que los clientes comparan con
+  `createdAt` para mostrarla como editada;
 - el contador materializado mejora lectura, la tabla de relaciones conserva la
   verdad para reconstrucción;
 - el endpoint de unlike sólo elimina la relación del principal;
 - nuevos likes requieren reseña aprobada y ausencia de bloqueo entre cuentas.
-  Quitar un like propio existente sigue permitido.
+  Quitar un like propio existente sigue permitido; un unlike sin like propio sobre una reseña no aprobada o
+  detrás de un bloqueo responde 404, igual que un like, así nunca revela el `likesCount` de esa reseña.
 
 ```mermaid
 stateDiagram-v2
@@ -241,10 +246,10 @@ pantallas de moderación están en [Administración](../admin/README.md).
 
 | Pieza | Qué hace |
 |---|---|
-| [`ReviewsList.tsx`](../../../../frontend-react/src/presentation/components/features/wine/ReviewsList.tsx) | Páginas de 20 con orden reciente o popular, la reseña propia primero, alta y edición, confirmación al eliminar y like optimista que se revierte si falla |
+| [`ReviewsList.tsx`](../../../../frontend-react/src/presentation/components/features/wine/ReviewsList.tsx) | Páginas de 20 con orden reciente o popular, la reseña propia primero, alta y edición, confirmación al eliminar y like optimista que se revierte si falla; la respuesta del servidor `{liked, likesCount}` reemplaza el valor optimista, y un like sobre una reseña eliminada u oculta mientras tanto (404) lo avisa y recarga la lista |
 | [`ReviewCard.tsx`](../../../../frontend-react/src/presentation/components/features/wine/ReviewCard.tsx) | Autor con foto (o un ícono de persona si falta o no carga), nombre y sello, y su `@usuario` debajo en gris; la foto y el nombre abren su perfil público (`/users/{id}`). Estrellas, texto, fecha, contadores y etiqueta de estado; like y comentarios deshabilitados si la reseña no está aprobada |
 | [`ReviewForm.tsx`](../../../../frontend-react/src/presentation/components/features/wine/ReviewForm.tsx) | Control de la botella de 0.1 a 5.0, título de hasta 255 caracteres, comentario y aviso de publicación inmediata |
-| [`ReviewComments.tsx`](../../../../frontend-react/src/presentation/components/features/wine/ReviewComments.tsx) | Lista de comentarios con foto del autor (o un ícono de persona), nombre, sello y `@usuario` debajo en gris; alta de hasta 2000 caracteres y eliminación con confirmación |
+| [`ReviewComments.tsx`](../../../../frontend-react/src/presentation/components/features/wine/ReviewComments.tsx) | Lista de comentarios con foto del autor (o un ícono de persona), nombre, sello y `@usuario` debajo en gris; alta de hasta 2000 caracteres, enviada una sola vez aunque se presione Enter dos veces seguidas, y eliminación con confirmación, aviso de éxito y el foco de vuelta en el campo de comentario |
 | [`hooks/queries/wine`](../../../../frontend-react/src/presentation/hooks/queries/wine/) | Consultas y mutaciones; al crear o eliminar se recargan la ficha, el catálogo, la cava y los datos de comunidad |
 | [`wines.service.ts`](../../../../frontend-react/src/application/services/wines.service.ts) | Mapea los DTO; un 409 o 422 al crear o editar se trata como conflicto de estado y recarga la lista |
 | [`wines.reviews.client.ts`](../../../../frontend-react/src/infrastructure/api/clients/wines.reviews.client.ts) | Endpoints de `/wines/{wineId}/reviews` |
@@ -261,9 +266,9 @@ hace ese desplazamiento. La cava también permite publicar una nota como reseña
 | Pieza | Qué hace |
 |---|---|
 | [`ReviewsList.tsx`](../../../../frontend-mobile/src/presentation/features/wine/ReviewsList.tsx) | Páginas de 10 con «Anterior» y «Siguiente», orden «Más recientes» o «Más valoradas» cuando hay más de una reseña, la reseña propia primero en la primera página y el formulario cuando todavía no hay reseña propia |
-| [`ReviewItem.tsx`](../../../../frontend-mobile/src/presentation/features/wine/ReviewItem.tsx) | Autor con foto (sus iniciales si falta o no carga), nombre, sello y `@usuario` debajo en gris; tocar el autor abre su perfil público. Puntaje en copas llenas según la fracción, texto, etiqueta de estado, like, edición y eliminación con confirmación |
+| [`ReviewItem.tsx`](../../../../frontend-mobile/src/presentation/features/wine/ReviewItem.tsx) | Autor con foto (sus iniciales si falta o no carga), nombre, sello y `@usuario` debajo en gris; tocar el autor abre su perfil público. Puntaje en copas llenas según la fracción, texto, etiqueta de estado, like, edición y eliminación con confirmación. El like aplica `{liked, likesCount}` del servidor; sobre una reseña eliminada u oculta mientras tanto (404) avisa «Esta reseña ya no está disponible.» y las reseñas se actualizan |
 | [`ReviewForm.tsx`](../../../../frontend-mobile/src/presentation/features/wine/ReviewForm.tsx) y [`ReviewFormFields.tsx`](../../../../frontend-mobile/src/presentation/features/wine/ReviewFormFields.tsx) | Control de la botella sobre las copas, de 0.1 a 5.0 (también se toca una copa), título de hasta 255 caracteres, comentario y aviso de publicación inmediata |
-| [`ReviewComments.tsx`](../../../../frontend-mobile/src/presentation/features/wine/ReviewComments.tsx) | Lista de comentarios con foto del autor (o sus iniciales), nombre, sello y `@usuario` debajo en gris; alta de hasta 2000 caracteres y eliminación con confirmación |
+| [`ReviewComments.tsx`](../../../../frontend-mobile/src/presentation/features/wine/ReviewComments.tsx) | Lista de comentarios con foto del autor (o sus iniciales), nombre, sello y `@usuario` debajo en gris; alta de hasta 2000 caracteres, con el botón de enviar deshabilitado mientras se publica, y eliminación con confirmación y aviso de éxito |
 | [`useWines.ts`](../../../../frontend-mobile/src/presentation/hooks/queries/wine/useWines.ts) | Consultas y mutaciones de reseñas, likes y comentarios |
 | [`wines.service.ts`](../../../../frontend-mobile/src/application/services/wines.service.ts) | Mapea los DTO a modelos de la app |
 | [`wines.client.ts`](../../../../frontend-mobile/src/infrastructure/api/clients/wines.client.ts) | Endpoints de `/wines/{wineId}/reviews` |

@@ -20,9 +20,9 @@ public class PostgresEventTicketReader implements EventTicketReader {
             SELECT r.id,r.event_id,e.title,e.description,e.image_url,e.status AS event_status,
                    e.start_date,e.end_date,e.location_name,e.location_address,e.location_city,
                    e.contact_email,e.contact_phone,r.status,r.payment_status,r.attendee_count,
-                   r.total_amount,r.currency,r.expires_at
-            FROM event_registrations r JOIN events e ON e.id=r.event_id WHERE r.user_id=?
-            """;
+                   r.total_amount,r.currency,r.expires_at,last_attempt.status AS last_payment_attempt_status
+            FROM event_registrations r JOIN events e ON e.id=r.event_id
+            """ + PostgresRegistrationPaymentAttemptReader.LAST_ATTEMPT_JOIN + " WHERE r.user_id=?";
     private static final RowMapper<EventTicketResponse> MAPPER = (row, index) -> {
         var expiry = row.getTimestamp("expires_at");
         return new EventTicketResponse(row.getObject("id", UUID.class),row.getObject("event_id", UUID.class),
@@ -31,7 +31,8 @@ public class PostgresEventTicketReader implements EventTicketReader {
                 row.getString("location_name"),row.getString("location_address"),row.getString("location_city"),
                 row.getString("contact_email"),row.getString("contact_phone"),row.getString("status"),
                 row.getString("payment_status"),row.getInt("attendee_count"),row.getBigDecimal("total_amount"),
-                row.getString("currency"),Objects.isNull(expiry) ? null : expiry.toInstant());
+                row.getString("currency"),Objects.isNull(expiry) ? null : expiry.toInstant(),
+                row.getString("last_payment_attempt_status"));
     };
     @Override
     public PageResult<EventTicketResponse> findByAttendee(UUID attendeeId, PageQuery page) {

@@ -31,8 +31,16 @@ de producto no autentica requests por cookie: requiere Bearer.
 
 La migración web acepta un refresh legacy en el cuerpo sólo cuando no hay
 cookie. La rotación invalida ese token y emite la cookie. Una renovación
-fallida no borra cookies: evita que una respuesta anterior elimine una sesión
-posterior. El cierre revoca el refresh y expira la cookie.
+que falla con un token rotado todavía vigente no borra la cookie, así una renovación
+paralela que perdió la carrera nunca elimina la sesión más nueva de la ganadora. Un
+token que ya no puede renovar nunca (`RefreshSessionEndedException`: desconocido,
+vencido, revocado por cualquier motivo que no sea la rotación, una versión de sesión
+anterior o una cuenta que ya no puede renovar) expira la cookie en la misma
+respuesta 422 (#556), así un navegador que quedó con una cookie muerta, por ejemplo
+después de cambiar la contraseña, deja de repetir la renovación en cada carga
+anónima. Sólo se expira así un token que la solicitud trajo como cookie: un token
+terminado que llegó en el cuerpo heredado no toca la cookie, porque un inicio de
+sesión concurrente puede haber instalado una nueva. El cierre revoca el refresh y expira la cookie.
 
 <a id="admin-reauthentication"></a>
 ### Confirmación reciente del administrador
@@ -268,9 +276,11 @@ con contraseña de `/auth/reauthenticate`. El login social no se ve afectado.
   directo. `AuthSessionIssuer` guarda el login y el refresh token en una
   transacción corta. Cada login usa a lo sumo una conexión a la vez.
 - Una contraseña correcta limpia el contador, aunque una regla posterior (correo
-  sin verificar, suspensión) rechace el login. Antes revisa en la base si un
-  bloqueo empezó después de cargar la cuenta: en ese caso responde 423 y el
-  bloqueo sigue. Restablecer la contraseña también
+  sin verificar, suspensión) rechace el login. La misma sentencia revisa en la
+  base si un bloqueo empezó después de cargar la cuenta: en ese caso responde 423
+  y el bloqueo sigue. Si no hay contador ni bloqueo vencido para limpiar no
+  escribe nada, así que una contraseña correcta cuesta una lectura (el login de
+  Swagger en el navegador manda una en cada pedido de recursos). Restablecer la contraseña también
   lo limpia, porque el aviso de bloqueo le indica al titular que la restablezca.
 - Mientras dura el bloqueo, cada intento responde HTTP 423
   `ACCOUNT_TEMPORARILY_LOCKED` con el encabezado `Retry-After` en segundos
@@ -483,6 +493,12 @@ Las tablas principales son `users`, `roles`, `permissions`, `user_roles`,
 `role_permissions`, `social_identities`, `refresh_tokens` y
 `user_action_tokens`. Los adapters mapean entidades JPA a modelos de dominio; los
 handlers no importan repositorios Spring Data.
+
+Los roles y sus permisos se cargan de forma anticipada con `@BatchSize(100)` en
+ambas colecciones, así cargar una lista de usuarios (por ejemplo, los autores de
+una página de reseñas con `findAllByIds`) cuesta una consulta para los usuarios,
+una para sus roles y una para los permisos de esos roles, en lugar de una consulta
+de roles por usuario.
 
 La columna `users.password` guarda un hash BCrypt con el costo por defecto de
 Spring Security (10), porque el bean de

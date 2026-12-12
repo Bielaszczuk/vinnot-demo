@@ -37,7 +37,7 @@ en el catálogo. El alta y la edición de vinos por el equipo están en
 | Escaneo | Respuesta en 18 segundos como máximo; no guarda la foto; búsqueda por texto, búsqueda visual y elección entre candidatas con el modelo de visión | [`ScanWineLabelCommandHandler.java`](../../../../backend/src/main/java/com/vinnot/wine/application/command/handler/ScanWineLabelCommandHandler.java) |
 | Códigos de barras | Un código confirmado (veredictos `CONFIRMED`) para un vino activo por al menos dos miembros, y por más miembros que cualquier otro vino, responde el escaneo como coincidencia exacta sin IA | [`JdbcWineBarcodeConfirmations.java`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/persistence/adapter/JdbcWineBarcodeConfirmations.java) |
 | Veredicto del escaneo | Un veredicto por escaneo (`CONFIRMED`, `CORRECTED`, `NOT_IN_CATALOG`); una coincidencia exacta corregida abre una denuncia de calidad de catálogo y nunca edita el catálogo | [`SubmitWineLabelScanFeedbackCommandHandler.java`](../../../../backend/src/main/java/com/vinnot/wine/application/command/handler/SubmitWineLabelScanFeedbackCommandHandler.java) |
-| Límites de uso | Por usuario: 60 consultas por minuto al catálogo, 30 escaneos por hora y 10 propuestas o fotos por día | [`RateLimitPolicyResolver.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/security/RateLimitPolicyResolver.java) |
+| Límites de uso | Por usuario: 60 consultas por minuto al catálogo y 1500 por día ([cupo diario del catálogo](../../backend/architecture/security-and-authorization.md#cupo-diario-del-catálogo): al superarlo, 429 y se bloquea la cuenta con sesión), 30 escaneos por hora y 10 propuestas o fotos por día | [`RateLimitPolicyResolver.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/security/RateLimitPolicyResolver.java) |
 | Propuestas | Solo se publican sin revisión cuando reconocimiento, deduplicación y moderación son seguros | [Vinos propuestos](submissions.md) |
 
 ## Estados de un vino propuesto
@@ -135,12 +135,16 @@ erDiagram
 `grape_types` y `wine_types` son catálogos de referencia sin relación directa:
 `wines.grapes` guarda los nombres de las uvas y `wines.wine_type` el código del
 tipo.
+Desde #568, `wines.grape_composition` (fuera del diagrama) guarda el porcentaje de
+cada uva cuando se conoce, con los mismos nombres en el mismo orden que `grapes`, y
+`wines.vineyard_altitude_min_m` / `_max_m` la altitud de los viñedos propios del vino
+([modelo de datos](../../backend/data/database-model.md)).
 
-El escaneo de etiquetas suma tres estructuras, fuera del diagrama:
+La búsqueda y el escaneo de etiquetas suman cuatro estructuras, fuera del diagrama:
 
 | Tabla o columna | Contenido |
 |---|---|
-| Funciones de búsqueda de `V90` | `catalog_search_unaccent` (envoltorio `IMMUTABLE` de `unaccent`) y las funciones que construyen `wine_catalog_search`, que guardan el texto sin tildes y en minúsculas; las filas indexadas antes las reescribe `CatalogSearchAccentNormalizer` después del arranque |
+| Funciones de búsqueda de `V90` | `catalog_search_unaccent` (envoltorio `IMMUTABLE` de `unaccent`) y las funciones que construyen los modelos de lectura de búsqueda `wine_catalog_search` y `wine_catalog_filter_search` (`V86`, texto más los atributos de filtro en un único índice GIN), que guardan el texto sin tildes y en minúsculas; las filas indexadas antes las reescribe `CatalogSearchAccentNormalizer`, primero 60 s después del arranque y luego cada hora hasta que una pasada no encuentra nada pendiente |
 | `wine_image_embeddings` (`V91`) | Un vector por vino cuya imagen de etiqueta aloja Vinnot: `wine_id` (clave primaria, `ON DELETE CASCADE`), `image_url`, `model`, `dimensions`, `scale` y `embedding` (bytes int8); índice parcial `idx_wines_hosted_label_image` sobre `wines` |
 | `wine_label_scans` (`V92`) | Suma `barcode`, `feedback` (`CONFIRMED`, `CORRECTED` o `NOT_IN_CATALOG`), `feedback_wine_id` y `feedback_at` |
 | `wine_barcode_confirmations` (`V92`) | Una confirmación por miembro y código (clave primaria `(barcode, user_id)`, vale la última) con `wine_id` y `confirmed_at` |

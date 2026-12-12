@@ -58,3 +58,11 @@ it("does not infer approval from an unknown response and bounds receipt input", 
   await expect(service.receipt("a".repeat(513))).rejects.toThrow();
   expect(client.receipt).toHaveBeenCalledTimes(2);
 });
+it("maps the last payment attempt status of a ticket, dropping unknown values", async () => {
+  const { service, client } = setup();
+  expect((await service.get(id)).lastPaymentAttemptStatus).toBeNull();
+  jest.mocked(client.get).mockResolvedValueOnce({ ...ticket, lastPaymentAttemptStatus: "REJECTED" });
+  expect((await service.get(id)).lastPaymentAttemptStatus).toBe("REJECTED");
+  jest.mocked(client.get).mockResolvedValueOnce({ ...ticket, lastPaymentAttemptStatus: "SOMETHING" });
+  expect((await service.get(id)).lastPaymentAttemptStatus).toBeNull();
+});

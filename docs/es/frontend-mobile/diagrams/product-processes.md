@@ -58,7 +58,11 @@ flowchart TD
 [Ver diagrama de «Busqueda y paginacion» completo](https://images.vinnot.com/docs/diagrams/v1/es/frontend-mobile-diagrams-product-processes-dc9a0dc85a45.svg)
 
 La página comienza en cero. La acumulación mobile y la navegación de páginas
-web son presentaciones distintas del mismo contrato paginado.
+web son presentaciones distintas del mismo contrato paginado. El catálogo de vinos
+y el listado de bodegas en mobile aceptan solo la respuesta de la página pedida en
+ese momento, guardan las páginas por número y las combinan por ID: una página
+repetida o tardía nunca duplica tarjetas, y una página siguiente que falla conserva
+los resultados cargados y se reintenta en lugar de saltearse.
 
 ## Perfil IA y representacion localizada
 

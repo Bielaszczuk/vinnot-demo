@@ -27,7 +27,7 @@ ended events, expire holds and notify attendees. Registration payments are in
 |---|---|---|
 | Access | Every event read requires a session | [`EventController.java`](../../../../backend/src/main/java/com/vinnot/event/infrastructure/web/controller/EventController.java) |
 | Lists | Only `PUBLISHED` or `SOLD_OUT` events whose end is after the request | [`EventPersistenceAdapter.java`](../../../../backend/src/main/java/com/vinnot/event/infrastructure/persistence/adapter/EventPersistenceAdapter.java) |
-| Distance | Radius from 0 to 500 km (0 means 100); nearby events are kept apart from other events | [`DiscoverEventsQueryHandler.java`](../../../../backend/src/main/java/com/vinnot/event/application/query/handler/DiscoverEventsQueryHandler.java) |
+| Distance | Radius from 0 to 500 km (0 means 100); the other events are returned only when none is nearby | [`DiscoverEventsQueryHandler.java`](../../../../backend/src/main/java/com/vinnot/event/application/query/handler/DiscoverEventsQueryHandler.java) |
 | Details | An event is visible if it was published at least once and is not a draft; the organizer and staff also see private ones | [`GetEventByIdQueryHandler.java`](../../../../backend/src/main/java/com/vinnot/event/application/query/handler/GetEventByIdQueryHandler.java) |
 | One active registration | Per person and event; 1 to 20 tickets within the event's maximum (6 by default) | [`RegisterForEventCommandHandler.java`](../../../../backend/src/main/java/com/vinnot/event/application/command/handler/RegisterForEventCommandHandler.java) |
 | Closing | Registration closes at the deadline and never after the start | [`EventRegistrationSettings.java`](../../../../backend/src/main/java/com/vinnot/event/domain/valueobject/EventRegistrationSettings.java) |
@@ -47,11 +47,16 @@ stateDiagram-v2
     DRAFT --> PUBLISHED: published
     PUBLISHED --> SOLD_OUT: capacity filled
     SOLD_OUT --> PUBLISHED: places freed
+    PUBLISHED --> DRAFT: unpublished
+    SOLD_OUT --> DRAFT: unpublished
+    POSTPONED --> DRAFT: unpublished
+    DRAFT --> POSTPONED: postponed
     PUBLISHED --> POSTPONED: postponed
+    SOLD_OUT --> POSTPONED: postponed
     POSTPONED --> PUBLISHED: published again
     PUBLISHED --> COMPLETED: ends
     SOLD_OUT --> COMPLETED: ends
-    COMPLETED --> PUBLISHED: the organizer reopens it
+    COMPLETED --> [*]
     DRAFT --> CANCELLED: cancelled
     PUBLISHED --> CANCELLED: cancelled
     SOLD_OUT --> CANCELLED: cancelled
@@ -59,9 +64,9 @@ stateDiagram-v2
     CANCELLED --> [*]
 ```
 
-[View the full “Event states” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-events-readme-fe74ec71c9eb.svg)
+[View the full “Event states” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-events-readme-2a1f196ae1cf.svg)
 
-The system sets `SOLD_OUT` from the capacity; it cannot be requested by hand.
+The system sets `SOLD_OUT` from the capacity; it cannot be requested by hand. The lifecycle job completes published or sold-out events once they end; an editor can also request `COMPLETED` from any state except `CANCELLED`. `COMPLETED` and `CANCELLED` are final: no status change leaves them.
 
 ## Registration states
 
@@ -81,16 +86,24 @@ stateDiagram-v2
     AWAITING_ATTENDEE_CONFIRMATION --> CONFIRMED: attendance confirmed
     AWAITING_PAYMENT --> EXPIRED: hold expires
     AWAITING_ATTENDEE_CONFIRMATION --> EXPIRED: hold expires
+    EXPIRED --> CONFIRMED: payment approved before the expiry, places still free
     REQUESTED --> REJECTED: the organizer rejects
     WAITLISTED --> REJECTED: the organizer rejects
+    AWAITING_PAYMENT --> REJECTED: the organizer rejects
+    AWAITING_ATTENDEE_CONFIRMATION --> REJECTED: the organizer rejects
     REQUESTED --> CANCELLED: cancellation
-    CONFIRMED --> CANCELLED: cancellation
+    WAITLISTED --> CANCELLED: cancellation
+    AWAITING_PAYMENT --> CANCELLED: cancellation
+    AWAITING_ATTENDEE_CONFIRMATION --> CANCELLED: cancellation
+    CONFIRMED --> CANCELLED: cancellation, refund or chargeback
     EXPIRED --> [*]
     REJECTED --> [*]
     CANCELLED --> [*]
 ```
 
-[View the full “Registration states” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-events-readme-c91ab12f0e7e.svg)
+[View the full “Registration states” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-events-readme-0ad002e7a1b1.svg)
+
+A rejected or still pending online payment changes nothing: the registration stays `AWAITING_PAYMENT` and the buyer can pay again while the hold lasts ([Payments](../payments/README.md)).
 
 ## Where it lives
 

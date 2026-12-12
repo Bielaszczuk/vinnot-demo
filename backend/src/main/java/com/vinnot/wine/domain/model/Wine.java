@@ -2,10 +2,14 @@ package com.vinnot.wine.domain.model;
 
 import com.vinnot.shared.domain.base.AggregateRoot;
 import com.vinnot.shared.domain.exception.DomainException;
+import com.vinnot.shared.domain.valueobject.AltitudeRange;
+import com.vinnot.wine.domain.service.CatalogText;
+import com.vinnot.wine.domain.valueobject.GrapeComposition;
 import com.vinnot.wine.domain.valueobject.PriceRange;
 import com.vinnot.wine.domain.valueobject.Rating;
 import com.vinnot.wine.domain.valueobject.ServingTemperature;
 import com.vinnot.wine.domain.valueobject.TasteProfile;
+import com.vinnot.wine.domain.valueobject.VineyardAltitude;
 import com.vinnot.wine.domain.valueobject.WineType;
 
 import java.math.BigDecimal;
@@ -13,10 +17,19 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 public class Wine extends AggregateRoot<UUID> {
+
+    /** Earliest vintage the catalog accepts from an editor; older years are typing mistakes. */
+    public static final int EARLIEST_CATALOG_VINTAGE = 1900;
+
+    /** Language of the free-text food pairing: the catalog stores it in Spanish only, unlike AI profiles. */
+    public static final String FOOD_PAIRING_LANGUAGE = "es";
 
     private final UUID id;
     private final long revision;
@@ -26,6 +39,10 @@ public class Wine extends AggregateRoot<UUID> {
     private WineType wineType;
     private String style;
     private List<String> grapes;
+    /** Each grape with its share when known (#568); its names are {@link #grapes} in the same order. */
+    private GrapeComposition grapeComposition;
+    /** Altitude range of the wine's own vineyards (#568); null when unknown. */
+    private VineyardAltitude vineyardAltitude;
     private List<String> allergens;
     private String descriptionEs;
     private String descriptionEn;
@@ -41,6 +58,8 @@ public class Wine extends AggregateRoot<UUID> {
     private Instant updatedAt;
     private UUID regionId;
     private String regionName;
+    private Integer regionAverageAltitudeMeters;
+    private AltitudeRange regionAltitudeRange;
     private UUID countryId;
     private String countryCode;
     private String countryName;
@@ -65,6 +84,11 @@ public class Wine extends AggregateRoot<UUID> {
         this.wineType = builder.wineType;
         this.style = builder.style;
         this.grapes = new ArrayList<>(builder.grapes);
+        this.grapeComposition = builder.grapeComposition;
+        if (Objects.nonNull(grapeComposition) && grapes.isEmpty()) {
+            this.grapes = new ArrayList<>(grapeComposition.grapes());
+        }
+        this.vineyardAltitude = builder.vineyardAltitude;
         this.allergens = new ArrayList<>(builder.allergens);
         this.descriptionEs = builder.descriptionEs;
         this.descriptionEn = builder.descriptionEn;
@@ -80,6 +104,8 @@ public class Wine extends AggregateRoot<UUID> {
         this.updatedAt = builder.updatedAt;
         this.regionId = builder.regionId;
         this.regionName = builder.regionName;
+        this.regionAverageAltitudeMeters = builder.regionAverageAltitudeMeters;
+        this.regionAltitudeRange = builder.regionAltitudeRange;
         this.countryId = builder.countryId;
         this.countryCode = builder.countryCode;
         this.countryName = builder.countryName;
@@ -312,6 +338,26 @@ public class Wine extends AggregateRoot<UUID> {
         return regionName;
     }
 
+    /** Average vineyard altitude of the wine's catalog region in meters, a regional reference; null when unknown. */
+    public Integer getRegionAverageAltitudeMeters() {
+        return regionAverageAltitudeMeters;
+    }
+
+    /** Vineyard altitude range of the wine's catalog region (#567); null when the region has none. */
+    public AltitudeRange getRegionAltitudeRange() {
+        return regionAltitudeRange;
+    }
+
+    /** Each grape with its share when known (#568); null when only the grape names are known. */
+    public GrapeComposition getGrapeComposition() {
+        return grapeComposition;
+    }
+
+    /** Altitude range of the wine's own vineyards (#568); null when unknown. */
+    public VineyardAltitude getVineyardAltitude() {
+        return vineyardAltitude;
+    }
+
     public UUID getCountryId() {
         return countryId;
     }
@@ -356,6 +402,15 @@ public class Wine extends AggregateRoot<UUID> {
         return foodPairing;
     }
 
+    /**
+     * Gets the language of the free-text food pairing.
+     *
+     * @return {@link #FOOD_PAIRING_LANGUAGE} when the wine has a food pairing text, otherwise {@code null}
+     */
+    public String getFoodPairingLanguage() {
+        return Objects.nonNull(foodPairing) && !foodPairing.isBlank() ? FOOD_PAIRING_LANGUAGE : null;
+    }
+
     public String getSeoName() {
         return seoName;
     }
@@ -367,6 +422,20 @@ public class Wine extends AggregateRoot<UUID> {
     // -------------------------------------------------------------------------
     // Domain behaviour
     // -------------------------------------------------------------------------
+
+    /**
+     * Rejects a vintage an editor typed before {@link #EARLIEST_CATALOG_VINTAGE}; an absent vintage is allowed. The
+     * error names the {@code vintage} field so forms can point at it.
+     *
+     * @param vintage the vintage to check
+     */
+    public static void requireCatalogVintage(Integer vintage) {
+        if (Objects.nonNull(vintage) && vintage < EARLIEST_CATALOG_VINTAGE) {
+            String message = "The vintage must be " + EARLIEST_CATALOG_VINTAGE + " or later";
+            throw new DomainException("INVALID_VINTAGE", message,
+                    List.of(Map.of("field", "vintage", "message", message)));
+        }
+    }
 
     /**
      * Updates the wine details.
@@ -407,8 +476,63 @@ public class Wine extends AggregateRoot<UUID> {
      * @param grapes the new list of grapes
      */
     public void updateGrapes(List<String> grapes) {
-        this.grapes = Objects.nonNull(grapes) ? new ArrayList<>(grapes) : new ArrayList<>();
+        List<String> updated = Objects.nonNull(grapes) ? new ArrayList<>(grapes) : new ArrayList<>();
+        // The composition stays only while it names the same grapes; its order (highest share first) then wins.
+        if (Objects.nonNull(grapeComposition) && sameGrapes(grapeComposition.grapes(), updated)) {
+            updated = new ArrayList<>(grapeComposition.grapes());
+        } else {
+            this.grapeComposition = null;
+        }
+        this.grapes = updated;
         this.updatedAt = Instant.now();
+    }
+
+    /**
+     * Sets each grape with its share (#568) and the grape list to the same names, highest share first. A null
+     * composition removes the shares and keeps the grape list.
+     *
+     * @param composition the grapes with their shares, or null
+     */
+    public void updateGrapeComposition(GrapeComposition composition) {
+        this.grapeComposition = composition;
+        if (Objects.nonNull(composition)) {
+            this.grapes = new ArrayList<>(composition.grapes());
+        }
+        this.updatedAt = Instant.now();
+    }
+
+    /**
+     * Sets the grapes from the shares an editor sent (#568): an empty list means the wine has no grapes,
+     * so it removes both the grapes and the shares; otherwise the shares, named-only ones included, set both.
+     *
+     * @param shares the grapes with their optional percentages, never null
+     */
+    public void updateGrapeShares(List<GrapeComposition.Share> shares) {
+        if (shares.isEmpty()) {
+            this.grapeComposition = null;
+            this.grapes = new ArrayList<>();
+            this.updatedAt = Instant.now();
+            return;
+        }
+        updateGrapeComposition(GrapeComposition.of(shares));
+    }
+
+    /**
+     * Sets the altitude range of the wine's own vineyards (#568); null removes it.
+     *
+     * @param altitude the vineyard altitude range, or null
+     */
+    public void updateVineyardAltitude(VineyardAltitude altitude) {
+        this.vineyardAltitude = altitude;
+        this.updatedAt = Instant.now();
+    }
+
+    private static boolean sameGrapes(List<String> left, List<String> right) {
+        return left.size() == right.size() && normalizedGrapes(left).equals(normalizedGrapes(right));
+    }
+
+    private static Set<String> normalizedGrapes(List<String> grapes) {
+        return grapes.stream().map(CatalogText::normalize).collect(Collectors.toSet());
     }
 
     /**
@@ -569,6 +693,8 @@ public class Wine extends AggregateRoot<UUID> {
         private WineType wineType;
         private String style;
         private List<String> grapes = new ArrayList<>();
+        private GrapeComposition grapeComposition;
+        private VineyardAltitude vineyardAltitude;
         private List<String> allergens = new ArrayList<>();
         private String descriptionEs;
         private String descriptionEn;
@@ -584,6 +710,8 @@ public class Wine extends AggregateRoot<UUID> {
         private Instant updatedAt;
         private UUID regionId;
         private String regionName;
+        private Integer regionAverageAltitudeMeters;
+        private AltitudeRange regionAltitudeRange;
         private UUID countryId;
         private String countryCode;
         private String countryName;
@@ -705,6 +833,26 @@ public class Wine extends AggregateRoot<UUID> {
 
         public Builder regionName(String regionName) {
             this.regionName = regionName;
+            return this;
+        }
+
+        public Builder regionAverageAltitudeMeters(Integer regionAverageAltitudeMeters) {
+            this.regionAverageAltitudeMeters = regionAverageAltitudeMeters;
+            return this;
+        }
+
+        public Builder regionAltitudeRange(AltitudeRange regionAltitudeRange) {
+            this.regionAltitudeRange = regionAltitudeRange;
+            return this;
+        }
+
+        public Builder grapeComposition(GrapeComposition grapeComposition) {
+            this.grapeComposition = grapeComposition;
+            return this;
+        }
+
+        public Builder vineyardAltitude(VineyardAltitude vineyardAltitude) {
+            this.vineyardAltitude = vineyardAltitude;
             return this;
         }
 

@@ -93,7 +93,7 @@ top-level entry outside the component folders (`backend/`, `frontend-react/`,
 | Component | Inputs inside the component folders |
 |---|---|
 | `backend` | `backend/` |
-| `web` | `frontend-react/` and `frontend-mobile/assets/` (web tests compare the brand artwork and illustrations with the mobile copies) |
+| `web` | `frontend-react/`, `frontend-mobile/assets/`, `frontend-mobile/src/shared/illustrations.ts` and `backend/src/main/resources/marketing/render/spots/` (web tests compare the brand artwork, illustrations and illustration list with the mobile copies, and the slide editor's spot art with the backend renderer's spots) |
 | `mobile` | `frontend-mobile/` and `docs-site/scripts/security-backports/` (the backport tests read the site's pinned manifest) |
 | `docs` | `docs/`, `docs-site/` and `frontend-mobile/scripts/apply-security-backports.mjs` (the site installs through it) |
 

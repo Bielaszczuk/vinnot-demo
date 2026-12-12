@@ -1,5 +1,6 @@
 import type { WineColorIntensity, WineColorTone } from "./wine.color-tone";
 import type { ProfileArt } from "./wine.profile-art";
+import type { GrapeShare } from "./grapeComposition";
 /**
  * Wine domain types.
  * @contract: keep in sync with frontend-react/src/domain/wine/wine.types.ts
@@ -58,6 +59,11 @@ export interface Wine {
   region: string;
   country: string;
   grapeVarieties: string[];
+  /** Each grape with its share when a source states it; null when the wine has no composition (#568). */
+  grapeComposition?: GrapeShare[] | null;
+  /** Altitude of the wine's own vineyards in meters; a single altitude has min = max (#568). */
+  vineyardAltitudeMinMeters?: number | null;
+  vineyardAltitudeMaxMeters?: number | null;
   vintage: number | null;
   alcoholContent: number | null;
   style: string | null;
@@ -71,6 +77,8 @@ export interface Wine {
   bottleImageUrl: string | null;
   externalUrl: string | null;
   foodPairing: string | null;
+  /** Language of `foodPairing` ("es" today); null when there is no catalog pairing. */
+  foodPairingLanguage?: string | null;
   seoName: string | null;
   bestVintageYear: number | null;
   bestVintageRating: number | null;
@@ -138,6 +146,12 @@ export interface WineReviewDraftInput {
   title?: string;
   comment?: string;
   vintage?: number | null;
+}
+
+/** The like state the API settled on after a like or unlike (both are idempotent). */
+export interface ReviewLikeResult {
+  liked: boolean;
+  likesCount: number | null;
 }
 
 export interface WineReviewComment {
@@ -415,6 +429,8 @@ export interface WineSubmission {
   reviewReason: string | null;
   /** Automatic review reason as a stable code (null when a moderator wrote the reason). */
   reasonCode: string | null;
+  /** The moderator's preset decision reason, such as LABEL_UNREADABLE or OTHER (null before presets existed). */
+  decisionReasonCode: string | null;
   matchedWineId: string | null;
   createdWineId: string | null;
   reviewedAt: Date | null;
@@ -437,6 +453,8 @@ export interface WineLabelImageAttachmentResult {
 export interface PaginatedResult<T> {
   items: T[];
   total: number;
+  /** Wine searches only: false when `total` is a floor, cap or estimate, not the real count. */
+  totalExact?: boolean;
   totalPages: number;
   page: number;
   size: number;

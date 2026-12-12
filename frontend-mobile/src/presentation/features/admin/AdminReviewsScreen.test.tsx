@@ -28,8 +28,11 @@ jest.mock("./AdminPaginationBar", () => ({ AdminPaginationBar: () => null }));
 jest.mock("@shopify/flash-list", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   const { View } = jest.requireActual<typeof import("react-native")>("react-native");
-  return { FlashList: ({ data, renderItem }: { data: typeof review[]; renderItem: (arg: { item: typeof review }) => React.ReactNode }) =>
-    React.createElement(View, null, data.map(item => React.createElement(View, { key: item.id }, renderItem({ item })))) };
+  return { FlashList: ({ data, renderItem, ListEmptyComponent }: {
+    data: typeof review[]; renderItem: (arg: { item: typeof review }) => React.ReactNode; ListEmptyComponent?: React.ReactNode;
+  }) =>
+    React.createElement(View, null, data.map(item => React.createElement(View, { key: item.id }, renderItem({ item }))),
+      data.length === 0 ? (ListEmptyComponent ?? null) : null) };
 });
 
 const mutate = executeMutationOperation as jest.Mock;
@@ -48,13 +51,13 @@ async function openScreen() {
   const store = configureStore({ reducer: { [appApi.reducerPath]: appApi.reducer }, middleware: getDefault => getDefault().concat(appApi.middleware) });
   stores.push(store);
   const view = render(<Provider store={store}><AdminReviewsScreen /></Provider>);
-  await waitFor(() => expect(view.getByLabelText("community.openCase")).toBeTruthy());
+  await waitFor(() => expect(view.getByLabelText("community.openCase: Wine")).toBeTruthy());
   return view;
 }
 it("confirms within the detail sheet and closes after a successful void delete", async () => {
   const alert = jest.spyOn(Alert, "alert");
   const view = await openScreen();
-  fireEvent.press(view.getByLabelText("community.openCase"));
+  fireEvent.press(view.getByLabelText("community.openCase: Wine"));
   fireEvent.press(view.getAllByLabelText("admin.reviews.deleteAction").at(-1)!);
   expect(alert).not.toHaveBeenCalled();
   expect(mutate).not.toHaveBeenCalled();
@@ -70,7 +73,7 @@ it("confirms within the detail sheet and closes after a successful void delete",
 it("keeps the detail open after failure and permits retry without duplicate requests", async () => {
   mutate.mockRejectedValueOnce(new Error("offline"));
   const view = await openScreen();
-  fireEvent.press(view.getByLabelText("community.openCase"));
+  fireEvent.press(view.getByLabelText("community.openCase: Wine"));
   fireEvent.press(view.getAllByLabelText("admin.reviews.deleteAction").at(-1)!);
   fireEvent.press(view.getByLabelText("common.delete"));
   await waitFor(() => expect(mockError).toHaveBeenCalledTimes(1));
@@ -88,7 +91,8 @@ it("keeps the detail open after failure and permits retry without duplicate requ
 it("preserves confirmation and deletion from the list icon", async () => {
   const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
   const view = await openScreen();
-  fireEvent.press(view.getByLabelText("admin.reviews.deleteAction"));
+  // Each row names the reviewed wine, so a screen reader tells the rows apart.
+  fireEvent.press(view.getByLabelText("admin.reviews.deleteAction: Wine"));
   expect(mutate).not.toHaveBeenCalled();
   expect(alert.mock.calls[0]![0]).toBe("admin.reviews.deleteTitle");
   const buttons = alert.mock.calls[0]![2]!;
@@ -96,4 +100,15 @@ it("preserves confirmation and deletion from the list icon", async () => {
   await waitFor(() => expect(mockSuccess).toHaveBeenCalledTimes(1));
   expect(mutate).toHaveBeenCalledTimes(1);
   alert.mockRestore();
+});
+
+it("draws an empty review list with the no reviews illustration next to No results", async () => {
+  const { Image } = jest.requireActual("expo-image");
+  const { illustrations } = jest.requireActual("@/shared/illustrations");
+  query.mockResolvedValue({ items: [], totalItems: 0 });
+  const store = configureStore({ reducer: { [appApi.reducerPath]: appApi.reducer }, middleware: getDefault => getDefault().concat(appApi.middleware) });
+  stores.push(store);
+  const view = render(<Provider store={store}><AdminReviewsScreen /></Provider>);
+  await waitFor(() => expect(view.getByRole("header", { name: "common.noResults" })).toBeTruthy());
+  expect(view.UNSAFE_getByType(Image).props.source).toBe(illustrations.noReviews);
 });

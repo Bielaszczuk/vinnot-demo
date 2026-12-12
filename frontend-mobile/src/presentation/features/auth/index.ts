@@ -5,6 +5,8 @@ export * from "./authErrors";
 export * from "./AuthLayout";
 export * from "./AuthSocialButtons";
 export * from "./AccountActionViews";
+export * from "./AccountVerificationScreens";
+export * from "./useResendVerification";
 export * from "./AuthButton";
 export * from "./AuthTextField";
 export * from "./VinnotBrand";

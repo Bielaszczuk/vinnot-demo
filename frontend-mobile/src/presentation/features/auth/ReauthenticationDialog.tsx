@@ -145,6 +145,12 @@ function ConfirmationForm({
           maxLength={128}
           value={password}
           onChangeText={setPassword}
+          // The keyboard's own key confirms, so confirming never needs a tap that first hides it.
+          returnKeyType="go"
+          submitBehavior="blurAndSubmit"
+          onSubmitEditing={() => {
+            if (password && !challenge.busy) void challenge.confirm(password);
+          }}
           editable={!challenge.busy}
           accessibilityLabel={t("reauthentication.password")}
           placeholder={t("reauthentication.password")}

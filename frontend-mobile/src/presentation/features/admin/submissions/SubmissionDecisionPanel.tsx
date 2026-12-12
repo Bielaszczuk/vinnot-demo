@@ -9,11 +9,7 @@ import { useController, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { AdminWineSubmission, AdminWineSubmissionDecision } from "@/domain/admin/admin.types";
 import { emptySubmissionDecisionDraft } from "@/domain/admin/adminSubmissionCatalog";
-import {
-  MAX_SUBMISSION_REASON_LENGTH,
-  SUBMISSION_DECISION_REASONS,
-  type SubmissionReason,
-} from "@/domain/admin/moderationReasons";
+import { MAX_SUBMISSION_REASON_LENGTH, type SubmissionReason } from "@/domain/admin/moderationReasons";
 import { ChoiceChips, ReasonPicker } from "@/presentation/components/forms";
 import { Button } from "@/presentation/components/ui/Button";
 import { lightTokens, spacing } from "@/shared/theme/tokens";
@@ -106,8 +102,8 @@ export function SubmissionDecisionPanel({ form, submission }: SubmissionDecision
       <ReasonPicker<SubmissionReason>
         label={t("admin.submissions.reasonLabel")}
         hint={t("admin.submissions.reasonHint")}
-        reasons={SUBMISSION_DECISION_REASONS[decision]}
-        value={reason.field.value}
+        reasons={form.reasons(decision)}
+        value={form.effectiveReason(decision, reason.field.value)}
         onChange={reason.field.onChange}
         labelFor={form.reasonLabel}
         note={note.field.value}
@@ -118,6 +114,11 @@ export function SubmissionDecisionPanel({ form, submission }: SubmissionDecision
         noteError={note.fieldState.error?.message}
         disabled={disabled}
       />
+      {!!reason.fieldState.error?.message && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {reason.fieldState.error.message}
+        </Text>
+      )}
 
       <Button
         variant={decision === "REJECT" ? "danger" : "primary"}
@@ -135,4 +136,5 @@ const styles = StyleSheet.create({
   container: { gap: spacing[4] },
   overrides: { gap: spacing[3] },
   hint: { ...textStyles.caption, color: lightTokens.textTertiary },
+  error: { ...textStyles.caption, color: lightTokens.textDanger },
 });

@@ -20,7 +20,12 @@ export function paymentReturnDestination(path: string): string | null {
       return "/my-tickets";
     }
   }
-  return path === "vinnot://payments/connected" || path === "/payments/connected"
-    ? paymentReturnNavigation.destination()
-    : null;
+  const connected = CONNECTED_RETURN.exec(path);
+  if (!connected) return null;
+  // The web callback reopens the app with result=error when linking failed (QM3-14).
+  if (connected[1] === "error") paymentReturnNavigation.linkFailed();
+  return paymentReturnNavigation.destination();
 }
+
+/** The Mercado Pago account-link return, optionally with its outcome and nothing else. */
+const CONNECTED_RETURN = /^(?:vinnot:\/\/payments|\/payments)\/connected(?:\?result=(error|success))?$/;

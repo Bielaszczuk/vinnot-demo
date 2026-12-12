@@ -195,12 +195,14 @@ export const eventsService = {
     action: EventRegistrationAction,
     paymentMethod?: EventPaymentMethod,
     organizerNote?: string,
+    organizerNoteCode?: string,
   ): Promise<EventRegistration> {
     return mapEventRegistrationFromDto(
       await eventsClient.reviewRegistration(eventId, registrationId, {
         action,
         paymentMethod,
         organizerNote: emptyToUndefined(organizerNote),
+        ...(organizerNoteCode ? { organizerNoteCode } : {}),
       }),
     )
   },

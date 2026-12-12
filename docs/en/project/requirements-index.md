@@ -37,28 +37,29 @@ Counted from each requirements and testing page. They match the summary of the
 
 | Module | Code | Use cases | RF-WEB | RF-APK | Total RF | Test cases | Requirements |
 |---|---|---|---|---|---|---|---|
-| [Users and account](../modules/users/README.md) | `USR` | [23](../modules/users/use-cases/README.md) | 30 | 35 | 65 | [69](../modules/users/testing.md) | [Requirements](../modules/users/requirements.md) |
-| [Legal](../modules/legal/README.md) | `LEG` | [8](../modules/legal/use-cases/README.md) | 7 | 7 | 14 | [27](../modules/legal/testing.md) | [Requirements](../modules/legal/requirements.md) |
-| [Wines](../modules/wines/README.md) | `WIN` | [9](../modules/wines/use-cases/README.md) | 12 | 23 | 35 | [43](../modules/wines/testing.md) | [Requirements](../modules/wines/requirements.md) |
+| [Users and account](../modules/users/README.md) | `USR` | [23](../modules/users/use-cases/README.md) | 30 | 36 | 66 | [74](../modules/users/testing.md) | [Requirements](../modules/users/requirements.md) |
+| [Legal](../modules/legal/README.md) | `LEG` | [8](../modules/legal/use-cases/README.md) | 7 | 7 | 14 | [28](../modules/legal/testing.md) | [Requirements](../modules/legal/requirements.md) |
+| [Wines](../modules/wines/README.md) | `WIN` | [9](../modules/wines/use-cases/README.md) | 12 | 27 | 39 | [53](../modules/wines/testing.md) | [Requirements](../modules/wines/requirements.md) |
 | [Wineries and regions](../modules/wineries/README.md) | `WRY` | [3](../modules/wineries/use-cases/README.md) | 4 | 5 | 9 | [13](../modules/wineries/testing.md) | [Requirements](../modules/wineries/requirements.md) |
-| [Reviews](../modules/reviews/README.md) | `REV` | [7](../modules/reviews/use-cases/README.md) | 10 | 10 | 20 | [33](../modules/reviews/testing.md) | [Requirements](../modules/reviews/requirements.md) |
+| [Reviews](../modules/reviews/README.md) | `REV` | [7](../modules/reviews/use-cases/README.md) | 11 | 11 | 22 | [33](../modules/reviews/testing.md) | [Requirements](../modules/reviews/requirements.md) |
 | [Cellar](../modules/cellar/README.md) | `CEL` | [6](../modules/cellar/use-cases/README.md) | 7 | 8 | 15 | [26](../modules/cellar/testing.md) | [Requirements](../modules/cellar/requirements.md) |
-| [Community](../modules/community/README.md) | `COM` | [4](../modules/community/use-cases/README.md) | 4 | 4 | 8 | [21](../modules/community/testing.md) | [Requirements](../modules/community/requirements.md) |
-| [Events and tickets](../modules/events/README.md) | `EVT` | [9](../modules/events/use-cases/README.md) | 16 | 15 | 31 | [46](../modules/events/testing.md) | [Requirements](../modules/events/requirements.md) |
+| [Community](../modules/community/README.md) | `COM` | [13](../modules/community/use-cases/README.md) | 21 | 22 | 43 | [76](../modules/community/testing.md) | [Requirements](../modules/community/requirements.md) |
+| [Events and tickets](../modules/events/README.md) | `EVT` | [9](../modules/events/use-cases/README.md) | 16 | 16 | 32 | [46](../modules/events/testing.md) | [Requirements](../modules/events/requirements.md) |
 | [Payments](../modules/payments/README.md) | `PAY` | [6](../modules/payments/use-cases/README.md) | 3 | 2 | 5 | [30](../modules/payments/testing.md) | [Requirements](../modules/payments/requirements.md) |
 | [Wine routes](../modules/wine-routes/README.md) | `RTE` | [4](../modules/wine-routes/use-cases/README.md) | 7 | 7 | 14 | [15](../modules/wine-routes/testing.md) | [Requirements](../modules/wine-routes/requirements.md) |
 | [Sharing](../modules/sharing/README.md) | `SHR` | [3](../modules/sharing/use-cases/README.md) | 7 | 8 | 15 | [15](../modules/sharing/testing.md) | [Requirements](../modules/sharing/requirements.md) |
 | [Notifications](../modules/notifications/README.md) | `NOT` | [7](../modules/notifications/use-cases/README.md) | 9 | 14 | 23 | [43](../modules/notifications/testing.md) | [Requirements](../modules/notifications/requirements.md) |
+| [Activity](../modules/activity/README.md) | `ACT` | [3](../modules/activity/use-cases/README.md) | 0 | 4 | 4 | [16](../modules/activity/testing.md) | [Requirements](../modules/activity/requirements.md) |
+| [Points and seals](../modules/gamification/README.md) | `GAM` | [4](../modules/gamification/use-cases/README.md) | 8 | 9 | 17 | [24](../modules/gamification/testing.md) | [Requirements](../modules/gamification/requirements.md) |
 | [AI profiles and comparisons](../modules/ai/README.md) | `AI` | [4](../modules/ai/use-cases/README.md) | 8 | 10 | 18 | [20](../modules/ai/testing.md) | [Requirements](../modules/ai/requirements.md) |
+| [Social media marketing](../modules/marketing/README.md) | `MKT` | [12](../modules/marketing/use-cases/README.md) | 37 | 8 | 45 | [87](../modules/marketing/testing.md) | [Requirements](../modules/marketing/requirements.md) |
 | [Support and public information](../modules/support/README.md) | `SUP` | [3](../modules/support/use-cases/README.md) | 5 | 5 | 10 | [10](../modules/support/testing.md) | [Requirements](../modules/support/requirements.md) |
 | [Partners](../modules/partner/README.md) | `PAR` | [6](../modules/partner/use-cases/README.md) | 7 | 7 | 14 | [23](../modules/partner/testing.md) | [Requirements](../modules/partner/requirements.md) |
-| [Administration and moderation](../modules/admin/README.md) | `ADM` | [15](../modules/admin/use-cases/README.md) | 33 | 33 | 66 | [63](../modules/admin/testing.md) | [Requirements](../modules/admin/requirements.md) |
-| **Total** | | **117** | **169** | **193** | **362** | **497** | |
+| [Administration and moderation](../modules/admin/README.md) | `ADM` | [15](../modules/admin/use-cases/README.md) | 34 | 33 | 67 | [64](../modules/admin/testing.md) | [Requirements](../modules/admin/requirements.md) |
+| **Total** | | **145** | **233** | **239** | **472** | **696** | |
 
-The [Activity](../modules/activity/README.md) and
-[Points and seals](../modules/gamification/README.md) modules have no requirements page
-of their own: their rules are described on each module's page and are used by other
-modules' use cases, such as the personalized suggestions in
+All 19 modules have their own requirements page. Activity has no web requirements: its signals are
+recorded by the app, and its reading is part of the personalized suggestions in
 [`UC-NOT-07`](../modules/notifications/use-cases/uc-not-07-receive-suggestions.md).
 
 ## Non-functional requirements

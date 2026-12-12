@@ -44,16 +44,18 @@ flowchart LR
 
 | Layer | What it holds |
 |---|---|
-| `domain/model` | `DateRule`, `WineDay`, `ContentPillar` (with `autoApprove` and `active`), `SocialPost` (transitions, `PostPublishing`), `SocialPublication` (one per network), `PublicationStatus`, `SocialNetwork`, `PublicationMetrics`, `PillarPerformance`, `SocialAccount`, `PostCopy` (limits and legal line), `GenerationInfo`, `PostReview`, `SocialPostMedia` (illustration, slides and render state), `ContentHash`, status and fact-check enums |
-| `domain/service` | `WeeklyPlanner` (slots, wine days, weighted rotation and idempotence), `NetworkCaptionFormatter` (copy per network) and `PillarWeighting` (performance factor), dependency-free |
+| `domain/model` | `DateRule`, `WineDay`, `ContentPillar` (with `autoApprove` and `active`), `SocialPost` (transitions, `PostPublishing`), `SocialPublication` (one per network), `PublicationStatus`, `SocialNetwork`, `PublicationMetrics`, `PillarPerformance`, `SocialAccount`, `PostCopy` (limits and legal line, with each slide's design), `SlideLayout`, `SpotKey` (spot illustration catalog), `MiniChart`, `GenerationInfo`, `PostReview`, `SocialPostMedia` (illustration, slides and render state), `ContentHash`, status and fact-check enums |
+| `domain/service` | `WeeklyPlanner` (slots, wine days, weighted rotation and idempotence), `NetworkCaptionFormatter` (copy per network), `PillarWeighting` (performance factor), `CaptionRepetition` (finds a caption that repeats the images) and `SlideAltText` (each carousel image's alt text from what it draws), dependency-free |
 | `application/port/in` | `PlanWeekUseCase`, `GeneratePlannedCopyUseCase`, `GenerateSocialCopyUseCase`, `ReviewSocialPostUseCase`, `ScheduleSocialPostUseCase`, `BrowseSocialPostsUseCase`, `RenderSocialMediaUseCase`, `StartSocialPublishingUseCase`, `PublishSocialPostUseCase`, `RetrySocialPublicationUseCase`, `CollectSocialMetricsUseCase`, `SyncSocialDraftsUseCase`, `AutoApproveSocialPostsUseCase`, `ManageContentPillarsUseCase`, `ManageSocialAccountsUseCase`, `RefreshSocialAccountsUseCase` |
-| `application/port/out` | `SocialPostRepository`, `SocialCopyQueue`, `WineDayCatalog`, `ContentPillarCatalog`, `AdminRecipients`, `ReviewerEmails`, `SocialMediaRenderQueue`, `SlideRenderer`, `StyleReferenceCatalog`, `SocialPublicationRepository`, `SocialMetricsRepository`, `SocialPublisher` and `SocialMetricsReader` (one per network), `SocialDraftTracker` (one per network that sends drafts), `SocialAccountTokens`, `SocialPublishQueue`, `SocialPublishingNotices`, `SocialAccountStore`, `SocialAccountOAuthProvider`, `SocialAccountConnectStates` |
+| `application/port/out` | `SocialPostRepository`, `SocialCopyQueue`, `WineDayCatalog`, `ContentPillarCatalog`, `AdminRecipients`, `ReviewerDirectory`, `SocialMediaRenderQueue`, `SlideRenderer`, `StyleReferenceCatalog`, `SocialPublicationRepository`, `SocialMetricsRepository`, `SocialPublisher` and `SocialMetricsReader` (one per network), `SocialDraftTracker` (one per network that sends drafts), `SocialAccountTokens`, `SocialPublishQueue`, `SocialPublishingNotices`, `SocialAccountStore`, `SocialAccountOAuthProvider`, `SocialAccountConnectStates` |
 | `application/service` | `PlanWeekService`, `PlannedCopyService`, `SocialCopyService` (+ `SocialCopyPromptBuilder`, `SocialCopyParser`, `MockSocialCopy`), `SocialPostReviewService`, `SocialPostScheduleService`, `SocialPostQueryService`, `SocialPostPresenter`, `SocialBatchNoticeService`, `RenderSocialMediaService` (+ `IllustrationPromptBuilder`), `SocialPublishingSweepService`, `SocialPublishingStarter`, `PublishSocialPostService`, `SocialPublicationRetryService`, `SocialPublishingNoticeService`, `SyncSocialDraftsService`, `CollectSocialMetricsService`, `PillarPerformanceService`, `AutoApproveSocialPostsService`, `ContentPillarAdminService`, `SocialAccountAdminService`, `SocialAccountRefreshService` |
-| `infrastructure` | `JdbcSocialPostRepository`, `JdbcWineDayCatalog`, `JdbcContentPillarCatalog`, `JdbcMarketingStaff`, `JdbcSocialMediaReferences`, `BackgroundSocialCopyQueue`, the three schedulers, `OutboxSocialMediaRenderQueue`, `SocialMediaRenderEffectHandler`, `render/` (`Java2dSlideRenderer`, `ClasspathStyleReferenceCatalog`), `MarketingConfiguration` and `SocialPostAdminController`; since #510 `JdbcSocialPublicationRepository`, `JdbcSocialMetricsRepository`, `OutboxSocialPublishQueue`, `SocialPublishEffectHandler`, `SocialPublishingScheduler`, `SocialMetricsScheduler`, `SocialAutoApproveScheduler`, `MarketingPublishingConfiguration`, `social/` (Instagram, Facebook, Threads and TikTok publishers and readers, `GraphApi`, `TikTokApi`, `StatusPoller`), `accounts/` (`ThreadsOAuthProvider`, `TikTokOAuthProvider`, `JdbcSocialAccountStore`, `SocialAccountCipher`, `ConfiguredSocialAccountTokens`, `MetaPageTokenClient`, `InMemorySocialAccountConnectStates`, `SocialAccountRefreshScheduler`), `SocialPillarAdminController`, `SocialAccountAdminController` and `SocialAccountCallbackController`; since #516 `SocialDraftSyncScheduler` and `social/TikTokDraftTracker` |
+| `infrastructure` | `JdbcSocialPostRepository`, `JdbcWineDayCatalog`, `JdbcContentPillarCatalog`, `JdbcMarketingStaff`, `JdbcSocialMediaReferences`, `BackgroundSocialCopyQueue`, the three schedulers, `OutboxSocialMediaRenderQueue`, `SocialMediaRenderEffectHandler`, `render/` (`Java2dSlideRenderer`, `DesignedSlidePainter`, `MiniChartPainter`, `ClasspathStyleReferenceCatalog`), `MarketingConfiguration` and `SocialPostAdminController`; since #510 `JdbcSocialPublicationRepository`, `JdbcSocialMetricsRepository`, `OutboxSocialPublishQueue`, `SocialPublishEffectHandler`, `SocialPublishingScheduler`, `SocialMetricsScheduler`, `SocialAutoApproveScheduler`, `MarketingPublishingConfiguration`, `social/` (Instagram, Facebook, Threads and TikTok publishers and readers, `GraphApi`, `TikTokApi`, `StatusPoller`), `accounts/` (`ThreadsOAuthProvider`, `TikTokOAuthProvider`, `JdbcSocialAccountStore`, `SocialAccountCipher`, `ConfiguredSocialAccountTokens`, `MetaPageTokenClient`, `InMemorySocialAccountConnectStates`, `SocialAccountRefreshScheduler`), `SocialPillarAdminController`, `SocialAccountAdminController` and `SocialAccountCallbackController`; since #516 `SocialDraftSyncScheduler` and `social/TikTokDraftTracker` |
 
 `SocialPostAdminController` answers with bare bodies (no `{ data }` envelope). The `review` block carries
-`reviewedBy` and `editedBy` (account ids) plus `reviewedByEmail` and `editedByEmail`, which `SocialPostPresenter`
-resolves through `ReviewerEmails` (implemented by `JdbcMarketingStaff`) so the admin sees who acted.
+`reviewedBy` and `editedBy` (account ids) plus `reviewedByEmail` and `editedByEmail`, and `reviewedByName` and
+`editedByName`, the reviewer's and the editor's usernames (#556; null when nobody reviewed or edited the post, an
+automatic approval has no reviewer, or the account no longer exists). `SocialPostPresenter`
+resolves them through `ReviewerDirectory` (implemented by `JdbcMarketingStaff`) so the admin sees who acted.
 
 ### Planning
 
@@ -98,28 +100,70 @@ completion that returns both (`{"es": copy, "en": copy, "illustration": subject}
 languages state the same facts and share one hero subject. `SocialCopyPromptBuilder` writes the
 instructions in English:
 
-- Voice: a knowledgeable sommelier writing for curious wine lovers around the world, refined and
-  precise; technical terms (malolactic fermentation, lees ageing, tannin structure, terroir,
-  clones) are explained in a few words. The app is not described as Argentine, posts are not
+- Voice: a knowledgeable, warm sommelier talking to people around the world who enjoy wine but
+  are not experts; plain words come first and a technical term (malolactic fermentation, lees
+  ageing, tannin, terroir) appears only when it helps, explained in a few words. The app is not described as Argentine, posts are not
   framed around one country unless the topic comes from there (Malbec World Day, Torrontés), and
   no publishing time or local time zone is stated.
-- Substance: concrete, verifiable facts and curiosities (origin and history, main regions, body,
-  acidity, tannin and aromatics, winemaking choices, ageing potential); a wine-day post explains
-  why the day exists and adds at least two concrete facts; no filler and no jokes at the expense
+- Substance: concrete, verifiable facts that change how the reader tastes, chooses or enjoys wine
+  (body, acidity, tannin and aromatics and why, main regions, winemaking choices, origin and
+  history when they explain the glass, ageing potential); no filler and no jokes at the expense
   of wine culture.
+- Clarity (#556): each post answers one question a normal person would ask ("why is this wine
+  smoother?", "what is terroir?"), one idea per slide in plain words with a concrete fact, a
+  comparison or an everyday image; every technical term is defined on the same slide where it
+  appears; no institutional filler (who created or promotes a day, associations, founding dates,
+  lists of producer names). On a wine day the day is only the hook: the post is about the grape
+  or style itself.
+- Caption (#556): it goes one step deeper than the slides (the why, an example, a nuance or a
+  practical tip) and never repeats a slide sentence, the hook or the call to action; it ends with
+  its own question, worded differently from the call to action drawn on the last slide.
+- Slides (#556): each content slide is one idea drawn like a hand-made card: a headline of 2 to 5
+  big words, a caption strip that continues or explains it, a spot illustration from the catalog
+  and, when it helps, a small chart (see [Slide design](#slide-design)).
+- Formats (#556): the post follows one carousel format, named in the answer's `format`, with its
+  count of content slides and its sequence (the cover and the closing card come on top):
+
+  | Format | Slides | Sequence and what is checked |
+  |---|---|---|
+  | `concept` | 3 to 6 | The whole as the sum of its parts, then one part per slide (also a term explained) |
+  | `scale` | 3 to 5 | Wines or places between two ends; needs a `CHART` slide with a `SCALE` chart |
+  | `versus` | 3 to 5 | Two things side by side; needs a `VERSUS` slide |
+  | `region-map` | 3 to 6 | A region and what each part gives the wine; needs the `map-vineyard` spot |
+  | `steps` | 4 to 7 | A process, one step per slide in order |
+  | `label` | 4 to 7 | How to read a label, one part per slide |
+  | `myth-reality` | 3 to 5 | Every slide is `VERSUS`: the myth against the reality |
+  | `trivia` | 3 to 5 | Questions or options first, every answer on the last slide |
+  | `pairing` | 3 to 6 | One food category per slide; needs a `food-*` spot |
+  | `facts` | 3 to 5 | One fact per slide; the hook says how many as a digit, the same as the slides |
 - Pairings: only by food category, explained by structure (fat, acidity, tannin, salt), such as
   "quesos de pasta dura y madurados (parmesano, pecorino)" or "carnes rojas"; never street food,
   fast food or a single home dish.
-- The pillar's English brief (`content_pillars.brief_en`, V81), the wine day and the date.
+- The pillar's English brief (`content_pillars.brief_en`, V81, rewritten in plain words by V94),
+  the wine day and the date.
 
 `SocialCopyParser` validates both copies; one invalid or missing language makes the whole answer
 invalid. The prompt states the limits as hard character limits, and an invalid answer is written
 once more with the exact reason (for example `es: slide body must hold at most 160 characters`).
 When the rewrite is invalid too, the draft keeps waiting with `INVALID_POST_COPY`.
+A caption that repeats what the images say is invalid in the same way: `CaptionRepetition` compares
+normalised words (case, accents and punctuation ignored) and finds a sentence of a slide body, the
+hook or the call to action held whole (four or five words) or six of its words in a row (longer
+sentences); the reason names what was repeated (`en: caption repeats the text of slide 1; …`).
+Captions an administrator edits are not checked.
+Every generated slide carries a design: a headline of more than five words is invalid like a
+limit (`es: slide title "…" must be a headline of 2 to 5 words`), while a design element the
+model got wrong is dropped instead of discarding the answer: a missing or unknown layout is
+`SPOT`, an unknown spot is none, a `CHART` slide without a usable chart becomes `SPOT`, a `VERSUS`
+chart that does not compare both sides is dropped and only a `VERSUS` slide keeps a second spot.
+The fact check reads the chart values as claims too. An answer without a known `format` is invalid
+(`format must be one of concept, scale, …`), and so is a language that breaks its format: the
+reason names it (`en: format versus needs a VERSUS slide`, `es: format steps needs 4 to 7 slides, not 3`).
 The call to action is required in both languages. Each rejected answer is logged with its shape:
 the fields of each language and their lengths, never the text. A second call checks the facts of
 both languages at once (and flags a fact one language contradicts); if it fails, both are
-regenerated once and flagged `FLAGGED` with the issues. `PostCopy.of` validates the limits and
+regenerated once with a prompt that lists every issue the check found, and flagged `FLAGGED` with
+the issues. `PostCopy.of` validates the limits and
 appends the legal line of its language: "Beber con moderación. Prohibida su venta a menores de
 18 años." in Spanish, "Drink responsibly. Not for sale to anyone under 18." in English. Each
 language has its own hashtags, always with `#vinnot`. With `AI_PROVIDER=mock` both copies are
@@ -128,7 +172,11 @@ written by `MockSocialCopy`, with `mock = true` and `SKIPPED`.
 Calls use `AiCompletionService.chatCompletion`; `OpenAiClient` already goes through
 `AiProviderAdmissionService` (capacity and budget), so the module reserves nothing itself. When
 admission refuses, the error (`AI_BUDGET_EXHAUSTED`, `AI_CAPACITY_EXCEEDED`) is kept in
-`generation.error`.
+`generation.error`. A call the provider does not complete (an HTTP error such as an invalid key,
+a timeout or blank content) reaches the module as an empty answer, already logged by
+`OpenAiClient` with its status. The attempt then fails at once with `AI_NO_ANSWER`: an empty
+answer is never validated as copy nor sent for a rewrite, and an empty fact check never passes
+the copy. The post stays `DRAFT` for the next retry.
 
 ### Transitions
 
@@ -163,11 +211,44 @@ administrator retries a network (see [Publishing to the networks](#publishing-to
 `SCHEDULED` and `PUBLISHED` freeze the media: no illustration is requested and nothing is rendered again. An invalid action throws `InvalidPostTransitionException`, which reuses the
 `INVALID_POST_TRANSITION` code so the shared handler answers 409.
 
+### Slide design
+
+Each slide of `PostCopy` (#556) has its headline (`title`, up to 40 characters) and caption strip
+(`body`, up to 160) plus an optional design, all or nothing:
+
+| Field | Values | Rule |
+|---|---|---|
+| `layout` | `SPOT`, `CHART`, `VERSUS` | Without a layout the slide has no design (copy stored before #556) |
+| `spot` | `SpotKey` code | Optional in every layout; without one the renderer keeps the pillar vignette |
+| `versusSpot` | `SpotKey` code | Only on `VERSUS`: the second side (Merlot vs Cabernet, myth vs reality) |
+| `chart` | `{kind, from, to, rows[]}` | Required on `CHART` (rows without `versus`), optional on `VERSUS` (`DOTS` or `BARS`, every row with `versus`), never on `SPOT` |
+
+`MiniChart` kinds are `DOTS` (a profile: body, tannin, acidity), `BARS` (amounts: how much water
+or heat a soil keeps) and `SCALE` (markers between `from` and `to`, both required: light to full
+body). A chart holds 1 to 5 rows `{label, value, versus}` with labels (and scale ends) up to 24
+characters and values from 1 to 5. The spot catalog is closed, one kebab-case code per planned
+watercolor spot: `soil-limestone`, `soil-clay`, `soil-granite`, `soil-slate`, `sun-climate`,
+`relief-altitude`, `rain`, `barrel`, `steel-tank`, `map-vineyard`, `vine-spring`, `vine-summer`,
+`vine-autumn`, `vine-winter`, `thermometer`, `grape-malbec`, `grape-cabernet-sauvignon`,
+`grape-merlot`, `grape-syrah`, `grape-tempranillo`, `grape-pinot-noir`, `grape-chardonnay`,
+`grape-sauvignon-blanc`, `grape-torrontes`, `glass-white`, `glass-rose`, `glass-red`,
+`glass-orange`, `aroma-red-fruit`, `aroma-black-fruit`, `aroma-citrus`, `aroma-floral`,
+`aroma-spice`, `aroma-wood`, `food-cheese`, `food-red-meat`, `food-poultry`, `food-fish`,
+`food-vegetables` and `food-dessert`.
+
+The stored copy (`social_posts.copy`) writes the design keys only when a slide has them, so a
+slide without design is stored as `{title, body}` exactly as before and copy stored before #556
+reads, saves back and hashes unchanged (no migration). A stored design the domain no longer
+accepts never makes the post unreadable: an unknown spot reads as none and a broken design reads
+as the plain card with the same text. The renderer draws each layout as described in
+[Designed slides and spot library](#designed-slides-and-spot-library); a slide without design
+keeps the title and body card.
+
 ### Illustration and slides
 
 Rendering runs as a durable effect, outside the transaction that stores the copy:
 
-1. `SocialPost` computes `PostCopy.mediaHash()` (hook, slides, CTA and illustration subject) for
+1. `SocialPost` computes `PostCopy.mediaHash()` (hook, slides with their design, CTA and illustration subject; a slide without design hashes as before #556) for
    each language. When one changed, the media becomes `PENDING`; otherwise nothing changes.
    Generating, regenerating and editing call `SocialMediaRenderQueue.requestFor`, which queues
    `social-media-render` under the key `social-render:<post>:<target hash>:<version>` (the
@@ -199,12 +280,64 @@ Rendering runs as a durable effect, outside the transaction that stores the copy
 |---|---|
 | Cover | Illustration (or pillar vignette), hook and Vinnot mark |
 | Content | "n / total" marker, title, divider ornament, body, corner ornaments and a small Vinnot mark |
+| Designed content (#556) | "n / total" marker, spot illustration, headline in big words, optional mini chart, caption on a torn-paper strip and a small Vinnot mark |
 | Closing | CTA, mark and the legal line of the deck's language (`PostLanguage.legalLine()`) |
 
 The background is a paper texture, the ornaments are watercolor vine sprigs and the fonts are
 Cormorant Garamond (titles) and Poppins (body), bundled with their OFL license. Text wraps by
 words and shrinks down to a floor; what still does not fit fails with `TEXT_DOES_NOT_FIT`.
 JPEGs use quality 0.9.
+
+#### Designed slides and spot library
+
+`DesignedSlidePainter` draws a content slide that has a `layout` (#556), one idea per card in the
+style of the divin_fr carousels; the cover, the closing card and slides without design are drawn
+exactly as before. Top to bottom, every block centred in the free area between the marker and the
+mark:
+
+| Layout | Blocks |
+|---|---|
+| `SPOT` | Spot (up to 48 % of the free area), headline, caption strip |
+| `CHART` | Spot (up to 26 %, left out when less than 120 px is left), headline, mini chart (up to 28 %), caption strip |
+| `VERSUS` | The two spots side by side with an italic "vs" between them, headline, mirrored chart when the slide has one, caption strip |
+
+- The headline is Cormorant Garamond in wine, from 120 px down to 48 px; the caption is Poppins in
+  sepia, from 46 px down to 26 px, on a cream strip (`#FFFBF2`, about 12:1 against sepia) with
+  ripped top and bottom edges and a soft shadow. The rips come from a fixed seed and the slide
+  position, so the same deck always renders the same images.
+- `MiniChartPainter` draws `DOTS` as five dots per row with the value filled, `BARS` as a track
+  filled to `value / 5` and `SCALE` as one line from `from` to `to` with one marker per value
+  (labels of the same value are joined with " · " and alternate above and below the line). Row
+  labels share one size. A `VERSUS` chart is mirrored: the label in the middle, the first side
+  (`value`) grows to the left in wine under the first spot and the second side (`versus`) to the
+  right in olive under the second, each spot with a short bar of its colour.
+- A slide without a spot, or whose spot file is missing, shows the vignette of the post's pillar
+  (picked by the same seed as the cover); without either, the words take the whole card. On
+  `VERSUS`, a missing second spot leaves the first one alone.
+- Every box comes out of the same free area, so copy within the limits (headline 40, caption 160,
+  five chart rows with 24-character labels) fits both formats; what still does not fit fails with
+  `TEXT_DOES_NOT_FIT` like the plain card.
+
+The spot library lives in `backend/src/main/resources/marketing/render/spots/`: one transparent
+WebP per `SpotKey`, named by its code (`grape-malbec.webp`), 720 px on the long side, lossy
+quality 85 with lossless alpha; the 40 files take about 5.2 MB. `RenderAssets.spot` reads a file
+on demand (decoded by the TwelveMonkeys WebP plugin already on the classpath); the painter scales
+it with premultiplied alpha, so the coloured transparent pixels around the subject never leave a
+fringe on the cream paper, and releases it after the slide. `SpotLibraryTest` fails when a
+catalog key has no file, a file has no catalog key, a spot has no transparent background or a file
+is over 300 KB.
+
+To add a spot:
+
+1. Paint it with the watercolor recipe of the product owner: one subject, transparent background,
+   no text.
+2. Clear the near-invisible haze the export leaves around the subject (pixels with alpha below 8
+   set to fully transparent) and encode it:
+   `cwebp -q 85 -m 6 -sharp_yuv -alpha_q 100 -resize 720 0 <code>.png -o <code>.webp`.
+3. Add the constant to `SpotKey` with its kebab-case code, put the file in `marketing/render/spots/`
+   and list the code in [Slide design](#slide-design); the copy prompt reads the catalog from
+   `SpotKey`, so it offers the new code by itself.
+4. Run `SpotLibraryTest`, `DesignedSlidePainterTest` and `SocialCopyPromptBuilderTest`.
 
 #### Errors and fallback
 
@@ -318,7 +451,7 @@ sequenceDiagram
 
 | Network | Adapter | What it does |
 |---|---|---|
-| Instagram | `InstagramPublisher` | Checks the daily quota (`content_publishing_limit`), creates one container per image with its alt text and the `CAROUSEL` container with the caption, waits until Meta processed it, publishes (`media_publish`) and reads the link; 2 to 20 images |
+| Instagram | `InstagramPublisher` | Checks the daily quota (`content_publishing_limit`), creates one container per image with its own alt text (`PublishRequest.altTextOf`, built by `SlideAltText` from what the image draws) and the `CAROUSEL` container with the caption, waits until Meta processed it, publishes (`media_publish`) and reads the link; 2 to 20 images |
 | Facebook | `FacebookPublisher` | Uploads every photo unpublished and creates one Page post with `attached_media` and the caption; reads the link; 1 to 50 images; uses the Page token |
 | Threads | `ThreadsPublisher` | Creates one container per image, the carousel with the text and the topic, waits for processing, publishes (`threads_publish`) and reads the link; 2 to 20 images |
 | TikTok | `TikTokPublisher` | Queries the creator, starts a photo post (`/v2/post/publish/content/init/`) that TikTok pulls from the public URLs and checks its status; `MEDIA_UPLOAD` ends in `DRAFT_SENT`, `DIRECT_POST` publishes with the creator's most open privacy; 1 to 35 images. `TikTokDraftTracker` checks a draft with one `status/fetch`: `PUBLISH_COMPLETE` is posted, linked to `https://www.tiktok.com/@<creator_username>/photo/<id>` only when `publicaly_available_post_id` already holds the id (then it reads `creator_info`); any other status is pending; `FAILED` and API errors map to the same codes |
@@ -408,12 +541,26 @@ shows them.
 
 `SocialAutoApproveScheduler` (every `auto-approve.delay-ms`, only with
 `app.marketing.auto-approve.enabled`) calls `AutoApproveSocialPostsService`: when some pillar has
-`auto_approve`, it reads up to 200 `PENDING_APPROVAL` posts and approves those of such pillars with a
-future slot within `auto-approve.lead`, ready slides and a `PASSED` fact check with
+`auto_approve`, it reads every post slotted between now and `auto-approve.lead` ahead (`findScheduledBetween`, no row
+limit) and approves the `PENDING_APPROVAL` ones of such pillars with a future slot, ready slides and a `PASSED` fact check with
 `SocialPost.autoApprove` (`PostReview.automatic`: no reviewer, reason `AUTO_APPROVED`). It saves with
 `saveApprovalIfUnchanged` against the `updatedAt` and media it read, so it never overwrites an
 administrator's action. `ContentPillarAdminService` changes `auto_approve` and `active`; switching
 off the last active rotating pillar throws `LastRotatingPillarException` (409 `LAST_ROTATING_PILLAR`).
+Each listed pillar carries `autoApproveGloballyEnabled` (#556), whether the job runs at all
+(`app.marketing.enabled` and `app.marketing.auto-approve.enabled`), so the admin can show that a
+pillar's switch waits for it.
+
+### Rejection reasons
+
+A rejection (#556) takes an optional `RejectReason` code: `FACT_ERROR`, `CONFUSING`, `OFF_TONE`,
+`REPETITIVE`, `WEAK_VISUALS`, `WRONG_TIMING` or `OTHER`, stored in `review_reason` and translated
+by the clients. Only `OTHER` takes an optional detail, up to 500 characters and never only spaces,
+stored in `review_reason_detail` (V99); a detail without a code is `OTHER`. A reason that is not a
+code is what clients before #556 sent: it is kept as `OTHER` with that text as the detail, cut
+after its last whole word within 500 characters (at 500 when it has no space), never rejected. Any
+other break answers 400 `INVALID_REJECT_REASON`. Rows rejected before keep their text in
+`review_reason`, untouched; the presenter returns them as `OTHER` with that text as `reasonDetail`.
 
 ### Accounts and OAuth
 
@@ -480,7 +627,11 @@ run (85 rows). `JdbcMarketingStaff` finds the active, not locked administrators 
 `ROLE_ADMIN`. V82 adds `social_publications`, `social_post_metrics`, `social_accounts`,
 `content_pillars.auto_approve` and `social_posts.publishing` (JSONB `{startedAt, finishedAt,
 error}`); V83 adds `content_pillars.active` and V84 the six refined pillars (see the
-[relational model](../../backend/diagrams/relational-model.md#social-publishing-v82v84)).
+[relational model](../../backend/diagrams/relational-model.md#social-publishing-v82v84)). V94
+rewrites twelve pillar briefs in plain words (one everyday question, one idea per slide, terms
+defined on their slide, no institutional filler; the wine day is only the hook) and keeps
+`PAIRING`, `HUMOR` and `APP_FEATURE` as they were. V99 adds `social_posts.review_reason_detail`, the
+optional detail of an `OTHER` rejection, and rewrites nothing.
 
 ### Batch notice
 
@@ -496,23 +647,29 @@ error}`); V83 adds `content_pillars.active` and V84 the six refined pillars (see
 | `DateRuleTest` | Fixed, nth weekday, last weekday and offset rules, for 2026 and 2027 |
 | `WeeklyPlannerTest` | Slot days and times, wine days in the morning, one post per date, weekly maximum, moved posts, idempotence and rotation |
 | `SocialPostTest`, `PostCopyTest`, `PostCopiesTest`, `PostLanguageTest` | Transitions (both languages to reach pending, regenerate from approved), limits, legal line per language, per-language edit |
+| `RejectReasonTest`, `SocialRejectReasonPostgresIntegrationTest` | Rejection codes, the detail of `OTHER`, older clients' text, V99 and rows rejected before (Testcontainers) |
+| `CarouselFormatTest` | Carousel formats: codes, slide counts and the slides each one needs |
+| `SpotKeyTest`, `MiniChartTest` | Spot catalog, chart limits and slide layouts; `PostCopyTest` covers the design rules and the media hash of copy without designs |
 | `PlanWeekServiceTest`, `SocialCopyServiceTest`, `SocialBatchNoticeServiceTest` | Orchestration with mocked ports |
 | `SocialCopyParserTest`, `SocialCopyPromptBuilderTest`, `MockSocialCopyTest` | Prompt, parsing and mock copy |
 | `SocialPostReviewServiceTest`, `SocialPostQueryServiceTest`, `SocialPostPresenterTest` | Actions, queries and projection (with `canReschedule`, `canPublishNow` and `networkSchedule`) |
 | `SocialPostScheduleTest`, `SocialPostScheduleServiceTest` | Reschedule and publish now: allowed statuses, future time, taken date, ready slides, publishing off and compare-and-set |
 | `SocialBilingualMigrationPostgresIntegrationTest` | V81 on rows stored before it: briefs, copy and media under `es`, nothing lost, idempotent (Testcontainers) |
+| `SocialPlainContentMigrationPostgresIntegrationTest` | V94: plain-word briefs, the wine day only as the hook, the untouched pillars stay, idempotent (Testcontainers) |
 | `JdbcSocialPostRepositoryPostgresIntegrationTest` | V78 seeds, JSONB, uniqueness, paging and administrators (Testcontainers) |
+| `SocialSlideDesignPostgresIntegrationTest` | Copy stored before slide designs reads, keeps its hash and saves back unchanged; designs round trip with only their keys; a stored design no longer accepted reads as the plain card (Testcontainers) |
 | `SocialPostAdminControllerTest` | `ADMIN` guard, page wrapping, 409 and 400 |
 | `SocialBatchReadyTemplateTest` | Email in both languages |
 | `SocialBatchReadyPushTemplateTest` | Push in both languages, singular and plural |
 | `SocialPostMediaTest`, `IllustrationPromptBuilderTest` | Hash versioning, new illustration, reuse and watercolor prompt |
 | `RenderSocialMediaServiceTest` | AI illustration, fallback vignette, `HERO_STORE_FAILED`, retries, attempt cap, races and sweep |
 | `SlideDeckTest`, `Java2dSlideRendererTest`, `TextFitterTest`, `RenderAssetsTest`, `SlidePaletteTest`, `ClasspathStyleReferenceCatalogTest` | Sizes, layouts, text fitting, art and references |
+| `DesignedSlidePainterTest`, `MiniChartPainterTest`, `SpotLibraryTest` | Designed slides: spot drawn, vignette fallback, versus sides, chart marks and positions, copy at its limits in both languages and formats, plain cards unchanged, deterministic output and one spot file per catalog key |
 | `OutboxSocialMediaRenderQueueTest`, `SocialMediaRenderEffectHandlerTest` | Job key and non-transactional run |
 | `JdbcSocialPostMediaPostgresIntegrationTest` | JSONB `media`, compare-and-set, sweep and cleanup references (Testcontainers) |
 | `OpenAiImageClientTest`, `OpenAiImageClientWiringTest`, `ImageTransparencyTest`, `ImageEditRequestTest` | Multipart request, flat-cost admission, retries and transparency |
 | `SocialPublicationTest`, `SocialPostPublishingTest`, `PublicationMetricsTest`, `ContentPillarTest`, `SocialAccountTest` | Per-network publication transitions, frozen post, auto-approval, metrics and accounts |
-| `NetworkCaptionFormatterTest`, `PillarWeightingTest`, `WeeklyPlannerTest` | Copy per network, performance factor and weighted rotation |
+| `NetworkCaptionFormatterTest`, `PillarWeightingTest`, `WeeklyPlannerTest`, `CaptionRepetitionTest` | Copy per network, performance factor, weighted rotation and captions that repeat the slides |
 | `SocialPublishingSweepServiceTest`, `SocialPublishingStarterTest`, `PublishSocialPostServiceTest`, `SocialPublicationRetryServiceTest`, `SocialPublishingNoticeServiceTest` | Window, start, per-network delay, claim, retries, settle, manual retry and notices |
 | `SyncSocialDraftsServiceTest`, `TikTokDraftTrackerTest`, `SocialDraftSyncSchedulerTest` | Posted TikTok drafts become published: window, cap, conditional save, failures per draft and per network, `status/fetch` mapping and switches |
 | `MarketingPublishingConfigurationTest`, `OutboxSocialPublishQueueTest` | Networks, not-before times and delayed effects |
@@ -529,3 +686,28 @@ error}`); V83 adds `content_pillars.active` and V84 the six refined pillars (see
 The `/admin/social-posts` page lives in `frontend-react` under `AdminOnlyLayout`, with the flow
 `page → view model → query hooks → application service → API client`. Its layout and tests are
 in the [administration manual](../../manuals/admin.md) and in [Requirements](requirements.md).
+
+- **Slide design**: in the copy editor, `SlideDesignFields` picks each slide's layout, its spots
+  from the closed 40-code catalog and its mini-chart, and checks the backend rules before
+  saving; the edit sends the design with the copy. `SlideSpot` draws the watercolor spot art,
+  bundled as byte-identical copies of the renderer's files (`spotArt.ts`, pinned by a test).
+- **Rejection**: rejecting offers the `RejectReason` presets with one tap; the detail field only
+  appears under "Other", and the review record shows the translated reason and its detail.
+- **Auto-approval**: the pillar panel warns when `autoApproveGloballyEnabled` is false.
+
+## App
+
+`app/(app)/admin/social-posts.tsx` opens `AdminSocialPostsScreen`
+(`src/presentation/features/admin`), with the same flow and the same endpoints as the web.
+
+- **Slide design**: `SlideDesignEditor` edits each slide's layout, spots and mini-chart with
+  the backend rules (`src/domain/admin/socialSlideDesign.ts`), and the edit sends the design
+  with the copy. The app does not bundle the watercolor art: `SpotIllustration` shows a
+  neutral placeholder with the spot's name until a code is mapped in `SPOT_ART`.
+- **Rejection**: a one-tap reason sent as `{reason, detail}`, the detail optional and only
+  under "Other"; `INVALID_REJECT_REASON` and `INVALID_POST_COPY` show their own message.
+- **Auto-approval, schedule and networks**: the pillar list warns when automatic approval is
+  off globally; reschedule, publish now, retry and metrics follow `RF-APK-MKT-01` to `RF-APK-MKT-04`.
+- **Planning, wine days and illustrations**: "Plan now" (`RF-APK-MKT-06`), the read-only
+  `WineDayList` of the current and next month (`RF-APK-MKT-07`) and "New illustration" in
+  `SocialPostSlides` (`RF-APK-MKT-08`) use the same endpoints as the web.

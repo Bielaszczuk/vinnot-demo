@@ -56,3 +56,29 @@ it("shows the refresh as loading while it runs", () => {
   const view = render(<CheckoutReturnScreen />);
   expect(view.getByText("tickets.refresh:loading")).toBeTruthy();
 });
+it("offers no status refresh for a receipt that does not exist", () => {
+  mockReceipt.mockReturnValue({ status: "INVALID", refresh: mockRefresh });
+  const view = render(<CheckoutReturnScreen />);
+  expect(view.getByText("tickets.receipt.INVALID.title")).toBeTruthy();
+  expect(view.queryByText("tickets.refresh")).toBeNull();
+});
+it.each([
+  ["CONFIRMED", "paymentConfirmed"],
+  ["PENDING", "timeout"],
+  ["REVIEW", "timeout"],
+  ["NOT_COMPLETED", "paymentNotCompleted"],
+  ["REFUND_PENDING", "refund"],
+  ["REFUNDED", "refund"],
+  ["UNAVAILABLE", "server"],
+  ["INVALID", "notFound"],
+] as const)("draws the %s receipt with its own illustration next to the heading", (status, art) => {
+  const { Image } = jest.requireActual("expo-image");
+  const { illustrations } = jest.requireActual("@/shared/illustrations");
+  mockReceipt.mockReturnValue({ status, refresh: mockRefresh });
+  const view = render(<CheckoutReturnScreen />);
+  const images = view.UNSAFE_getAllByType(Image);
+  expect(images).toHaveLength(1);
+  expect(images[0]!.props.source).toBe(illustrations[art]);
+  expect(images[0]!.props.accessible).toBe(false);
+  expect(view.getByRole("header", { name: `tickets.receipt.${status}.title` })).toBeTruthy();
+});

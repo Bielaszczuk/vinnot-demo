@@ -7,7 +7,7 @@ import { usersService } from './users.service'
 
 vi.mock('@api/clients/users.client', () => ({
   usersClient: {
-    getUsers: vi.fn(), getUser: vi.fn(), getUserProfile: vi.fn(), getUserStats: vi.fn(),
+    getUser: vi.fn(), getUserProfile: vi.fn(), getUserStats: vi.fn(),
     getMyStats: vi.fn(), updateUser: vi.fn(), completeOnboarding: vi.fn(),
     updatePreferences: vi.fn(), uploadAvatar: vi.fn(), changePassword: vi.fn(),
     deactivateOwnAccount: vi.fn(), requestEmailChange: vi.fn(), deleteOwnAccount: vi.fn(),
@@ -24,18 +24,6 @@ vi.mock('@infrastructure/device/timezone.gateway', () => ({
 
 describe('usersService', () => {
   beforeEach(() => vi.clearAllMocks())
-
-  it('maps user pages and preserves transport pagination', async () => {
-    const pagination = { page: 0, size: 20, totalElements: 1, totalPages: 1 }
-    vi.mocked(usersClient.getUsers).mockResolvedValue({
-      data: [{ id: 'user-1' }], pagination,
-    } as never)
-    vi.mocked(mapUserFromDto).mockReturnValue({ id: 'user-1' } as never)
-
-    await expect(usersService.getUsers({ page: 0 })).resolves.toEqual({
-      users: [{ id: 'user-1' }], pagination,
-    })
-  })
 
   it('maps stats and delegates account lifecycle operations', async () => {
     vi.mocked(usersClient.getMyStats).mockResolvedValue({ reviewsCount: 2 } as never)

@@ -16,6 +16,13 @@ in the [Legal](../modules/legal/README.md) module.
 | Sessions and links | Only SHA-256 hashes of refresh tokens and action tokens | `refresh_tokens`, `user_action_tokens` | same |
 | Devices | One Expo push token per device | `push_devices` | [V46__push_devices.sql](../../../backend/src/main/resources/db/migration/V46__push_devices.sql) |
 | Activity | Reviews, comments, cellar, points, wine submissions, event registrations | each module's tables | [data model](../backend/data/database-model.md) |
+| Public profile | Bio (up to 160 characters) and cellar visibility (`PUBLIC`, `FOLLOWERS` or `PRIVATE`) | `users.bio`, `users.cellar_visibility` | [V87__social_follows_bio_and_cellar_visibility.sql](../../../backend/src/main/resources/db/migration/V87__social_follows_bio_and_cellar_visibility.sql) |
+| Follows | Who follows whom and since when | `user_follows` | [V87__social_follows_bio_and_cellar_visibility.sql](../../../backend/src/main/resources/db/migration/V87__social_follows_bio_and_cellar_visibility.sql) |
+| Taste profile | Score and rated wines per grape and wine type, recomputed every night from the member's review and cellar ratings, and refreshed on demand for a member whose reviews or cellar changed since (when their quiz status, a profile or their suggestions are read) | `user_taste_affinities` | [V52__user_taste_affinities.sql](../../../backend/src/main/resources/db/migration/V52__user_taste_affinities.sql) |
+| Taste quiz | Status (`COMPLETED` or `SKIPPED`) and the five answers; only the owner sees the traits they suggest | `user_taste_quiz` | [V88__user_taste_quiz.sql](../../../backend/src/main/resources/db/migration/V88__user_taste_quiz.sql) |
+| Taste adjustments | Manual structure value (0 to 100) per trait | `user_taste_adjustments` | [V89__user_taste_adjustments.sql](../../../backend/src/main/resources/db/migration/V89__user_taste_adjustments.sql) |
+| Activity signals | Detail views, last activity, app opens and opened notifications; deleted after 180 days | `content_views`, `user_activity`, `app_opens`, `push_opens` | [V66__engagement_signals.sql](../../../backend/src/main/resources/db/migration/V66__engagement_signals.sql) |
+| Points | Balance, awards and movements | `user_points`, `user_point_awards`, `user_point_movements` | [V70__points_and_wax_seal_emblems.sql](../../../backend/src/main/resources/db/migration/V70__points_and_wax_seal_emblems.sql) |
 | Security events | Event type, account, IP, browser (truncated user agent) and time; purged after 180 days | `security_events` | [V73__security_events.sql](../../../backend/src/main/resources/db/migration/V73__security_events.sql) |
 | Temporary lockout | Count of consecutive wrong passwords and the end of the lock | `users.failed_login_attempts`, `users.login_locked_until` | [V72__login_lockout.sql](../../../backend/src/main/resources/db/migration/V72__login_lockout.sql) |
 | Legal acceptance | Document type, version, language, revision, content hash and date | `user_legal_acceptances` | [V21__versioned_terms_acceptance.sql](../../../backend/src/main/resources/db/migration/V21__versioned_terms_acceptance.sql) |
@@ -23,6 +30,20 @@ in the [Legal](../modules/legal/README.md) module.
 Vinnot stores no card data: payment happens at Mercado Pago. Nor does it encrypt
 this data at the application level; protection at rest comes from the encrypted
 EBS volume ([Defense in depth](defense-in-depth.md#data)).
+
+## What other members see
+
+`GET /users/{id}/profile` needs a session. Another signed-in member sees the
+username, name, photo, bio, seal, join date, approved reviews and their count,
+follower and following counts and lists, the mutual follow flags, the cellar
+only as its visibility allows and, from five rated wines on, the taste wheel,
+the taste affinity and the structure and aroma families of liked wines,
+including manual adjustments. Email, phone, roles and the cellar setting are
+never part of it, and nothing derived from the taste quiz reaches anyone but
+its owner ([GetSocialQueryHandler.java](../../../backend/src/main/java/com/vinnot/community/application/query/handler/GetSocialQueryHandler.java),
+[PublicUserProfileResponse.java](../../../backend/src/main/java/com/vinnot/user/application/query/response/PublicUserProfileResponse.java)).
+The privacy policy in the legal centre (section "Your public profile") tells
+members the same.
 
 ## Third parties that receive data
 

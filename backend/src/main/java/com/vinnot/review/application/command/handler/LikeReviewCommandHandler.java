@@ -5,9 +5,9 @@ import com.vinnot.review.application.port.in.LikeReviewUseCase;
 import com.vinnot.review.application.port.out.ReviewLikeRepositoryPort;
 import com.vinnot.review.application.port.out.ReviewPointsPort;
 import com.vinnot.review.application.port.out.ReviewRepositoryPort;
+import com.vinnot.review.application.query.response.ReviewLikeStateResponse;
 import com.vinnot.review.domain.model.PublicationStatus;
 import com.vinnot.review.domain.model.Review;
-import com.vinnot.shared.domain.exception.BusinessRuleViolationException;
 import com.vinnot.shared.domain.exception.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +23,7 @@ public class LikeReviewCommandHandler implements LikeReviewUseCase {
 
     @Override
     @Transactional
-    public void execute(LikeReviewCommand command) {
+    public ReviewLikeStateResponse execute(LikeReviewCommand command) {
         final Review review = reviewRepository.findByIdForUpdate(command.reviewId())
                 .orElseThrow(() -> new EntityNotFoundException("Review", command.reviewId()));
 
@@ -31,8 +31,9 @@ public class LikeReviewCommandHandler implements LikeReviewUseCase {
             throw new EntityNotFoundException("Review", command.reviewId());
         }
 
+        // A like sent twice (another device, a stale screen) keeps the existing like.
         if (reviewLikeRepository.existsByReviewIdAndUserId(command.reviewId(), command.userId())) {
-            throw new BusinessRuleViolationException("User has already liked this review");
+            return new ReviewLikeStateResponse(true, review.getLikesCount());
         }
 
         reviewLikeRepository.save(command.reviewId(), command.userId());
@@ -43,5 +44,6 @@ public class LikeReviewCommandHandler implements LikeReviewUseCase {
         if (review.getPublicationStatus() == PublicationStatus.APPROVED) {
             points.likeAdded(review.getUserId(), review.getWineId(), review.getId(), command.userId());
         }
+        return new ReviewLikeStateResponse(true, review.getLikesCount());
     }
 }

@@ -25,6 +25,12 @@
   `interactive` on iOS. Gorhom skips interactive positioning with `adjustResize`
   on Android. The shared scroll view remeasures the focused field when the
   keyboard appears or layout changes; hiding the keyboard restores the sheet.
+- Short sheets (the push permission prompt, the community actions menu and its
+  report receipt) declare a share of the window and pass
+  `useFitContentSnapPoint` to their scroll view: when that share would cut the
+  last button, as on a 667-point iPhone SE, the sheet grows to its measured
+  content plus the handle, up to 90% of the window. Gorhom's dynamic sizing stays
+  off because it misplaces modals on iOS.
 
 ## Controls
 
@@ -64,7 +70,9 @@ bilingual profiles and comparisons are not translated in UI.
 
 ## Accessibility and QA
 
-- VoiceOver/TalkBack for controls, informative images, and states.
+- VoiceOver/TalkBack for controls, informative images, and states. Each map
+  names its purpose: the location picker says it selects a location, while the
+  read-only event map says "Event location map" (`events.locationMapLabel`).
 - Contrast, large text, orientation, and focus.
 - Compact and large devices on iOS and Android.
 - Slow/offline network, denied permissions, and late responses.

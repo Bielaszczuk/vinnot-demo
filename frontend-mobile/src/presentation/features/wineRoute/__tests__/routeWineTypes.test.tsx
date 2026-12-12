@@ -30,7 +30,7 @@ const route: WineRoute = {
   updatedAt: new Date(2026, 0, 1),
 };
 
-async function renderCard(lng: "es-AR" | "en-US") {
+async function renderCard(lng: "es-AR" | "en-US", value: WineRoute = route) {
   const i18n = createInstance();
   await i18n.use(initReactI18next).init({
     lng,
@@ -40,7 +40,7 @@ async function renderCard(lng: "es-AR" | "en-US") {
   });
   render(
     <I18nextProvider i18n={i18n}>
-      <WineRouteCard route={route} onPress={jest.fn()} />
+      <WineRouteCard route={value} onPress={jest.fn()} />
     </I18nextProvider>,
   );
 }
@@ -55,4 +55,12 @@ it("shows recommended wine types by name (pills are upper case), never by code",
 it("keeps the route length in days, in the singular for one day", async () => {
   await renderCard("en-US");
   expect(screen.getByText("1 day")).toBeTruthy();
+});
+
+it("counts stops in the singular for one stop and the plural otherwise", async () => {
+  await renderCard("en-US", { ...route, stopCount: 1 } as WineRoute);
+  expect(screen.getByText("1 stop")).toBeTruthy();
+  screen.unmount();
+  await renderCard("es-AR", { ...route, stopCount: 3 } as WineRoute);
+  expect(screen.getByText("3 paradas")).toBeTruthy();
 });

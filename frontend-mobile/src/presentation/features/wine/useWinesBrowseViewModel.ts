@@ -104,7 +104,8 @@ export function useWinesBrowseViewModel() {
 
   useEffect(() => {
     if (hasAppliedGeoCountry.current || countryTouchedByUser.current || selectedCountry) return;
-    if (geo.error || countriesFailed || (countriesReady && countries.length === 0)) {
+    // No location yet (never asked, denied or unavailable): the global catalog shows at once.
+    if (geo.error || geo.needsPermission || countriesFailed || (countriesReady && countries.length === 0)) {
       hasAppliedGeoCountry.current = true;
       finishInitialCountry(true);
       return;
@@ -156,6 +157,7 @@ export function useWinesBrowseViewModel() {
     geo.latitude,
     geo.longitude,
     geo.error,
+    geo.needsPermission,
     selectedCountry,
   ]);
 
@@ -206,6 +208,7 @@ export function useWinesBrowseViewModel() {
   const totalLabel = wineListSubtitle({
     status: { isError: pagination.isError, isLoading, hasData: !!pagination.data },
     total: pagination.data?.total ?? pagination.wines.length,
+    exact: pagination.data?.totalExact,
     filters: {
       search,
       type: selectedType,

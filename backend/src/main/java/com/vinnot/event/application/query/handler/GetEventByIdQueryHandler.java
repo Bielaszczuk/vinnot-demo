@@ -6,6 +6,7 @@ import com.vinnot.event.application.query.model.GetEventByIdQuery;
 import com.vinnot.event.application.query.response.EventDetailsResponse;
 import com.vinnot.event.domain.model.Event;
 import com.vinnot.shared.domain.exception.EntityNotFoundException;
+import com.vinnot.user.application.port.out.UserRepositoryPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class GetEventByIdQueryHandler implements GetEventByIdUseCase {
 
     private final EventRepositoryPort eventRepository;
+    private final UserRepositoryPort userRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -23,6 +25,9 @@ public class GetEventByIdQueryHandler implements GetEventByIdUseCase {
                 .filter(value -> query.reader().mayRead(value.isPubliclyVisible(), value.getOrganizerId()))
                 .orElseThrow(() -> new EntityNotFoundException("Event", query.eventId()));
 
-        return EventDetailsResponse.fromDomain(event);
+        String organizerName = userRepository.findById(event.getOrganizerId())
+                .map(organizer -> organizer.getFullName().isBlank() ? organizer.getUsername() : organizer.getFullName())
+                .orElse(null);
+        return EventDetailsResponse.fromDomain(event, organizerName);
     }
 }

@@ -1,6 +1,7 @@
 package com.vinnot.payment.infrastructure.persistence;
 
 import com.vinnot.payment.application.port.out.CheckoutAttemptStore;
+import com.vinnot.payment.application.port.out.CheckoutEligibility;
 import com.vinnot.payment.application.port.out.TicketCheckoutGateway;
 import com.vinnot.payment.application.service.DispatchTicketCheckoutService;
 import com.vinnot.payment.domain.model.CheckoutAttempt;
@@ -41,6 +42,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import com.vinnot.payment.application.service.PaymentExecutionPolicy;
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.*;
 
 @Testcontainers(disabledWithoutDocker = true)
@@ -267,7 +269,7 @@ class PostgresCheckoutAttemptStoreTest {
             return new TicketCheckoutGateway.Checkout(snapshot.id().toString(), URL);
         };
         var service = new DispatchTicketCheckoutService(store,
-                owner -> Optional.of(new SellerCredentials("123", "a", "r", NOW.plusSeconds(3600))), gateway, Clock.fixed(NOW, ZoneOffset.UTC), candidate -> { });
+                owner -> Optional.of(new SellerCredentials("123", "a", "r", NOW.plusSeconds(3600))), gateway, Clock.fixed(NOW, ZoneOffset.UTC), mock(CheckoutEligibility.class));
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var first = executor.submit(() -> service.execute(snapshot.id(), snapshot.buyerId()));
             assertThat(enteredProvider.await(10, TimeUnit.SECONDS)).isTrue();

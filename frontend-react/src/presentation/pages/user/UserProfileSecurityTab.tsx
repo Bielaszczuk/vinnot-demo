@@ -62,7 +62,7 @@ export function UserProfileSecurityTab({ vm }: UserProfileTabProps) {
               onChange={setCurrentPassword}
               autoComplete="current-password"
             />
-            <PasswordField label={t('profile.newPassword')} value={newPassword} onChange={setNewPassword} autoComplete="new-password" hint={t('profile.minChars')} />
+            <PasswordField label={t('profile.newPassword')} value={newPassword} onChange={setNewPassword} autoComplete="new-password" hint={t('auth.passwordHint')} />
             <PasswordField label={t('profile.confirmNewPassword')} value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />
 
             <div className="flex justify-end gap-3 pt-2">

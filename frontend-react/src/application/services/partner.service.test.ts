@@ -41,9 +41,9 @@ describe('partnerService', () => {
 
   it('sends the cancellation reason and keeps the note only for the other reason', async () => {
     await partnerService.deleteEvent('event-1', { reason: 'OTHER', note: '  Private booking ' })
-    expect(partnerClient.deleteEvent).toHaveBeenLastCalledWith('event-1', { reason: 'OTHER', note: 'Private booking' })
+    expect(partnerClient.deleteEvent).toHaveBeenLastCalledWith('event-1', { reasonCode: 'OTHER', reason: 'OTHER', note: 'Private booking' })
     await partnerService.deleteEvent('event-1', { reason: 'VENUE_UNAVAILABLE', note: 'Flood' })
-    expect(partnerClient.deleteEvent).toHaveBeenLastCalledWith('event-1', { reason: 'VENUE_UNAVAILABLE' })
+    expect(partnerClient.deleteEvent).toHaveBeenLastCalledWith('event-1', { reasonCode: 'VENUE_UNAVAILABLE', reason: 'VENUE_UNAVAILABLE' })
   })
 
   it('maps partner event details', async () => {

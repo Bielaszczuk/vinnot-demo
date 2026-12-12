@@ -7,6 +7,7 @@ import { Modal } from '@components/ui/Modal'
 import { PourRating } from '@components/ui/rating/PourRating'
 import { Textarea } from '@components/ui/Textarea'
 import { VintageSelect } from '@components/ui/VintageSelect'
+import { CELLAR_NOTES_MAX_LENGTH, CELLAR_PRICE_MAX, validateCellarPrice } from '@domain/cellar/cellar.validators'
 
 type CellarFormState = {
   rating: number | null
@@ -36,6 +37,7 @@ export function WineCellarModal({
   onConfirm,
 }: WineCellarModalProps) {
   const titleId = useId()
+  const priceError = validateCellarPrice(cellarForm.purchasePrice)
   return (
     <Modal
       isOpen
@@ -77,6 +79,7 @@ export function WineCellarModal({
           label={t('cellar.notes')}
           value={cellarForm.notes}
           onChange={(event) => setCellarForm((form) => ({ ...form, notes: event.target.value }))}
+          maxLength={CELLAR_NOTES_MAX_LENGTH}
           rows={3}
           placeholder={t('cellar.notesPlaceholder')}
         />
@@ -85,6 +88,9 @@ export function WineCellarModal({
           label={t('cellar.purchasePrice')}
           type="number"
           step="0.01"
+          min={0}
+          max={CELLAR_PRICE_MAX}
+          error={priceError ? t(priceError) : undefined}
           value={cellarForm.purchasePrice ?? ''}
           onChange={(event) => setCellarForm((form) => ({ ...form, purchasePrice: event.target.value ? Number(event.target.value) : null }))}
         />
@@ -94,7 +100,7 @@ export function WineCellarModal({
         <Button variant="ghost" onClick={onClose}>
           {t('common.cancel')}
         </Button>
-        <Button onClick={onConfirm} isLoading={addingToCellar}>
+        <Button onClick={onConfirm} isLoading={addingToCellar} disabled={!!priceError}>
           {t('common.save')}
         </Button>
       </div>

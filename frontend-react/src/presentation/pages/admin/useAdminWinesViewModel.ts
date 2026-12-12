@@ -1,6 +1,9 @@
 import { useAdminEditorSession } from '@hooks/queries/admin/useAdminEditorSession'
+import { useInvalidSortReset, useUrlSort } from '@hooks/useUrlSort'
+import { ADMIN_LIST_SORT_KEYS } from '@domain/admin/adminListSort'
 import { useState, useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { useToast } from '@hooks/useToast'
 import { useAdminWines } from '@hooks/queries/admin/useAdminWines'
 import { useWineTypes } from '@hooks/queries/wine/useWineTypes'
@@ -20,6 +23,7 @@ import {
   createEmptyWineDraft,
 } from './adminWinesViewModel.helpers'
 import { adminSaveErrorMessage } from '@/presentation/feedback/apiErrorMessage'
+import { normalizeError } from '@shared/utils/apiError'
 
 type Params = {
   navigate: (to: string) => void
@@ -38,11 +42,15 @@ export function useAdminWinesViewModel({ navigate }: Params) {
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
   const [activeSearch, setActiveSearch] = useState('')
-  const { data, isLoading, isError, refetch } = useAdminWines(
+  const resetPage = useCallback(() => setPage(0), [])
+  const { sort, toggleSort, clearSort } = useUrlSort(ADMIN_LIST_SORT_KEYS.wines, resetPage)
+  const { data, isLoading, isError, error, refetch } = useAdminWines(
     page,
     ADMIN_WINES_PAGE_SIZE,
     activeSearch || undefined,
+    sort,
   )
+  useInvalidSortReset(error, clearSort)
 
   const editorSession = useAdminEditorSession()
   const [editingWine, setEditingWine] = useState<Partial<AdminWine> | null>(null)
@@ -132,7 +140,7 @@ export function useAdminWinesViewModel({ navigate }: Params) {
   async function saveWine(values: AdminWineFormValues): Promise<boolean> {
     if (!editingWine) return false
     const { wine, scores } = toAdminWineDraft(values)
-    const payload = buildAdminWinePayload(wine, scores)
+    const payload = buildAdminWinePayload(wine, scores, editingWine)
     try {
       if (editingWine.id) {
         await updateMutation.mutateAsync({ id: editingWine.id, payload })
@@ -144,7 +152,7 @@ export function useAdminWinesViewModel({ navigate }: Params) {
       closeEditor()
       return true
     } catch (err) {
-      addToast({ type: 'error', message: adminSaveErrorMessage(err, t, 'wines') })
+      addToast({ type: 'error', message: wineSaveErrorMessage(err, t) })
       return false
     }
   }
@@ -161,6 +169,8 @@ export function useAdminWinesViewModel({ navigate }: Params) {
     wineTypeOptions,
     page,
     setPage,
+    sort,
+    toggleSort,
     search,
     setSearch,
     isLoading,
@@ -190,4 +200,17 @@ export function useAdminWinesViewModel({ navigate }: Params) {
     saveWine,
     handleDelete,
   }
+}
+
+/** Wine refusals with their own copy; any other failure gets the shared admin save message. */
+const WINE_SAVE_ERRORS: Record<string, string> = {
+  INVALID_VINTAGE: 'admin.wines.form.errors.invalidVintage',
+  INVALID_GRAPE_COMPOSITION: 'admin.wines.form.errors.invalidGrapeComposition',
+  INVALID_VINEYARD_ALTITUDE: 'admin.wines.form.errors.invalidVineyardAltitude',
+}
+
+function wineSaveErrorMessage(error: unknown, t: TFunction): string {
+  const code = typeof error === 'object' && error !== null ? normalizeError(error).code : undefined
+  const key = code ? WINE_SAVE_ERRORS[code] : undefined
+  return key ? t(key) : adminSaveErrorMessage(error, t, 'wines')
 }

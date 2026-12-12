@@ -5,14 +5,17 @@ const mockClear = jest.fn();
 const mockApple = jest.fn();
 const mockReplace = jest.fn();
 const mockError = jest.fn();
+const mockSuccess = jest.fn();
+const mockLeave = jest.fn();
 let mockProviders: string[] = [];
 let mockPhrase = "acepto borrar cuenta";
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key === "profile.deleteAccountPhrase" ? mockPhrase : key }) }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ replace: mockReplace }) }));
-jest.mock("@/presentation/hooks/useAuth", () => ({ useAuth: () => ({ user: { socialProviders: mockProviders }, clearSession: mockClear }) }));
+jest.mock("@/presentation/hooks/useAuth", () => ({ useAuth: () => ({ user: { socialProviders: mockProviders } }) }));
+jest.mock("@/presentation/hooks/useSignOut", () => ({ useSignOut: () => ({ leaveClosedAccount: () => { mockLeave(); return mockClear(); } }) }));
 jest.mock("@/presentation/hooks/useAccountActions", () => ({ useAccountActions: () => ({ acquireAppleAccountDeletionCredential: mockApple }) }));
 jest.mock("@/presentation/hooks/queries/user", () => ({ useDeleteAccount: () => ({ mutateAsync: mockDelete }) }));
-jest.mock("@/presentation/providers/ToastProvider", () => ({ useToast: () => ({ showError: mockError }) }));
+jest.mock("@/presentation/providers/ToastProvider", () => ({ useToast: () => ({ showError: mockError, showSuccess: mockSuccess }) }));
 beforeEach(() => {
   jest.resetAllMocks();
   mockPhrase = "acepto borrar cuenta";
@@ -34,7 +37,8 @@ it.each(["acepto borrar cuenta", "I agree to delete my account"])("requires %s b
   expect(mockDelete).toHaveBeenCalledWith({});
   expect(deleted).toHaveBeenCalledTimes(1);
   expect(mockClear).toHaveBeenCalledTimes(1);
-  expect(mockReplace).toHaveBeenCalledWith("/(auth)/login");
+  expect(mockLeave).toHaveBeenCalledTimes(1);
+  expect(mockSuccess).toHaveBeenCalledWith("profile.toastAccountDeleted");
 });
 it("cancels and resets without deleting", async () => {
   const { result } = renderHook(() => usePermanentAccountDeletion(jest.fn()));
@@ -81,8 +85,11 @@ it.each(["apple", "api"])("keeps the account and typed text after %s failure, al
   expect(result.current.busy).toBe(false);
   expect(mockClear).not.toHaveBeenCalled();
   expect(deleted).not.toHaveBeenCalled();
-  expect(mockError).toHaveBeenCalledTimes(1);
+  // Shown inside the dialog: a toast would sit dimmed behind its overlay.
+  expect(result.current.error).toBe("profile.toastAccountDeletionError");
+  expect(mockError).not.toHaveBeenCalled();
   await act(() => result.current.submit());
+  expect(result.current.error).toBeNull();
   expect(mockClear).toHaveBeenCalledTimes(1);
 });
 it("explains that an organizer must cancel upcoming paid events first, and keeps the account", async () => {
@@ -92,7 +99,19 @@ it("explains that an organizer must cancel upcoming paid events first, and keeps
   act(() => result.current.open());
   act(() => result.current.setText(mockPhrase));
   await act(() => result.current.submit());
-  expect(mockError).toHaveBeenCalledWith("profile.toastDeleteBlockedByPaidEvents");
+  expect(result.current.error).toBe("profile.toastDeleteBlockedByPaidEvents");
   expect(mockClear).not.toHaveBeenCalled();
   expect(deleted).not.toHaveBeenCalled();
+});
+it("treats cancelling the identity confirmation as a cancel, not a failure", async () => {
+  mockDelete.mockRejectedValueOnce(new Error("Identity confirmation cancelled"));
+  const { result } = renderHook(() => usePermanentAccountDeletion(jest.fn()));
+  act(() => result.current.open());
+  act(() => result.current.setText(mockPhrase));
+  await act(() => result.current.submit());
+  expect(result.current.error).toBeNull();
+  expect(mockError).not.toHaveBeenCalled();
+  expect(result.current.visible).toBe(true);
+  expect(result.current.busy).toBe(false);
+  expect(mockClear).not.toHaveBeenCalled();
 });

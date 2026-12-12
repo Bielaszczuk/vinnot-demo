@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { AppHeader } from "@/presentation/components/layout";
 import { BrandRefreshControl } from "@/presentation/components/ui/BrandRefreshControl";
 import { EmptyState, Skeleton } from "@/presentation/components/ui/Feedback";
+import { QueryErrorState } from "@/presentation/components/ui/QueryErrorState";
 import { useFormatters } from "@/presentation/hooks/ui/useFormatters";
 import { SearchField } from "@/presentation/components/ui/TextField";
 import { WineryCard } from "@/presentation/features/winery";
@@ -31,8 +32,10 @@ export default function WineriesScreen() {
     isLoading,
     isRefreshing,
     isError,
+    error,
     loadMore,
     refresh,
+    retry,
   } = useWineriesListViewModel();
 
   const header = (
@@ -47,7 +50,13 @@ export default function WineriesScreen() {
             <View style={styles.headingCopy}>
               <Text style={styles.title}>{t("wineries.title")}</Text>
               <Text style={styles.subtitle}>
-                {formatNumber(data?.pagination.totalItems ?? wineries.length)} {t("common.available")}
+                {/* A failed search has no count: never keep the previous one beside the error. */}
+                {isError && wineries.length === 0
+                  ? t("wineries.loadErrorSubtitle")
+                  : t("wineries.availableCount", {
+                      count: data?.pagination.totalItems ?? wineries.length,
+                      formatted: formatNumber(data?.pagination.totalItems ?? wineries.length),
+                    })}
               </Text>
             </View>
           </View>
@@ -86,11 +95,18 @@ export default function WineriesScreen() {
         numColumns={2}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          <EmptyState
-            illustration={isError ? "server" : "winery"}
-            title={isError ? t("common.error") : t("wineries.noWineries")}
-            description={isError ? t("common.retry") : t("wineries.noWineriesSearch")}
-          />
+          isError ? (
+            <QueryErrorState error={error} onRetry={retry} />
+          ) : (
+            <EmptyState
+              illustration="winery"
+              title={t("wineries.noWineries")}
+              description={t("wineries.noWineriesSearch")}
+            />
+          )
+        }
+        ListFooterComponent={
+          isError && wineries.length > 0 ? <QueryErrorState error={error} onRetry={retry} /> : undefined
         }
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         onEndReached={loadMore}

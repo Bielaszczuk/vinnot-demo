@@ -1,6 +1,7 @@
 package com.vinnot.community.application.query.handler;
 
 import com.vinnot.community.application.port.out.SocialQueryPort;
+import com.vinnot.community.application.port.out.TasteAffinityRefreshPort;
 import com.vinnot.community.application.port.out.TasteQuizRepositoryPort;
 import com.vinnot.community.application.port.out.TasteQuizRepositoryPort.StoredTasteQuiz;
 import com.vinnot.community.application.query.response.TasteQuizResponse;
@@ -18,7 +19,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** #541 S10: the own quiz status, its answers for the owner, and whether to prompt a newcomer. */
@@ -26,13 +30,30 @@ class GetTasteQuizQueryHandlerTest {
     private final UUID member = UUID.randomUUID();
     private final TasteQuizRepositoryPort quizzes = mock(TasteQuizRepositoryPort.class);
     private final SocialQueryPort social = mock(SocialQueryPort.class);
-    private final GetTasteQuizQueryHandler handler = new GetTasteQuizQueryHandler(quizzes, social);
+    private final TasteAffinityRefreshPort affinities = mock(TasteAffinityRefreshPort.class);
+    private final GetTasteQuizQueryHandler handler = new GetTasteQuizQueryHandler(quizzes, social, affinities);
 
     @Test
     void aMemberWithoutAQuizIsPendingAndPromptedWhileTheyRatedFewerThanFiveWines() {
         rated(3, 1);
         TasteQuizResponse response = handler.execute(member);
         assertThat(response).isEqualTo(new TasteQuizResponse("PENDING", null, true));
+    }
+
+    @Test
+    void thePromptCountsTheRatedWinesAfterRefreshingTheMembersAffinities() {
+        rated(4, 1);
+        handler.execute(member);
+        var order = inOrder(affinities, social);
+        order.verify(affinities).refreshIfStale(member);
+        order.verify(social).tastes(List.of(member));
+    }
+
+    @Test
+    void anAnsweredQuizNeedsNoRefresh() {
+        when(quizzes.find(member)).thenReturn(Optional.of(new StoredTasteQuiz(TasteQuizStatus.SKIPPED, null)));
+        handler.execute(member);
+        verify(affinities, never()).refreshIfStale(member);
     }
 
     @Test

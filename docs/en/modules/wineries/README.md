@@ -24,12 +24,12 @@ wines, events and routes. Creating, editing and removing wineries is in
 | Rule | Detail | Where |
 |---|---|---|
 | Access | Wineries, countries and regions need a session | [`SecurityConfig.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/config/SecurityConfig.java) |
-| Search | By name, ignoring case, with a country filter (name or ISO code) and a region-name filter, both ignoring case; active wineries only | [`SearchWineriesQueryHandler.java`](../../../../backend/src/main/java/com/vinnot/winery/application/query/handler/SearchWineriesQueryHandler.java) |
+| Search | Text within the name, legal name or SEO name, ignoring case but not accents ("bodega lopez" does not find "Bodega López"; `%`, `_` and `\` match literally), with a country filter (name or ISO code) and a region-name filter, both ignoring case; active wineries only | [`SearchWineriesQueryHandler.java`](../../../../backend/src/main/java/com/vinnot/winery/application/query/handler/SearchWineriesQueryHandler.java) |
 | Paging | Pages of 20 by default and up to 100 | [`SearchWineriesQueryHandler.java`](../../../../backend/src/main/java/com/vinnot/winery/application/query/handler/SearchWineriesQueryHandler.java) |
 | Coordinates | Latitude between -90 and 90 and longitude between -180 and 180; a winery can have an address without coordinates | [`winery/domain`](../../../../backend/src/main/java/com/vinnot/winery/domain/) |
 | Geocoding | When coordinates are missing, the page looks them up and the API only saves them with the `WINERY_UPDATE` permission | [`WineryController.java`](../../../../backend/src/main/java/com/vinnot/winery/infrastructure/web/controller/WineryController.java) |
 | Countries and regions | Full lists, not paged, ordered by name | [`RegionController.java`](../../../../backend/src/main/java/com/vinnot/region/infrastructure/web/controller/RegionController.java) |
-| Usage limits | 180 winery reads per minute and 300 per minute for the rest | [`RateLimitPolicyResolver.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/security/RateLimitPolicyResolver.java) |
+| Usage limits | 180 winery reads per minute and 1500 per day ([daily catalog quota](../../backend/architecture/security-and-authorization.md#daily-catalog-quota): beyond it, 429 and a signed-in account is locked), and 300 per minute for the rest | [`RateLimitPolicyResolver.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/security/RateLimitPolicyResolver.java) |
 
 ## Where it lives
 

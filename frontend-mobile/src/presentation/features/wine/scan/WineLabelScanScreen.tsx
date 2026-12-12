@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   useWindowDimensions,
@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type ScrollViewInstance,
 } from "react-native";
 import { KeyboardAwareScrollView } from "@/presentation/components/ui/KeyboardAwareScrollView";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -18,7 +19,6 @@ import {
   ZapOff,
   RotateCcw,
   ScanBarcode,
-  Search,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import type { WineSummary } from "@/domain/wine/wine.types";
@@ -26,6 +26,7 @@ import { withFallbackWineName } from "@/domain/wine/submissionPrefill";
 import { Button } from "@/presentation/components/ui/Button";
 import { Card } from "@/presentation/components/ui/Card";
 import { EmptyState, Spinner } from "@/presentation/components/ui/Feedback";
+import { useKeyboardVisible } from "@/presentation/components/ui/useKeyboardVisible";
 import { ImageWithFallback } from "@/presentation/components/ui/ImageWithFallback";
 import { SearchField } from "@/presentation/components/ui/TextField";
 import { WineCard } from "@/presentation/features/wine/WineCard";
@@ -44,6 +45,7 @@ import { useWineLabelScanViewModel } from "./useWineLabelScanViewModel";
 import { toCaptureFrameStyle, WINE_LABEL_CAPTURE_REGION } from "./wineLabelScanLayout";
 import { BackButton } from "@/presentation/components/ui/BackButton";
 import { firstRouteParam } from "@/presentation/navigation/routeParams";
+import { illustrationForState, resolveIllustratedState } from "@/presentation/feedback/illustratedState";
 
 const captureFrameStyle = toCaptureFrameStyle(WINE_LABEL_CAPTURE_REGION);
 
@@ -63,6 +65,28 @@ export function WineLabelScanScreen() {
   const viewModel = useWineLabelScanViewModel({ addWineIntent });
   const resetScanner = viewModel.reset;
   const resetScannerOnFocus = useRef(false);
+  // A photo-less submission opened from the manual search goes back there on cancel.
+  const submissionFromManualSearch = useRef(false);
+  const keyboardVisible = useKeyboardVisible();
+  const scroll = useRef<ScrollViewInstance>(null);
+  // Opening the search puts the cursor in the field; coming back from a cancelled
+  // submission does not, so the keyboard stays down and the heading and Back stay visible.
+  const [focusManualSearch, setFocusManualSearch] = useState(true);
+  const openManualSearch = () => {
+    setFocusManualSearch(true);
+    viewModel.setMode("manual-search");
+  };
+  const openSubmission = (fromManualSearch: boolean) => {
+    submissionFromManualSearch.current = fromManualSearch;
+    viewModel.setMode("submission");
+  };
+  const cancelSubmission = () => {
+    const backToSearch = Boolean(viewModel.capturedUri) || submissionFromManualSearch.current;
+    // The long form leaves the scroll far down; the shorter screen it returns to starts at the top.
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    if (backToSearch) setFocusManualSearch(false);
+    viewModel.setMode(backToSearch ? "manual-search" : "camera");
+  };
   const returnTo = resolveWineScanReturnRoute(params.returnTo);
   const exitScanner = () => exitWineScanner(router, returnTo);
 
@@ -83,7 +107,9 @@ export function WineLabelScanScreen() {
     );
   }
 
-  if (!viewModel.permission.granted) {
+  // Without the camera the person can still add a wine without a photo or search by name
+  // (UC-WIN-07 1a): the gate only replaces the viewfinder, never the other modes.
+  if (!viewModel.permission.granted && viewModel.mode === "camera") {
     const canAskAgain = viewModel.permission.canAskAgain;
     return (
       <View style={[styles.centered, styles.permissionContent]}>
@@ -96,12 +122,25 @@ export function WineLabelScanScreen() {
                 ? "scan.cameraPermissionDescription"
                 : "scan.cameraPermissionSettingsDescription",
             )}
-            icon={<Camera size={42} color={wine[700]} />}
+            compact
+            illustration="cameraPermission"
             action={{
               label: t(canAskAgain ? "scan.enableCamera" : "scan.openSettings"),
               onPress: canAskAgain ? viewModel.requestPermission : Linking.openSettings,
             }}
           />
+          {addWineIntent ? (
+            <View style={styles.withoutPhoto}>
+              <Text style={styles.withoutPhotoHint}>{t("scan.addWithoutPhotoHint")}</Text>
+              <Button fullWidth size="lg" variant="ghost" onPress={() => openSubmission(false)}>
+                {t("scan.addWithoutPhoto")}
+              </Button>
+            </View>
+          ) : (
+            <Button fullWidth size="lg" variant="ghost" onPress={openManualSearch}>
+              {t("scan.searchManually")}
+            </Button>
+          )}
           <BackButton onPress={exitScanner} style={styles.permissionBack} />
         </View>
       </View>
@@ -126,6 +165,7 @@ export function WineLabelScanScreen() {
 
   return (
     <KeyboardAwareScrollView
+      ref={scroll}
       style={[styles.screen, { marginTop: insets.top }]}
       contentContainerStyle={[
         styles.content,
@@ -223,6 +263,20 @@ export function WineLabelScanScreen() {
               />
             </View>
           </View>
+          {/* A capture that produced no photo (no camera, camera busy) is explained here, next to the
+              shutter, with the manual search as the way forward. */}
+          {!!viewModel.scanErrorKey && (
+            <View style={styles.captureError}>
+              <Text style={styles.captureErrorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                {t(viewModel.scanErrorKey)}
+              </Text>
+              {!addWineIntent && (
+                <Button fullWidth size="md" variant="outline" onPress={openManualSearch}>
+                  {t("scan.searchManually")}
+                </Button>
+              )}
+            </View>
+          )}
           {viewModel.barcodeDetected && (
             <View style={styles.barcodeHint} accessibilityLiveRegion="polite">
               <ScanBarcode size={16} color={lightTokens.success} />
@@ -237,7 +291,7 @@ export function WineLabelScanScreen() {
           {addWineIntent && (
             <View style={styles.withoutPhoto}>
               <Text style={styles.withoutPhotoHint}>{t("scan.addWithoutPhotoHint")}</Text>
-              <Button fullWidth size="lg" variant="ghost" onPress={() => viewModel.setMode("submission")}>
+              <Button fullWidth size="lg" variant="ghost" onPress={() => openSubmission(false)}>
                 {t("scan.addWithoutPhoto")}
               </Button>
             </View>
@@ -289,7 +343,7 @@ export function WineLabelScanScreen() {
               fullWidth
               size="md"
               variant="outline"
-              onPress={() => viewModel.setMode("manual-search")}
+              onPress={openManualSearch}
             >
               {t("scan.searchManually")}
             </Button>
@@ -320,7 +374,7 @@ export function WineLabelScanScreen() {
             fullWidth
             size="lg"
             variant="outline"
-            onPress={() => viewModel.setMode("manual-search")}
+            onPress={openManualSearch}
           >
             {t("scan.notMyWine")}
           </Button>
@@ -338,11 +392,13 @@ export function WineLabelScanScreen() {
 
       {viewModel.mode === "result" && result && !result.wine && (
         <View style={styles.section}>
-          <Card style={styles.noMatchCard} radius={radii["2xl"]}>
-            <Search size={34} color={wine[700]} />
-            <Text style={styles.noMatchTitle}>{t("scan.uncertainTitle")}</Text>
-            <Text style={styles.noMatchText}>{t("scan.uncertainDescription")}</Text>
-          </Card>
+          <EmptyState
+            compact
+            illustration="noWines"
+            title={t("scan.uncertainTitle")}
+            description={t("scan.uncertainDescription")}
+            style={styles.inlineState}
+          />
 
           {result.suggestions.length > 0 && (
             <View style={styles.section}>
@@ -395,7 +451,7 @@ export function WineLabelScanScreen() {
             fullWidth
             size="lg"
             variant="outline"
-            onPress={() => viewModel.setMode("manual-search")}
+            onPress={openManualSearch}
           >
             {t("scan.searchManually")}
           </Button>
@@ -413,14 +469,15 @@ export function WineLabelScanScreen() {
             onChangeText={viewModel.setManualQuery}
             onClear={() => viewModel.setManualQuery("")}
             placeholder={t("scan.manualSearchPlaceholder")}
-            autoFocus
+            autoFocus={focusManualSearch}
           />
           {viewModel.isManualSearchLoading && <Spinner size="md" />}
           {viewModel.isManualSearchError && (
             <EmptyState
               title={t("scan.manualSearchError")}
               description={t("scan.manualSearchErrorDescription")}
-              icon={<Search size={34} color={wine[700]} />}
+              compact
+              illustration={illustrationForState(resolveIllustratedState(viewModel.manualSearchError))}
               action={{
                 label: t("common.retry"),
                 onPress: viewModel.retryManualSearch,
@@ -439,16 +496,26 @@ export function WineLabelScanScreen() {
             !viewModel.isManualSearchLoading &&
             !viewModel.isManualSearchError &&
             viewModel.manualResults.length === 0 && (
-              <Card style={styles.noResultsCard}>
-                <Text style={styles.noMatchTitle}>{t("scan.manualNoResults")}</Text>
-                <Text style={styles.noMatchText}>{t("scan.addWineDescription")}</Text>
-              </Card>
+              // While typing, only the heading: the art and the explanation would push Add it
+              // under the keyboard on a 667-point iPhone SE. They return once it is dismissed.
+              <EmptyState
+                compact
+                illustration={keyboardVisible ? undefined : "noWines"}
+                title={t("scan.manualNoResults")}
+                description={
+                  keyboardVisible
+                    ? undefined
+                    : t(viewModel.capturedUri ? "scan.addWineDescription" : "scan.submissionForm.noPhotoNotice")
+                }
+                style={styles.inlineState}
+              />
             )}
+          {/* Without a photo (camera denied or never used) the wine is still added; an
+              administrator checks it before it is published. */}
           <Button
             fullWidth
             size="lg"
-            disabled={!viewModel.capturedUri}
-            onPress={() => viewModel.setMode("submission")}
+            onPress={() => openSubmission(true)}
           >
             {t("scan.addWine")}
           </Button>
@@ -462,7 +529,7 @@ export function WineLabelScanScreen() {
         <WineSubmissionForm
           imageUri={viewModel.capturedUri}
           extractedData={withFallbackWineName(result?.extractedData ?? null, searchedName)}
-          onCancel={() => viewModel.setMode(viewModel.capturedUri ? "manual-search" : "camera")}
+          onCancel={cancelSubmission}
           onComplete={(submission) => {
             // A duplicate proposal found the wine in the catalog after all.
             if (submission.status === "DUPLICATE" && submission.wine) {
@@ -512,6 +579,8 @@ const styles = StyleSheet.create({
     gap: spacing[2],
   },
   barcodeHintText: { ...textStyles.labelMedium, color: lightTokens.success },
+  captureError: { gap: spacing[2] },
+  captureErrorText: { ...textStyles.bodySmall, color: wine[700], textAlign: "center" },
   backLabelOffer: { gap: spacing[2] },
   withoutPhotoHint: { ...textStyles.bodySmall, color: lightTokens.textSecondary, textAlign: "center" },
   cameraShell: {
@@ -594,16 +663,5 @@ const styles = StyleSheet.create({
   confidenceHigh: { ...textStyles.labelLarge, color: lightTokens.success },
   confidencePossible: { ...textStyles.labelMedium, color: wine[700] },
   suggestion: { gap: spacing[2] },
-  noMatchCard: { alignItems: "center", gap: spacing[3] },
-  noMatchTitle: {
-    ...textStyles.headingSmall,
-    color: lightTokens.textPrimary,
-    textAlign: "center",
-  },
-  noMatchText: {
-    ...textStyles.bodyMedium,
-    color: lightTokens.textSecondary,
-    textAlign: "center",
-  },
-  noResultsCard: { gap: spacing[2] },
+  inlineState: { flex: 0, padding: 0 },
 });

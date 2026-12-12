@@ -27,7 +27,7 @@ eventos por el organizador, en [Partners](../partner/README.md).
 |---|---|---|
 | Acceso | Toda consulta de eventos requiere sesión | [`EventController.java`](../../../../backend/src/main/java/com/vinnot/event/infrastructure/web/controller/EventController.java) |
 | Listados | Solo eventos `PUBLISHED` o `SOLD_OUT` cuyo fin es posterior a la consulta | [`EventPersistenceAdapter.java`](../../../../backend/src/main/java/com/vinnot/event/infrastructure/persistence/adapter/EventPersistenceAdapter.java) |
-| Cercanía | Radio de 0 a 500 km (0 equivale a 100); separa eventos cercanos de otros eventos | [`DiscoverEventsQueryHandler.java`](../../../../backend/src/main/java/com/vinnot/event/application/query/handler/DiscoverEventsQueryHandler.java) |
+| Cercanía | Radio de 0 a 500 km (0 equivale a 100); los demás eventos se devuelven solo si no hay ninguno cercano | [`DiscoverEventsQueryHandler.java`](../../../../backend/src/main/java/com/vinnot/event/application/query/handler/DiscoverEventsQueryHandler.java) |
 | Detalle | Un evento se ve si se publicó alguna vez y no es borrador; el organizador y el equipo ven también los privados | [`GetEventByIdQueryHandler.java`](../../../../backend/src/main/java/com/vinnot/event/application/query/handler/GetEventByIdQueryHandler.java) |
 | Una inscripción activa | Por persona y evento; de 1 a 20 entradas dentro del máximo del evento (6 por defecto) | [`RegisterForEventCommandHandler.java`](../../../../backend/src/main/java/com/vinnot/event/application/command/handler/RegisterForEventCommandHandler.java) |
 | Cierre | La inscripción cierra en la fecha límite y nunca después del inicio | [`EventRegistrationSettings.java`](../../../../backend/src/main/java/com/vinnot/event/domain/valueobject/EventRegistrationSettings.java) |
@@ -47,11 +47,16 @@ stateDiagram-v2
     DRAFT --> PUBLISHED: se publica
     PUBLISHED --> SOLD_OUT: se completa el cupo
     SOLD_OUT --> PUBLISHED: se libera cupo
+    PUBLISHED --> DRAFT: se despublica
+    SOLD_OUT --> DRAFT: se despublica
+    POSTPONED --> DRAFT: se despublica
+    DRAFT --> POSTPONED: se posterga
     PUBLISHED --> POSTPONED: se posterga
+    SOLD_OUT --> POSTPONED: se posterga
     POSTPONED --> PUBLISHED: se vuelve a publicar
     PUBLISHED --> COMPLETED: termina
     SOLD_OUT --> COMPLETED: termina
-    COMPLETED --> PUBLISHED: el organizador lo reabre
+    COMPLETED --> [*]
     DRAFT --> CANCELLED: se cancela
     PUBLISHED --> CANCELLED: se cancela
     SOLD_OUT --> CANCELLED: se cancela
@@ -59,9 +64,9 @@ stateDiagram-v2
     CANCELLED --> [*]
 ```
 
-[Ver diagrama de «Estados de un evento» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-events-readme-fe0ac11800af.svg)
+[Ver diagrama de «Estados de un evento» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-events-readme-0f28acf4070e.svg)
 
-`SOLD_OUT` lo pone el sistema según el cupo; no se puede pedir a mano.
+`SOLD_OUT` lo pone el sistema según el cupo; no se puede pedir a mano. La tarea de ciclo de vida completa los eventos publicados o agotados cuando terminan; quien edita también puede pedir `COMPLETED` desde cualquier estado salvo `CANCELLED`. `COMPLETED` y `CANCELLED` son finales: ningún cambio de estado sale de ellos.
 
 ## Estados de una inscripción
 
@@ -81,16 +86,24 @@ stateDiagram-v2
     AWAITING_ATTENDEE_CONFIRMATION --> CONFIRMED: confirma la asistencia
     AWAITING_PAYMENT --> EXPIRED: vence la reserva
     AWAITING_ATTENDEE_CONFIRMATION --> EXPIRED: vence la reserva
+    EXPIRED --> CONFIRMED: pago aprobado antes del vencimiento, con cupo libre
     REQUESTED --> REJECTED: el organizador rechaza
     WAITLISTED --> REJECTED: el organizador rechaza
+    AWAITING_PAYMENT --> REJECTED: el organizador rechaza
+    AWAITING_ATTENDEE_CONFIRMATION --> REJECTED: el organizador rechaza
     REQUESTED --> CANCELLED: cancelación
-    CONFIRMED --> CANCELLED: cancelación
+    WAITLISTED --> CANCELLED: cancelación
+    AWAITING_PAYMENT --> CANCELLED: cancelación
+    AWAITING_ATTENDEE_CONFIRMATION --> CANCELLED: cancelación
+    CONFIRMED --> CANCELLED: cancelación, devolución o contracargo
     EXPIRED --> [*]
     REJECTED --> [*]
     CANCELLED --> [*]
 ```
 
-[Ver diagrama de «Estados de una inscripción» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-events-readme-38fecb38cc52.svg)
+[Ver diagrama de «Estados de una inscripción» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-events-readme-85bfbbcfdf4b.svg)
+
+Un pago online rechazado o todavía pendiente no cambia nada: la inscripción sigue en `AWAITING_PAYMENT` y quien compra puede volver a pagar mientras dure la reserva ([Pagos](../payments/README.md)).
 
 ## Dónde vive
 

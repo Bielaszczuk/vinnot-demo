@@ -30,6 +30,13 @@ describe("wine quick information projection", () => {
       .toMatchObject({ description: "", bodyScore: null, foodPairing: null });
   });
 
+  it("shows the catalog pairing only in its own language, otherwise the profile pairing of the UI language", () => {
+    const spanishPairing = { ...wine, foodPairing: "Cordero al asador", foodPairingLanguage: "es" };
+    expect(wineQuickInfo(spanishPairing, "es-AR")?.foodPairing).toBe("Cordero al asador");
+    expect(wineQuickInfo(spanishPairing, "en-US")?.foodPairing).toBe("Lamb");
+    expect(wineQuickInfo({ ...spanishPairing, profileOverview: undefined }, "en")?.foodPairing).toBeNull();
+  });
+
   it("knows whether a wine has a taste score to draw", () => {
     const empty = { bodyScore: null, tanninScore: null, sweetnessScore: null, acidityScore: null };
     expect(hasTasteScores(empty)).toBe(false);

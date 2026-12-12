@@ -63,8 +63,8 @@ const submission = {
   countryId: null, regionId: null,
 } as unknown as AdminWineSubmission;
 
-function Harness() {
-  const form = useSubmissionDecisionForm({ submissionId: "s1", onDecided: mockOnDecided });
+function Harness({ hasPhoto }: { hasPhoto?: boolean }) {
+  const form = useSubmissionDecisionForm({ submissionId: "s1", hasPhoto, onDecided: mockOnDecided });
   return <SubmissionDecisionPanel form={form} submission={submission} />;
 }
 
@@ -93,7 +93,7 @@ it("keeps the previous payload of an approval with its preset reason", async () 
     id: "s1",
     payload: {
       decision: "APPROVE_NEW",
-      reason: "admin.submissions.reasons.VERIFIED_LABEL",
+      reasonCode: "VERIFIED_LABEL",
       targetWineId: undefined,
       wineName: undefined,
       wineryName: undefined,
@@ -128,15 +128,43 @@ it("offers presets per decision and a free note, up to 500 characters, only unde
   fireEvent.press(screen.getByLabelText("admin.submissions.reasons.OTHER"));
   const note = screen.getByLabelText("admin.submissions.reasonNote");
   expect(note.props.maxLength).toBe(500);
+  // The note is optional under Other: the code alone is a valid decision.
   await confirm("REJECT");
-  expect(mockMutation.mutateAsync).not.toHaveBeenCalled();
-  expect(screen.getByText("admin.submissions.validation.reasonRequired")).toBeTruthy();
+  expect(mockMutation.mutateAsync).toHaveBeenLastCalledWith({
+    id: "s1",
+    payload: { decision: "REJECT", reasonCode: "OTHER", note: undefined, ...UNCHANGED },
+  });
   fireEvent.changeText(note, " Foto de otra bodega ");
+  await confirm("REJECT");
+  expect(mockMutation.mutateAsync).toHaveBeenLastCalledWith({
+    id: "s1",
+    payload: { decision: "REJECT", reasonCode: "OTHER", note: "Foto de otra bodega", ...UNCHANGED },
+  });
+});
+
+it("offers no photo reasons for a submission without a photo and preselects one that fits", async () => {
+  const { rerender } = render(<Harness />);
+  rerender(<Harness hasPhoto={false} />);
+  expect(screen.queryByLabelText("admin.submissions.reasons.VERIFIED_LABEL")).toBeNull();
+  decide("REJECT");
+  expect(screen.queryByLabelText("admin.submissions.reasons.NOT_A_WINE")).toBeNull();
+  decide("REQUEST_CORRECTIONS");
+  expect(screen.queryByLabelText("admin.submissions.reasons.LABEL_UNREADABLE")).toBeNull();
+  decide("REJECT");
   await confirm("REJECT");
   expect(mockMutation.mutateAsync).toHaveBeenCalledWith({
     id: "s1",
-    payload: { decision: "REJECT", reason: "Foto de otra bodega", ...UNCHANGED },
+    payload: { decision: "REJECT", reasonCode: "DUPLICATE_SUBMISSION", ...UNCHANGED },
   });
+});
+
+it("moves an approval preset that needs the photo to one that does not once the detail says there is none", async () => {
+  const { rerender } = render(<Harness />);
+  rerender(<Harness hasPhoto={false} />);
+  await confirm("APPROVE_NEW");
+  expect(mockMutation.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
+    payload: expect.objectContaining({ decision: "APPROVE_NEW", reasonCode: "NEW_TO_CATALOG" }),
+  }));
 });
 
 it("picks the wine to merge with from the catalog instead of typing its id", async () => {
@@ -154,7 +182,7 @@ it("picks the wine to merge with from the catalog instead of typing its id", asy
     id: "s1",
     payload: {
       decision: "MERGE_EXISTING",
-      reason: "admin.submissions.reasons.ALREADY_IN_CATALOG",
+      reasonCode: "ALREADY_IN_CATALOG",
       ...UNCHANGED,
       targetWineId: "wine-1",
     },
@@ -190,7 +218,7 @@ it("corrects an approval with typed inputs and pickers", async () => {
     payload: {
       ...UNCHANGED,
       decision: "APPROVE_NEW",
-      reason: "admin.submissions.reasons.VERIFIED_LABEL",
+      reasonCode: "VERIFIED_LABEL",
       wineryName: "Bodega Nueva",
       wineType: "RED",
       vintage: 2019,
@@ -226,5 +254,18 @@ it("explains a backend error code and keeps the decision for a retry", async () 
   await confirm("REJECT");
   expect(mockShowError).toHaveBeenLastCalledWith("admin.submissions.decisionError");
   expect(screen.getByText("admin.submissions.confirm.REJECT")).toBeTruthy();
+  expect(mockOnDecided).not.toHaveBeenCalled();
+});
+
+it("points a refused reason at the reason picker", async () => {
+  mockMutation.mutateAsync.mockRejectedValueOnce({
+    code: "E1001",
+    message: "Validation failed",
+    details: [{ field: "reasonCode", message: "must be valid for the decision" }],
+  });
+  render(<Harness />);
+  await confirm("APPROVE_NEW");
+  expect(screen.getByText("admin.submissions.validation.reasonInvalid")).toBeTruthy();
+  expect(mockShowError).toHaveBeenCalledWith("admin.submissions.validation.reasonInvalid");
   expect(mockOnDecided).not.toHaveBeenCalled();
 });

@@ -51,7 +51,8 @@ referencia.
 
 - Nombre y `countryId` son obligatorios al crear.
 - El slug se genera desde el nombre y se regenera al cambiarlo.
-- Las coordenadas deben cumplir latitud `[-90, 90]` y longitud `[-180, 180]`.
+- Las coordenadas deben cumplir latitud `[-90, 90]` y longitud `[-180, 180]`, y latitud y longitud se cargan o se borran juntas (`INVALID_COORDINATES`).
+- `countryId` y `regionId` deben nombrar un país y una región existentes (422 `COUNTRY_NOT_FOUND`, `REGION_NOT_FOUND`).
 - Una ubicación puede tener dirección sin coordenadas.
 - Descripciones ES/EN se actualizan explícitamente y no se mezclan según locale.
 - La búsqueda pública trabaja sobre bodegas activas.
@@ -114,10 +115,15 @@ segunda entidad.
 
 #### Contrato de escritura y lectura por ID
 
-Los handlers create/update sólo inyectan `WineryRepositoryPort`. Construyen
+Los handlers create/update inyectan `WineryRepositoryPort` y
+`WineryLocationReferencePort`. Antes de escribir verifican con el puerto que el
+`countryId` y el `regionId` enviados existan; uno desconocido responde 422
+`COUNTRY_NOT_FOUND` o `REGION_NOT_FOUND` en lugar de fallar en la clave foránea.
+Latitud y longitud van juntas: enviar solo una responde 400 `INVALID_COORDINATES`
+al crear y al actualizar, nunca una coordenada descartada en silencio. Construyen
 `Coordinates` cuando ambos valores están presentes, `Location` para dirección
-y coordenadas, y `ContactInfo` para email/teléfono/web. Las referencias geográficas
-se resuelven en persistencia; la base impone las FKs.
+y coordenadas, y `ContactInfo` para email/teléfono/web. Persistencia asocia las
+referencias geográficas; la base impone las FKs.
 
 Create retorna UUID y update retorna void; el controller construye la respuesta
 de su ruta. El update reconstruye ubicación/contacto con los valores del command:

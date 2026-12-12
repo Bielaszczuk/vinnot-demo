@@ -14,6 +14,7 @@ export function mapWinesPage(dto: WinesPageInput): PaginatedResult<WineSummary> 
     isLast: dto.last ?? !(dto.hasNext ?? false),
     hasNext: dto.hasNext ?? false,
     hasPrevious: dto.hasPrevious ?? false,
+    ...(typeof dto.totalExact === "boolean" ? { totalExact: dto.totalExact } : {}),
   };
 }
 

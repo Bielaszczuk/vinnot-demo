@@ -57,7 +57,7 @@ describe("partner.service", () => {
 
     expect(client.deleteEvent).toHaveBeenCalledWith("event-1");
     await partnerService.deleteEvent("event-1", { reason: "OTHER", note: "Moved" });
-    expect(client.deleteEvent).toHaveBeenLastCalledWith("event-1", { reason: "OTHER", note: "Moved" });
+    expect(client.deleteEvent).toHaveBeenLastCalledWith("event-1", { reasonCode: "OTHER", note: "Moved" });
   });
 
   it("maps partner event details", async () => {

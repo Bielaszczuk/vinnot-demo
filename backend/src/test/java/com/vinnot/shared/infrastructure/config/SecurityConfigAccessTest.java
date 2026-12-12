@@ -20,6 +20,9 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -30,7 +33,13 @@ import org.springframework.boot.test.context.TestComponent;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(SecurityProbeController.class)
@@ -124,9 +133,32 @@ class SecurityConfigAccessTest {
 
     @Test
     @WithMockUser
-    void rejectsNonAdministratorsFromModerationRoutes() throws Exception {
+    void rejectsNonAdministratorsFromModerationRoutesWithTheStandardErrorBody() throws Exception {
         mvc.perform(get("/admin/wine-submissions"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.message").value("Insufficient permissions"))
+                .andExpect(jsonPath("$.path").value("/admin/wine-submissions"));
+    }
+
+    @Test
+    void servesUploadedFilesPubliclyOnlyForReads() throws Exception {
+        mvc.perform(get("/uploads/avatars/avatar.jpg")).andExpect(status().isOk());
+        mvc.perform(head("/uploads/avatars/avatar.jpg")).andExpect(status().isOk());
+        mvc.perform(post("/uploads/avatars/avatar.jpg"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+        mvc.perform(put("/uploads/avatars/avatar.jpg")).andExpect(status().isUnauthorized());
+        mvc.perform(delete("/uploads/avatars/avatar.jpg")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/uploads/covers")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser
+    void letsAuthenticatedUsersReachUploadWritesForTheirMethodRules() throws Exception {
+        mvc.perform(post("/uploads/covers")).andExpect(status().isOk());
     }
 
     @Test
@@ -201,6 +233,17 @@ class SecurityProbeController {
     @GetMapping({"/wines/submissions", "/wines/submissions/{id}"})
     String submissions() {
         return "submissions";
+    }
+
+    @RequestMapping(value = "/uploads/avatars/{filename:.+}",
+            method = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE})
+    String uploadedFile() {
+        return "uploaded-file";
+    }
+
+    @PostMapping("/uploads/covers")
+    String coverUpload() {
+        return "cover";
     }
 
     @GetMapping("/admin/wine-submissions")

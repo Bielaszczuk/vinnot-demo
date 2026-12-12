@@ -1,6 +1,7 @@
 package com.vinnot.wine.application.command.model;
 
 import com.vinnot.shared.application.command.Command;
+import com.vinnot.wine.domain.valueobject.GrapeComposition;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -26,6 +27,9 @@ import java.util.UUID;
  * @param imageUrl       the image URL
  * @param isFeatured     whether featured
  * @param createdBy      the creating user ID
+ * @param grapeComposition          each grape with its share; when present it also sets the grapes (#568)
+ * @param vineyardAltitudeMinMeters lowest altitude of the wine's own vineyards, in meters
+ * @param vineyardAltitudeMaxMeters highest altitude of the wine's own vineyards, in meters
  */
 public record CreateWineCommand(
         String name,
@@ -49,8 +53,22 @@ public record CreateWineCommand(
         Integer acidityScore,
         Integer tanninScore,
         Integer bodyScore,
-        Integer sweetnessScore
+        Integer sweetnessScore,
+        List<GrapeComposition.Share> grapeComposition,
+        Integer vineyardAltitudeMinMeters,
+        Integer vineyardAltitudeMaxMeters
 ) implements Command<UUID> {
+    /** A command without grape shares or vineyard altitude. */
+    public CreateWineCommand(String name, UUID wineryId, String wineType, Integer vintage, String style,
+            List<String> grapes, List<String> allergens, String descriptionEs, String descriptionEn,
+            BigDecimal alcoholContent, Integer servingTempMin, Integer servingTempMax, BigDecimal priceMin,
+            BigDecimal priceMax, String imageUrl, boolean isFeatured, UUID createdBy, Boolean isActive,
+            Integer acidityScore, Integer tanninScore, Integer bodyScore, Integer sweetnessScore) {
+        this(name, wineryId, wineType, vintage, style, grapes, allergens, descriptionEs, descriptionEn,
+                alcoholContent, servingTempMin, servingTempMax, priceMin, priceMax, imageUrl, isFeatured, createdBy,
+                isActive, acidityScore, tanninScore, bodyScore, sweetnessScore, null, null, null);
+    }
+
     public CreateWineCommand(
             String name,
             UUID wineryId,

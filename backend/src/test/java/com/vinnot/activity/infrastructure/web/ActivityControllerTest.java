@@ -1,5 +1,6 @@
 package com.vinnot.activity.infrastructure.web;
 
+import com.vinnot.shared.domain.exception.EntityNotFoundException;
 import com.vinnot.activity.application.command.model.RecordAppOpenCommand;
 import com.vinnot.activity.application.command.model.RecordContentViewCommand;
 import com.vinnot.activity.application.port.in.RecordAppOpenUseCase;
@@ -19,6 +20,7 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 
 import java.util.UUID;
 
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -46,6 +48,17 @@ class ActivityControllerTest {
 
             verify(views).execute(new RecordContentViewCommand(user, kind, id));
         }
+    }
+
+    @Test
+    void aViewOfMissingContentAnswersNotFound() throws Exception {
+        UUID missing = UUID.randomUUID();
+        doThrow(new EntityNotFoundException("Wine", missing))
+                .when(views).execute(new RecordContentViewCommand(user, ContentKind.WINE, missing));
+
+        mvc.perform(post("/users/me/activity/views").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"kind\":\"WINE\",\"id\":\"" + missing + "\"}"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

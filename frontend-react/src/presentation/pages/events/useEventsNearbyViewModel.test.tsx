@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook as renderBare } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEventsNearbyViewModel } from './useEventsNearbyViewModel';
 import { useGeolocation } from '@hooks/useGeolocation';
@@ -14,8 +14,8 @@ const motion = vi.hoisted(() => ({ reduced: false }))
 vi.mock('@hooks/useReducedMotion', () => ({ useReducedMotion: () => motion.reduced }))
 vi.mock('@hooks/queries/event/useEvents',()=>({useEvents:vi.fn()}));
 vi.mock('@hooks/queries/event/useDiscoverEvents',()=>({useDiscoverEvents:vi.fn()}));
-vi.mock('@hooks/queries/wine/useCountries',()=>({useCountries:()=>({data:[{id:'br',name:'Brasil'}]})}));
-vi.mock('@hooks/queries/wine/useRegions',()=>({useRegions:()=>({data:[]})}));
+vi.mock('@hooks/queries/wine/useCountries',()=>({useCountries:()=>({data:[{id:'br',name:'Brasil'},{id:'de',name:'Alemania'},{id:'bt',name:'Bután'},{id:'be',name:'Bélgica'}]})}));
+vi.mock('@hooks/queries/wine/useRegions',()=>({useRegions:()=>({data:[{id:'s',name:'Serra Gaúcha',countryId:'br'},{id:'a',name:'Alto Vale',countryId:'br'}]})}));
 afterEach(cleanup);
 const entries = { current: ['/events'] };
 function renderHook<T>(callback: () => T) {
@@ -79,8 +79,11 @@ describe('filters kept in the URL', () => {
   })
 
   it('writes every change into the URL and resets the page', () => {
+    vi.useFakeTimers()
     const { result } = renderHook(() => ({ vm: useEventsNearbyViewModel(), location: useLocation() }))
     act(() => result.current.vm.setSearch('cata'))
+    act(() => { vi.advanceTimersByTime(350) })
+    vi.useRealTimers()
     act(() => result.current.vm.setSelectedType('TASTING' as never))
     act(() => result.current.vm.setSelectedCountry('Argentina'))
     act(() => result.current.vm.setSelectedRegion('Mendoza'))
@@ -90,6 +93,61 @@ describe('filters kept in the URL', () => {
     expect(result.current.location.search).toBe('?search=cata&type=TASTING&country=Chile')
   })
 })
+describe('typing in the search box', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it('keeps every character typed fast and writes the URL once after a pause', () => {
+    vi.useFakeTimers()
+    const { result } = renderHook(() => ({ vm: useEventsNearbyViewModel(), location: useLocation() }))
+    for (const text of ['c', 'ca', 'cat', 'cata', 'cata ', 'cata l', 'cata li', 'cata lib', 'cata libr', 'cata libre']) {
+      act(() => result.current.vm.setSearch(text))
+    }
+    expect(result.current.vm.search).toBe('cata libre')
+    expect(result.current.location.search).toBe('')
+    act(() => { vi.advanceTimersByTime(350) })
+    expect(result.current.location.search).toBe('?search=cata+libre')
+    expect(result.current.vm.search).toBe('cata libre')
+    expect(useEvents).toHaveBeenLastCalledWith({ search: 'cata libre', type: undefined, country: undefined, region: undefined }, 0, 50, true)
+  })
+
+  it('keeps what is typed while the router is still applying the debounced URL write', () => {
+    vi.useFakeTimers()
+    const { result } = renderHook(() => ({ vm: useEventsNearbyViewModel(), location: useLocation() }))
+    act(() => result.current.vm.setSearch('a'))
+    act(() => result.current.vm.setSearch('ab'))
+    // The router applies the URL in a transition, so the keystroke lands while the URL still shows the old text.
+    act(() => {
+      vi.advanceTimersByTime(350)
+      result.current.vm.setSearch('abc')
+    })
+    expect(result.current.vm.search).toBe('abc')
+    expect(result.current.location.search).toBe('?search=ab')
+    act(() => { vi.advanceTimersByTime(350) })
+    expect(result.current.vm.search).toBe('abc')
+    expect(result.current.location.search).toBe('?search=abc')
+  })
+
+  it('still shows a search that arrives from the URL after a write of its own', () => {
+    vi.useFakeTimers()
+    const { result } = renderHook(() => ({ vm: useEventsNearbyViewModel(), navigate: useNavigate() }))
+    act(() => result.current.vm.setSearch('cata'))
+    act(() => { vi.advanceTimersByTime(350) })
+    act(() => { void result.current.navigate('/events?search=malbec') })
+    expect(result.current.vm.search).toBe('malbec')
+  })
+
+  it('follows the URL when filters are cleared, without a late write bringing the text back', () => {
+    vi.useFakeTimers()
+    entries.current = ['/events?search=malbec']
+    const { result } = renderHook(() => ({ vm: useEventsNearbyViewModel(), location: useLocation() }))
+    act(() => result.current.vm.setSearch('malbec rosado'))
+    act(() => result.current.vm.clearFilters())
+    expect(result.current.vm.search).toBe('')
+    act(() => { vi.advanceTimersByTime(350) })
+    expect(result.current.location.search).toBe('')
+    expect(result.current.vm.search).toBe('')
+  })
+})
 describe('page change scroll',()=>{
  beforeEach(()=>{motion.reduced=false;});
  it('scrolls smoothly to the top when motion is allowed',()=>{const {result}=renderHook(()=>useEventsNearbyViewModel());act(()=>result.current.goToPage(1));expect(window.scrollTo).toHaveBeenCalledWith({top:0,behavior:'smooth'});});
@@ -97,10 +155,19 @@ describe('page change scroll',()=>{
 });
 
 describe('country filter labels', () => {
-  it('labels countries in the interface language while the option value stays the stored name', () => {
+  it('labels countries in the interface language and orders them by that label, while the value stays the stored name', () => {
     lang.value = 'en-US'
-    expect(renderHook(() => useEventsNearbyViewModel()).result.current.countryOptions).toEqual([{ value: 'Brasil', label: 'Brazil' }])
+    expect(renderHook(() => useEventsNearbyViewModel()).result.current.countryOptions).toEqual([
+      { value: 'Bélgica', label: 'Belgium' }, { value: 'Bután', label: 'Bhutan' }, { value: 'Brasil', label: 'Brazil' }, { value: 'Alemania', label: 'Germany' },
+    ])
     lang.value = 'es-AR'
-    expect(renderHook(() => useEventsNearbyViewModel()).result.current.countryOptions).toEqual([{ value: 'Brasil', label: 'Brasil' }])
+    expect(renderHook(() => useEventsNearbyViewModel()).result.current.countryOptions.map((option) => option.label))
+      .toEqual(['Alemania', 'Bélgica', 'Brasil', 'Bután'])
+  })
+
+  it('orders the regions of the chosen country by name', () => {
+    entries.current = ['/events?country=Brasil']
+    expect(renderHook(() => useEventsNearbyViewModel()).result.current.regionOptions.map((option) => option.label))
+      .toEqual(['Alto Vale', 'Serra Gaúcha'])
   })
 })

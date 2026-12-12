@@ -4,7 +4,7 @@ Specification of implemented behaviour for users, moderators, administrators and
 
 **Audit baseline:** repository code as of 25 October 2026, commit `4384fc8ec8a2f35e8cda55c1c7fe88a2ea6af08c`. Routing/screens, presentation hooks, services, API clients, controllers, handlers, domain and existing tests were inspected. Criteria describe the supported contract; reading code does not establish that all scenarios ran on physical devices.
 
-**Coverage:** 181 requirements across 20 functional groups: 168 in the 16 modules and 13 cross-cutting ones in 4 groups. `RF` denotes a functional requirement; identifiers are stable within this specification. Cited tests provide traceability rather than evidence of a new run or a claim of complete coverage.
+**Coverage:** 246 requirements across 22 functional groups: 233 in 18 modules (Activity has no web requirements) and 13 cross-cutting ones in 4 groups. `RF` denotes a functional requirement; identifiers are stable within this specification. Cited tests provide traceability rather than evidence of a new run or a claim of complete coverage.
 
 ## 1. Scope and terminology
 
@@ -45,7 +45,7 @@ Actual assignments contain one or more roles; the administrative selector retain
 | Routes and personal features | `/wine-routes`, `/wine-routes/:id`, `/cellar`, `/profile`, `/community` | Session; cellar requires personal permission |
 | Partner management | `/partner/events` | PARTNER/ADMIN and ownership |
 | Payment account | `/partner/payments`, `/partner/payments/callback` | Outside the shell; only when the payments flag is enabled |
-| Catalogue administration | `/admin`, `/admin/wines`, `/admin/wines/:id/ai-profile`, `/admin/wineries`, `/admin/events`, `/admin/routes` | ADMIN/MODERATOR; catalogue deletion requires ADMIN |
+| Catalogue administration | `/admin`, `/admin/wines`, `/admin/wines/:id/ai-profile`, `/admin/wineries`, `/admin/events`, `/admin/routes`, `/admin/catalog-suggestions` | ADMIN/MODERATOR; catalogue deletion requires ADMIN |
 | Community administration | `/admin/reviews`, `/admin/publications`, `/admin/community`, `/admin/wine-submissions` | ADMIN/MODERATOR and action permission |
 | User administration | `/admin/users` | ADMIN |
 | Notification administration | `/admin/notifications` | ADMIN |
@@ -57,7 +57,7 @@ Actual assignments contain one or more roles; the administrative selector retain
 
 ## 4. Requirements catalogue
 
-The requirements of [users and account](../../modules/users/requirements.md), [legal](../../modules/legal/requirements.md), [wines](../../modules/wines/requirements.md), [wineries and regions](../../modules/wineries/requirements.md), [reviews](../../modules/reviews/requirements.md), [cellar](../../modules/cellar/requirements.md), [community](../../modules/community/requirements.md), [events and tickets](../../modules/events/requirements.md), [payments](../../modules/payments/requirements.md), [wine routes](../../modules/wine-routes/requirements.md), [sharing](../../modules/sharing/requirements.md), [notifications](../../modules/notifications/requirements.md), [AI profiles and comparisons](../../modules/ai/requirements.md), [support and public information](../../modules/support/requirements.md), [partners](../../modules/partner/requirements.md) and [administration and moderation](../../modules/admin/requirements.md) are in their modules.
+The requirements of [users and account](../../modules/users/requirements.md), [legal](../../modules/legal/requirements.md), [wines](../../modules/wines/requirements.md), [wineries and regions](../../modules/wineries/requirements.md), [reviews](../../modules/reviews/requirements.md), [cellar](../../modules/cellar/requirements.md), [community](../../modules/community/requirements.md), [events and tickets](../../modules/events/requirements.md), [payments](../../modules/payments/requirements.md), [wine routes](../../modules/wine-routes/requirements.md), [sharing](../../modules/sharing/requirements.md), [notifications](../../modules/notifications/requirements.md), [points and seals](../../modules/gamification/requirements.md), [AI profiles and comparisons](../../modules/ai/requirements.md), [social media marketing](../../modules/marketing/requirements.md), [support and public information](../../modules/support/requirements.md), [partners](../../modules/partner/requirements.md) and [administration and moderation](../../modules/admin/requirements.md) are in their modules.
 
 Criteria combine the trigger, response and use-case boundary. Every requirement below describes an implemented capability; conditional branches name their condition. An enabled UI does not replace server authorization or validation.
 
@@ -199,7 +199,7 @@ In addition to the original audited inventory, profiles support an optional edit
 
 ## Local increment: events near you — 2026-10-20
 
-In the profile's notification preferences, under "Events near you", a signed-in user picks a region from the catalogue in a one-tap select, or stops the alerts. An approximate location set from the mobile app is shown as such and can be replaced by a region; the web never reads the browser location. Having an area is the opt-in to "New event near you" pushes, which arrive at most once a day, only for events published for the first time and still open for registration; the push toggle of that row still applies, and these alerts are never emailed. The privacy notice explains the stored area. Traceability: [EventAreaPicker.tsx](../../../../frontend-react/src/presentation/pages/user/EventAreaPicker.tsx), [useEventAreaViewModel.ts](../../../../frontend-react/src/presentation/pages/user/useEventAreaViewModel.ts), [notifications.service.ts](../../../../frontend-react/src/application/services/notifications.service.ts), [backend contract](../../modules/notifications/architecture.md#new-events-near-you).
+In the profile's notification preferences, under "Events near you", a signed-in user searches the catalogue regions by typing (the shared `EntityPicker` combobox: two characters or more, accents and case ignored, at most 50 matches in reading order) and picks one, or stops the alerts; the chosen region shows under the field. An approximate location set from the mobile app is shown as such and can be replaced by a region; the web never reads the browser location. Having an area is the opt-in to "New event near you" pushes, which arrive at most once a day, only for events published for the first time and still open for registration; the push toggle of that row still applies, and these alerts are never emailed. The privacy notice explains the stored area. Traceability: [EventAreaPicker.tsx](../../../../frontend-react/src/presentation/pages/user/EventAreaPicker.tsx), [useEventAreaViewModel.ts](../../../../frontend-react/src/presentation/pages/user/useEventAreaViewModel.ts), [notifications.service.ts](../../../../frontend-react/src/application/services/notifications.service.ts), [backend contract](../../modules/notifications/architecture.md#new-events-near-you).
 
 ## Local increment: moderation rejection reasons — 2026-10-20
 

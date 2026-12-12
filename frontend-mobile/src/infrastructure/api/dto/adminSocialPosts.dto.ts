@@ -4,9 +4,28 @@
  * answers a bare body, without the `{ data }` envelope.
  */
 
+/** One row of a slide's mini-chart (#556): a label up to 24 characters, a value 1-5 and, on VERSUS, the second side's. */
+export interface SocialPostChartRowDto {
+  label: string;
+  value: number;
+  versus?: number | null;
+}
+
+export interface SocialPostChartDto {
+  kind: string;
+  from?: string | null;
+  to?: string | null;
+  rows: SocialPostChartRowDto[];
+}
+
+/** A content slide; the design fields (#556) are absent or null on slides stored before layouts existed. */
 export interface SocialPostSlideDto {
   title: string;
   body: string;
+  layout?: string | null;
+  spot?: string | null;
+  versusSpot?: string | null;
+  chart?: SocialPostChartDto | null;
 }
 
 export interface SocialPostCopyDto {
@@ -61,10 +80,16 @@ export interface SocialPostGenerationDto {
 export interface SocialPostReviewDto {
   reviewedBy?: string | null;
   reviewedByEmail?: string | null;
+  /** The reviewer's username (#556); null for an automatic approval, no review, or a deleted account. */
+  reviewedByName?: string | null;
   reviewedAt?: string | null;
+  /** A `RejectReason` code (#556); older rejections come as OTHER with their text in `reasonDetail`. */
   reason?: string | null;
+  reasonDetail?: string | null;
   editedBy?: string | null;
   editedByEmail?: string | null;
+  /** The editor's username (#556); null when nobody edited the post or the account is gone. */
+  editedByName?: string | null;
   /** True when the system approved the post on behalf of its pillar (#510); absent before #510. */
   automatic?: boolean | null;
 }
@@ -152,8 +177,10 @@ export interface SocialPostPlanResultDto {
   to: string;
 }
 
+/** Body of `POST /{id}/reject` (#556): a `RejectReason` code and, only with OTHER, a detail up to 500 characters. */
 export interface SocialPostRejectRequestDto {
   reason?: string;
+  detail?: string;
 }
 
 /** Body of `PUT /{id}/schedule` (#513): the new ISO-8601 instant of the post. */
@@ -191,6 +218,8 @@ export interface ContentPillarDto {
   active: boolean;
   autoApprove: boolean;
   performance?: ContentPillarPerformanceDto | null;
+  /** False while auto-approval is off for the whole platform (#556); absent on older servers. */
+  autoApproveGloballyEnabled?: boolean;
 }
 
 /** Body of the pillar switches (`PUT /pillars/{code}/auto-approve` and `/active`). */

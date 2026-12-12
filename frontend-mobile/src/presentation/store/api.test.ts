@@ -117,6 +117,57 @@ describe("application mutation adapter", () => {
     }
   });
 
+  it("refreshes community lists when a follow answers 404, but not after other follow failures", async () => {
+    jest.mocked(executeQueryOperation).mockResolvedValue([]);
+    const store = configureStore({
+      reducer: { [appApi.reducerPath]: appApi.reducer },
+      middleware: (gdm) => gdm().concat(appApi.middleware),
+    });
+    const queries = (["social.suggestions", "wine.list"] as const)
+      .map((key) => store.dispatch(appApi.endpoints.executeQuery.initiate({ key, params: {} } as never)));
+    try {
+      await Promise.all(queries);
+      jest.mocked(executeQueryOperation).mockClear();
+      jest.mocked(executeMutationOperation).mockRejectedValueOnce({ status: 500, code: "INTERNAL", message: "boom" });
+      await store.dispatch(appApi.endpoints.executeMutation.initiate({ key: "social.follow", params: { userId: "u" } }));
+      expect(executeQueryOperation).not.toHaveBeenCalled();
+      jest.mocked(executeMutationOperation).mockRejectedValueOnce({ status: 404, code: "NOT_FOUND", message: "User not found" });
+      await store.dispatch(appApi.endpoints.executeMutation.initiate({ key: "social.follow", params: { userId: "u" } }));
+      await Promise.all(store.dispatch(appApi.util.getRunningQueriesThunk()));
+      expect(jest.mocked(executeQueryOperation).mock.calls.map(([request]) => request.key)).toEqual(["social.suggestions"]);
+    } finally {
+      queries.forEach((query) => query.unsubscribe());
+      store.dispatch(appApi.util.resetApiState());
+    }
+  });
+
+  it.each([
+    ["wine.review.toggleLike", { wineId: "w", reviewId: "r", liked: true }, "wine.reviews", { id: "w" }],
+    ["cellar.update", { id: "e", updates: {} }, "cellar.list", {}],
+    ["cellar.remove", { entryId: "e" }, "cellar.list", {}],
+  ] as const)("refreshes what %s showed when it answers 404, but not after other failures", async (key, params, listKey, listParams) => {
+    jest.mocked(executeQueryOperation).mockResolvedValue([]);
+    const store = configureStore({
+      reducer: { [appApi.reducerPath]: appApi.reducer },
+      middleware: (gdm) => gdm().concat(appApi.middleware),
+    });
+    const query = store.dispatch(appApi.endpoints.executeQuery.initiate({ key: listKey, params: listParams } as never));
+    try {
+      await query;
+      jest.mocked(executeQueryOperation).mockClear();
+      jest.mocked(executeMutationOperation).mockRejectedValueOnce({ status: 500, code: "INTERNAL", message: "boom" });
+      await store.dispatch(appApi.endpoints.executeMutation.initiate({ key, params } as never));
+      expect(executeQueryOperation).not.toHaveBeenCalled();
+      jest.mocked(executeMutationOperation).mockRejectedValueOnce({ status: 404, code: "NOT_FOUND", message: "gone" });
+      await store.dispatch(appApi.endpoints.executeMutation.initiate({ key, params } as never));
+      await Promise.all(store.dispatch(appApi.util.getRunningQueriesThunk()));
+      expect(jest.mocked(executeQueryOperation).mock.calls.map(([request]) => request.key)).toEqual([listKey]);
+    } finally {
+      query.unsubscribe();
+      store.dispatch(appApi.util.resetApiState());
+    }
+  });
+
   it("refreshes ordinary queries on focus but never reruns a mounted comparison", async () => {
     jest.mocked(executeQueryOperation).mockResolvedValue([]);
     const store = configureStore({
@@ -136,6 +187,59 @@ describe("application mutation adapter", () => {
         await Promise.all(store.dispatch(appApi.util.getRunningQueriesThunk()));
       });
       expect(jest.mocked(executeQueryOperation).mock.calls.map(([request]) => request.key)).toEqual(["wine.list"]);
+    } finally { unmount(); store.dispatch(appApi.util.resetApiState()); }
+  });
+
+  it("leaves a failing query alone on later writes and refreshes it with its retry", async () => {
+    const store = configureStore({ reducer: { [appApi.reducerPath]: appApi.reducer }, middleware: (gdm) => gdm().concat(appApi.middleware) });
+    const failing = { key: "wine.list" as const, params: { filter: { country: "Bhutan" } } };
+    const working = { key: "wine.list" as const, params: { filter: {} } };
+    jest.mocked(executeQueryOperation).mockImplementation(async (request) => {
+      if (request.params?.filter && (request.params.filter as { country?: string }).country) {
+        throw Object.assign(new Error("timeout"), { status: 500, code: "INTERNAL_ERROR" });
+      }
+      return { items: [] };
+    });
+    const queries = [failing, working].map((request) => store.dispatch(appApi.endpoints.executeQuery.initiate(request)));
+    try {
+      await Promise.all(queries);
+      expect(appApi.endpoints.executeQuery.select(failing)(store.getState()).isError).toBe(true);
+      jest.mocked(executeQueryOperation).mockClear();
+      jest.mocked(executeMutationOperation).mockResolvedValueOnce(undefined);
+      await store.dispatch(appApi.endpoints.executeMutation.initiate({ key: "wine.review.create", params: { wineId: "w" } }));
+      await Promise.all(store.dispatch(appApi.util.getRunningQueriesThunk()));
+      expect(jest.mocked(executeQueryOperation).mock.calls.map(([request]) => request.params)).toEqual([working.params]);
+
+      jest.mocked(executeQueryOperation).mockClear();
+      await queries[0]!.refetch();
+      expect(jest.mocked(executeQueryOperation).mock.calls.map(([request]) => request.params)).toEqual([failing.params]);
+    } finally {
+      queries.forEach((query) => query.unsubscribe());
+      store.dispatch(appApi.util.resetApiState());
+    }
+  });
+
+  it("refetches failed queries once a request gets through again, but never a comparison", async () => {
+    const store = configureStore({ reducer: { [appApi.reducerPath]: appApi.reducer }, middleware: (gdm) => gdm().concat(appApi.middleware) });
+    const wrapper = ({ children }: PropsWithChildren) => createElement(Provider, { store, children });
+    const offline = Object.assign(new Error("offline"), { code: "NETWORK_ERROR" });
+    jest.mocked(executeQueryOperation).mockRejectedValue(offline);
+    const { unmount } = renderHook(() => {
+      useTypedQuery({ key: "wine.comparison", params: { wineAId: "a", wineBId: "b" } });
+      useTypedQuery({ key: "wine.list" });
+    }, { wrapper });
+    try {
+      await act(async () => { await Promise.all(store.dispatch(appApi.util.getRunningQueriesThunk())); });
+      expect(store.getState()[appApi.reducerPath].config.online).toBe(false);
+
+      jest.mocked(executeQueryOperation).mockReset().mockResolvedValue([]);
+      await act(async () => {
+        await store.dispatch(appApi.endpoints.executeQuery.initiate({ key: "event.list" }, { subscribe: false }));
+        await Promise.all(store.dispatch(appApi.util.getRunningQueriesThunk()));
+      });
+      expect(store.getState()[appApi.reducerPath].config.online).toBe(true);
+      expect(jest.mocked(executeQueryOperation).mock.calls.map(([request]) => request.key).sort())
+        .toEqual(["event.list", "wine.list"]);
     } finally { unmount(); store.dispatch(appApi.util.resetApiState()); }
   });
 });

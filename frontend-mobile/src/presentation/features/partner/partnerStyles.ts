@@ -80,6 +80,7 @@ export const rowStyles = StyleSheet.create({
   registrationsBtn: { width: 36, height: 36, borderRadius: radii.md, alignItems: "center", justifyContent: "center", backgroundColor: vinnotColors.canvasMuted },
   editBtn: { width: 36, height: 36, borderRadius: radii.md, alignItems: "center", justifyContent: "center", backgroundColor: vinnotColors.brandSoft },
   deleteBtn: { width: 36, height: 36, borderRadius: radii.md, alignItems: "center", justifyContent: "center", backgroundColor: vinnotColors.dangerSoft },
+  unavailableBtn: { backgroundColor: vinnotColors.canvasMuted },
 });
 
 export const sheetStyles = StyleSheet.create({

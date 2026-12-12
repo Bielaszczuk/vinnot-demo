@@ -28,15 +28,32 @@ beforeEach(() => {
   ])
 })
 
-it('exposes the stored region as the selection and the regions as one-tap options', async () => {
+it('names the stored region as the selection', async () => {
   vi.mocked(notificationsService.getEventArea).mockResolvedValue({ kind: 'REGION', regionId: 'r-1', regionName: 'Valle de Uco' })
   const { result } = renderHook(() => useEventAreaViewModel(), { wrapper })
 
-  await waitFor(() => expect(result.current.options).toHaveLength(1))
-  await waitFor(() => expect(result.current.selectedRegionId).toBe('r-1'))
-  expect(result.current.options[0]).toEqual({ value: 'r-1', label: 'Valle de Uco, Argentina' })
+  await waitFor(() => expect(result.current.selectedLabel).toBe('Valle de Uco, Argentina'))
+  expect(result.current.selectedRegionId).toBe('r-1')
   expect(result.current.hasArea).toBe(true)
   expect(result.current.isApproximate).toBe(false)
+})
+
+it('finds regions by what is typed, ignoring accents and case, in reading order and never the whole catalogue at once', async () => {
+  vi.mocked(regionsService.getRegions).mockResolvedValue([
+    { id: 'r-1', name: 'Valle de Uco', countryId: 'c-1', countryCode: 'AR', countryName: 'Argentina' },
+    { id: 'r-2', name: 'Rioja', countryId: 'c-2', countryCode: 'ES', countryName: 'España' },
+    { id: 'r-3', name: 'Río Negro', countryId: 'c-1', countryCode: 'AR', countryName: 'Argentina' },
+    ...Array.from({ length: 80 }, (_, index) => ({ id: `x-${index}`, name: `Zona ${index}`, countryId: 'c-1', countryCode: 'AR', countryName: 'Argentina' })),
+  ])
+  vi.mocked(notificationsService.getEventArea).mockResolvedValue(null)
+  const { result } = renderHook(() => useEventAreaViewModel(), { wrapper })
+  await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+  expect(result.current.matches).toEqual([])
+  act(() => result.current.setQuery('RIO'))
+  expect(result.current.matches).toEqual([{ value: 'r-3', label: 'Río Negro, Argentina' }, { value: 'r-2', label: 'Rioja, España' }])
+  act(() => result.current.setQuery('zona'))
+  expect(result.current.matches).toHaveLength(50)
 })
 
 it('shows the country of each region in the interface language', async () => {
@@ -46,8 +63,10 @@ it('shows the country of each region in the interface language', async () => {
   ])
   vi.mocked(notificationsService.getEventArea).mockResolvedValue({ kind: 'NONE' } as never)
   const { result } = renderHook(() => useEventAreaViewModel(), { wrapper })
+  await waitFor(() => expect(result.current.isLoading).toBe(false))
 
-  await waitFor(() => expect(result.current.options).toEqual([{ value: 'r-2', label: 'Rioja, Spain' }]))
+  act(() => result.current.setQuery('spain'))
+  expect(result.current.matches).toEqual([{ value: 'r-2', label: 'Rioja, Spain' }])
 })
 
 it('does not send a change for the current region, an empty pick or a clear without an area', async () => {

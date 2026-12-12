@@ -45,6 +45,7 @@ Main rules:
   contiguous positions from 1; `UpdateWineRouteCommandHandler` builds a
   replacement list preserving explicit positive orders and using index + 1 for nonpositive values; editors reorder drafts with contiguous positions;
 - an empty route cannot be published;
+- every stop of a published route has coordinates: publishing, replacing the stops of a published route or adding a stop to it with a stop that lacks latitude or longitude answers 422 `ROUTE_STOP_COORDINATES_REQUIRED`, because the distance, the map markers and the directions are built from them. Replacing the stops of an already published route exempts a stop without coordinates that comes back unchanged from a stored one (`WineRoute.ensurePublishableKeeping`, matched by `RouteStop.describesSameStopAs`: name, description, type, address, coordinates and duration, not the position), so routes published before the rule keep saving; resending `published` on a published route does not publish it again;
 - ownership is enforced for own-resource changes; admin may operate globally;
 - archive and return-to-draft are explicit transitions.
 
@@ -60,6 +61,10 @@ PATCH preserves omitted fields. `clearFields` removes optional fields;
 all stops from a published route requires changing it to draft in the same
 operation. Valid difficulties are `SHORT`, `MEDIUM` and `LONG`; lowercase
 enum names are normalized. Unknown statuses or difficulties are rejected.
+
+Requests accept the status `draft`, `published` (or its alias `active`) and
+`archived`. Responses name the stored `PUBLISHED` status `active`, so `active`
+always means published; `DRAFT` and `ARCHIVED` answer `draft` and `archived`.
 
 ### Creation
 
@@ -147,16 +152,16 @@ centralizes field changes, stop replacement, distance/duration recalculation and
 state transition.
 
 Admin publication still invokes `WineRoute.publish`; it never bypasses the
-at-least-one-stop rule.
+at-least-one-stop rule or the coordinates rule.
 
 ### Security and failures
 
 - Every read requires a session (`SecurityConfig` protects `GET /wine-routes/**`); third parties only see published routes.
 - Create: `WINE_ROUTE_CREATE` permission (ADMIN and MODERATOR). Public creation ignores stops and status and leaves the route in `DRAFT`.
-- Adding stops to an own route: `WINE_ROUTE_UPDATE_OWN` with creator validation; when it is not theirs, `422` `WINE_ROUTE_OWNERSHIP`.
+- Adding stops: `WINE_ROUTE_UPDATE` adds to any route; `WINE_ROUTE_UPDATE_OWN` alone would only add to the caller's routes (`422` `WINE_ROUTE_OWNERSHIP` otherwise). Since V76 removed the tourism operator role, no role holds `WINE_ROUTE_UPDATE_OWN` without `WINE_ROUTE_UPDATE` (ADMIN holds both, MODERATOR only `WINE_ROUTE_UPDATE`), so the ownership branch is kept for a future role but no current account reaches it.
 - Global editing: `WINE_ROUTE_UPDATE` or the `/admin/routes` controller (ADMIN and MODERATOR).
 - Deleting from administration: ADMIN only, with recent reauthentication.
-- Missing route, stop or winery: `404`. Publishing without stops: `400` `CANNOT_PUBLISH`.
+- Missing route, stop or winery: `404`. Publishing without stops: `400` `CANNOT_PUBLISH`. A published route with a stop without coordinates: `422` `ROUTE_STOP_COORDINATES_REQUIRED`.
 - Without Google Maps the supplied distance is kept, without corrupting the route.
 
 ### Tests

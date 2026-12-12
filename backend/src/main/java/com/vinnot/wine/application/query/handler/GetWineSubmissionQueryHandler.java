@@ -4,6 +4,7 @@ import java.util.List;
 import com.vinnot.shared.domain.exception.DomainException;
 import com.vinnot.shared.domain.exception.EntityNotFoundException;
 import com.vinnot.wine.application.port.in.GetWineSubmissionUseCase;
+import com.vinnot.wine.application.port.out.WineSubmissionReasonCopyPort;
 import com.vinnot.wine.application.port.out.WineSubmissionRepositoryPort;
 import com.vinnot.wine.application.port.out.WineSubmissionAuthorQueryPort;
 import com.vinnot.wine.application.query.model.GetWineSubmissionQuery;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class GetWineSubmissionQueryHandler implements GetWineSubmissionUseCase {
 
     private final WineSubmissionRepositoryPort repository;
+    private final WineSubmissionReasonCopyPort reasonCopy;
     private final WineSubmissionAuthorQueryPort authors;
 
     @Override
@@ -35,6 +37,7 @@ public class GetWineSubmissionQueryHandler implements GetWineSubmissionUseCase {
                     .map(WineSubmissionAuthorQueryPort.Author::username).findFirst().orElse(null)
                 : null;
         return WineSubmissionDetailsResponse.fromDomain(
-                submission, query.administrator(), username);
+                submission, query.administrator(), username,
+                code -> reasonCopy.presetText(code, query.language()).orElse(null));
     }
 }

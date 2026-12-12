@@ -39,16 +39,17 @@ public interface WineryJpaRepository extends JpaRepository<WineryJpaEntity, UUID
     /**
      * Catalogue search. {@code country} matches the country name or its ISO code, ignoring case, because
      * clients send the name ({@code ?country=Argentina}); the region matches its name, ignoring case.
+     * {@code searchTerm} must have its LIKE wildcards escaped with a backslash, so they match literally.
+     * Rows come in the order of {@code pageable}.
      */
     @Query("SELECT w FROM WineryJpaEntity w LEFT JOIN w.countryEntity country LEFT JOIN w.regionEntity region WHERE w.active = true "
             + "AND (:searchTerm IS NULL OR LOWER(w.name) LIKE "
-            + "LOWER(CONCAT('%', :searchTerm, '%')) "
-            + "OR LOWER(COALESCE(w.businessName, '')) LIKE LOWER(CONCAT('%', :searchTerm, '%')) "
-            + "OR LOWER(COALESCE(w.seoName, '')) LIKE LOWER(CONCAT('%', :searchTerm, '%'))) "
+            + "LOWER(CONCAT('%', :searchTerm, '%')) ESCAPE '\\' "
+            + "OR LOWER(COALESCE(w.businessName, '')) LIKE LOWER(CONCAT('%', :searchTerm, '%')) ESCAPE '\\' "
+            + "OR LOWER(COALESCE(w.seoName, '')) LIKE LOWER(CONCAT('%', :searchTerm, '%')) ESCAPE '\\') "
             + "AND (:country IS NULL OR LOWER(country.name) = LOWER(CAST(:country AS String)) "
             + "OR LOWER(country.code) = LOWER(CAST(:country AS String))) "
-            + "AND (:regionName IS NULL OR LOWER(region.name) = LOWER(CAST(:regionName AS String))) "
-            + "ORDER BY w.name ASC")
+            + "AND (:regionName IS NULL OR LOWER(region.name) = LOWER(CAST(:regionName AS String)))")
     Page<WineryJpaEntity> search(
             @Param("searchTerm") String searchTerm,
             @Param("country") String country,
@@ -56,11 +57,11 @@ public interface WineryJpaRepository extends JpaRepository<WineryJpaEntity, UUID
             Pageable pageable
     );
 
+    /** The catalogue search without a term, in the order of {@code pageable}. */
     @Query("SELECT w FROM WineryJpaEntity w LEFT JOIN w.countryEntity country LEFT JOIN w.regionEntity region WHERE w.active = true "
             + "AND (:country IS NULL OR LOWER(country.name) = LOWER(CAST(:country AS String)) "
             + "OR LOWER(country.code) = LOWER(CAST(:country AS String))) "
-            + "AND (:regionName IS NULL OR LOWER(region.name) = LOWER(CAST(:regionName AS String))) "
-            + "ORDER BY w.name ASC")
+            + "AND (:regionName IS NULL OR LOWER(region.name) = LOWER(CAST(:regionName AS String)))")
     Page<WineryJpaEntity> searchWithoutTerm(
             @Param("country") String country,
             @Param("regionName") String regionName,

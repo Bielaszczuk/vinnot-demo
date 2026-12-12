@@ -65,6 +65,35 @@ class EventRegistrationLifecycleHandlersTest {
     }
 
     @Test
+    void confirmingAConfirmedOrCancelledRegistrationIsAnInvalidTransitionThatKeepsCapacity() {
+        Event event = event();
+        EventRegistration confirmed = request(event, BigDecimal.ZERO);
+        event.confirmAttendees(1);
+        confirmed.approveFree(null, false);
+        EventRegistration cancelled = request(event, BigDecimal.ZERO);
+        cancelled.cancel();
+        EventRegistration held = request(event, BigDecimal.ZERO);
+        event.holdAttendees(1);
+        held.approveFree(Instant.now().plus(1, ChronoUnit.HOURS), true);
+        when(events.findByIdForUpdate(event.getId())).thenReturn(Optional.of(event));
+
+        for (EventRegistration registration : List.of(confirmed, cancelled)) {
+            when(registrations.findEventId(registration.getId())).thenReturn(Optional.of(event.getId()));
+            when(registrations.findByIdForUpdate(registration.getId())).thenReturn(Optional.of(registration));
+            EventRegistrationStatus before = registration.getStatus();
+
+            assertThatThrownBy(() -> new ConfirmEventAttendanceCommandHandler(events, registrations)
+                    .execute(new ConfirmEventAttendanceCommand(registration.getId(), registration.getUserId())))
+                    .as("confirming a %s registration", before)
+                    .extracting("code").isEqualTo("INVALID_REGISTRATION_TRANSITION");
+            assertThat(registration.getStatus()).isEqualTo(before);
+        }
+        assertThat(event.getCapacity().getCurrentAttendees()).isEqualTo(1);
+        assertThat(event.getCapacity().getHeldAttendees()).isEqualTo(1);
+        verify(registrations, never()).save(any());
+    }
+
+    @Test
     void protectsAttendanceAndPaymentByOwnership() {
         Event event = event();
         EventRegistration registration = request(event, new BigDecimal("100"));
@@ -130,7 +159,7 @@ class EventRegistrationLifecycleHandlersTest {
         Instant now = Instant.now();
         paid.prepareOnlinePayment(now.plus(1, ChronoUnit.HOURS), now);
         event.confirmHeldAttendees(1);
-        paid.confirmVerifiedPayment(now);
+        paid.confirmVerifiedPayment(now, now);
         stubCancellation(event, paid);
 
         assertThatThrownBy(() -> new CancelEventRegistrationCommandHandler(events, registrations)

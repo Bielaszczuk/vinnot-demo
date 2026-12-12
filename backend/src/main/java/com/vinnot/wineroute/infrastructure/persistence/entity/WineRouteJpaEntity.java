@@ -10,9 +10,11 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -56,6 +58,14 @@ public class WineRouteJpaEntity {
 
     @Enumerated(EnumType.STRING)
     private DifficultyEnum difficulty;
+
+    /**
+     * The rank of the duration category for staff ordering: Short 1, Medium 2, Long 3, none without a category (the
+     * declaration order of {@link DifficultyEnum}). Read-only.
+     */
+    @Formula("CASE difficulty WHEN 'SHORT' THEN 1 WHEN 'MEDIUM' THEN 2 WHEN 'LONG' THEN 3 END")
+    @Setter(AccessLevel.NONE)
+    private Integer durationRank;
 
     @Column(name = "image_url")
     private String imageUrl;

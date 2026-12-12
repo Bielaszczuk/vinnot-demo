@@ -25,12 +25,23 @@ y autorización; preview no significa publicación del archivo.
 
 ## Resolución de idioma
 
-i18next inicia en el idioma guardado (`vinnot.language.v1` en localStorage) o,
-si no hay uno soportado, en `es-AR`; el fallback es `es-AR` y registra recursos
-`es-AR` y `en-US`. Cada cambio de idioma se persiste mediante
+i18next inicia en el idioma guardado (`vinnot.language.v1` en localStorage);
+sin una elección guardada soportada parte del primer idioma del navegador
+(`navigator.languages`) que corresponde a `es-AR` (cualquier `es-*`) o `en-US`
+(cualquier `en-*`) y, si no, de `es-AR` (`initialLanguage.ts`). Cada archivo de idioma es un chunk aparte
+que se carga a demanda: la app se renderiza cuando llega el idioma activo
+(`i18nReady`) y un cambio descarga el otro idioma antes de cambiar la interfaz.
+Una pestaña abierta durante un deploy sigue pidiendo los chunks del build anterior,
+que ya no existen: ante el `vite:preloadError` de Vite la página se recarga una vez
+para cargar el build nuevo (`infrastructure/platform/staleBundleReload.ts`). Una
+marca en sessionStorage evita un bucle (no hay otra recarga dentro del minuto) y,
+con almacenamiento bloqueado, el error queda como está.
+Ambos archivos tienen las mismas claves (lo verifica `i18n.test.ts`), así que no
+se carga un idioma de fallback. Cada cambio de idioma se persiste mediante
 `languagePreference.storage.ts` y se refleja en `<html lang>`; con
-almacenamiento bloqueado el cambio aplica sólo a la vista actual. Esto no
-equivale a detección automática del navegador. Los hooks IA leen
+almacenamiento bloqueado el cambio aplica sólo a la vista actual. El idioma del
+navegador solo elige el idioma inicial; nunca se persiste hasta que la persona
+lo cambia. Los hooks IA leen
 el idioma activo y convierten prefijo `en` a `en`, el resto a `es`.
 
 ### Idioma y zona horaria de la cuenta
@@ -44,7 +55,10 @@ con otra zona horaria del navegador. El servicio convierte el idioma con
 navegador mediante `timezoneGateway`
 (`Intl.DateTimeFormat().resolvedOptions().timeZone`) y envía
 `PATCH /users/me/preferences`. Si el servidor rechaza la zona
-(`INVALID_TIMEZONE`) reintenta sólo con el idioma. Los errores se ignoran: la
+(`INVALID_TIMEZONE`) reintenta sólo con el idioma. La primera comprobación de
+una sesión no envía nada cuando la cuenta (`GET /auth/me`: `preferredLanguage`,
+`timezone`) ya guarda ese idioma y esa zona (`accountLocaleUpToDate` en
+`@domain/user/accountLocale`). Los errores se ignoran: la
 sincronización nunca bloquea el login ni el cambio de idioma, y el siguiente
 login reintenta. El backend usa estos valores como idioma y zona horaria de las
 notificaciones.
@@ -71,16 +85,30 @@ lateral, tarjetas y detalle de vinos, eventos cercanos, zona de eventos y los se
 y tablas del panel administrativo. Los valores que vuelven al API (filtros, valores de
 formulario, ids) conservan el nombre guardado.
 
+El detalle del vino muestra los alérgenos en el idioma de la interfaz: un código
+guardado (`SULFITES`) o una palabra en español o inglés (`wine.allergens.ts`) se
+resuelve al código y su etiqueta; un valor desconocido se muestra tal cual. El
+porcentaje de alcohol usa el separador decimal de la interfaz, como el puntaje.
+El maridaje de texto libre del catálogo se muestra como está guardado sólo cuando
+su `foodPairingLanguage` coincide con el idioma de la interfaz (o el API no envía
+idioma); si no, el detalle muestra los maridajes del perfil de IA en el idioma de la
+interfaz (`wine.quick-info.ts`), o ningún maridaje si ese perfil no tiene.
+
 ### Mensajes de validación de formularios
 
 Los esquemas de `domain/user/user.validators.ts` (inicio de sesión, registro,
-recuperación y cambio de contraseña, nombre de usuario) devuelven claves i18n
+recuperación de contraseña, nombre de usuario) devuelven claves i18n
 (`auth.*`) en lugar de texto, sin depender de i18next. Las páginas las traducen al
 mostrarlas con `fieldErrorMessage` (`presentation/feedback/fieldErrorMessage.ts`), que
 también traduce el error de campo que llega del servidor (`auth.errors.invalidField`).
 El indicador de fuerza de contraseña usa `auth.passwordWeak`, `auth.passwordMedium` y
 `auth.passwordStrong`. Los mensajes de error del servidor nunca se muestran: los
 helpers de `presentation/feedback` eligen una clave a partir del código y el estado.
+Los mensajes que quedan en el estado (resultados de inicio de sesión, registro y
+acciones de cuenta, errores de subida, mapa y conexión de pagos) se guardan como la
+forma de traducirlos (`useLocalizedMessage`), nunca como texto traducido, así que
+cambiar el idioma también cambia un mensaje que ya está en pantalla. Los ejemplos de
+los campos (`common.examples.*`) también están traducidos.
 
 ### Idioma del panel administrativo
 
@@ -169,7 +197,7 @@ No se cambian validaciones, solicitudes, errores de campo ni confirmaciones de n
 ## Identidad visual compartida con native
 
 `VinnotBrand` usa el racimo y la palabra Vinnot de los SVG entregados por el
-titular, que se conservan en `frontend-mobile/assets/images/illustrations`; derivados
+titular, que se conservan en `frontend-mobile/assets/brand`; derivados
 PNG transparentes de menos de 30 KB cada uno se sirven desde `images/brand`.
 CSS mask aplica el color del tema sin deformar el dibujo; el nombre accesible
 es «Vinnot». Cabecera, menú, footer y pantallas de acceso usan esta marca.
@@ -180,7 +208,63 @@ del arte de native, con una capa de contraste bordo. Las cuatro categorías usan
 las copas WebP de `src/shared/assets/glasses` y mantienen los filtros `type`
 existentes. `brandAssets` centraliza hero, copas y marca (`mark`/`wordmark` en
 `public/images/brand`); una prueba verifica igualdad binaria de copas y marca con
-los originales mobile. Las copas se cargan de forma diferida; el hero tiene prioridad de carga.
+los originales mobile, y del hero con `common/main.webp` de la app. Las copas se
+cargan de forma diferida; el hero tiene prioridad de carga.
+
+Las ilustraciones de estados y secciones salen de `src/shared/illustrations.ts`
+(30 claves). Mobile declara las mismas claves para los mismos archivos, y una
+prueba verifica nombres de clave, igualdad binaria con las copias de la app, el
+presupuesto de 260 kB, la transparencia y la proporción real de cada imagen. La
+auditoría de 2026-11 sumó `updateRequired`, `paymentNotCompleted`,
+`cameraPermission` y `sessionExpired` (escenas 4:3) y `paymentConfirmed`,
+`refund`, `emailLetter`, `privateCellar`, `aiProfileEmpty`, `mapUnavailable` y
+`eventCancelled` (naturalezas muertas 1:1). `illustrationAspectRatio` da el
+ancho/alto de cada clave, así `IllustratedState` reserva la caja real en lugar de
+una lista de tipos cuadrados; el estado `session` muestra `sessionExpired`. Las
+ilustraciones son decorativas (`alt=""`): el título y la descripción que las
+acompañan llevan el significado.
+
+Los estados de error las reutilizan. `RouteErrorBoundary` envuelve tanto el
+outlet del AppShell como todo el árbol de rutas, así una falla de render en una
+página fuera del shell (ingreso, regreso del pago, pagos del partner) muestra la
+escena 500 con Reintentar en lugar de una página en blanco. Una lectura fallida
+muestra la escena de su tipo (`stateIllustration` en
+`presentation/feedback/illustratedState.ts`): con `QueryErrorState` (secciones
+sociales del Inicio) o, cuando el bloque conserva su propio texto, con
+`EmptyState` (entradas, términos, comparación de vinos, `AdminQueryError`).
+`EmptyState compact` mantiene los bloques chicos, como las tablas de admin, cerca
+de su tamaño anterior. Todo estado de no encontrado usa `notFound` (vino, bodega,
+ruta, evento, entrada). El ingreso muestra `sessionExpired` con «Tu sesión
+expiró» cuando la sesión anterior terminó porque se rechazó su renovación, nunca
+en una primera visita.
+
+Los estados de espera, vacíos y de acciones también las usan. El regreso del
+pago muestra una escena por comprobante: `paymentConfirmed`, `timeout`
+(pendiente o en revisión), `paymentNotCompleted`, `refund` (devolución pendiente
+o devuelto) y `server` cuando no se puede leer el comprobante.
+`AuthActionLayout` acepta una `illustration` opcional: `emailLetter` en la
+verificación de email, la página de revisar el correo, la recuperación de
+contraseña, la confirmación de cambio de email y la baja de correos, y `winery`
+en el onboarding. El perfil IA muestra `aiProfileEmpty` antes de que exista un
+perfil y la escena del tipo de falla en los errores; el error al guardar el test
+de gustos muestra `server`; un lugar vacío de la comparación muestra `noWines`;
+la caja del mapa muestra `mapUnavailable` dentro de su alto reservado;
+`EventStateNotice` marca eventos y entradas cancelados (`eventCancelled`) y
+postergados (`timeout`). Los vacíos compactos cubren la lista de usuarios
+bloqueados y las tablas y paneles de admin (vinos, bodegas, eventos, rutas,
+reseñas, usuarios, propuestas, cola y detalle de publicaciones sociales,
+historial de anuncios, interacción con push y cambios de versión de la app). Las
+pistas chicas en línea quedan solo con texto.
+En el perfil público, las secciones de reseñas y cava muestran `QueryErrorState`
+con Reintentar cuando fallan al cargar, y una cava oculta muestra
+`privateCellar`; un hilo de comentarios vacío muestra un `noReviews` compacto.
+La página de pagos del partner pasa su estado a `AuthActionLayout`:
+`paymentConfirmed` cuando la cuenta está conectada o el regreso de Mercado Pago
+salió bien, `timeout` mientras termina el regreso, `paymentNotCompleted` después
+de una conexión fallida y `partnerEvents` antes de conectar; el ingreso queda
+sin ilustración. En el editor de eventos, `PaymentAccountStatus` marca una
+cuenta conectada con un `paymentConfirmed` chico y una consulta de estado
+fallida con un `server` chico.
 
 Poppins 400/500/600/700 se sirve desde `public/fonts/poppins`, con
 `font-display: swap` y licencia incluida. No se consulta un proveedor externo
@@ -203,7 +287,13 @@ los textos de fechas usan el idioma activo. Coordenadas cero son válidas;
 coordenadas ausentes se modelan como null y no se convierten en (0,0).
 
 `Modal` administra pila, foco inicial/trap/restauración, Escape del modal superior,
-background inert/aria-hidden y bloqueo de scroll. Los overlays de cava, alta a
+background inert/aria-hidden y bloqueo de scroll. Cuando el control que abrió un
+diálogo ya no está al cerrarlo, o desaparece enseguida (una inscripción rechazada, un
+evento cancelado), el foco pasa al control más cercano que sigue en la página en lugar
+del body. Salir de los controles del paladar devuelve el foco a «Ajustar». Los menús
+de idioma y de cuenta del encabezado anuncian su desplegable (`aria-haspopup`,
+`aria-expanded`, `aria-controls`), se cierran con Escape devolviendo el foco a su
+botón y con un clic afuera. Cada botón «Desbloquear» nombra a la persona. Los overlays de cava, alta a
 cava, búsqueda de comparación y administración (formularios, confirmaciones IA,
 acciones de usuarios y detalle de submissions) usan `Modal`; `AdminFormDialog`
 ignora el clic exterior para no descartar formularios. El avatar del perfil es un

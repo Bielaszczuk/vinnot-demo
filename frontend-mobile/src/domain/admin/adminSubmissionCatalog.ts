@@ -3,9 +3,13 @@
  * @contract: keep in sync with frontend-react/src/domain/admin/adminSubmissionCatalog.ts
  * (the catalog values; the decision draft below is mobile form state).
  */
-import type { AdminWineSubmissionDecision, AdminWineSubmissionDecisionInput } from "./admin.types";
+import type {
+  AdminWineSubmission,
+  AdminWineSubmissionDecision,
+  AdminWineSubmissionDecisionInput,
+} from "./admin.types";
 import { parseOptionalDecimal } from "./adminWineDraft";
-import { SUBMISSION_DECISION_REASONS, type SubmissionReason } from "./moderationReasons";
+import { MAX_SUBMISSION_REASON_LENGTH, submissionDecisionReasons, type SubmissionReason } from "./moderationReasons";
 
 export type SubmissionCatalogField = "winery" | "country" | "region" | "grape";
 
@@ -67,7 +71,6 @@ export interface SubmissionDecisionDraft {
 }
 
 export type SubmissionDecisionErrorCode =
-  | "reasonRequired"
   | "targetWineRequired"
   | "vintageInvalid"
   | "alcoholInvalid";
@@ -87,16 +90,25 @@ export const SUBMISSION_OVERRIDE_LIMITS = {
   maxVintage: 2100,
 } as const;
 
-export function defaultSubmissionReason(decision: AdminWineSubmissionDecision): SubmissionReason {
-  return SUBMISSION_DECISION_REASONS[decision][0];
+export function defaultSubmissionReason(
+  decision: AdminWineSubmissionDecision,
+  hasPhoto = true,
+): SubmissionReason {
+  return submissionDecisionReasons(decision, hasPhoto)[0]!;
+}
+
+/** Whether the submission carries a label photo the moderator can look at. */
+export function hasSubmissionPhoto(submission: Pick<AdminWineSubmission, "imageAvailable" | "imageUrl">): boolean {
+  return submission.imageAvailable || !!submission.imageUrl;
 }
 
 export function emptySubmissionDecisionDraft(
   decision: AdminWineSubmissionDecision = "APPROVE_NEW",
+  hasPhoto = true,
 ): SubmissionDecisionDraft {
   return {
     decision,
-    reasonCode: defaultSubmissionReason(decision),
+    reasonCode: defaultSubmissionReason(decision, hasPhoto),
     reasonNote: "",
     targetWine: null,
     wineName: "",
@@ -112,8 +124,6 @@ export function emptySubmissionDecisionDraft(
 
 export function validateSubmissionDecision(draft: SubmissionDecisionDraft): SubmissionDecisionError[] {
   const errors: SubmissionDecisionError[] = [];
-  if (draft.reasonCode === "OTHER" && !draft.reasonNote.trim())
-    errors.push({ field: "reasonNote", code: "reasonRequired" });
   if (draft.decision === "MERGE_EXISTING" && !draft.targetWine)
     errors.push({ field: "targetWine", code: "targetWineRequired" });
   if (draft.decision === "APPROVE_NEW") {
@@ -135,16 +145,18 @@ export function validateSubmissionDecision(draft: SubmissionDecisionDraft): Subm
 const text = (value: string | null | undefined) => value?.trim() || undefined;
 const numeric = (value: string) => parseOptionalDecimal(value) ?? undefined;
 
-/** Builds POST /admin/wine-submissions/{id}/decision; `reason` is the resolved preset or note. */
-export function toSubmissionDecisionPayload(
-  draft: SubmissionDecisionDraft,
-  reason: string,
-): AdminWineSubmissionDecisionInput {
+/**
+ * Builds PATCH /admin/wine-submissions/{id}/decision: the preset code, and the note only under
+ * OTHER (trimmed, up to 500 characters, left out when empty).
+ */
+export function toSubmissionDecisionPayload(draft: SubmissionDecisionDraft): AdminWineSubmissionDecisionInput {
   const approve = draft.decision === "APPROVE_NEW";
   const grapes = draft.grapes.map((grape) => grape.trim()).filter(Boolean);
+  const note = draft.reasonCode === "OTHER" ? draft.reasonNote.trim().slice(0, MAX_SUBMISSION_REASON_LENGTH) : "";
   return {
     decision: draft.decision,
-    reason: reason.trim(),
+    reasonCode: draft.reasonCode,
+    note: note || undefined,
     targetWineId: draft.decision === "MERGE_EXISTING" ? draft.targetWine?.id : undefined,
     wineName: approve ? text(draft.wineName) : undefined,
     wineryName: approve ? text(draft.wineryName) : undefined,

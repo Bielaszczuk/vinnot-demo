@@ -2,7 +2,7 @@ import React from "react";
 import { describe, it, expect, beforeEach, jest } from "@jest/globals";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import RegisterScreen from "../../../../../app/(auth)/register";
-import { AuthValidationError } from "@/presentation/features/auth";
+import { AuthApiError, AuthValidationError } from "@/presentation/features/auth";
 
 const mockSelection = { version: "v1", locale: "es", contentHash: "a".repeat(64), accepted: true };
 jest.mock("@/presentation/hooks/useLegalAgreement", () => ({ useLegalAgreement: () => ({ selection: mockSelection, error: false }) }));
@@ -195,6 +195,32 @@ describe("register route container", () => {
     });
 
     expect(screen.getByTestId("server-error").props.children).toBe("Datos inválidos");
+  });
+
+  it("marks a taken email or username on its field and keeps the banner", async () => {
+    mockRegister.mockImplementation(async () => {
+      throw new AuthApiError("authErrors.emailAlreadyExists", 409, false, "EMAIL_ALREADY_EXISTS");
+    });
+    const screen = render(<RegisterScreen />);
+    fireEvent.press(screen.getByTestId("submit"));
+    await waitFor(() => {
+      expect(mockSetError).toHaveBeenCalledWith(
+        "email",
+        expect.objectContaining({ type: "server", message: "authErrors.emailAlreadyExists" }),
+      );
+    });
+    expect(screen.getByTestId("server-error").props.children).toBe("authErrors.emailAlreadyExists");
+
+    mockRegister.mockImplementation(async () => {
+      throw new AuthApiError("authErrors.usernameAlreadyExists", 409, false, "USERNAME_ALREADY_EXISTS");
+    });
+    fireEvent.press(screen.getByTestId("submit"));
+    await waitFor(() => {
+      expect(mockSetError).toHaveBeenCalledWith(
+        "username",
+        expect.objectContaining({ type: "server", message: "authErrors.usernameAlreadyExists" }),
+      );
+    });
   });
 
   it("exchanges a social credential and authenticates", async () => {

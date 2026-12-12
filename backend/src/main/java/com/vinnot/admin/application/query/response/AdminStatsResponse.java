@@ -2,19 +2,20 @@ package com.vinnot.admin.application.query.response;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/** Dashboard counters; {@code totalUsers}, {@code activeUsers} and {@code users} are {@code null} for moderators. */
 public record AdminStatsResponse(
-        long totalUsers,
+        Long totalUsers,
         long totalWines,
         long totalWineries,
         long totalEvents,
         long totalReviews,
         long totalRoutes,
-        long activeUsers,
+        Long activeUsers,
         long publishedEvents,
         long publishedRoutes
 ) {
     @JsonProperty("users")
-    public long users() {
+    public Long users() {
         return totalUsers;
     }
 

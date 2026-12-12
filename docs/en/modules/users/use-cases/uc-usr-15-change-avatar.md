@@ -8,7 +8,7 @@
 | Actors | Signed-in user |
 | Lucidchart IDs | [WEB UC-ACC-03](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [APK UC-ACC-03](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit) |
 | Requirements | [`RF-WEB-USR-20`](../requirements.md), [`RF-APK-USR-22`](../requirements.md) |
-| Test cases | [`CP-USR-42`](../testing.md), [`CP-USR-43`](../testing.md), [`CP-USR-44`](../testing.md), [`CP-USR-45`](../testing.md) |
+| Test cases | [`CP-USR-42`](../testing.md), [`CP-USR-43`](../testing.md), [`CP-USR-72`](../testing.md), [`CP-USR-44`](../testing.md), [`CP-USR-45`](../testing.md) |
 
 ## Preconditions
 

@@ -9,11 +9,11 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { Icon } from './Icon'
+import { captureFocusOrigin, focusableWithin, trapTabKey } from '@hooks/ui/focusTrap'
 
 const activeDialogs: HTMLElement[] = []
 let previousOverflow = ''
 let background: { element: HTMLElement; inert: boolean; hidden: string | null } | undefined
-const focusableSelector = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 /** Popovers portaled over the dialog (Radix popper layers) keep focus and their own keys. */
 const layerSelector = '[data-radix-popper-content-wrapper]'
 
@@ -91,14 +91,12 @@ export function Modal({
     if (!isOpen) return
     const dialog = dialogRef.current
     if (!dialog) return
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const restoreFocus = captureFocusOrigin()
     if (activeDialogs.length === 0) previousOverflow = document.body.style.overflow
     activeDialogs.push(dialog)
     updateDialogStack()
     const isTop = () => activeDialogs.at(-1) === dialog
-    const focusable = () => [...dialog.querySelectorAll<HTMLElement>(focusableSelector)]
-      .filter(element => !element.closest('[hidden], [aria-hidden="true"]') && element.tabIndex >= 0)
-    const focusFirst = () => (focusable()[0] ?? dialog).focus()
+    const focusFirst = () => (focusableWithin(dialog)[0] ?? dialog).focus()
     const inLayer = (target: EventTarget | null) => target instanceof Element && !!target.closest(layerSelector)
     focusFirst()
 
@@ -110,17 +108,7 @@ export function Modal({
         e.stopPropagation()
         closeRef.current()
       }
-      if (e.key === 'Tab') {
-        const controls = focusable()
-        const first = controls[0]
-        const last = controls.at(-1)
-        if (!first || !last) { e.preventDefault(); dialog!.focus(); return }
-        if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
-          e.preventDefault(); last.focus()
-        } else if (!e.shiftKey && (document.activeElement === last || document.activeElement === dialog)) {
-          e.preventDefault(); first.focus()
-        }
-      }
+      if (e.key === 'Tab') trapTabKey(e, dialog!)
     }
     const keepFocus = (event: FocusEvent) => {
       if (isTop() && event.target instanceof Node && !dialog.contains(event.target) && !inLayer(event.target)) focusFirst()
@@ -137,7 +125,7 @@ export function Modal({
       activeDialogs.splice(activeDialogs.indexOf(dialog), 1)
       updateDialogStack()
       if (activeDialogs.length === 0) document.body.style.overflow = previousOverflow
-      if (wasTop && previousFocus?.isConnected && !previousFocus.closest('[inert]')) previousFocus.focus()
+      if (wasTop) restoreFocus()
     }
   }, [isOpen])
 

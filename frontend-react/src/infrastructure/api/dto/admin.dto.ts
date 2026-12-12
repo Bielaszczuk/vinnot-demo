@@ -5,20 +5,23 @@
  * Infrastructure-only types (must not depend on domain layer).
  */
 
+import type { GrapeShareDto } from './wines.base.dto'
+
 export interface AdminStatsDto {
-  users?: number
+  /** `null` for moderators. */
+  users?: number | null
   wines?: number
   wineries?: number
   events?: number
   reviews?: number
   routes?: number
-  totalUsers?: number
+  totalUsers?: number | null
   totalWines?: number
   totalWineries?: number
   totalEvents?: number
   totalReviews?: number
   totalRoutes?: number
-  activeUsers?: number
+  activeUsers?: number | null
   publishedEvents?: number
   publishedRoutes?: number
 }
@@ -81,6 +84,9 @@ export interface AdminWineDto {
   tanninScore?: number | null
   bodyScore?: number | null
   sweetnessScore?: number | null
+  grapeComposition?: GrapeShareDto[] | null
+  vineyardAltitudeMinMeters?: number | null
+  vineyardAltitudeMaxMeters?: number | null
 }
 
 export interface AdminWinePayloadDto {
@@ -103,6 +109,11 @@ export interface AdminWinePayloadDto {
   tanninScore?: number | null
   bodyScore?: number | null
   sweetnessScore?: number | null
+  /** When present it also sets `grapes` (#568); null clears a stored composition. */
+  grapeComposition?: GrapeShareDto[] | null
+  /** 0..6000, min ≤ max; null clears a stored value. */
+  vineyardAltitudeMinMeters?: number | null
+  vineyardAltitudeMaxMeters?: number | null
 }
 
 export interface AdminWineryDto {
@@ -319,6 +330,8 @@ export interface AdminWineSubmissionDto {
     | 'NEEDS_REVIEW'
     | 'CHANGES_REQUESTED'
   reviewReason?: string | null
+  /** Preset code of the decision (QM5-9); absent on older decisions. */
+  decisionReasonCode?: string | null
   reviewConfidence?: number | null
   matchedWineId?: string | null
   createdWineId?: string | null
@@ -335,7 +348,10 @@ export interface AdminWineSubmissionDto {
 
 export interface AdminWineSubmissionDecisionRequestDto {
   decision: 'APPROVE_NEW' | 'MERGE_EXISTING' | 'REJECT' | 'REQUEST_CORRECTIONS'
-  reason: string
+  /** Preset code valid for the decision, or `OTHER` (QM5-9). */
+  reasonCode: string
+  /** Only with `OTHER`, up to 500 characters. */
+  note?: string
   targetWineId?: string
   wineName?: string
   wineryName?: string

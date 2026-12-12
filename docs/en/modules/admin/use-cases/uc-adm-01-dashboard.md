@@ -27,7 +27,7 @@
 
 ## Alternative flows
 
-- 3a. The person is a moderator: they do not see the users total or the users and notifications shortcuts.
+- 3a. The person is a moderator: the API returns `null` for the total and active users, and the client shows neither those counts nor the users and notifications shortcuts.
 - 2a. A request fails: the error with retry is shown, never zero pending items.
 
 ## Business rules

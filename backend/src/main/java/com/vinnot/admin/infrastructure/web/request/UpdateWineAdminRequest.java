@@ -15,7 +15,7 @@ public record UpdateWineAdminRequest(
         @Size(max = 255) String name,
         UUID wineryId,
         @Size(max = 50) String wineType,
-        @Min(1800) @Max(2100) Integer vintage,
+        @Max(2100) Integer vintage,
         @Size(max = 100) String style,
         @Size(max = 50) List<@Size(max = 100) String> grapes,
         @Size(max = 50) List<@Size(max = 100) String> allergens,
@@ -33,6 +33,9 @@ public record UpdateWineAdminRequest(
         @Min(0) @Max(100) Integer tanninScore,
         @Min(0) @Max(100) Integer bodyScore,
         @Min(0) @Max(100) Integer sweetnessScore,
-        @Size(max = 50) Set<@Size(max = 64) String> clearFields
+        @Size(max = 50) Set<@Size(max = 64) String> clearFields,
+        List<GrapeShareRequest> grapeComposition,
+        Integer vineyardAltitudeMinMeters,
+        Integer vineyardAltitudeMaxMeters
 ) {
 }

@@ -189,6 +189,20 @@ class AccountActionCommandHandlersTest {
     }
 
     @Test
+    void theLockedMessageNeverEchoesTheStaffReason() {
+        user.verifyEmail();
+        user.lock("OTHER: repeated spam reported by moderators");
+        when(userRepository.findByEmailOrUsername(EMAIL)).thenReturn(Optional.of(user));
+        when(passwordHashing.matches(VALID_PASSWORD, "old-hash")).thenReturn(true);
+
+        assertThatThrownBy(() -> loginHandler()
+                .execute(new LoginCommand(EMAIL, VALID_PASSWORD, false)))
+                .isInstanceOf(BusinessRuleViolationException.class)
+                .hasMessage("Account is locked")
+                .extracting("code").isEqualTo("ACCOUNT_LOCKED");
+    }
+
+    @Test
     void loginOffersReactivationOnlyAfterValidCredentials() {
         user.verifyEmail();
         user.deactivate();

@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react-native";
 import { useFollowToggle } from "./useFollowToggle";
 
-type Callbacks = { onError?: () => void; onSuccess?: () => void };
+type Callbacks = { onError?: (error?: unknown) => void; onSuccess?: () => void };
 const mockFollow = jest.fn<void, [string, Callbacks]>();
 const mockUnfollow = jest.fn<void, [string, Callbacks]>();
 const mockShowError = jest.fn();
@@ -44,4 +44,12 @@ it("takes the refreshed server state as the truth", () => {
   expect(result.current.following).toBe(true);
   rerender({ following: false });
   expect(result.current.following).toBe(false);
+});
+
+it("says the profile is no longer available when the member left or blocked the reader", () => {
+  const { result } = renderHook(() => useFollowToggle("u-2", false));
+  act(() => result.current.toggle());
+  act(() => mockFollow.mock.calls[0]![1].onError?.({ status: 404, code: "NOT_FOUND", message: "User not found" }));
+  expect(result.current.following).toBe(false);
+  expect(mockShowError).toHaveBeenCalledWith("social.followUnavailable");
 });

@@ -31,9 +31,10 @@
 
 ## External links
 
-Server-provided links (winery website, event contact) open through
-`useExternalLink`, which only allows `https`, `http`, `mailto` and `tel`
-(`domain/navigation/externalUrl.ts`). Other schemes (`javascript:`, `file:`,
+Server-provided links (winery website, email, phone and maps; event contact and
+maps) open through `useExternalLink`, which only allows `https`, `http`, `mailto`
+and `tel` (`domain/navigation/externalUrl.ts`, which also builds the `mailto:`,
+`tel:` and maps links; phone formatting is removed before opening). Other schemes (`javascript:`, `file:`,
 `intent:`, custom app schemes) and system failures show an error toast.
 
 ## Accessibility
@@ -75,6 +76,12 @@ same module, which adds a local provider only while `inModal` is true. It also
 adds a local toast host (`ModalScreenToastHost` from `ToastProvider`), because the
 root toast host is covered by the modal too; the scanner route wraps itself in
 that toast host for its own messages.
+Admin detail sheets are plain native `Modal`s whose toasts come from the screen's
+view model, outside the modal, so a local toast host would not catch them. The
+sheet renders `ModalToastOutlet` (from `presentation/providers`) inside itself:
+while it is mounted, the nearest `ToastProvider` draws its toasts there instead of
+at the root (the last outlet mounted wins). The outlet sits inside the sheet view,
+because VoiceOver skips siblings of a view with `accessibilityViewIsModal`.
 Do not use `FullWindowOverlay`: it can cover native `Modal` confirmations opened
 from a sheet, such as account deletion.
 Sheets driven by a `visible` prop may call `dismiss()` while closed, for example
@@ -104,7 +111,10 @@ keyboard-height room at its end (`useAndroidKeyboardSpace`) so low fields such a
 the event contact phone can still scroll above it. Business callbacks and contracts remain with the feature.
 
 Already adapted native modals (`AdminDetailSheet`, `CellarReviewSheet`,
-reauthentication and deletion) retain their shells. Do not add a second keyboard
+reauthentication and deletion) retain their shells. `AdminDetailSheet` takes
+`revealEndKey`: each new value scrolls to the end once the content grows, so the
+user sheet's ban, unban and delete confirmations, which open at its bottom, come
+into view. Do not add a second keyboard
 compensation mechanism inside Gorhom. `AuthLayout` protects the top area outside
 the scroll; on Android it reserves the same keyboard-height room at the end of
 its scroll (a `KeyboardAvoidingView` `height` is not restored on edge-to-edge
@@ -118,3 +128,15 @@ a growing multiline field) and the Android keyboard-height room at the end.
 when a fixed footer outside the scroll must rise on iOS (the AI profile editor),
 which then turns the insets off. Welcome scrolls so
 its copy and actions remain reachable at the largest Dynamic Type.
+
+The primary action of a long form sheet is pinned with `BottomSheetStickyFooter`
+(through `footerComponent`), which Gorhom keeps above the keyboard, and the scroll
+leaves room under its last field: the admin entity forms, the event editor (close
+and save), the event cancellation sheet (keep and confirm, also with the «Other»
+note open) and the report sheet (send and cancel, whose draft the menu owns with
+`useReportDraft`). On iOS, `TextField` adds a «Done» bar above number and phone
+pads, which have no return key, and a short multiline note that sits above its
+confirm button (the registration approval note) hides the keyboard from its Done
+key. The reauthentication password confirms from the keyboard's Go key. A map
+inside a scrolling screen never takes one-finger swipes: the events list map only
+zooms, and `LocationPickerMap` pans only after «Move the map».

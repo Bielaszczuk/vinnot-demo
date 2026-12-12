@@ -8,16 +8,6 @@ export type {
   UpdateCellarEntryOptions,
 } from './cellar.types'
 
-export {
-  addToCellarSchema,
-  updateCellarEntrySchema,
-} from './cellar.validators'
-
-export type {
-  AddToCellarInput,
-  UpdateCellarEntryInput,
-} from './cellar.validators'
-
 export { summarizeCellar } from './cellar.stats'
 export type { CellarSummary, CellarTypeShare } from './cellar.stats'
 

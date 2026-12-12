@@ -15,7 +15,7 @@ import {
 import type { AdminCountry, AdminRegion } from "@/domain/admin/admin.types";
 import { lightTokens, radii } from "@/shared/theme/tokens";
 import { textStyles } from "@/shared/theme/typography";
-import { useCountryName } from "@/presentation/hooks/useCountryName";
+import { useCountryName, useSortByCountryName } from "@/presentation/hooks/useCountryName";
 import { NotificationOptionPicker } from "./NotificationOptionPicker";
 import { notificationStyles } from "./notificationStyles";
 
@@ -84,6 +84,7 @@ export function AnnouncementAudienceForm({
 }) {
   const { t } = useTranslation();
   const countryName = useCountryName();
+  const sortByCountryName = useSortByCountryName();
   const noChannel = !audience.email && !audience.push;
   return (
     <View style={notificationStyles.card}>
@@ -126,7 +127,7 @@ export function AnnouncementAudienceForm({
       <NotificationOptionPicker
         label={t("admin.notifications.audience.country")}
         value={audience.countryId}
-        options={countries.map((country) => ({ ...country, name: countryName(country.name) }))}
+        options={sortByCountryName(countries, (country) => country.name).map((country) => ({ ...country, name: countryName(country.name) }))}
         allLabel={t("admin.notifications.audience.allCountries")}
         disabled={disabled}
         onSelect={onCountryChange}

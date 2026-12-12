@@ -20,6 +20,7 @@ import { Avatar } from "@/presentation/components/ui/Atoms";
 import { Button } from "@/presentation/components/ui/Button";
 import { ImageCropModal } from "@/presentation/components/features/media/ImageCropModal";
 import { useImageCropRequest } from "@/presentation/hooks/useImageCropRequest";
+import { usePermissionSettingsPrompt } from "@/presentation/hooks/usePermissionSettingsPrompt";
 import { useUploadAvatar } from "@/presentation/hooks/queries/user";
 import { useToast } from "@/presentation/providers/ToastProvider";
 import { lightTokens } from "@/shared/theme/tokens";
@@ -40,6 +41,7 @@ export function AvatarPickerSheet({ visible, user, onClose, onUploaded }: Avatar
   const { showSuccess, showError } = useToast();
   const uploadAvatar = useUploadAvatar();
   const crop = useImageCropRequest();
+  const promptPermissionSettings = usePermissionSettingsPrompt();
 
   useEffect(() => {
     if (!visible) {
@@ -52,7 +54,7 @@ export function AvatarPickerSheet({ visible, user, onClose, onUploaded }: Avatar
   const pickAvatar = async (source: AvatarSource) => {
     const result = await avatarSelectionService.select(source, crop.adjust);
     if (result.status === "permission_denied") {
-      showError(t("profile.avatarPermissionDenied"));
+      promptPermissionSettings(t("profile.avatarPermissionTitle"), t("profile.avatarPermissionDenied"));
       return;
     }
     if (result.status !== "selected") return;

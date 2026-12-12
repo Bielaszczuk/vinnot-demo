@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -20,9 +20,11 @@ type AuthLayoutProps = {
   heroTitle: ReactNode;
   heroSubtitle: string;
   children: ReactNode;
+  /** Each new non-empty value scrolls back to the top, where the form shows its error banner. */
+  scrollToTopOn?: string | null;
 };
 
-export function AuthLayout({ heroTitle, heroSubtitle, children }: AuthLayoutProps) {
+export function AuthLayout({ heroTitle, heroSubtitle, children, scrollToTopOn }: AuthLayoutProps) {
   const insets = useSafeAreaInsets();
   // Edge-to-edge Android does not resize for the docked keyboard and does not
   // restore a KeyboardAvoidingView height: reserve keyboard room inside the scroll
@@ -32,6 +34,10 @@ export function AuthLayout({ heroTitle, heroSubtitle, children }: AuthLayoutProp
     followNativeFocus: true,
   });
   const keyboardSpace = useAndroidKeyboardSpace();
+
+  useEffect(() => {
+    if (scrollToTopOn) scroll.current?.scrollTo({ y: 0, animated: true });
+  }, [scroll, scrollToTopOn]);
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>

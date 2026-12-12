@@ -26,7 +26,7 @@ vi.mock('@hooks/queries/admin/useAdminSocialPosts', () => ({
 
 const terroir: ContentPillarSettings = {
   code: 'TERROIR', nameEs: 'Terruño', nameEn: 'Terroir', weight: 3, active: true, autoApprove: false,
-  performance: { measuredPosts: 4, views: 5000, interactions: 300, factor: 1.25 },
+  performance: { measuredPosts: 4, views: 5000, interactions: 300, factor: 1.25 }, autoApproveGloballyEnabled: true,
 }
 
 describe('content pillars panel view model', () => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useLocalizedMessage } from '@hooks/useLocalizedMessage'
 import { catalogImagesService } from '@application/services/catalogImages.service'
 import { acceptsCatalogImage } from '@domain/media/catalogImages'
 import { usePendingImageCrop } from './usePendingImageCrop'
@@ -10,9 +10,8 @@ import { usePendingImageCrop } from './usePendingImageCrop'
  * pending upload cancelled when the picker unmounts.
  */
 export function useCatalogImageUpload(onChange: (value: string | null) => void, onBusyChange: (busy: boolean) => void) {
-  const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useLocalizedMessage()
   const pending = useRef<AbortController | null>(null)
   const crop = usePendingImageCrop()
   const callbacks = useRef({ onChange, onBusyChange })
@@ -29,7 +28,7 @@ export function useCatalogImageUpload(onChange: (value: string | null) => void, 
       if (!controller.signal.aborted) callbacks.current.onChange(imageUrl)
     } catch (failure) {
       if (!controller.signal.aborted) {
-        setError(t(failure instanceof Error && failure.message === 'INVALID_CATALOG_IMAGE' ? 'media.catalog.invalid' : 'media.failed'))
+        setError((translate) => translate(failure instanceof Error && failure.message === 'INVALID_CATALOG_IMAGE' ? 'media.catalog.invalid' : 'media.failed'))
       }
     } finally {
       if (!controller.signal.aborted) { pending.current = null; setBusy(false); callbacks.current.onBusyChange(false) }
@@ -38,7 +37,7 @@ export function useCatalogImageUpload(onChange: (value: string | null) => void, 
 
   function pick(file?: File) {
     if (!file || pending.current) return
-    if (!acceptsCatalogImage(file.type, file.size)) { setError(t('media.catalog.invalid')); return }
+    if (!acceptsCatalogImage(file.type, file.size)) { setError((translate) => translate('media.catalog.invalid')); return }
     setError(null)
     crop.open(file)
   }

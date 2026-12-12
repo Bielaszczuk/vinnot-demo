@@ -41,7 +41,7 @@
 ## Reglas de negocio
 
 - Seguir es asimétrico y no requiere aprobación; las dos operaciones son idempotentes.
-- El punto por seguidor tiene como clave el ID de quien sigue, un límite propio de 10 por día y cuenta para el tope global de 40 puntos diarios ([Gamificación](../../gamification/README.md)).
+- El punto por seguidor tiene como clave el ID de quien sigue, se otorga una sola vez por seguidor (volver a seguir después de dejar de seguir no otorga nada), tiene un límite propio de 10 por día y cuenta para el tope global de 40 puntos diarios ([Gamificación](../../gamification/README.md)).
 - El push se envía una vez por seguidor, miembro seguido y día UTC; el aviso es solo un push.
 - Un bloqueo borra los seguimientos en ambas direcciones y quita sus puntos en la misma transacción ([UC-COM-02](uc-com-02-block-user.md)).
 - Borrar una cuenta borra sus seguimientos en ambas direcciones.

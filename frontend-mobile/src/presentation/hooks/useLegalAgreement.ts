@@ -44,6 +44,10 @@ export function useLegalAgreement(mode: "registration" | "account", userId?: str
     return () => { disposed = true; generation.current = attempt + 1; };
   }, [active, load, revision]);
   const document = snapshot?.key === key ? snapshot.document : undefined;
+  // This account already accepted (in another language): re-checking for the new language keeps the
+  // app mounted, so changing the language never closes the screen the member is on.
+  const acceptedBefore = mode === "account" && !!snapshot && snapshot.key !== key && !snapshot.required
+    && snapshot.key.startsWith(mode + ":" + (userId ?? "guest") + ":");
   const stamp = document ? key + ":" + document.contentHash : undefined;
   const checked = !!stamp && choice === stamp;
   const retry = () => {
@@ -76,9 +80,9 @@ export function useLegalAgreement(mode: "registration" | "account", userId?: str
   }
   return {
     document, checked, setChecked: (value: boolean) => setChoice(value ? stamp : undefined),
-    required: snapshot?.key !== key || snapshot.required,
-    loading: active && !document && failure !== key,
-    error: failure === key, offline: failure === key && offline, sending, retry, accept, locale,
+    required: snapshot?.key === key ? snapshot.required : !acceptedBefore,
+    loading: active && !document && failure !== key && !acceptedBefore,
+    error: failure === key && !acceptedBefore, offline: failure === key && offline && !acceptedBefore, sending, retry, accept, locale,
     selection: checked && document ? selectTerms(document) : undefined,
   };
 }

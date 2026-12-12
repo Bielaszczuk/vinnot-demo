@@ -3,8 +3,9 @@ import { Icon } from '@components/ui/Icon'
 import { Button } from '@components/ui/Button'
 import { Card } from '@components/ui/Card'
 import { Input } from '@components/ui/Input'
+import { useFocusReturnAfterBusy } from '@hooks/ui/useFocusReturnAfterBusy'
 import type { UserProfileViewModel } from './useUserProfileViewModel'
-import { formatProfileDate } from './UserProfileFormatters'
+import { formatProfileDate, profileRoleKey } from './UserProfileFormatters'
 
 interface UserProfileTabProps {
   vm: UserProfileViewModel
@@ -23,6 +24,9 @@ export function UserProfileAccountTab({ vm }: UserProfileTabProps) {
     handleDeleteAccount,
     handleRequestEmailChange,
   } = vm
+  // Cancelling the identity confirmation must not leave focus on the page body.
+  const deactivateTrigger = useFocusReturnAfterBusy<HTMLButtonElement>(deactivateAccountMutation.isPending)
+  const deleteTrigger = useFocusReturnAfterBusy<HTMLButtonElement>(deleteAccountMutation.isPending)
 
   return (
     <div className="space-y-6">
@@ -40,7 +44,7 @@ export function UserProfileAccountTab({ vm }: UserProfileTabProps) {
             <div className="flex gap-1.5">
               {(user?.roles || []).map((role) => (
                 <span key={role} className="rounded-full bg-wine-100 px-2 py-0.5 text-xs font-medium text-wine-700">
-                  {role.replace('ROLE_', '')}
+                  {t(profileRoleKey(role))}
                 </span>
               ))}
             </div>
@@ -87,6 +91,7 @@ export function UserProfileAccountTab({ vm }: UserProfileTabProps) {
         </h2>
         <p className="mb-4 text-sm text-gray-700">{t('profile.dangerZoneDesc')}</p>
         <Button
+          ref={deactivateTrigger}
           variant="danger"
           isLoading={deactivateAccountMutation.isPending}
           onClick={handleDeactivateAccount}
@@ -99,6 +104,7 @@ export function UserProfileAccountTab({ vm }: UserProfileTabProps) {
             {t('profile.deleteAccountDesc')}
           </p>
           <Button
+            ref={deleteTrigger}
             variant="danger"
             isLoading={deleteAccountMutation.isPending}
             onClick={handleDeleteAccount}

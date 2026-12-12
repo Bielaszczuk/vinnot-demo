@@ -26,6 +26,7 @@ import { Select } from '@components/ui/Select'
 import { fieldClassName } from '@components/ui/fieldStyles'
 import type { RouteDifficulty } from '@domain/route/route.types'
 import { useWineRoutesViewModel } from './useWineRoutesViewModel'
+import { SEARCH_MAX_LENGTH } from '@domain/search/searchLimits'
 
 /* ── constants ─────────────────────────────────────────────────────── */
 
@@ -79,6 +80,7 @@ export function WineRoutesPage() {
             type="search"
             aria-label={t('routes.searchLabel')}
             value={search}
+            maxLength={SEARCH_MAX_LENGTH}
             onChange={(e) => handleSearchChange(e.target.value)}
             placeholder={t('routes.searchPlaceholder')}
             className={fieldClassName({ tone: 'onDark', className: 'py-3 pl-12' })}

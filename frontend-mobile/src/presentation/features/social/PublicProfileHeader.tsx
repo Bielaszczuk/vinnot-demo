@@ -24,11 +24,14 @@ interface PublicProfileHeaderProps {
 function Counter({
   value,
   label,
+  spokenLabel,
   onPress,
   testID,
 }: {
   value: ReactNode;
   label: string;
+  /** What screen readers read: the number with its name. */
+  spokenLabel: string;
   onPress?: () => void;
   testID: string;
 }) {
@@ -37,7 +40,9 @@ function Counter({
       style={styles.counter}
       onPress={onPress}
       disabled={!onPress}
+      accessible
       accessibilityRole={onPress ? "button" : "text"}
+      accessibilityLabel={spokenLabel}
       testID={testID}
     >
       <Text style={styles.counterValue}>{value}</Text>
@@ -86,25 +91,37 @@ export function PublicProfileHeader({
           testID="counter-followers"
           value={formatNumber(followersCount)}
           label={t("social.counters.followers")}
+          spokenLabel={`${formatNumber(followersCount)} ${t("social.counters.followers")}`}
           onPress={onFollowersPress}
         />
         <Counter
           testID="counter-following"
           value={formatNumber(profile.followingCount)}
           label={t("social.counters.following")}
+          spokenLabel={`${formatNumber(profile.followingCount)} ${t("social.counters.following")}`}
           onPress={onFollowingPress}
         />
-        <Counter testID="counter-reviews" value={formatNumber(profile.reviewsCount)} label={t("social.counters.reviews")} />
+        <Counter
+          testID="counter-reviews"
+          value={formatNumber(profile.reviewsCount)}
+          label={t("social.counters.reviews")}
+          spokenLabel={`${formatNumber(profile.reviewsCount)} ${t("social.counters.reviews")}`}
+        />
         <Counter
           testID="counter-cellar"
           value={
             profile.cellarCount == null ? (
-              <Lock size={16} color={lightTokens.textTertiary} accessibilityLabel={t("social.cellarCountHidden")} />
+              <Lock size={16} color={lightTokens.textTertiary} />
             ) : (
               formatNumber(profile.cellarCount)
             )
           }
           label={t("social.counters.cellar")}
+          spokenLabel={
+            profile.cellarCount == null
+              ? `${t("social.counters.cellar")}: ${t("social.cellarCountHidden")}`
+              : `${formatNumber(profile.cellarCount)} ${t("social.counters.cellar")}`
+          }
         />
       </View>
       {action}

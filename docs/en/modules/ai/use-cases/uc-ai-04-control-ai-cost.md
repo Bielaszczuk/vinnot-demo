@@ -35,7 +35,7 @@
 
 ## Business rules
 
-- By default: 3 concurrent calls and 10 USD a month; the daily limit is off.
+- By default: 3 concurrent calls, 10 USD a month and a 2 USD daily backstop (`AI_DAILY_LIMIT_USD=0` turns the daily limit off).
 - The same profile or comparison is generated only once at a time; other requests wait for that result.
 - With the `mock` provider (the local development one) profiles use a mock generator and comparisons are unavailable; without a provider, both answer 503.
 

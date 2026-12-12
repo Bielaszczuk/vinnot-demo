@@ -1,9 +1,5 @@
-import http from '@/infrastructure/http/http'
-import axios from 'axios'
-const receiptHttp = axios.create({
-  baseURL: http.defaults.baseURL,
-  timeout: 15000,
-})
+import http, { createPublicApiHttp } from '@/infrastructure/http/http'
+const receiptHttp = createPublicApiHttp(15000)
 import type {
   EventTicketDto,
   TicketPageDto,

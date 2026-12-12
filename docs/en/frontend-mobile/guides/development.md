@@ -58,6 +58,16 @@ connected` because there is no connected app yet. Changing Node or clearing
 cache alone does not fix the incompatible contract; both the failure and fix
 were verified with Node 22.23.3.
 
+### Push notifications on the simulator
+
+Simulators are treated as unable to receive pushes, so the permission sheet,
+the device registration and tap routing are skipped there. To try them with
+`xcrun simctl push`, start Metro with `EXPO_PUBLIC_PUSH_ON_SIMULATOR=true` on a
+development build (`EXPO_ENV=development`). The flag (`featureFlags.pushOnSimulator`)
+only takes effect in a Metro development bundle (`__DEV__`) and never in a release
+or OTA bundle. Registration still depends on the simulator returning an Expo push
+token; tap routing works with a payload whose `data.url` is an accepted push route.
+
 ### Pressable styles on a device
 
 NativeWind wraps `Pressable` through `react-native-css-interop`. On a device the
@@ -215,7 +225,7 @@ closing and reopening may be required to apply it.
 
 The `production` profile uses the `production` channel and `app.config.ts`
 declares `runtimeVersion` with the `appVersion` policy, so the runtime matches
-`version` (currently `0.2.2`). Only JavaScript and asset changes are compatible
+`version` (currently `0.2.3`). Only JavaScript and asset changes are compatible
 with installed builds of that version; a native change requires a new build.
 Publish once the production backend is live, from a clean checkout of `main`:
 

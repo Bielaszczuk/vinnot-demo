@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { authClient } from '@api/clients/auth.client'
-import { reauthenticationService as service } from './reauthentication.service'
+import { isIdentityConfirmationCancelled, reauthenticationService as service } from './reauthentication.service'
 vi.mock('@api/clients/auth.client', () => ({ authClient: { reauthenticate: vi.fn() } }))
 
 describe('sensitive action confirmation', () => {
@@ -52,5 +52,12 @@ describe('sensitive action confirmation', () => {
     expect(authClient.reauthenticate).toHaveBeenCalledWith({ provider: 'APPLE', token: 'identity-token', nonce: 'nonce' })
     expect(await request).toBe('provider-proof')
     expect(service.isRequired()).toBe(false)
+  })
+  it('rejects a cancelled challenge with a recognizable cancellation, unlike a real failure', async () => {
+    const request = service.request()
+    service.cancel()
+    const error = await request.catch((reason: unknown) => reason)
+    expect(isIdentityConfirmationCancelled(error)).toBe(true)
+    expect(isIdentityConfirmationCancelled(new Error('Identity confirmation cancelled'))).toBe(false)
   })
 })

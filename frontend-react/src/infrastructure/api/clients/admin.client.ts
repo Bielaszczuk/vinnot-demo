@@ -30,6 +30,9 @@ import type { CancelEventRequestDto } from '@api/dto/events.dto'
 import { normalizePaginated } from './pagination'
 
 
+/** Optional order of a staff list (`sortBy` is one of the endpoint's accepted columns); omitted means the default order. */
+type ListSortParams = { sortBy?: string; sortDirection?: 'asc' | 'desc' }
+
 export const adminClient = {
   async uploadCatalogImage(dataUrl: string): Promise<string> {
     const response = await http.post<{ imageUrl: string }>("/admin/catalog-images", { dataUrl });
@@ -42,7 +45,7 @@ export const adminClient = {
   },
 
   // ── Wines ─────────────────────────────────────────────────────
-  async getWines(params: { page: number; size: number; search?: string }): Promise<{ items: AdminWineDto[]; totalItems: number }> {
+  async getWines(params: { page: number; size: number; search?: string } & ListSortParams): Promise<{ items: AdminWineDto[]; totalItems: number }> {
     const res = await http.get('/admin/wines', { params })
     return resolveWinePageAssetUrls(normalizePaginated<AdminWineDto>(res.data))
   },
@@ -73,7 +76,7 @@ export const adminClient = {
     search?: string
     country?: string
     region?: string
-  }): Promise<{ items: AdminWineryDto[]; totalItems: number }> {
+  } & ListSortParams): Promise<{ items: AdminWineryDto[]; totalItems: number }> {
     const res = await http.get('/admin/wineries', { params })
     return normalizePaginated<AdminWineryDto>(res.data)
   },
@@ -97,7 +100,7 @@ export const adminClient = {
   },
 
   // ── Events ────────────────────────────────────────────────────
-  async getEvents(params: { page: number; size: number; search?: string }): Promise<{ items: AdminEventDto[]; totalItems: number }> {
+  async getEvents(params: { page: number; size: number; search?: string } & ListSortParams): Promise<{ items: AdminEventDto[]; totalItems: number }> {
     const res = await http.get('/admin/events', { params })
     const page = normalizePaginated<AdminEventDto>(res.data)
     return { ...page, items: page.items.map(resolveWineAssetUrls) }
@@ -125,7 +128,7 @@ export const adminClient = {
   },
 
   // ── Routes ────────────────────────────────────────────────────
-  async getRoutes(params: { page: number; size: number; search?: string }): Promise<{ items: AdminRouteDto[]; totalItems: number }> {
+  async getRoutes(params: { page: number; size: number; search?: string } & ListSortParams): Promise<{ items: AdminRouteDto[]; totalItems: number }> {
     const res = await http.get('/admin/routes', { params })
     const page = normalizePaginated<AdminRouteDto>(res.data)
     return { ...page, items: page.items.map(resolveWineAssetUrls) }
@@ -152,7 +155,7 @@ export const adminClient = {
   },
 
   // ── Users ─────────────────────────────────────────────────────
-  async getUsers(params: { page: number; size: number; search?: string }): Promise<{ items: AdminUserDto[]; totalItems: number }> {
+  async getUsers(params: { page: number; size: number; search?: string } & ListSortParams): Promise<{ items: AdminUserDto[]; totalItems: number }> {
     // The admin endpoint adds each member's points and seal to the user fields.
     const res = await http.get('/admin/users', { params })
     const page = normalizePaginated<AdminUserDto>(res.data as Record<string, unknown>)
@@ -182,7 +185,7 @@ export const adminClient = {
   },
 
   // ── Reviews ───────────────────────────────────────────────────
-  async getReviews(params: { page: number; size: number; search?: string }): Promise<{ items: AdminReviewDto[]; totalItems: number }> {
+  async getReviews(params: { page: number; size: number; search?: string } & ListSortParams): Promise<{ items: AdminReviewDto[]; totalItems: number }> {
     const res = await http.get('/admin/reviews', { params })
     const page = normalizePaginated<AdminReviewDto>(res.data)
     return { ...page, items: page.items.map(withReviewerAvatar) }
@@ -216,7 +219,7 @@ export const adminClient = {
     size: number
     status?: AdminWineSubmissionDto['status']
     search?: string
-  }): Promise<{ items: AdminWineSubmissionDto[]; totalItems: number }> {
+  } & ListSortParams): Promise<{ items: AdminWineSubmissionDto[]; totalItems: number }> {
     const res = await http.get('/admin/wine-submissions', { params })
     return normalizePaginated<AdminWineSubmissionDto>(res.data)
   },

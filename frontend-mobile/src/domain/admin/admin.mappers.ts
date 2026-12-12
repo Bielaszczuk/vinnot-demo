@@ -4,28 +4,31 @@
  */
 import type { AdminEvent, AdminReview, AdminStats, AdminUser, AdminWine } from "./admin.types";
 import { parseBadgeTier } from "@/domain/points/badgeTiers";
+import { grapeCompositionOrNull } from "@/domain/wine/grapeComposition";
 
+/** GET /admin/stats; member counts are null for moderators (administrators only). */
 export interface AdminStatsRaw {
-  users?: number;
+  users?: number | null;
   wines?: number;
   wineries?: number;
   events?: number;
   reviews?: number;
   routes?: number;
-  totalUsers?: number;
+  totalUsers?: number | null;
   totalWines?: number;
   totalWineries?: number;
   totalEvents?: number;
   totalReviews?: number;
   totalRoutes?: number;
-  activeUsers?: number;
+  activeUsers?: number | null;
   publishedEvents?: number;
   publishedRoutes?: number;
 }
 
 export function mapAdminStatsFromRaw(raw: AdminStatsRaw): AdminStats {
   return {
-    users: raw.users ?? raw.totalUsers ?? 0,
+    // Null for a moderator: the count is withheld, not zero.
+    users: raw.users ?? raw.totalUsers ?? null,
     wines: raw.wines ?? raw.totalWines ?? 0,
     wineries: raw.wineries ?? raw.totalWineries ?? 0,
     events: raw.events ?? raw.totalEvents ?? 0,
@@ -69,6 +72,8 @@ export function mapAdminUserFromRaw(raw: Record<string, unknown>): AdminUser {
     enabled: Boolean(raw.enabled ?? raw.active ?? false),
     locked: Boolean(raw.locked ?? false),
     lockReason: (raw.lockReason ?? null) as string | null,
+    // A payload without the flag keeps the account as verified rather than inventing a pending email.
+    emailVerified: raw.emailVerified !== false,
     lastLoginAt: (raw.lastLoginAt ?? null) as string | null,
     createdAt: String(raw.createdAt ?? ""),
     points: typeof raw.points === "number" ? raw.points : 0,
@@ -89,6 +94,9 @@ export function mapAdminWineFromRaw(raw: Record<string, unknown>): AdminWine {
     country: (raw.country ?? raw.countryName ?? "") as string,
     style: (raw.style ?? null) as string | null,
     grapes: (raw.grapes ?? []) as string[],
+    grapeComposition: grapeCompositionOrNull(raw.grapeComposition as Parameters<typeof grapeCompositionOrNull>[0]),
+    vineyardAltitudeMinMeters: (raw.vineyardAltitudeMinMeters ?? null) as number | null,
+    vineyardAltitudeMaxMeters: (raw.vineyardAltitudeMaxMeters ?? null) as number | null,
     allergens: (raw.allergens ?? []) as string[],
     alcoholContent: (raw.alcoholContent ?? null) as number | null,
     descriptionEn: (raw.descriptionEn ?? null) as string | null,

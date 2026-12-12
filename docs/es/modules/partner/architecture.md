@@ -50,7 +50,10 @@ incluye:
 - estado inicial solicitado.
 
 La request se valida en el borde, pero las reglas temporales, de capacidad y de
-transición se aplican dentro del dominio.
+transición se aplican dentro del dominio. Los enlaces siguen la política de
+enlaces del evento: sitio web y QR de pago `https` (400 `EVENT_URL_NOT_HTTPS`) e
+imagen que sea una portada gestionada o una URL `https` en un host permitido (400
+`EVENT_IMAGE_HOST_NOT_ALLOWED`); un valor igual al guardado se acepta.
 
 ### Actualización y cancelación
 
@@ -72,7 +75,7 @@ fila física desapareció.
 | `GET /partner/events?search=&page=&size=` | `EVENT_CREATE` | Página de eventos propios (20 por defecto), filtrable con `search` |
 | `POST /partner/events` | `EVENT_CREATE` | `201` con el ID |
 | `PUT /partner/events/{id}` | `EVENT_UPDATE` o `EVENT_UPDATE_OWN` | `200` |
-| `DELETE /partner/events/{id}` | `EVENT_DELETE` o `EVENT_DELETE_OWN` | `204`; cancela con el motivo opcional |
+| `DELETE /partner/events/{id}` | `EVENT_DELETE` o `EVENT_DELETE_OWN` | `204`; cancela con el `reasonCode` opcional (nombre anterior `reason`) y `note`; un código desconocido responde 400 `E1001` con `details` por campo |
 | `GET /events/{eventId}/registrations` | `EVENT_UPDATE` o `EVENT_UPDATE_OWN` | Inscripciones del evento |
 | `PATCH /events/{eventId}/registrations/{registrationId}` | `EVENT_UPDATE` o `EVENT_UPDATE_OWN` | Inscripción revisada |
 
@@ -85,8 +88,10 @@ agotado, exige la cuenta de Mercado Pago vinculada del organizador
 
 ### Estados
 
-Un evento cancelado no cambia más de estado. Uno finalizado puede volver a publicado o
-a borrador, pero no cancelarse ni posponerse. `SOLD_OUT` lo calcula el sistema según el
+Los eventos cancelados y finalizados no cambian más de estado: desde `COMPLETED`, publicar,
+pasar a borrador, posponer o cancelar responde 400 (`CANNOT_PUBLISH`, `CANNOT_DRAFT`,
+`CANNOT_POSTPONE`, `CANNOT_CANCEL`), y un borrador no se puede completar (400
+`CANNOT_COMPLETE`). `SOLD_OUT` lo calcula el sistema según el
 cupo y no se puede pedir; reenviar el estado actual, incluido `SOLD_OUT`, no es un
 cambio de estado. El editor web muestra un evento agotado como publicado.
 
@@ -97,12 +102,21 @@ opcional. Aprobar una inscripción gratuita la deja esperando la confirmación d
 asiste, si el evento la pide, o confirmada; en un evento pago la deja esperando el pago.
 No se puede rechazar una inscripción confirmada ni una terminada. No hay cobro en puerta.
 
+Un motivo predefinido viaja como `organizerNoteCode` y se guarda como ese código, así cada
+persona lo lee en su idioma: `EVENT_FULL`, `REQUIREMENTS_NOT_MET` o `DUPLICATE_REGISTRATION`
+explican un rechazo; `EVENT_FULL` o `CONFIRMING_AVAILABILITY`, una lista de espera.
+`organizerNote` sigue siendo texto libre (el motivo «Otro» o una nota al aprobar) y se muestra
+tal como se escribió. Un código que no explica la acción, un código enviado con `APPROVE` o un
+código desconocido responde 400 `INVALID_ORGANIZER_NOTE_CODE` y no cambia nada. Aprobar borra
+un código de motivo anterior.
+
 ### Avisos al organizador
 
 Cada inscripción nueva le envía un correo al organizador. Los push se agrupan: 
 `NotifyEventRegistrationService` acumula confirmadas, solicitadas y canceladas en
-`organizer_push_digests` durante 15 minutos, y `OrganizerDigestScheduler` (cada 60 s)
-entrega un push por evento con los totales; los eventos cancelados se descartan.
+`organizer_push_digests` durante 15 minutos, y `OrganizerDigestScheduler`
+(`app.events.organizer-digests.enabled`, true por defecto; `initial-delay-ms` y `delay-ms`
+60000) entrega un push por evento con los totales; los eventos cancelados se descartan.
 
 ## Web
 
@@ -194,7 +208,7 @@ El organizador debe vincular su propia cuenta de Mercado Pago antes de publicar 
 
 El editor organiza información básica/portada, ubicación, contacto e inscripción en secciones plegables. Conserva el borrador al plegar y abre las secciones con errores. Admin y partner mobile comparten `EventEditorSheet`, `EventEditorFields` y `useEventEditor`, manteniendo sus respectivas mutaciones autorizadas. Web reutiliza `EventFormModal` para ambos roles y delega la coordinación a `useEventEditor`. El contrato mobile común `ManagedEvent`/`EventEditorInput` pertenece al dominio de eventos; los nombres partner existentes quedan como aliases de compatibilidad.
 
-Las reglas puras `domain/event/eventEditor.ts` devuelven códigos tipados que se traducen en presentación, sin conocer namespaces de i18n. En ambos clientes validan fechas, cierre, coordenadas, precio, cupo, moneda, contacto y límites de inscripción. Cupo vacío se conserva como ilimitado; no se convierte a cero. Gratis envía precio null; pago requiere precio positivo. Al editar, ambos clientes nombran en `clearFields` cada campo opcional vaciado (`toPatchRequest`, como en administración) y envían el estado solo si cambió. El editor mobile no envía alias, QR ni instrucciones de pago, que no muestra, así que guardar desde la app nunca los borra. El pago usa checkout Mercado Pago y el split del 3% configurado en payment. Producción usa `LIVE`, sin el tope de importe ni el vendedor único del piloto; `LIVE_PILOT` queda para pruebas controladas.
+Las reglas puras `domain/event/eventEditor.ts` devuelven códigos tipados que se traducen en presentación, sin conocer namespaces de i18n. En ambos clientes validan fechas, cierre, coordenadas, precio, cupo, moneda, contacto y límites de inscripción. Cupo vacío se conserva como ilimitado; no se convierte a cero. Gratis envía precio null; pago requiere precio positivo. Al editar, ambos clientes nombran en `clearFields` cada campo opcional vaciado (`toPatchRequest`, como en administración) y envían el estado solo si cambió. El editor mobile no envía alias, QR ni instrucciones de pago, que no muestra, así que guardar desde la app nunca los borra. El pago usa checkout Mercado Pago y la comisión de split configurada en payment (`app.payments.commission.basis-points`, 300 = 3 % por defecto). Producción usa `LIVE`, sin el tope de importe ni el vendedor único del piloto; `LIVE_PILOT` queda para pruebas controladas.
 
 La ubicación del editor incluye mapa sin búsqueda previa, selección mediante pin/clic y coordenadas cero válidas. En mobile el viewport permite desplazamiento y zoom; respuestas de geocodificación tardías no sobrescriben una selección manual ni otro borrador. Web conserva el consentimiento para mapas externos. El selector reutilizable también se aplica al editor de bodegas y a las paradas de rutas en web/mobile. Los mapas de paradas se despliegan a demanda; cambiar un punto reemplaza el borrador de esa parada, por lo que una búsqueda anterior no sobreescribe las coordenadas elegidas. La vista general de una ruta sigue siendo una previsualización.
 

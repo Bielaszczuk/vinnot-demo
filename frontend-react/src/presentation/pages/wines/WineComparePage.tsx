@@ -8,6 +8,7 @@ import { CompareLoadingSteps } from '@components/features/wine'
 import { useEffect, useRef } from 'react'
 import { ArrowLeft, Check, Coins, FileText, Gavel, Info, Lightbulb, Scale, Sparkles, X } from 'lucide-react'
 import { Button } from '@components/ui/Button'
+import { EmptyState } from '@components/ui/EmptyState'
 import { Icon } from '@components/ui/Icon'
 import { PageBanner } from '@components/ui/PageBanner'
 import { formatWineDisplayName } from '@utils/wine'
@@ -28,6 +29,9 @@ export function WineComparePage() {
     wineB,
     loadingComparison,
     comparisonError,
+    comparisonErrorKey,
+    comparisonErrorIllustration,
+    comparisonRetryable,
     retryComparison,
     comparison,
     isCached,
@@ -102,11 +106,17 @@ export function WineComparePage() {
       {loadingComparison && <div ref={journeyRef} className="scroll-mt-24"><CompareLoadingSteps firstType={wineA?.type} secondType={wineB?.type} /></div>}
 
       {comparisonError && !loadingComparison && (
-        <div role="alert" className="mb-6 rounded-2xl border border-danger/20 bg-danger-soft p-5 text-sm text-ink">
-          <p>{t('compare.loadError')}</p>
-          <Button variant="secondary" size="sm" onClick={retryComparison} className="mt-3">
-            {t('common.retry')}
-          </Button>
+        <div role="alert" className="mb-6 rounded-2xl border border-border bg-white shadow-sm">
+          <EmptyState
+            compact
+            illustration={comparisonErrorIllustration}
+            title={t(comparisonErrorKey)}
+            action={comparisonRetryable ? (
+              <Button variant="secondary" size="sm" onClick={retryComparison}>
+                {t('common.retry')}
+              </Button>
+            ) : undefined}
+          />
         </div>
       )}
 

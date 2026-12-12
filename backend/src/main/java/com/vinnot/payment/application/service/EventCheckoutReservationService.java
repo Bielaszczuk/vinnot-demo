@@ -92,7 +92,7 @@ public class EventCheckoutReservationService implements PrepareEventCheckoutUseC
         registrations.save(registration);
         var existing = attempts.findByRegistration(registrationId, buyerId);
         if (existing.isPresent()) {
-            requireMatching(existing.get(), locked);
+            requireMatching(existing.get(), locked, clock.instant());
             if (!existing.get().sellerId().equals(seller.sellerId())) {
                 throw unavailable();
             }
@@ -114,15 +114,46 @@ public class EventCheckoutReservationService implements PrepareEventCheckoutUseC
     @Transactional(noRollbackFor = DomainException.class)
     public void verify(CheckoutSnapshot snapshot) {
         policy.requireAmount(snapshot.sellerId(), snapshot.quote().total(), snapshot.quote().currency());
-        requireMatching(snapshot, loadEligible(snapshot.eventId(), snapshot.registrationId(), snapshot.buyerId(), false));
+        requireMatching(snapshot, loadEligible(snapshot.eventId(), snapshot.registrationId(), snapshot.buyerId(), false),
+                clock.instant());
+    }
+
+    @Override
+    @Transactional(noRollbackFor = DomainException.class)
+    public void verifyApproval(CheckoutSnapshot snapshot, Instant approvedAt) {
+        if (Objects.isNull(approvedAt)) {
+            throw unavailable();
+        }
+        policy.requireAmount(snapshot.sellerId(), snapshot.quote().total(), snapshot.quote().currency());
+        var locked = lockReservation(snapshot.eventId(), snapshot.registrationId(), snapshot.buyerId(), approvedAt);
+        var registration = locked.registration();
+        registration.requireVerifiedPaymentEligible(approvedAt);
+        requireMatching(snapshot, locked, approvedAt);
+        if (registration.isExpired() && (!locked.event().hasAvailableCapacity(registration.getAttendeeCount())
+                || registrations.existsByEventIdAndUserId(snapshot.eventId(), snapshot.buyerId()))) {
+            throw unavailable();
+        }
     }
 
     private LockedReservation loadEligible(UUID eventId, UUID registrationId, UUID buyerId, boolean preparing) {
+        var locked = lockReservation(eventId, registrationId, buyerId, clock.instant());
+        var registration = locked.registration();
+        boolean legacyRequest = preparing && registration.getStatus() == EventRegistrationStatus.REQUESTED
+                && Objects.nonNull(registration.getTotalAmount()) && registration.getTotalAmount().signum() > 0;
+        boolean legacyReported = preparing && !registration.isExternallyManagedPayment()
+                && registration.getStatus() == EventRegistrationStatus.AWAITING_PAYMENT
+                && registration.getPaymentStatus() == EventPaymentStatus.REPORTED;
+        if (!legacyRequest && !legacyReported) { registration.requireExternalPaymentEligible(clock.instant()); }
+        return locked;
+    }
+
+    /** Locks event before registration and checks relationships, availability and both accounts; time rules use {@code at}. */
+    private LockedReservation lockReservation(UUID eventId, UUID registrationId, UUID buyerId, Instant at) {
         var event = events.findByIdForUpdate(eventId).orElseThrow(this::unavailable);
         var registration = registrations.findByIdForUpdate(registrationId).orElseThrow(this::unavailable);
         if (!registration.getEventId().equals(eventId) || !registration.getUserId().equals(buyerId)
                 || (event.getStatus() != EventStatus.PUBLISHED && event.getStatus() != EventStatus.SOLD_OUT)
-                || !event.getDateRange().getStartDate().isAfter(clock.instant())) {
+                || !event.getDateRange().getStartDate().isAfter(at)) {
             throw unavailable();
         }
         requireActive(buyerId);
@@ -130,12 +161,6 @@ public class EventCheckoutReservationService implements PrepareEventCheckoutUseC
         if (!organizer.hasRole(Role.PARTNER) && !organizer.hasRole(Role.ADMIN)) {
             throw unavailable();
         }
-        boolean legacyRequest = preparing && registration.getStatus() == EventRegistrationStatus.REQUESTED
-                && Objects.nonNull(registration.getTotalAmount()) && registration.getTotalAmount().signum() > 0;
-        boolean legacyReported = preparing && !registration.isExternallyManagedPayment()
-                && registration.getStatus() == EventRegistrationStatus.AWAITING_PAYMENT
-                && registration.getPaymentStatus() == EventPaymentStatus.REPORTED;
-        if (!legacyRequest && !legacyReported) { registration.requireExternalPaymentEligible(clock.instant()); }
         return new LockedReservation(event, registration);
     }
 
@@ -147,7 +172,7 @@ public class EventCheckoutReservationService implements PrepareEventCheckoutUseC
         return user;
     }
 
-    private void requireMatching(CheckoutSnapshot snapshot, LockedReservation locked) {
+    private void requireMatching(CheckoutSnapshot snapshot, LockedReservation locked, Instant at) {
         var registration = locked.registration();
         if (!registration.isExternallyManagedPayment()
                 || !snapshot.organizerId().equals(locked.event().getOrganizerId())
@@ -156,7 +181,7 @@ public class EventCheckoutReservationService implements PrepareEventCheckoutUseC
                 || snapshot.quote().quantity() != registration.getAttendeeCount()
                 || snapshot.expiresAt().isAfter(registration.getExpiresAt())
                 || snapshot.expiresAt().isAfter(locked.event().getDateRange().getStartDate())
-                || !snapshot.expiresAt().isAfter(clock.instant())) {
+                || !snapshot.expiresAt().isAfter(at)) {
             throw unavailable();
         }
     }

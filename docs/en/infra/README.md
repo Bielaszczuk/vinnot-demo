@@ -17,6 +17,7 @@ AWS deployment, CI/CD, dependency security and operations.
 - [Backup and disaster recovery](operations/backup-and-disaster-recovery.md)
 - [Observability and incidents](operations/observability-and-incidents.md)
 - [Catalogue images on R2](operations/catalog-images-r2.md)
+- [Region vineyard altitude research](operations/region-altitude-research.md)
 - [User images: WebP and R2](operations/user-images-r2.md)
 - [Deployment map](diagrams/deployment-map.md)
 - [CI/CD pipeline](diagrams/ci-cd-pipeline.md)

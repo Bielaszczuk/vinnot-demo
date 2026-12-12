@@ -3,8 +3,8 @@
 Curated tourism itineraries: a route has a region, length, duration, distance,
 recommended wine types, a cover and an ordered list of stops. Signed-in people browse
 the catalog, open a route, navigate its stops in maps and share or report it. Routes
-are loaded by tourism operators and the Vinnot team; managing them from the panel is
-in [Administration](../admin/README.md).
+are loaded by the Vinnot team (moderators and administrators); managing them from the
+panel is in [Administration](../admin/README.md).
 
 - Module code: `RTE`.
 - Backend: package [`wineroute`](../../../../backend/src/main/java/com/vinnot/wineroute/).
@@ -16,7 +16,7 @@ in [Administration](../admin/README.md).
 | Actor | What they do in this module |
 |---|---|
 | Signed-in user | Browses and filters routes, opens the details, navigates stops, shares and reports |
-| Tourism operator, moderator or administrator | Creates routes and adds stops to their own |
+| Moderator or administrator | Creates and edits routes and adds stops to any route |
 | Google Maps | Computes distance and duration between stops with coordinates |
 
 ## Business rules
@@ -25,7 +25,7 @@ in [Administration](../admin/README.md).
 |---|---|---|
 | Visibility | Every read requires a session; third parties only see published routes, while the creator and the team also see drafts and archived ones | [`GetWineRouteByIdQueryHandler.java`](../../../../backend/src/main/java/com/vinnot/wineroute/application/query/handler/GetWineRouteByIdQueryHandler.java) |
 | Creation | Name and creator are required; every route starts in `DRAFT` | [`WineRoute.java`](../../../../backend/src/main/java/com/vinnot/wineroute/domain/model/WineRoute.java) |
-| Publication | A route without stops cannot be published (`CANNOT_PUBLISH`) | [`WineRoute.java`](../../../../backend/src/main/java/com/vinnot/wineroute/domain/model/WineRoute.java) |
+| Publication | A route without stops cannot be published (`CANNOT_PUBLISH`); every stop of a published route needs latitude and longitude (422 `ROUTE_STOP_COORDINATES_REQUIRED`) | [`WineRoute.java`](../../../../backend/src/main/java/com/vinnot/wineroute/domain/model/WineRoute.java) |
 | Stop order | Removing a stop renumbers the rest from 1 with no gaps | [`WineRoute.java`](../../../../backend/src/main/java/com/vinnot/wineroute/domain/model/WineRoute.java) |
 | Length | `SHORT`, `MEDIUM` or `LONG` | [`RouteDifficulty.java`](../../../../backend/src/main/java/com/vinnot/wineroute/domain/valueobject/RouteDifficulty.java) |
 | Distance | With two or more stops with coordinates it is computed with maps; if that fails, the supplied value is kept | [`CreateWineRouteCommandHandler.java`](../../../../backend/src/main/java/com/vinnot/wineroute/application/command/handler/CreateWineRouteCommandHandler.java) |

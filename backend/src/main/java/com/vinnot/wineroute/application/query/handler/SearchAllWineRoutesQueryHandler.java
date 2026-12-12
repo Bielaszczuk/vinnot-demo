@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import com.vinnot.wineroute.domain.model.WineRoute;
+import java.util.Objects;
 
 /**
  * Handler for SearchAllWineRoutesQuery (admin, no status filter).
@@ -25,7 +26,9 @@ public class SearchAllWineRoutesQueryHandler implements SearchAllWineRoutesUseCa
     public PageResult<WineRouteSummaryResponse> execute(SearchAllWineRoutesQuery query) {
         var page = repository.searchAll(
                 query.searchTerm(),
-                PageQuery.of(query.page(), query.size())
+                Objects.isNull(query.sort())
+                        ? PageQuery.of(query.page(), query.size())
+                        : query.sort().toPageQuery(query.page(), query.size())
         );
         var counts = repository.getStopCounts(page.content().stream().map(WineRoute::getId).toList());
         return page.map(route -> WineRouteSummaryResponse.fromDomain(route,

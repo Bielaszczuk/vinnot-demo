@@ -9,7 +9,7 @@ export type HomeFeatureIcon = 'discover' | 'scan' | 'events' | 'routes'
 
 export function useHomeViewModel() {
   const { t } = useTranslation()
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, isInitializing } = useAuth()
   const reducedMotion = useReducedMotion()
   const [heroRevealed, setHeroRevealed] = useState(false)
   const [sectionsRevealed, setSectionsRevealed] = useState(false)
@@ -101,6 +101,8 @@ export function useHomeViewModel() {
   return {
     t,
     isAuthenticated,
+    /** The session is still being restored: account-specific calls to action wait for it. */
+    sessionPending: isInitializing,
     heroVisible,
     sectionsVisible,
     features,

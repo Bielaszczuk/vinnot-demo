@@ -2,7 +2,6 @@
  * Winery Detail Screen.
  */
 import {
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Mail, MapPin, Phone } from "lucide-react-native";
 import MapView, { Marker } from "react-native-maps";
 import { useTranslation } from "react-i18next";
+import { AppHeader } from "@/presentation/components/layout";
 import { Card } from "@/presentation/components/ui/Card";
 import { BackButton } from "@/presentation/components/ui/BackButton";
 import { BrandRefreshControl } from "@/presentation/components/ui/BrandRefreshControl";
@@ -39,8 +39,10 @@ export default function WineryDetailScreen() {
     displayWinery,
     wines,
     address,
-    mapQuery,
     refresh,
+    openMaps,
+    openEmail,
+    openPhone,
   } = useWineryDetailViewModel();
   // A winery opened from a shared link has no history to go back to.
   const goBack = () => goBackOr(router, WINERIES_ROUTE);
@@ -55,7 +57,8 @@ export default function WineryDetailScreen() {
 
   if (!displayWinery) {
     return (
-      <View style={styles.centered}>
+      <View style={styles.screen}>
+        <AppHeader title={t("wineries.title")} showBack onBack={goBack} />
         {loadError ? (
           <>
             <QueryErrorState error={loadError} onRetry={retry} />
@@ -63,7 +66,7 @@ export default function WineryDetailScreen() {
           </>
         ) : (
           <EmptyState
-            illustration="winery"
+            illustration="notFound"
             title={t("wineries.notFound")}
             action={{ label: t("common.back"), onPress: goBack }}
           />
@@ -93,6 +96,8 @@ export default function WineryDetailScreen() {
           email={displayWinery.email}
           phone={displayWinery.phone}
           address={address}
+          onEmailPress={openEmail}
+          onPhonePress={openPhone}
         />
         <Card padding={0} radius={radii.md} style={styles.mapCard}>
           <View style={styles.mapHeader}>
@@ -118,12 +123,12 @@ export default function WineryDetailScreen() {
           ) : (
             <View style={styles.mapFallback}>
               <MapPin size={28} color={lightTokens.brandPrimary} />
-              <Text style={styles.mapText}>{t("wineries.mapUnavailable", "Mapa no disponible")}</Text>
+              <Text style={styles.mapText}>{t("wineries.mapUnavailable")}</Text>
             </View>
           )}
           <View style={styles.mapFooter}>
             <Pressable
-              onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(mapQuery)}`)}
+              onPress={openMaps}
               style={styles.openMapsButton}
               accessibilityRole="link"
             >
@@ -138,7 +143,15 @@ export default function WineryDetailScreen() {
   );
 }
 
-function ContactCard({ email, phone, address }: { email: string | null; phone: string | null; address: string | null }) {
+interface ContactCardProps {
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  onEmailPress: (email: string) => void;
+  onPhonePress: (phone: string) => void;
+}
+
+function ContactCard({ email, phone, address, onEmailPress, onPhonePress }: ContactCardProps) {
   const { t } = useTranslation();
   const hasContact = !!(email || phone || address);
 
@@ -147,13 +160,13 @@ function ContactCard({ email, phone, address }: { email: string | null; phone: s
       <Text style={styles.cardTitle}>{t("wineries.contact")}</Text>
       {!hasContact && <Text style={styles.emptyText}>{t("wineries.noContactInfo")}</Text>}
       {!!email && (
-        <Pressable style={styles.contactRow} onPress={() => Linking.openURL(`mailto:${email}`)}>
+        <Pressable style={styles.contactRow} onPress={() => onEmailPress(email)} accessibilityRole="link">
           <Mail size={17} color={lightTokens.brandAccent} />
           <Text style={styles.contactText}>{email}</Text>
         </Pressable>
       )}
       {!!phone && (
-        <Pressable style={styles.contactRow} onPress={() => Linking.openURL(`tel:${phone}`)}>
+        <Pressable style={styles.contactRow} onPress={() => onPhonePress(phone)} accessibilityRole="link">
           <Phone size={17} color={lightTokens.brandAccent} />
           <Text style={styles.contactText}>{phone}</Text>
         </Pressable>

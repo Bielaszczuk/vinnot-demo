@@ -100,6 +100,20 @@ class WinerySearchPostgresIntegrationTest {
                 .containsExactly("Zuccardi");
     }
 
+    /** "%" and "_" are LIKE wildcards; a search for them returned every winery (#556). */
+    @Test
+    void wildcardCharactersMatchLiterally() {
+        insert("Cien% Malbec", null, null);
+        insert("Bodega_Uno", null, null);
+        insert("Barra\\Sur", null, null);
+
+        assertThat(names(repository.search("%", null, null, PageQuery.of(0, 20)))).containsExactly("Cien% Malbec");
+        assertThat(names(repository.search("_", null, null, PageQuery.of(0, 20)))).containsExactly("Bodega_Uno");
+        assertThat(names(repository.search("a_u", null, null, PageQuery.of(0, 20)))).containsExactly("Bodega_Uno");
+        assertThat(names(repository.search("\\", null, null, PageQuery.of(0, 20)))).containsExactly("Barra\\Sur");
+        assertThat(names(repository.search("100%", null, null, PageQuery.of(0, 20)))).isEmpty();
+    }
+
     private static List<String> names(PageResult<Winery> page) {
         return page.content().stream().map(Winery::getName).toList();
     }

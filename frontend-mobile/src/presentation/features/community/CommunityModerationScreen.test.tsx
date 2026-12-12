@@ -60,8 +60,9 @@ beforeEach(() => {
   mockState.remove.mutateAsync.mockResolvedValue(undefined);
 });
 function open() {
+  // A row without a target label is named by its reason alone; with one, the item follows.
   fireEvent.press(
-    screen.getByRole("button", { name: "community.openCase: community.reasons.HATE" }),
+    screen.getByRole("button", { name: /^community\.openCase: community\.reasons\.HATE/ }),
   );
 }
 const NOTE = "community.decisionDetail";
@@ -82,7 +83,8 @@ it("shows a catalog quality report as Vinnot's automatic report and opens the wi
   };
   render(<CommunityModerationScreen />);
   fireEvent.press(
-    screen.getByRole("button", { name: "community.openCase: community.reasons.CATALOG_QUALITY" }),
+    // The row names the reported item, not only the reason.
+    screen.getByRole("button", { name: "community.openCase: community.reasons.CATALOG_QUALITY · Gran Malbec 2020" }),
   );
 
   expect(screen.getByText("community.catalogQualityDescription")).toBeTruthy();

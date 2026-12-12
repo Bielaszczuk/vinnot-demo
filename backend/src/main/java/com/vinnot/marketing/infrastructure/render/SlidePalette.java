@@ -12,6 +12,10 @@ final class SlidePalette {
     static final Color WINE = new Color(0x7A2232);
     /** Small labels; darker than the brand olive #6B7A3A, which only reaches 3.9:1 on cream. */
     static final Color OLIVE = new Color(0x55622C);
+    /** The torn-paper caption strip of designed slides (#556), lighter than the paper so the caption reads as a note. */
+    static final Color STRIP = new Color(0xFFFBF2);
+    /** The soft shadow under the caption strip. */
+    static final Color STRIP_SHADOW = new Color(0x3B, 0x2A, 0x1E, 0x2E);
 
     private SlidePalette() {
     }

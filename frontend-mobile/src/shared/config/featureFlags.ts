@@ -9,6 +9,12 @@ export const featureFlags = {
   /** Enable MSW mock API (dev only) */
   mockApi: env.isDev && process.env.EXPO_PUBLIC_MOCK_API === "true",
 
+  /**
+   * Treat simulators as push-capable (Metro development bundles only), so the permission sheet,
+   * registration and tap routing can be tried with `xcrun simctl push`.
+   */
+  pushOnSimulator: __DEV__ && env.isDev && process.env.EXPO_PUBLIC_PUSH_ON_SIMULATOR === "true",
+
   /** Enable AI wine profile feature */
   aiWineProfile: true,
 

@@ -55,6 +55,7 @@ export type WineInput = WineSummaryInput & {
   updatedAt?: string | null;
   externalUrl?: string | null;
   foodPairing?: string | null;
+  foodPairingLanguage?: string | null;
   bestVintageYear?: number | null;
   bestVintageRating?: number | string | null;
   regionId?: string | null;
@@ -65,6 +66,10 @@ export type WineInput = WineSummaryInput & {
   tanninScore?: number | null;
   bodyScore?: number | null;
   sweetnessScore?: number | null;
+  /** Raw composition; the mapper keeps only well-formed entries. */
+  grapeComposition?: unknown;
+  vineyardAltitudeMinMeters?: number | null;
+  vineyardAltitudeMaxMeters?: number | null;
 };
 
 export type TastingNotesInput = {

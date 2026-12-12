@@ -13,23 +13,39 @@ import { wine, neutral, radii } from "@/shared/theme/tokens";
 import { illustrations } from "@/shared/illustrations";
 import { CoverImage } from "@/presentation/components/features/media/CoverImage";
 import type { EventTicket } from "@/domain/event/eventTicket";
-import { resolveIllustratedState } from "@/presentation/feedback/illustratedState";
+import { canStartOnlinePayment, declinedPaymentAttempt } from "@/domain/event/eventRegistrationActions";
+import { useRegistrationPayment } from "@/presentation/hooks/useRegistrationPayment";
+import { illustrationForState, resolveIllustratedState } from "@/presentation/feedback/illustratedState";
 import { BrandRefreshControl } from "@/presentation/components/ui/BrandRefreshControl";
 import { fontSizes } from "@/shared/theme/typography";
 
 function Status({ ticket }: { ticket: EventTicket }) {
   const { t } = useTranslation();
+  const declined = declinedPaymentAttempt(ticket);
   return (
-    <Text style={styles.status}>{t(`events.registration.statuses.${ticket.status}`)}</Text>
+    <Text style={styles.status}>
+      {declined
+        ? t(`events.registration.paymentAttempt.${declined}`)
+        : t(`events.registration.statuses.${ticket.status}`)}
+    </Text>
   );
 }
-function LoadError({ message, retry }: { message: string; retry: () => void }) {
+/** The payment state of a ticket; a declined last attempt reads as such instead of "Pending". */
+function paymentStatusKey(ticket: EventTicket): string {
+  const declined = declinedPaymentAttempt(ticket);
+  return declined
+    ? `events.registration.paymentAttempt.${declined}`
+    : `events.registrationManager.paymentStatuses.${ticket.paymentStatus}`;
+}
+function LoadError({ message, error, retry }: { message: string; error: unknown; retry: () => void }) {
   const { t } = useTranslation();
   return (
-    <View style={styles.card}>
-      <Text accessibilityRole="alert" style={styles.body}>{message}</Text>
-      <Button variant="outline" onPress={retry}>{t("common.retry")}</Button>
-    </View>
+    <EmptyState
+      compact
+      illustration={illustrationForState(resolveIllustratedState(error))}
+      title={message}
+      action={{ label: t("common.retry"), onPress: retry }}
+    />
   );
 }
 function Header({ detail = false }: { detail?: boolean }) {
@@ -70,7 +86,7 @@ export function MyTicketsScreen() {
         {query.isLoading ? (
           <Spinner />
         ) : query.isError ? (
-          <LoadError message={t("tickets.error")} retry={() => void query.refetch()} />
+          <LoadError message={t("tickets.error")} error={query.error} retry={() => void query.refetch()} />
         ) : (
           <>
             {!query.currentData?.tickets.length && (
@@ -134,7 +150,11 @@ export function MyTicketDetailsScreen() {
   const router = useRouter();
   const { t, i18n } = useTranslation();
   const query = useMyTicket(id);
+  const payment = useRegistrationPayment();
   const ticket = query.currentData;
+  // The same payment the event offers: a ticket still awaiting payment (a declined attempt included) can pay again,
+  // unless the event was cancelled or payments are switched off.
+  const canPay = !!ticket && payment.enabled && ticket.eventStatus !== "CANCELLED" && canStartOnlinePayment(ticket);
   const loadFailed = query.isError && resolveIllustratedState(query.error) !== "notFound";
   return (
     <SafeAreaView style={styles.screen} edges={["bottom", "left", "right"]}>
@@ -151,9 +171,13 @@ export function MyTicketDetailsScreen() {
         {query.isLoading ? (
           <Spinner />
         ) : loadFailed ? (
-          <LoadError message={t("tickets.detailError")} retry={() => void query.refetch()} />
+          <LoadError message={t("tickets.detailError")} error={query.error} retry={() => void query.refetch()} />
         ) : query.isError || !ticket ? (
-          <Text accessibilityRole="alert">{t("tickets.unavailable")}</Text>
+          <EmptyState
+            illustration="notFound"
+            title={t("tickets.unavailable")}
+            action={{ label: t("tickets.title"), onPress: () => router.dismissTo("/my-tickets" as Href) }}
+          />
         ) : (
           <View style={styles.card}>
             <CoverImage
@@ -185,7 +209,7 @@ export function MyTicketDetailsScreen() {
             <Text style={styles.body}>{ticket.attendeeCount}</Text>
             <Text style={styles.label}>{t("tickets.payment")}</Text>
             <Text style={styles.body}>
-              {t(`events.registrationManager.paymentStatuses.${ticket.paymentStatus}`)} ·{" "}
+              {t(paymentStatusKey(ticket))} ·{" "}
               {ticket.totalAmount
                 ? new Intl.NumberFormat(i18n.language, {
                     style: "currency",
@@ -199,6 +223,15 @@ export function MyTicketDetailsScreen() {
                   date: ticket.expiresAt.toLocaleString(i18n.language),
                 })}
               </Text>
+            )}
+            {canPay && (
+              <>
+                {/* A rejected or abandoned checkout keeps the reservation: the person can pay again until it expires. */}
+                <Text style={styles.muted}>{t("tickets.paymentNotCompleted")}</Text>
+                <Button loading={payment.pending} onPress={() => void payment.pay(ticket.eventId, ticket.id)}>
+                  {t("eventBooking.payNow")}
+                </Button>
+              </>
             )}
             {!!ticket.description && <Text style={styles.body}>{ticket.description}</Text>}
             {(!!ticket.contactEmail || !!ticket.contactPhone) && (

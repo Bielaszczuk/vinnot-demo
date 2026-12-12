@@ -8,8 +8,9 @@ import type { EventRegistration, EventRegistrationAction } from '@domain/event/e
 import {
   MAX_ORGANIZER_NOTE_LENGTH,
   OTHER_REASON,
-  presetReasonText,
+  registrationReviewDecision,
   registrationReviewReasons,
+  type RegistrationReviewDecision,
   type RegistrationReviewReason,
 } from '@domain/admin/moderationReasons'
 
@@ -18,7 +19,7 @@ interface RegistrationReviewDialogProps {
   action: EventRegistrationAction
   pending: boolean
   onCancel: () => void
-  onConfirm: (organizerNote: string | undefined) => void
+  onConfirm: (decision: RegistrationReviewDecision) => void
 }
 
 /**
@@ -39,10 +40,8 @@ export function RegistrationReviewDialog({ registration, action, pending, onCanc
     code === OTHER_REASON ? 'events.registrationManager.reasons.OTHER' : `events.registrationManager.reasons.${action}.${code}`,
   )
   const confirm = () => {
-    const text = reasons
-      ? presetReasonText(reason, reasonLabel(reason), note, MAX_ORGANIZER_NOTE_LENGTH)
-      : note.trim()
-    onConfirm(text || undefined)
+    if (pending) return
+    onConfirm(registrationReviewDecision(reasons ? reason : null, note, MAX_ORGANIZER_NOTE_LENGTH))
   }
   return (
     <Modal isOpen onClose={close} closeOnBackdrop={false} title={t(`events.registrationManager.actions.${action}`)} size="sm">

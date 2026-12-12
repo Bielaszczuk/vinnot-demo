@@ -79,3 +79,22 @@ export function tasteWheelViews(slices: readonly TasteSlice[]): TasteKind[] {
 export function tasteWheelSlicesOf(slices: readonly TasteSlice[], kind: TasteKind): TasteSlice[] {
   return slices.filter((slice) => slice.kind === kind);
 }
+
+/**
+ * Whole-number percents that keep the total of the shares (largest remainder): rounding each
+ * share alone can read 101%. The shares keep their order.
+ */
+export function wholePercents(shares: readonly number[]): number[] {
+  const total = Math.round(shares.reduce((sum, share) => sum + share, 0));
+  const floors = shares.map((share) => Math.floor(share));
+  let missing = total - floors.reduce((sum, value) => sum + value, 0);
+  const byRemainder = shares
+    .map((share, index) => ({ index, remainder: share - Math.floor(share) }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  for (const { index } of byRemainder) {
+    if (missing <= 0) break;
+    floors[index] = (floors[index] ?? 0) + 1;
+    missing -= 1;
+  }
+  return floors;
+}

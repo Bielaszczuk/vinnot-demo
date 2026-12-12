@@ -22,7 +22,8 @@ export function RootNavigator() {
       </Stack.Protected>
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="(app)" />
-      <Stack.Screen name="403" options={{ presentation: "modal" }} />
+      {/* A regular screen: a native modal here kept later routes and bottom sheets inside it. */}
+      <Stack.Screen name="403" />
       <Stack.Screen name="+not-found" />
     </Stack>
     </>

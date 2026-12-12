@@ -1,5 +1,8 @@
 import { useState, useCallback } from 'react'
+import { useInvalidSortReset, useUrlSort } from '@hooks/useUrlSort'
+import { ADMIN_LIST_SORT_KEYS } from '@domain/admin/adminListSort'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '@hooks/useAuth'
 import { useAdminReviews } from '@hooks/queries/admin/useAdminReviews'
 import { useDeleteAdminReview } from '@hooks/queries/admin/useAdminReviewMutations'
@@ -12,16 +15,23 @@ export function useAdminReviewsViewModel() {
   const { hasRole } = useAuth()
   const canDelete = hasRole(ROLES.ADMIN) || hasRole(ROLES.MODERATOR)
 
+  // A report's "Review content" link opens the list already searched (`?search=`).
+  const [params] = useSearchParams()
+  const initialSearch = params.get('search')?.trim() ?? ''
   const [page, setPage] = useState(0)
-  const [search, setSearch] = useState('')
-  const [activeSearch, setActiveSearch] = useState('')
+  const [search, setSearch] = useState(initialSearch)
+  const [activeSearch, setActiveSearch] = useState(initialSearch)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
-  const { data, isLoading, isError, refetch } = useAdminReviews(
+  const resetPage = useCallback(() => setPage(0), [])
+  const { sort, toggleSort, clearSort } = useUrlSort(ADMIN_LIST_SORT_KEYS.reviews, resetPage)
+  const { data, isLoading, isError, error, refetch } = useAdminReviews(
     page,
     PAGE_SIZE,
     activeSearch || undefined,
+    sort,
   )
+  useInvalidSortReset(error, clearSort)
   const deleteMutation = useDeleteAdminReview()
 
   const reviews = data?.items ?? []
@@ -52,6 +62,8 @@ export function useAdminReviewsViewModel() {
     canDelete,
     page,
     setPage,
+    sort,
+    toggleSort,
     search,
     setSearch,
     isLoading,

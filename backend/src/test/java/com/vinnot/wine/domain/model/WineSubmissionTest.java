@@ -19,7 +19,7 @@ class WineSubmissionTest {
 
         submission.approveByAdmin(
                 wineId, "/api/uploads/wine-labels/approved.jpg",
-                reviewerId, "Verified wine and label");
+                reviewerId, new WineSubmissionReviewReason(WineSubmissionReviewReasonCode.VERIFIED_LABEL, null));
 
         assertThat(submission.getStatus()).isEqualTo(WineSubmissionStatus.APPROVED);
         assertThat(submission.getCreatedWineId()).isEqualTo(wineId);
@@ -35,7 +35,7 @@ class WineSubmissionTest {
                 List.of("Malbec"), "Argentina", "Mendoza", null, null);
 
         assertThatThrownBy(() -> submission.rejectByAdmin(
-                UUID.randomUUID(), "Invalid label"))
+                UUID.randomUUID(), WineSubmissionReviewReason.other("Invalid label")))
                 .isInstanceOf(DomainException.class)
                 .hasMessageContaining("pending-review");
     }
@@ -44,9 +44,66 @@ class WineSubmissionTest {
     void requiresAnAuditableReasonForEveryAdministratorDecision() {
         WineSubmission submission = pendingReview();
 
-        assertThatThrownBy(() -> submission.requestCorrections(UUID.randomUUID(), " "))
+        assertThatThrownBy(() -> submission.requestCorrections(UUID.randomUUID(), null))
                 .isInstanceOf(DomainException.class)
                 .hasMessageContaining("reason");
+        assertThatThrownBy(() -> new WineSubmissionReviewReason(null, "Readable vintage"))
+                .isInstanceOf(DomainException.class)
+                .hasMessageContaining("reason");
+    }
+
+    @Test
+    void storesAPresetReasonAsItsCodeWithoutText() {
+        WineSubmission submission = pendingReview();
+
+        submission.rejectByAdmin(UUID.randomUUID(),
+                new WineSubmissionReviewReason(WineSubmissionReviewReasonCode.NOT_A_WINE, "ignored detail"));
+
+        assertThat(submission.getStatus()).isEqualTo(WineSubmissionStatus.REJECTED);
+        assertThat(submission.getReviewReasonCode()).isEqualTo(WineSubmissionReviewReasonCode.NOT_A_WINE);
+        assertThat(submission.getReviewReason()).isNull();
+    }
+
+    @Test
+    void keepsTheTrimmedNoteOnlyForOtherAndAllowsOtherWithoutANote() {
+        WineSubmission withNote = pendingReview();
+        withNote.requestCorrections(UUID.randomUUID(), WineSubmissionReviewReason.other("  Readable vintage  "));
+        WineSubmission withoutNote = pendingReview();
+        withoutNote.requestCorrections(UUID.randomUUID(), WineSubmissionReviewReason.other(" "));
+
+        assertThat(withNote.getReviewReasonCode()).isEqualTo(WineSubmissionReviewReasonCode.OTHER);
+        assertThat(withNote.getReviewReason()).isEqualTo("Readable vintage");
+        assertThat(withoutNote.getReviewReasonCode()).isEqualTo(WineSubmissionReviewReasonCode.OTHER);
+        assertThat(withoutNote.getReviewReason()).isNull();
+        assertThatThrownBy(() -> WineSubmissionReviewReason.other("x".repeat(501)))
+                .isInstanceOf(DomainException.class)
+                .hasMessageContaining("500");
+    }
+
+    @Test
+    void refusesAPresetThatDoesNotExplainTheDecisionAndLeavesTheSubmissionPending() {
+        WineSubmission submission = pendingReview();
+
+        assertThatThrownBy(() -> submission.rejectByAdmin(UUID.randomUUID(),
+                new WineSubmissionReviewReason(WineSubmissionReviewReasonCode.VERIFIED_LABEL, null)))
+                .isInstanceOf(DomainException.class)
+                .extracting("code").isEqualTo("INVALID_SUBMISSION_REVIEW");
+        assertThat(submission.getStatus()).isEqualTo(WineSubmissionStatus.NEEDS_REVIEW);
+        assertThat(submission.getReviewReasonCode()).isNull();
+    }
+
+    @Test
+    void anAutomaticTransitionClearsAnEarlierModeratorCode() {
+        WineSubmission submission = WineSubmission.builder()
+                .id(UUID.randomUUID()).submittedBy(UUID.randomUUID()).wineName("Malbec").wineryName("Bodega")
+                .status(WineSubmissionStatus.PENDING)
+                .reviewReasonCode(WineSubmissionReviewReasonCode.MISSING_DETAILS)
+                .build();
+
+        submission.approve(UUID.randomUUID(), "/label.jpg", 0.9);
+
+        assertThat(submission.getReviewReasonCode()).isNull();
+        assertThat(submission.getReviewReason()).isEqualTo("Automatically approved");
     }
 
     @Test
@@ -79,10 +136,21 @@ class WineSubmissionTest {
     @Test
     void administratorDecisionsAndMissingReasonsHaveNoSystemReason() {
         WineSubmission rejected = pendingReview();
-        rejected.rejectByAdmin(UUID.randomUUID(), "Automatically approved");
+        rejected.rejectByAdmin(UUID.randomUUID(), WineSubmissionReviewReason.other("Automatically approved"));
 
         assertThat(rejected.systemReason()).isEmpty();
         assertThat(created().systemReason()).isEmpty();
+    }
+
+    @Test
+    void aModeratorNoteIsNeverReadAsAnAutomaticReasonOnceTheModeratorAccountIsGone() {
+        WineSubmission reviewerDeleted = WineSubmission.builder()
+                .id(UUID.randomUUID()).submittedBy(UUID.randomUUID()).wineName("Malbec").wineryName("Bodega")
+                .status(WineSubmissionStatus.REJECTED).reviewReason("Sin etiqueta")
+                .reviewReasonCode(WineSubmissionReviewReasonCode.OTHER)
+                .build();
+
+        assertThat(reviewerDeleted.systemReason()).isEmpty();
     }
 
     private WineSubmission created() {

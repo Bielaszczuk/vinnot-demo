@@ -28,7 +28,7 @@
 ## Alternative flows
 
 - 2a. The kind does not exist or the ID is not a UUID: the API answers 404 without querying the database.
-- 3a. The content does not exist or is not public: the API answers 404 with a neutral page saying the link is no longer available.
+- 3a. The content does not exist or is not public: the API answers 404 with a neutral page saying the link is no longer available, illustrated with the decorative 404 watercolor the apps use.
 - 1a. The device is in English or the link ends in `/en`: the page is shown in English.
 - 1b. The link is just `/share`: the app's general page with its downloads is shown.
 

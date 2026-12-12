@@ -14,18 +14,29 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AiGenerationConfigurationTest {
     @Test
-    void defaultsToTheAgreedTenDollarsMonthlyWithoutAnExtraDailyLimit() {
+    void defaultsToTheAgreedTenDollarsMonthlyWithATwoDollarDailyBackstop() {
         new ApplicationContextRunner()
                 .withInitializer(context -> context.getBeanFactory()
                         .setConversionService(ApplicationConversionService.getSharedInstance()))
                 .withUserConfiguration(AiGenerationConfiguration.class).run(context -> {
             var policy = context.getBean(AiProviderAdmissionPolicy.class);
             assertThat(policy.monthlyLimitUsd()).isEqualByComparingTo("10");
-            assertThat(policy.dailyLimitUsd()).isEqualByComparingTo(BigDecimal.ZERO);
+            assertThat(policy.dailyLimitUsd()).isEqualByComparingTo("2");
             assertThat(policy.maximumConcurrentRequests()).isEqualTo(3);
             assertThat(policy.leaseDuration()).isEqualTo(Duration.ofMinutes(2));
             assertThat(policy.paidCallsEnabled()).isTrue();
         });
+    }
+
+    @Test
+    void keepsZeroAsTheExplicitWayToTurnTheDailyBackstopOff() {
+        new ApplicationContextRunner()
+                .withInitializer(context -> context.getBeanFactory()
+                        .setConversionService(ApplicationConversionService.getSharedInstance()))
+                .withPropertyValues("ai.spending.daily-limit-usd=0")
+                .withUserConfiguration(AiGenerationConfiguration.class).run(context ->
+                        assertThat(context.getBean(AiProviderAdmissionPolicy.class).dailyLimitUsd())
+                                .isEqualByComparingTo(BigDecimal.ZERO));
     }
 
     @Test

@@ -35,6 +35,16 @@ describe('social publication retry', () => {
     expect(mocks.toast).toHaveBeenCalledWith({ type: 'success', message: 'admin.socialPosts.publications.retried' })
   })
 
+  it('sends one retry when Retry is pressed twice before the first answer', async () => {
+    mocks.retry.mockResolvedValue(undefined)
+    const { result } = renderHook(() => useSocialPublicationRetry('p1'))
+
+    await act(async () => { await Promise.all([result.current.retry('THREADS'), result.current.retry('THREADS')]) })
+
+    expect(mocks.retry).toHaveBeenCalledTimes(1)
+    expect(mocks.toast).toHaveBeenCalledTimes(1)
+  })
+
   it('explains a publication that is no longer failed, and any other failure', async () => {
     mocks.retry.mockRejectedValueOnce({ status: 409 }).mockRejectedValueOnce({ status: 500 })
     const { result } = renderHook(() => useSocialPublicationRetry('p1'))

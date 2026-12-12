@@ -1,6 +1,7 @@
 package com.vinnot.admin.infrastructure.web.controller;
 
 import com.vinnot.admin.infrastructure.web.request.CreateWineAdminRequest;
+import com.vinnot.admin.infrastructure.web.request.GrapeShareRequest;
 import com.vinnot.admin.infrastructure.web.request.UpdateWineAdminRequest;
 import com.vinnot.shared.domain.valueobject.PageResult;
 import com.vinnot.shared.domain.valueobject.ResourceReader;
@@ -40,6 +41,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
+import com.vinnot.shared.application.query.ListSort;
+import com.vinnot.shared.infrastructure.web.sort.SortParameters;
+import com.vinnot.wine.application.query.model.StaffWineSortField;
+import java.util.Objects;
 
 @RestController
 @RequestMapping("/admin/wines")
@@ -62,9 +67,14 @@ public class WineAdminController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String type,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        PageResult<WineSummaryResponse> response = searchHandler.execute(
-                new SearchWinesQuery(search, type, null, page, size, true));
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(required = false) String sortDirection) {
+        ListSort<StaffWineSortField> sort = SortParameters.parse(sortBy, sortDirection, StaffWineSortField.class);
+        PageResult<WineSummaryResponse> response = searchHandler.execute(Objects.isNull(sort)
+                ? new SearchWinesQuery(search, type, null, page, size, true)
+                : new SearchWinesQuery(search, type, null, null, null, null, null, null, null, null, null,
+                        sort.field().property(), sort.descending() ? "desc" : "asc", true, page, size));
         return ResponseEntity.ok(response);
     }
 
@@ -87,7 +97,9 @@ public class WineAdminController {
                 request.alcoholContent(), request.servingTempMin(), request.servingTempMax(),
                 request.priceMin(), request.priceMax(), request.imageUrl(),
                 Boolean.TRUE.equals(request.isFeatured()), UUID.fromString(principal),
-                request.isActive(), request.acidityScore(), request.tanninScore(), request.bodyScore(), request.sweetnessScore()
+                request.isActive(), request.acidityScore(), request.tanninScore(), request.bodyScore(), request.sweetnessScore(),
+                GrapeShareRequest.toShares(request.grapeComposition()), request.vineyardAltitudeMinMeters(),
+                request.vineyardAltitudeMaxMeters()
         );
         UUID id = createHandler.execute(command);
         WineDetailsResponse response = getByIdHandler.execute(new GetWineByIdQuery(id, ResourceReader.staff()));
@@ -107,7 +119,9 @@ public class WineAdminController {
                 request.priceMin(), request.priceMax(), request.imageUrl(),
                 request.isFeatured(), request.isActive(),
                 request.acidityScore(), request.tanninScore(),
-                request.bodyScore(), request.sweetnessScore(), request.clearFields()
+                request.bodyScore(), request.sweetnessScore(), request.clearFields(),
+                GrapeShareRequest.toShares(request.grapeComposition()), request.vineyardAltitudeMinMeters(),
+                request.vineyardAltitudeMaxMeters()
         );
         updateHandler.execute(command);
         WineDetailsResponse response = getByIdHandler.execute(new GetWineByIdQuery(id, ResourceReader.staff()));

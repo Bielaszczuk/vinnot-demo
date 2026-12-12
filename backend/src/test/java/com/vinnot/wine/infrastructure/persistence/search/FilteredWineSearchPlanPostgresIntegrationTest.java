@@ -6,7 +6,8 @@ import com.vinnot.wine.application.port.out.WineRepositoryPort;
 import com.vinnot.wine.application.service.WineLabelImagePublicationService;
 import com.vinnot.wine.domain.model.Wine;
 import com.vinnot.wine.infrastructure.persistence.adapter.WinePersistenceAdapter;
-import com.vinnot.wine.infrastructure.persistence.search.ExecutedPlanCapture.ExecutedPlan;
+import com.vinnot.shared.infrastructure.persistence.ExecutedPlanCapture;
+import com.vinnot.shared.infrastructure.persistence.ExecutedPlanCapture.ExecutedPlan;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -187,7 +188,8 @@ class FilteredWineSearchPlanPostgresIntegrationTest {
     @Test
     void unmatchedFilteredSearchKeepsEveryTierBounded() {
         AtomicReference<PageResult<Wine>> page = new AtomicReference<>();
-        List<ExecutedPlan> plans = capture(() -> page.set(search("cabernet", null, "Argentina", null, "Nebbiolo", 0)));
+        List<ExecutedPlan> plans = new ExecutedPlanCapture(jdbcTemplate, POSTGRES)
+                .capture(() -> page.set(search("cabernet", null, "Argentina", null, "Nebbiolo", 0)), 3);
 
         assertThat(page.get().content()).isEmpty();
         assertThat(plans).hasSizeGreaterThanOrEqualTo(3);
@@ -265,6 +267,34 @@ class FilteredWineSearchPlanPostgresIntegrationTest {
                 ORDER BY w.name LIMIT 20
                 """, UUID.class));
         assertThat(plans).anySatisfy(plan -> assertThat(plan.text()).contains("idx_wines_active_country_name_page"));
+    }
+
+    /**
+     * A country without wines answered 500 after the 2 s timeout (#556): the country was a subquery, so PostgreSQL
+     * walked every active wine in name order looking for it. The resolved id reads the country name index.
+     */
+    @Test
+    void countryWithoutWinesReturnsAnEmptyPageThroughTheCountryIndex() {
+        jdbcTemplate.update("INSERT INTO countries (code, name) VALUES ('PLX', 'Plan Atlantis') "
+                + "ON CONFLICT DO NOTHING");
+        AtomicReference<PageResult<Wine>> page = new AtomicReference<>();
+        List<ExecutedPlan> plans = capture(() -> page.set(search(null, "RED", "plan atlantis", null, null, 0)));
+
+        assertThat(page.get().content()).isEmpty();
+        assertThat(page.get().totalElements()).isZero();
+        assertThat(plans).isNotEmpty().allSatisfy(plan -> {
+            assertThat(plan.sharedBuffers()).as(plan.text()).isLessThan(PAGE_BUDGET);
+            assertThat(plan.text()).doesNotContain("Seq Scan on wines", "idx_wines_active_name_page");
+        });
+    }
+
+    @Test
+    void unknownCountryReturnsAnEmptyPageWithoutReadingWines() {
+        AtomicReference<PageResult<Wine>> page = new AtomicReference<>();
+        List<ExecutedPlan> plans = capture(() -> page.set(search(null, null, "Narnia", null, null, 0)));
+
+        assertThat(page.get().content()).isEmpty();
+        assertThat(plans).allSatisfy(plan -> assertThat(plan.sharedBuffers()).as(plan.text()).isLessThan(10));
     }
 
     /** V86 is re-runnable: it drops and rebuilds its read models from the current wines, in one transaction. */

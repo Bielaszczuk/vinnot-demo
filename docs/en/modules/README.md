@@ -2,7 +2,10 @@
 
 Each product module is a complete chapter: what it does, use cases,
 requirements, architecture, diagrams, tests and traceability. The backend
-organizes its code along the same boundaries (`backend/src/main/java/com/vinnot/<module>`).
+organizes its code along the same boundaries under `backend/src/main/java/com/vinnot/`,
+although the package names are singular or shorter in places: `user`, `wine`, `winery` and
+`region`, `review`, `event`, `payment`, `wineroute` and `notification`; the suggestions
+logic of Notifications lives in `engagement`. Each module page names its packages.
 
 | Module | Code | What it covers |
 |---|---|---|
@@ -12,7 +15,7 @@ organizes its code along the same boundaries (`backend/src/main/java/com/vinnot/
 | [Wineries and regions](wineries/README.md) | `WRY` | Wineries with their detail, map, contacts and wines, and wine regions. |
 | [Reviews](reviews/README.md) | `REV` | Wine reviews, comments and likes. |
 | [Cellar](cellar/README.md) | `CEL` | Personal cellar: the wines each user keeps. |
-| [Community](community/README.md) | `COM` | Content reports, blocks between users and each person's community activity. |
+| [Community](community/README.md) | `COM` | Following members, public profiles, people to follow, the following feed and the taste profile, plus content reports, blocks between users and each person's community activity. |
 | [Events and tickets](events/README.md) | `EVT` | Event discovery, registrations, tickets and events near the user. |
 | [Payments](payments/README.md) | `PAY` | Registration payments with Mercado Pago, organizer payment accounts and refunds. |
 | [Wine routes](wine-routes/README.md) | `RTE` | Wine routes with their stops and map. |

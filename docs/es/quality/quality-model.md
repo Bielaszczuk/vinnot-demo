@@ -56,7 +56,7 @@ mindmap
 
 | Subcaracterística | Aplicación en Vinnot | Prioridad | Evidencia |
 |---|---|---|---|
-| Completitud funcional | Las funciones cubren los objetivos de cada rol: buscar y ver vinos, reseñar, gestionar la cava, inscribirse y pagar eventos, moderar | Alta | Requisitos `RF-WEB-*` y `RF-APK-*` por módulo y [matriz de trazabilidad](../modules/traceability.md) con 117 casos de uso y 496 casos de prueba |
+| Completitud funcional | Las funciones cubren los objetivos de cada rol: buscar y ver vinos, reseñar, gestionar la cava, inscribirse y pagar eventos, moderar | Alta | Requisitos `RF-WEB-*` y `RF-APK-*` por módulo y [matriz de trazabilidad](../modules/traceability.md) con 145 casos de uso y 696 casos de prueba |
 | Corrección funcional | Promedio de reseñas recalculado, cupo nunca superado, comisión bien aplicada, pago acreditado solo si Mercado Pago lo confirma | Alta | Reglas en el dominio y [pruebas contra PostgreSQL real](../backend/testing/strategy.md#backend-persistencia-postgresql); [arquitectura de Pagos](../modules/payments/architecture.md) |
 | Pertinencia funcional | Filtros combinables, búsqueda desde dos caracteres, escaneo de etiquetas para no tipear | Media | `RF-WEB-WIN-02` y `RF-APK-WIN-02` en [Requisitos de Vinos](../modules/wines/requirements.md) |
 

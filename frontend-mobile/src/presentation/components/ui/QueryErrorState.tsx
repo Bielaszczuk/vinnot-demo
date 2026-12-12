@@ -12,7 +12,7 @@ export function QueryErrorState({ error, onRetry }: { error: unknown; onRetry: (
     <IllustratedState kind={kind} compact>
       {!["session", "forbidden", "notFound"].includes(kind) && (
         <Button onPress={onRetry} disabled={blocked}>
-          {t("common.retry", "Reintentar")}
+          {t("common.retry")}
         </Button>
       )}
     </IllustratedState>

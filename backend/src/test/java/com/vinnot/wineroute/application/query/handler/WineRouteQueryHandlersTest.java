@@ -12,6 +12,8 @@ import com.vinnot.wineroute.application.query.model.GetRouteSubregionsQuery;
 import com.vinnot.wineroute.application.query.model.GetWineRouteByIdQuery;
 import com.vinnot.wineroute.application.query.model.SearchAllWineRoutesQuery;
 import com.vinnot.wineroute.application.query.model.SearchWineRoutesQuery;
+import com.vinnot.wineroute.application.query.model.WineRouteSortField;
+import com.vinnot.shared.application.query.ListSort;
 import com.vinnot.wineroute.domain.model.RouteStop;
 import com.vinnot.wineroute.domain.model.WineRoute;
 import com.vinnot.wineroute.domain.valueobject.RouteDifficulty;
@@ -174,6 +176,25 @@ class WineRouteQueryHandlersTest {
                 new GetRouteRegionsQuery("Argentina"))).containsExactly("Mendoza");
         assertThat(new GetRouteSubregionsQueryHandler(repository).execute(
                 new GetRouteSubregionsQuery("Argentina", "Mendoza"))).containsExactly("Uco");
+    }
+
+    /** A requested order reaches the port as a sorted page, and the stop counts still follow each route (#556). */
+    @Test
+    void passesARequestedRouteOrderToThePortAsASortedPage() {
+        WineRoute route = WineRoute.create("Route", UUID.randomUUID());
+        when(repository.searchAll(any(), any())).thenReturn(PageResult.of(List.of(route), 1, 20, 21));
+        when(repository.getStopCounts(List.of(route.getId())))
+                .thenReturn(Map.of(route.getId(), new WineRouteRepositoryPort.StopCounts(4, 1)));
+
+        var result = new SearchAllWineRoutesQueryHandler(repository).execute(new SearchAllWineRoutesQuery("valle", 1, 20,
+                new ListSort<>(WineRouteSortField.ESTIMATED_DURATION, PageQuery.SortDirection.DESC)));
+
+        verify(repository).searchAll("valle",
+                PageQuery.sorted(1, 20, "durationRank,estimatedDurationMinutes", PageQuery.SortDirection.DESC, true));
+        assertThat(result.content()).singleElement().satisfies(summary -> {
+            assertThat(summary.stopCount()).isEqualTo(4);
+            assertThat(summary.wineryCount()).isEqualTo(1);
+        });
     }
 
     private RouteStop stop(String name, String type, int order) {

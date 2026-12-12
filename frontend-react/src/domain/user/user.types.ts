@@ -13,6 +13,9 @@ export type SocialProvider = 'APPLE' | 'FACEBOOK' | 'GOOGLE'
 export interface User {
   /** Private, unverified contact; only exposed to the owner and authorized administration. */
   phoneNumber?: string | null
+  /** Account language ("es" or "en") and IANA time zone, as stored by the backend. */
+  preferredLanguage?: string | null
+  timezone?: string | null
   id: string
   username: string
   email: string

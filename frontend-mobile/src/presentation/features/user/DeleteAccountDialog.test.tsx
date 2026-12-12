@@ -14,7 +14,7 @@ jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({
 it.each([en, es])("renders the translated phrase and prevents deletion until matched", locale => {
   mockLocale = locale;
   const confirmation = { visible: true, text: "", phrase: locale.profile.deleteAccountPhrase,
-    setText: jest.fn(), busy: false, matches: false, open: jest.fn(), close: jest.fn(), submit: jest.fn(),
+    setText: jest.fn(), busy: false, error: null, matches: false, open: jest.fn(), close: jest.fn(), submit: jest.fn(),
   };
   const { rerender } = render(<DeleteAccountDialog confirmation={confirmation} />);
   fireEvent.press(screen.getByText(locale.profile.deleteAccount));
@@ -29,4 +29,11 @@ it.each([en, es])("renders the translated phrase and prevents deletion until mat
   expect(screen.getByLabelText(label).props.editable).toBe(false);
   fireEvent.press(screen.getByText(locale.common.cancel));
   expect(confirmation.close).not.toHaveBeenCalled();
+});
+it("shows a deletion failure inside the dialog", () => {
+  mockLocale = en;
+  const confirmation = { visible: true, text: "", phrase: en.profile.deleteAccountPhrase, setText: jest.fn(),
+    busy: false, error: en.profile.toastAccountDeletionError, matches: false, open: jest.fn(), close: jest.fn(), submit: jest.fn() };
+  render(<DeleteAccountDialog confirmation={confirmation} />);
+  expect(screen.getByText(en.profile.toastAccountDeletionError)).toBeTruthy();
 });

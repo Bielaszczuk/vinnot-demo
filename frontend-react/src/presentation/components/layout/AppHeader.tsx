@@ -7,14 +7,13 @@
 import { CalendarHeart, ChevronDown, Languages, LogIn, LogOut, Menu, Ticket, UserRound, Warehouse } from 'lucide-react'
 import { VinnotBrand } from '@components/brand/VinnotBrand'
 
-import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useUiStore } from '@stores/ui.store'
 import { useAuth } from '@hooks/useAuth'
-import { useClickOutside } from '@hooks/useClickOutside'
+import { useDropdownMenu } from '@hooks/ui/useDropdownMenu'
 import { navigationItems } from '@config/navigation'
-import { filterNavigationByRoles } from '@utils/navigation'
+import { filterNavigationByRoles, isNavigationItemActive } from '@utils/navigation'
 import type { SupportedLanguage } from '@i18n/index'
 import { LinkButton } from '@components/ui/LinkButton'
 import { Icon } from '@components/ui/Icon'
@@ -35,19 +34,22 @@ export function AppHeader() {
   const navigate = useNavigate()
   const { toggleSidebar, sidebarOpen } = useUiStore()
   const { currentLoginPath, currentRegisterPath } = useAuthReturnPath()
-  const { user, isAuthenticated, hasAnyRole, logout } = useAuth()
+  const { user, isAuthenticated, isInitializing, hasAnyRole, logout } = useAuth()
 
-  const [showLanguageMenu, setShowLanguageMenu] = useState(false)
-  const [showUserMenu, setShowUserMenu] = useState(false)
-
-  const langRef = useClickOutside<HTMLDivElement>(() => setShowLanguageMenu(false))
-  const userRef = useClickOutside<HTMLDivElement>(() => setShowUserMenu(false))
+  const {
+    open: showLanguageMenu, toggle: toggleLanguageMenu, close: closeLanguageMenu,
+    containerRef: languageMenuRef, triggerRef: languageTriggerRef,
+  } = useDropdownMenu()
+  const {
+    open: showUserMenu, toggle: toggleUserMenu, close: closeUserMenu,
+    containerRef: userMenuRef, triggerRef: userTriggerRef,
+  } = useDropdownMenu()
 
   const currentLanguage = languages.find((l) => l.code === i18n.language) ?? languages[1]!
 
   const changeLanguage = (locale: SupportedLanguage) => {
     i18n.changeLanguage(locale)
-    setShowLanguageMenu(false)
+    closeLanguageMenu()
   }
 
   const userRoles = user?.roles as string[] | undefined
@@ -58,17 +60,10 @@ export function AppHeader() {
     userRoles,
   )
 
-  const isActive = useCallback(
-    (path: string, exact?: boolean): boolean => {
-      if (exact) return location.pathname === path
-      return location.pathname.startsWith(path)
-    },
-    [location.pathname],
-  )
 
   const handleLogout = async () => {
     await logout()
-    setShowUserMenu(false)
+    closeUserMenu()
     navigate('/login', { replace: true })
   }
 
@@ -104,8 +99,9 @@ export function AppHeader() {
               <Link
                 key={item.path}
                 to={item.path}
+                aria-current={isNavigationItemActive(item, location.pathname, visibleNavItems) ? 'page' : undefined}
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 whitespace-nowrap flex-shrink-0 ${
-                  isActive(item.path, item.exact)
+                  isNavigationItemActive(item, location.pathname, visibleNavItems)
                     ? 'text-white bg-white/15'
                     : 'text-gray-400 hover:text-white hover:bg-white/10'
                 }`}
@@ -119,13 +115,16 @@ export function AppHeader() {
           {/* Right: Language, User */}
           <div className="flex items-center gap-1 flex-shrink-0 ml-auto">
             {/* Language Selector */}
-            <div className="relative" ref={langRef}>
+            <div className="relative" ref={languageMenuRef}>
               <button
+                ref={languageTriggerRef}
                 type="button"
                 className="flex items-center gap-1.5 min-h-11 min-w-11 justify-center px-1.5 sm:px-2.5 py-1.5 text-sm text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-                onClick={() => setShowLanguageMenu(!showLanguageMenu)}
+                onClick={toggleLanguageMenu}
                 aria-label={`${t("common.language")}: ${currentLanguage.label}`}
+                aria-haspopup="true"
                 aria-expanded={showLanguageMenu}
+                aria-controls="header-language-menu"
               >
                 <Icon icon={Languages} />
                 <span className="hidden sm:inline text-xs">{currentLanguage.label}</span>
@@ -134,7 +133,7 @@ export function AppHeader() {
 
               {/* Language Dropdown */}
               {showLanguageMenu && (
-                <div className="absolute right-0 mt-2 w-40 bg-gray-800 rounded-xl shadow-xl border border-white/10 py-1 z-50">
+                <div id="header-language-menu" className="absolute right-0 mt-2 w-40 bg-gray-800 rounded-xl shadow-xl border border-white/10 py-1 z-50">
                   {languages.map((lang) => (
                     <button
                       key={lang.code}
@@ -142,6 +141,7 @@ export function AppHeader() {
                       className={`w-full flex items-center gap-3 px-4 py-2 text-sm text-gray-300 hover:bg-white/10 hover:text-white transition-colors ${
                         i18n.language === lang.code ? 'bg-wine-500/20 text-wine-200' : ''
                       }`}
+                      aria-current={i18n.language === lang.code ? 'true' : undefined}
                       onClick={() => changeLanguage(lang.code)}
                     >
                       <Icon icon={Languages} />
@@ -152,15 +152,20 @@ export function AppHeader() {
               )}
             </div>
 
-            {/* User Menu */}
-            {isAuthenticated && user ? (
-              <div className="relative" ref={userRef}>
+            {/* User Menu: a same-size placeholder while the session restores, so sign-in links never flash */}
+            {isInitializing ? (
+              <span aria-hidden="true" data-testid="account-pending" className="inline-block min-h-11 min-w-11" />
+            ) : isAuthenticated && user ? (
+              <div className="relative" ref={userMenuRef}>
                 <button
+                  ref={userTriggerRef}
                   type="button"
                   className="flex items-center gap-2 min-h-11 min-w-11 justify-center px-1.5 sm:px-2.5 py-1.5 text-sm text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-                  onClick={() => setShowUserMenu(!showUserMenu)}
+                  onClick={toggleUserMenu}
                   aria-label={`${t("profile.title")}: ${user.name}`}
+                  aria-haspopup="true"
                   aria-expanded={showUserMenu}
+                  aria-controls="header-user-menu"
                 >
                   <span className="w-7 h-7 rounded-full flex items-center justify-center ring-2 ring-wine-500/30 overflow-hidden bg-wine-600">
                     <ImageWithFallback
@@ -180,11 +185,11 @@ export function AppHeader() {
 
                 {/* User Dropdown */}
                 {showUserMenu && (
-                  <div className="absolute right-0 mt-2 w-48 bg-gray-800 rounded-xl shadow-xl border border-white/10 py-1 z-50">
+                  <div id="header-user-menu" className="absolute right-0 mt-2 w-48 bg-gray-800 rounded-xl shadow-xl border border-white/10 py-1 z-50">
                     <Link
                       to="/profile"
                       className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
-                      onClick={() => setShowUserMenu(false)}
+                      onClick={() => closeUserMenu()}
                     >
                       <Icon icon={UserRound} />
                       {t("profile.title")}
@@ -192,7 +197,7 @@ export function AppHeader() {
                     <Link
                       to="/my-tickets"
                       className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
-                      onClick={() => setShowUserMenu(false)}
+                      onClick={() => closeUserMenu()}
                     >
                       <Icon icon={Ticket} />
                       {t('tickets.title')}
@@ -200,7 +205,7 @@ export function AppHeader() {
                     <Link
                       to="/cellar"
                       className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
-                      onClick={() => setShowUserMenu(false)}
+                      onClick={() => closeUserMenu()}
                     >
                       <Icon icon={Warehouse} />
                       {t('nav.cellar')}
@@ -209,7 +214,7 @@ export function AppHeader() {
                       <Link
                         to="/partner/events"
                         className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
-                        onClick={() => setShowUserMenu(false)}
+                        onClick={() => closeUserMenu()}
                       >
                         <Icon icon={CalendarHeart} />
                         {t("events.myEvents")}

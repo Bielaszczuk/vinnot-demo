@@ -13,14 +13,14 @@ import { useAuth } from "@/presentation/hooks/useAuth";
 import { useToast } from "@/presentation/providers/ToastProvider";
 import { useAccountActions } from "@/presentation/hooks/useAccountActions";
 import type { SocialProvider } from "@/domain/user/social-provider";
-import { loginUserSchema, type LoginUserInput } from "@/domain/user/user.validators";
+import { emailActionSchema, loginUserSchema, type LoginUserInput } from "@/domain/user/user.validators";
 import { AuthApiError, AuthValidationError, LoginScreenView } from "@/presentation/features/auth";
 import type { AuthResult, SocialLoginRequest } from "@/presentation/features/auth";
 
 export default function LoginScreen() {
   const router = useRouter();
   const { t } = useTranslation();
-  const { login, socialLogin, isAuthenticated, user, returnPath, clearReturnPath } = useAuth();
+  const { login, socialLogin, isAuthenticated, isSessionExpired, user, returnPath, clearReturnPath } = useAuth();
   const { acquireSocialCredential } = useAccountActions();
   const { showSuccess } = useToast();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -92,9 +92,11 @@ export default function LoginScreen() {
       } else if (error instanceof AuthApiError) {
         if (error.code === "EMAIL_NOT_VERIFIED") {
           interactiveAuthentication.current = false;
+          // A username is not where the link goes: the notice then asks for the account email.
+          const identifier = data.email.trim();
           router.push({
             pathname: "/(auth)/register-success",
-            params: { email: data.email.trim() },
+            params: emailActionSchema.safeParse({ email: identifier }).success ? { email: identifier } : {},
           });
           return;
         }
@@ -150,6 +152,8 @@ export default function LoginScreen() {
       isSubmitting={isSubmitting}
       busyProvider={busyProvider}
       serverError={serverError}
+      destinationNotice={returnPath ? t("auth.signInToContinueDestination") : null}
+      sessionExpired={isSessionExpired}
       onSubmit={submitForm}
       onSocial={onSocial}
       onForgotPassword={() => router.push("/(auth)/forgot-password")}

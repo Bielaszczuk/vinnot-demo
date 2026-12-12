@@ -4,6 +4,7 @@ import com.vinnot.community.application.port.out.CommunityProfileAccessPort;
 import com.vinnot.community.application.port.out.MemberBadgePort;
 import com.vinnot.community.application.port.out.SensoryFamilyPort;
 import com.vinnot.community.application.port.out.SocialQueryPort;
+import com.vinnot.community.application.port.out.TasteAffinityRefreshPort;
 import com.vinnot.community.application.port.out.SocialQueryPort.MemberRow;
 import com.vinnot.community.application.port.out.SocialQueryPort.ReviewRow;
 import com.vinnot.community.application.port.out.SocialQueryPort.SuggestionRow;
@@ -40,7 +41,8 @@ class GetSocialQueryHandlerAvatarTest {
     private final GetSocialQueryHandler handler = new GetSocialQueryHandler(social,
             mock(CommunityProfileAccessPort.class), mock(MemberBadgePort.class), mock(SensoryFamilyPort.class),
             mock(TasteQuizRepositoryPort.class), mock(TasteAdjustmentRepositoryPort.class),
-            new PublicAvatarUrlResolver("https://api.vinnot.test/api"));
+            new PublicAvatarUrlResolver("https://api.vinnot.test/api"),
+            mock(TasteAffinityRefreshPort.class));
 
     @Test
     void followersAndFollowingReturnAbsoluteAvatars() {

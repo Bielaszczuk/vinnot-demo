@@ -4,10 +4,11 @@ import { hasCoordinates } from '@/domain/location/coordinates'
  */
 import { StyleSheet, Text, View } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
-import { MapPin, Navigation } from "lucide-react-native";
+import { Navigation } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/presentation/components/ui/Button";
 import { Card } from "@/presentation/components/ui/Card";
+import { EmptyState } from "@/presentation/components/ui/Feedback";
 import { lightTokens, radii, wine } from "@/shared/theme/tokens";
 import { vinnotColors } from "@/shared/theme/vinnotTheme";
 import { useRouteNavigation } from "./useRouteNavigation";
@@ -67,9 +68,13 @@ export function RouteMap({ stops }: RouteMapProps) {
         </MapView>
       ) : (
         <View style={styles.emptyMap}>
-          <MapPin size={24} color={wine[700]} />
-          <Text style={styles.emptyTitle}>{t("wineRoutes.mapUnavailable")}</Text>
-          <Text style={styles.emptyText}>{t("wineRoutes.mapUnavailableDesc")}</Text>
+          <EmptyState
+            compact
+            illustration="mapUnavailable"
+            title={t("wineRoutes.mapUnavailable")}
+            description={t("wineRoutes.mapUnavailableDesc")}
+            style={styles.emptyState}
+          />
         </View>
       )}
 
@@ -106,7 +111,6 @@ const styles = StyleSheet.create({
     padding: 24,
     backgroundColor: lightTokens.bgSubtle,
   },
-  emptyTitle: { ...textStyles.titleMedium, color: lightTokens.textPrimary, textAlign: "center" },
-  emptyText: { ...textStyles.bodySmall, color: lightTokens.textTertiary, textAlign: "center" },
+  emptyState: { flex: 0, padding: 0 },
   footer: { padding: 16 },
 });

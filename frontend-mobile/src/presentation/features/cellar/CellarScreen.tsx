@@ -36,6 +36,7 @@ import type { CellarEntry } from "@/domain/cellar/cellar.types";
 import { CellarReviewSheet } from "./CellarReviewSheet";
 import { BrandRefreshControl } from "@/presentation/components/ui/BrandRefreshControl";
 import { fontSizes } from "@/shared/theme/typography";
+import { getMutationErrorStatus } from "@/presentation/store/mutationAdapter";
 
 function CellarScreenContent() {
   const { t } = useTranslation();
@@ -95,7 +96,11 @@ function CellarScreenContent() {
         onPress: () => {
           removeMutation.mutate(entry.id, {
             onSuccess: () => showSuccess(t("cellar.deleteSuccess")),
-            onError: () => showError(t("cellar.deleteError")),
+            // Already removed on another device: the outcome the person wanted, and the list refreshes.
+            onError: (error) =>
+              getMutationErrorStatus(error) === 404
+                ? showSuccess(t("cellar.deleteSuccess"))
+                : showError(t("cellar.deleteError")),
           });
         },
       },
@@ -113,13 +118,13 @@ function CellarScreenContent() {
         activeFilterCount={segment === "all" ? 0 : 1}
         onFilterPress={() => setFilterVisible(true)}
         isLoading={cellarQuery.isFetching && !cellarQuery.isLoading}
-        filterAccessibilityLabel={t("common.filters", { defaultValue: "Abrir filtros" })}
-        clearAccessibilityLabel={t("common.clear", { defaultValue: "Limpiar búsqueda" })}
+        filterAccessibilityLabel={t("common.filters")}
+        clearAccessibilityLabel={t("common.clear")}
       />
       {segment !== "all" && (
         <MotionPressable
           accessibilityRole="button"
-          accessibilityLabel={t("common.clear", { defaultValue: "Quitar filtro" })}
+          accessibilityLabel={t("common.clear")}
           onPress={() => setSegment("all")}
           style={styles.activeFilter}
         >

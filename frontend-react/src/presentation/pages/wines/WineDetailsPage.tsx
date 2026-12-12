@@ -5,7 +5,7 @@
  * details grid (description, wine info table, food pairings, taste profile, grape pills),
  * reviews section, and inline cellar modal.
  */
-import { ArrowLeft, Check, ChevronRight, Grape, Lightbulb, MapPin, Plus, Scale, Share2, ShieldAlert, Sparkles, SquarePen, Warehouse, Wine } from 'lucide-react'
+import { ArrowLeft, Check, ChevronRight, Grape, Lightbulb, MapPin, Mountain, Plus, Scale, Share2, ShieldAlert, Sparkles, SquarePen, Warehouse, Wine } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@components/ui/Button'
 import { EmptyState } from '@components/ui/EmptyState'
@@ -36,6 +36,10 @@ export function WineDetailsPage() {
     id,
     wine,
     typeLabel,
+    allergenLabels,
+    alcoholLabel,
+    grapeLabels,
+    altitudeLabel,
     isLoading,
     loadFailed,
     loadError,
@@ -114,8 +118,8 @@ export function WineDetailsPage() {
             <h1 className="text-xl font-semibold leading-tight tracking-tight text-ink sm:text-2xl lg:text-3xl">{wine.name}</h1>
 
             {/* Grape varieties */}
-            {wine.grapeVarieties && wine.grapeVarieties.length > 0 && (
-              <p className="mt-1.5 text-sm font-medium text-wine-700">{wine.grapeVarieties.join(' · ')}</p>
+            {grapeLabels.length > 0 && (
+              <p className="mt-1.5 text-sm font-medium text-wine-700">{grapeLabels.join(' · ')}</p>
             )}
 
             {/* Winery */}
@@ -160,7 +164,7 @@ export function WineDetailsPage() {
               )}
               {wine.alcoholContent != null && (
                 <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-semibold text-ink">{wine.alcoholContent}%</span>
+                  <span className="text-2xl font-semibold text-ink">{alcoholLabel}</span>
                   <span className="text-xs text-gray-500">{t('wineDetails.alcohol')}</span>
                 </div>
               )}
@@ -266,11 +270,11 @@ export function WineDetailsPage() {
                 )}
               </div>
             )}
-            {wine.grapeVarieties && wine.grapeVarieties.length > 0 && (
+            {grapeLabels.length > 0 && (
               <div className="flex items-center gap-3 py-2.5">
                 <Icon icon={Grape} className="text-gray-400" />
                 <span className="w-24 text-xs text-gray-500">{t('wines.grapeVariety')}</span>
-                <span className="text-xs font-medium text-ink">{wine.grapeVarieties.join(', ')}</span>
+                <span className="text-xs font-medium text-ink">{grapeLabels.join(', ')}</span>
               </div>
             )}
             {wine.region && (
@@ -280,6 +284,13 @@ export function WineDetailsPage() {
                 <span className="text-xs font-medium text-ink">{countryName(wine.country)} / {wine.region}</span>
               </div>
             )}
+            {altitudeLabel && (
+              <div className="flex items-center gap-3 py-2.5">
+                <Icon icon={Mountain} className="text-gray-400" />
+                <span className="w-24 text-xs text-gray-500">{t('wines.vineyardAltitude')}</span>
+                <span className="text-xs font-medium text-ink">{altitudeLabel}</span>
+              </div>
+            )}
             {wine.style && (
               <div className="flex items-center gap-3 py-2.5">
                 <Icon icon={Wine} className="text-gray-400" />
@@ -287,11 +298,11 @@ export function WineDetailsPage() {
                 <span className="text-xs font-medium text-ink">{wine.style}</span>
               </div>
             )}
-            {wine.allergens && wine.allergens.length > 0 && (
+            {allergenLabels.length > 0 && (
               <div className="flex items-center gap-3 py-2.5">
                 <Icon icon={ShieldAlert} className="text-gray-400" />
                 <span className="w-24 text-xs text-gray-500">{t('wines.allergens')}</span>
-                <span className="text-xs font-medium text-ink">{wine.allergens.join(', ')}</span>
+                <span className="text-xs font-medium text-ink">{allergenLabels.join(', ')}</span>
               </div>
             )}
           </div>
@@ -328,11 +339,11 @@ export function WineDetailsPage() {
         )}
 
         {/* Grape Varieties */}
-        {wine.grapeVarieties && wine.grapeVarieties.length > 0 && (
+        {grapeLabels.length > 0 && (
           <div className="rounded-xl border border-border bg-white p-4 shadow-sm sm:rounded-2xl sm:p-6">
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-500">{t('wines.grapeVariety')}</h3>
             <div className="flex flex-wrap gap-1.5">
-              {wine.grapeVarieties.map((grape) => (
+              {grapeLabels.map((grape) => (
                 <span key={grape} className="inline-flex items-center rounded-lg bg-wine-50 px-2.5 py-1 text-xs font-medium text-wine-700 ring-1 ring-wine-100">
                   <Icon icon={Grape} className="mr-1" />{grape}
                 </span>

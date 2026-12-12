@@ -31,6 +31,7 @@
 - 2a. The person closes the editor without saving: the draft stays on the device for 7 days and resuming it is offered.
 - 5a. The event is paid and publishing is requested without a linked Mercado Pago account: the API rejects it; saving it as a draft is allowed.
 - 4a. Some data is invalid: the editor opens the section with the error.
+- 5b. The website or payment QR link is not `https`, or the image is on a host that is not allowed: the API answers 400 `EVENT_URL_NOT_HTTPS` or `EVENT_IMAGE_HOST_NOT_ALLOWED`.
 
 ## Business rules
 
@@ -38,6 +39,7 @@
 - A free event has no price; a paid one needs a positive price in ARS.
 - Manual or automatic approval and attendee confirmation are only set on free events.
 - Zero coordinates are valid.
+- The website and payment QR links are `https`; the image is an uploaded cover or an `https` URL on the storage host or another allowed host.
 
 ## Diagram
 
@@ -68,6 +70,6 @@ Component diagram in Lucidchart: [WEB UC-PAR-02](https://lucid.app/lucidchart/9f
 
 ## Automated tests
 
-- Backend: [`EventOwnershipTest.java`](../../../../../backend/src/test/java/com/vinnot/event/application/command/handler/EventOwnershipTest.java)
+- Backend: [`EventOwnershipTest.java`](../../../../../backend/src/test/java/com/vinnot/event/application/command/handler/EventOwnershipTest.java), [`CreateEventCommandHandlerTest.java`](../../../../../backend/src/test/java/com/vinnot/event/application/command/handler/CreateEventCommandHandlerTest.java)
 - Web: [`usePartnerEventMutations.test.tsx`](../../../../../frontend-react/src/presentation/hooks/queries/partner/usePartnerEventMutations.test.tsx), [`partner.mappers.test.ts`](../../../../../frontend-react/src/domain/partner/partner.mappers.test.ts)
 - App: [`EventEditorFields.test.tsx`](../../../../../frontend-mobile/src/presentation/features/event/EventEditorFields.test.tsx), [`useEventEditor.test.ts`](../../../../../frontend-mobile/src/presentation/features/event/useEventEditor.test.ts), [`partner.mappers.test.ts`](../../../../../frontend-mobile/src/domain/partner/partner.mappers.test.ts)

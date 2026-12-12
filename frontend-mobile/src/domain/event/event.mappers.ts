@@ -4,6 +4,7 @@
  */
 import type {
   Event,
+  EventPaymentAttemptStatus,
   EventRegistration,
   EventStatus,
   EventType,
@@ -31,6 +32,7 @@ type EventSummaryInput = {
   availableSpots?: number | null;
   status?: string | null;
   distanceKm?: number | null;
+  heldAttendees?: number | null;
 };
 
 type EventDetailsInput = EventSummaryInput & {
@@ -38,9 +40,9 @@ type EventDetailsInput = EventSummaryInput & {
   locationAddress?: string | null;
   contactEmail?: string | null;
   contactPhone?: string | null;
+  websiteUrl?: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;
-  heldAttendees?: number | null;
   currency?: string | null;
   registrationDeadline?: string | null;
   maxTicketsPerRegistration?: number | null;
@@ -70,6 +72,7 @@ type EventRegistrationInput = {
   totalAmount?: number | null;
   currency: string;
   organizerNote?: string | null;
+  organizerNoteCode?: string | null;
   expiresAt?: string | null;
   approvedAt?: string | null;
   confirmedAt?: string | null;
@@ -79,7 +82,17 @@ type EventRegistrationInput = {
   updatedAt: string;
   externallyManagedPayment?: boolean;
   contactActionUrl?: string | null;
+  lastPaymentAttemptStatus?: string | null;
 };
+
+const PAYMENT_ATTEMPT_STATUSES: readonly EventPaymentAttemptStatus[] = [
+  "PENDING", "APPROVED", "REJECTED", "CANCELLED", "REFUNDED", "CHARGED_BACK", "IN_MEDIATION",
+];
+
+/** The latest payment attempt status the backend reports; an absent or unknown value means none was observed. */
+export function toPaymentAttemptStatus(value: string | null | undefined): EventPaymentAttemptStatus | null {
+  return PAYMENT_ATTEMPT_STATUSES.find((status) => status === value) ?? null;
+}
 
 function normalizeEventType(value: string | null | undefined): EventType {
   if (!value) return "OTHER";
@@ -113,13 +126,14 @@ export function mapEventSummaryFromDto(dto: EventSummaryInput): Event {
       name: dto.organizerName ?? "",
       email: "",
       phone: null,
+      website: null,
     },
     imageUrl: dto.imageUrl ?? null,
     mapEmbedUrl: dto.mapEmbedUrl ?? null,
     price: dto.price ? Number(dto.price) : null,
     maxAttendees: dto.maxAttendees ?? null,
     currentAttendees: dto.currentAttendees ?? 0,
-    heldAttendees: 0,
+    heldAttendees: dto.heldAttendees ?? 0,
     availableSpots: dto.availableSpots ?? null,
     registration: defaultRegistrationSettings(),
     tags: [],
@@ -153,6 +167,7 @@ export function mapEventFromDto(dto: EventDetailsInput): Event {
       name: dto.organizerName ?? "",
       email: dto.contactEmail ?? "",
       phone: dto.contactPhone ?? null,
+      website: dto.websiteUrl ?? null,
     },
     imageUrl: dto.imageUrl ?? null,
     mapEmbedUrl: dto.mapEmbedUrl ?? null,
@@ -201,6 +216,7 @@ export function mapEventRegistrationFromDto(
     totalAmount: dto.totalAmount ?? null,
     currency: dto.currency,
     organizerNote: dto.organizerNote ?? null,
+    organizerNoteCode: dto.organizerNoteCode ?? null,
     expiresAt: toNullableDate(dto.expiresAt),
     approvedAt: toNullableDate(dto.approvedAt),
     confirmedAt: toNullableDate(dto.confirmedAt),
@@ -210,6 +226,7 @@ export function mapEventRegistrationFromDto(
     updatedAt: new Date(dto.updatedAt),
     externallyManagedPayment: dto.externallyManagedPayment ?? false,
     contactActionUrl: dto.contactActionUrl ?? null,
+    lastPaymentAttemptStatus: toPaymentAttemptStatus(dto.lastPaymentAttemptStatus),
   };
 }
 

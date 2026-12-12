@@ -134,7 +134,7 @@ fuera de la tienda.
 | Fijos | Host de producción, discos EBS, IPv4 públicas, Secrets Manager, ECR, Apple y dominio | La cantidad de hosts y entornos, no la cantidad de usuarios |
 | Semifijos | Host de desarrollo | Las horas encendido; se apaga de 02:00 a 09:00, hora de Argentina ([Desarrollo de bajo costo](../infra/operations/low-cost-dev.md)) |
 | Variables por desarrollo | GitHub Actions | Cantidad de PR, pushes y despliegues |
-| Variables por uso | OpenAI, SES, pedidos de S3 | Uso real de la plataforma; OpenAI tiene un tope en la app ([Protección de recursos](../backend/architecture/resource-protection.md)) |
+| Variables por uso | OpenAI, Gemini, SES, pedidos de S3 | Uso real de la plataforma; OpenAI y la investigación de catálogo con Gemini (#568, todavía fuera de la lectura de octubre) comparten un tope en la app ([Protección de recursos](../backend/architecture/resource-protection.md)) |
 | Variables por venta | Tarifa de Mercado Pago | La paga el vendedor de cada entrada, no Vinnot |
 | Gratis hasta un límite | CloudFront, R2, Workers, Google Maps, Expo | Cupos mensuales; al superarlos hay que cambiar de plan ([Capacidad y proyección de costos](capacity-and-cost-projections.md)) |
 

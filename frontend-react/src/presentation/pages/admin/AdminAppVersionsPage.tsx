@@ -3,6 +3,7 @@
  *
  * Architecture: page → view-model hook → query hooks → service → client → http
  */
+import { EmptyState } from '@components/ui/EmptyState'
 import { AlertTriangle } from 'lucide-react'
 import { AdminBackLink } from '@components/features/admin/AdminBackLink'
 import { AdminPageHeader } from '@components/features/admin/AdminPageHeader'
@@ -56,7 +57,7 @@ export function AdminAppVersionsPage() {
                   {t('admin.appVersions.recentChanges')}
                 </h2>
                 {data.recentChanges.length === 0
-                  ? <p className="px-5 py-4 text-sm text-gray-500">{t('admin.appVersions.noChanges')}</p>
+                  ? <EmptyState compact illustration="updateRequired" title={t('admin.appVersions.noChanges')} />
                   : (
                     <ul className="divide-y divide-gray-100 text-sm text-gray-700">
                       {data.recentChanges.map((change) => (

@@ -42,6 +42,14 @@ services:
       APPLE_REDIRECT_URIS: https://vinnot.com/login
       CORS_ALLOWED_ORIGINS: https://api.vinnot.com,https://vinnot.com
       AI_MONTHLY_LIMIT_USD: ${PROD_AI_MONTHLY_LIMIT_USD:?Allocate the shared OpenAI budget explicitly}
+      # Label embedding backfill at full speed: 200 images a minute at USD 0.00012 each, so the pending catalog
+      # (about 181,000 labels, about USD 22) is embedded in about 15 hours; afterwards only new labels are embedded.
+      WINE_LABEL_VISUAL_INDEX_ENABLED: "true"
+      WINE_LABEL_VISUAL_INDEX_BACKFILL_BATCH: "200"
+      WINE_LABEL_VISUAL_INDEX_BACKFILL_DELAY_MS: "60000"
+      # The backfill reads catalog labels straight from this R2 account's catalog bucket (read-only key
+      # CATALOG_IMAGES_R2_* in the runtime secret), never through the images.vinnot.com Worker's daily limit.
+      CATALOG_IMAGES_R2_ACCOUNT_ID: 33ca94a4a75ed440a81ac011d00534cb
 
   migrate:
     image: ${PROD_BACKEND_IMAGE:?Set the verified production image digest}

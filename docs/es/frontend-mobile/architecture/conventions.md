@@ -31,9 +31,11 @@
 
 ## Enlaces externos
 
-Los enlaces que vienen del servidor (sitio de la bodega, contacto del evento) se
-abren con `useExternalLink`, que sólo admite `https`, `http`, `mailto` y `tel`
-(`domain/navigation/externalUrl.ts`). Otros esquemas (`javascript:`, `file:`,
+Los enlaces que vienen del servidor (sitio, email, teléfono y mapa de la bodega;
+contacto y mapa del evento) se abren con `useExternalLink`, que sólo admite
+`https`, `http`, `mailto` y `tel` (`domain/navigation/externalUrl.ts`, que también
+arma los enlaces `mailto:`, `tel:` y de mapas; el formato del teléfono se quita
+antes de abrirlo). Otros esquemas (`javascript:`, `file:`,
 `intent:`, esquemas propios de apps) y los fallos del sistema muestran un toast
 de error.
 
@@ -77,6 +79,13 @@ host global queda debajo de ese modal, así que la screen se envuelve en
 mientras `inModal` es verdadero. También agrega un host local de avisos
 (`ModalScreenToastHost` de `ToastProvider`), porque el modal tapa igual el host
 raíz de avisos; la ruta del escáner se envuelve en ese host para sus mensajes.
+Los paneles de detalle de administración son `Modal` nativos simples cuyos avisos
+salen del view model de la screen, fuera del modal, así que un host local no los
+recibiría. El panel renderiza `ModalToastOutlet` (de `presentation/providers`)
+adentro: mientras está montado, el `ToastProvider` más cercano dibuja sus avisos
+ahí en lugar de en la raíz (gana el último outlet montado). El outlet va dentro de
+la vista del panel, porque VoiceOver ignora los hermanos de una vista con
+`accessibilityViewIsModal`.
 No usar `FullWindowOverlay`: puede tapar confirmaciones `Modal` nativas abiertas
 desde un panel (por ejemplo, eliminación de cuenta).
 Los paneles controlados por una prop `visible` pueden llamar a `dismiss()` estando
@@ -107,7 +116,10 @@ final un espacio del alto del teclado (`useAndroidKeyboardSpace`) para que campo
 bajos, como el teléfono de contacto del evento, puedan subir por encima. La UI y los callbacks conservan sus contratos de negocio.
 
 Los modales nativos ya adaptados (`AdminDetailSheet`, `CellarReviewSheet`,
-reautenticación y eliminación) conservan sus shells. No se anida otro mecanismo
+reautenticación y eliminación) conservan sus shells. `AdminDetailSheet` acepta
+`revealEndKey`: cada valor nuevo desplaza hasta el final cuando el contenido
+crece, así las confirmaciones de suspender, reactivar y eliminar del panel de
+usuario, que se abren al pie, quedan a la vista. No se anida otro mecanismo
 de compensación de teclado dentro de Gorhom. `AuthLayout` protege la zona superior
 fuera del scroll; en Android reserva el mismo espacio del alto del teclado al
 final de su scroll (en edge-to-edge un `KeyboardAvoidingView` `height` no se
@@ -122,3 +134,18 @@ envuelve en un `KeyboardAvoidingView`, salvo cuando un pie fijo fuera del scroll
 debe subir en iOS (el editor de perfil IA), que entonces apaga los insets.
 Bienvenida hace scroll para que su texto y acciones sigan accesibles con el
 tamaño de texto más grande.
+
+La acción principal de una hoja de formulario larga queda fija con
+`BottomSheetStickyFooter` (vía `footerComponent`), que Gorhom mantiene sobre el
+teclado, y el scroll deja espacio bajo su último campo: los formularios de
+entidades de admin, el editor de eventos (cerrar y guardar), la hoja de
+cancelación de eventos (mantener y confirmar, también con la nota de «Otro»
+abierta) y la hoja de denuncia (enviar y cancelar, cuyo borrador maneja el menú con
+`useReportDraft`). En iOS, `TextField` agrega una barra «Listo» sobre los teclados
+numéricos y de teléfono, que no tienen tecla de retorno, y una nota multilínea
+corta ubicada sobre su botón de confirmación (la nota de aprobación de una
+inscripción) oculta el teclado con su tecla Listo. La contraseña de
+reautenticación confirma con la tecla Ir del teclado. Un mapa dentro de una
+pantalla con scroll nunca toma los deslizamientos de un dedo: el mapa del listado
+de eventos sólo hace zoom y `LocationPickerMap` se desplaza sólo después de «Mover
+el mapa».

@@ -1,5 +1,9 @@
 package com.vinnot.event.application.command.handler;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.vinnot.event.application.port.out.EventRegistrationRepositoryPort;
 import com.vinnot.event.application.port.out.EventRepositoryPort;
 import com.vinnot.event.domain.model.Event;
@@ -11,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
+import com.vinnot.shared.domain.exception.DomainException;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -18,9 +24,18 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import com.vinnot.event.application.service.EventHoldExpirationService;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -82,6 +97,99 @@ class MaintainEventLifecycleCommandHandlerTest {
         assertThat(noLongerExpired.getStatus())
                 .isEqualTo(EventRegistrationStatus.AWAITING_PAYMENT);
         verify(registrationRepository).save(orphaned);
+    }
+
+    @Test
+    void oneFailingHoldIsLoggedAndTheRestOfTheBatchStillExpires() {
+        Instant now = Instant.now();
+        UUID eventId = UUID.randomUUID();
+        EventRegistration broken = paidRegistration(eventId);
+        EventRegistration unexpected = paidRegistration(eventId);
+        EventRegistration healthy = paidRegistration(eventId);
+        var expirations = mock(EventHoldExpirationService.class);
+        when(registrationRepository.findExpiredHolds(now, 200)).thenReturn(List.of(broken, unexpected, healthy));
+        doThrow(new DomainException("INVALID_CAPACITY_RELEASE", "Held capacity is lower than requested release"))
+                .when(expirations).expire(broken, now);
+        doThrow(new IllegalStateException("database unavailable")).when(expirations).expire(unexpected, now);
+        Logger logger = (Logger) LoggerFactory.getLogger(MaintainEventLifecycleCommandHandler.class);
+        var logs = new ListAppender<ILoggingEvent>();
+        logs.start();
+        logger.addAppender(logs);
+        try {
+            new MaintainEventLifecycleCommandHandler(eventRepository, registrationRepository, expirations).execute(now);
+        } finally {
+            logger.detachAppender(logs);
+        }
+
+        verify(eventRepository).completeExpiredEvents(now);
+        verify(expirations).expire(healthy, now);
+        assertThat(logs.list).extracting(ILoggingEvent::getLevel).containsOnly(Level.WARN);
+        assertThat(logs.list).extracting(ILoggingEvent::getFormattedMessage).containsExactly(
+                "Could not expire the hold of registration " + broken.getId() + " (INVALID_CAPACITY_RELEASE); continuing",
+                "Could not expire the hold of registration " + unexpected.getId() + " (IllegalStateException); continuing");
+    }
+
+    @Test
+    void fiveConsecutiveInfrastructureFailuresStopTheRunWithOneErrorAndLeaveTheRestForTheNextRun() {
+        Instant now = Instant.now();
+        UUID eventId = UUID.randomUUID();
+        List<EventRegistration> holds = IntStream.range(0, 8).mapToObj(index -> paidRegistration(eventId)).toList();
+        var expirations = mock(EventHoldExpirationService.class);
+        when(registrationRepository.findExpiredHolds(now, 200)).thenReturn(holds);
+        // The first row works; then the database goes away.
+        doAnswer(invocation -> {
+            if (invocation.getArgument(0) != holds.getFirst()) {
+                throw new IllegalStateException("connection pool exhausted");
+            }
+            return null;
+        }).when(expirations).expire(any(), eq(now));
+        Logger logger = (Logger) LoggerFactory.getLogger(MaintainEventLifecycleCommandHandler.class);
+        var logs = new ListAppender<ILoggingEvent>();
+        logs.start();
+        logger.addAppender(logs);
+        try {
+            new MaintainEventLifecycleCommandHandler(eventRepository, registrationRepository, expirations).execute(now);
+        } finally {
+            logger.detachAppender(logs);
+        }
+
+        verify(expirations, times(6)).expire(any(), eq(now));
+        verify(expirations, never()).expire(holds.get(6), now);
+        verify(expirations, never()).expire(holds.get(7), now);
+        assertThat(logs.list).filteredOn(event -> event.getLevel() == Level.ERROR)
+                .extracting(ILoggingEvent::getFormattedMessage).containsExactly(
+                        "Stopped expiring holds after 5 consecutive failures (IllegalStateException); "
+                                + "2 holds are left for the next run");
+        assertThat(logs.list).filteredOn(event -> event.getLevel() == Level.WARN).hasSize(4);
+    }
+
+    @Test
+    void holdsThatBreakABusinessRuleDoNotStopTheRun() {
+        Instant now = Instant.now();
+        UUID eventId = UUID.randomUUID();
+        List<EventRegistration> broken = IntStream.range(0, 6).mapToObj(index -> paidRegistration(eventId)).toList();
+        EventRegistration healthy = paidRegistration(eventId);
+        var expirations = mock(EventHoldExpirationService.class);
+        when(registrationRepository.findExpiredHolds(now, 200))
+                .thenReturn(Stream.concat(broken.stream(), Stream.of(healthy)).toList());
+        doAnswer(invocation -> {
+            if (broken.contains(invocation.<EventRegistration>getArgument(0))) {
+                throw new DomainException("INVALID_CAPACITY_RELEASE", "Held capacity is lower than requested release");
+            }
+            return null;
+        }).when(expirations).expire(any(), eq(now));
+        Logger logger = (Logger) LoggerFactory.getLogger(MaintainEventLifecycleCommandHandler.class);
+        var logs = new ListAppender<ILoggingEvent>();
+        logs.start();
+        logger.addAppender(logs);
+        try {
+            new MaintainEventLifecycleCommandHandler(eventRepository, registrationRepository, expirations).execute(now);
+        } finally {
+            logger.detachAppender(logs);
+        }
+
+        verify(expirations).expire(healthy, now);
+        assertThat(logs.list).extracting(ILoggingEvent::getLevel).containsOnly(Level.WARN).hasSize(6);
     }
 
     private MaintainEventLifecycleCommandHandler handler() {

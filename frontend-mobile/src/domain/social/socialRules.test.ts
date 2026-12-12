@@ -1,6 +1,8 @@
 import { describe, expect, it } from "@jest/globals";
+import { characterCount, limitCharacters } from "@/domain/validation/characters";
 import {
   clampTasteTraitValue,
+  wholePercents,
   followersCountShown,
   isCellarHiddenError,
   tasteEditorValues,
@@ -90,5 +92,25 @@ describe("socialRules", () => {
     const wheel = [wheelSlice("GRAPE", "malbec"), wheelSlice("TYPE", "RED"), wheelSlice("GRAPE", "syrah")];
     expect(tasteWheelSlicesOf(wheel, "GRAPE").map((slice) => slice.value)).toEqual(["malbec", "syrah"]);
     expect(tasteWheelSlicesOf(wheel, "REGION")).toEqual([]);
+  });
+});
+
+describe("wholePercents", () => {
+  // QM4-11: 33.4 + 33.3 + 33.3 rounded one by one read 101%; the shares must still add up.
+  it("rounds shares to whole numbers that keep their total", () => {
+    expect(wholePercents([33.5, 33.5, 33])).toEqual([34, 33, 33]);
+    expect(wholePercents([50.5, 49.5]).reduce((a, b) => a + b, 0)).toBe(100);
+    expect(wholePercents([60.6, 20.2, 19.2])).toEqual([61, 20, 19]);
+    expect(wholePercents([])).toEqual([]);
+  });
+});
+
+describe("bio length", () => {
+  // QM4-13: the API counts characters (code points), so an emoji is one, not two.
+  it("counts characters the way the API does and cuts at the limit without splitting one", () => {
+    expect(characterCount("Malbec 🍷")).toBe(8);
+    const emojis = "🍷".repeat(170);
+    expect(characterCount(limitCharacters(emojis, 160))).toBe(160);
+    expect(limitCharacters("abc", 160)).toBe("abc");
   });
 });

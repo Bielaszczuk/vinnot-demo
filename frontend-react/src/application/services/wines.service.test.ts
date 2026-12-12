@@ -14,7 +14,6 @@ vi.mock('@api/clients/wines.client', () => ({
     getMyReviewStatus: vi.fn(), getReviewComments: vi.fn(), addReviewComment: vi.fn(),
     deleteReviewComment: vi.fn(), compareWines: vi.fn(), getAiProfile: vi.fn(),
     getAiProfileStatus: vi.fn(), generateAiProfile: vi.fn(), regenerateAiProfile: vi.fn(), scanWineLabel: vi.fn(),
-    addToFavorites: vi.fn(), removeFromFavorites: vi.fn(), getFavoriteWines: vi.fn(),
   },
 }))
 
@@ -72,6 +71,28 @@ describe('winesService review errors', () => {
       .rejects.toBe(transportError)
   })
 
+  it('reports whether the catalog total is exact, as the server flags it', async () => {
+    vi.mocked(winesClient.getWines)
+      .mockResolvedValueOnce({ items: [], pageNumber: 0, pageSize: 20, totalItems: 21, totalPages: 2, totalExact: false } as never)
+      .mockResolvedValueOnce({ items: [], pageNumber: 0, pageSize: 20, totalItems: 41, totalPages: 3, totalExact: true } as never)
+
+    await expect(winesService.getWines({ search: 'malbec' })).resolves.toMatchObject({ total: { value: 21, exact: false } })
+    await expect(winesService.getWines({ search: 'malbec' })).resolves.toMatchObject({ total: { value: 41, exact: true } })
+  })
+
+  it('sends a plain text search with no refinement params, so it keeps the fast relevance path', async () => {
+    vi.mocked(winesClient.getWines).mockResolvedValue({ items: [], pageNumber: 0, pageSize: 20, totalItems: 0, totalPages: 0 } as never)
+
+    await winesService.getWines({ search: 'malbec' }, 0, 20)
+
+    const params = vi.mocked(winesClient.getWines).mock.calls.at(-1)![0]!
+    const sent = Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined))
+    expect(sent).toEqual({ page: 0, size: 20, search: 'malbec' })
+    for (const refinement of ['vintage', 'minPrice', 'maxPrice', 'minRating', 'featured', 'sortBy', 'sortDirection']) {
+      expect(sent).not.toHaveProperty(refinement)
+    }
+  })
+
   it('orchestrates catalog, CRUD and recommendation operations', async () => {
     const dto = { id: 'wine-1' } as never
     vi.mocked(winesClient.getWines).mockResolvedValue({ items: [dto], pageNumber: 0, pageSize: 20, totalItems: 1, totalPages: 1 } as never)
@@ -102,6 +123,8 @@ describe('winesService review errors', () => {
     vi.mocked(winesClient.getMyReviewStatus).mockResolvedValue({ hasReview: true })
     vi.mocked(winesClient.getReviewComments).mockResolvedValue([dto])
     vi.mocked(winesClient.addReviewComment).mockResolvedValue(dto)
+    vi.mocked(winesClient.markReviewHelpful).mockResolvedValue({ liked: true, likesCount: 1 })
+    vi.mocked(winesClient.unmarkReviewHelpful).mockResolvedValue({ liked: false, likesCount: 0 })
 
     await expect(winesService.getWineReviews('wine-1')).resolves.toMatchObject({ reviews: [dto] })
     await winesService.addReview('wine-1', 5, 'Excelente', 'Texto')
@@ -113,6 +136,17 @@ describe('winesService review errors', () => {
     await winesService.getReviewComments('wine-1', 'review-1')
     await winesService.addReviewComment('wine-1', 'review-1', 'Gracias')
     await winesService.deleteReviewComment('wine-1', 'review-1', 'comment-1')
+  })
+
+  it('returns the like state the server settled on for both like and unlike', async () => {
+    vi.mocked(winesClient.markReviewHelpful).mockResolvedValue({ message: 'ok', liked: true, likesCount: 4 })
+    vi.mocked(winesClient.unmarkReviewHelpful).mockResolvedValue({ message: 'ok', liked: false, likesCount: -1 })
+
+    await expect(winesService.markReviewHelpful('wine-1', 'review-1')).resolves.toEqual({ liked: true, likesCount: 4 })
+    // A negative count from a stale aggregate never reaches the screen.
+    await expect(winesService.unmarkReviewHelpful('wine-1', 'review-1')).resolves.toEqual({ liked: false, likesCount: 0 })
+    expect(winesClient.markReviewHelpful).toHaveBeenCalledWith('wine-1', 'review-1')
+    expect(winesClient.unmarkReviewHelpful).toHaveBeenCalledWith('wine-1', 'review-1')
   })
 
   it('sends the tasted vintage on create only when one is chosen', async () => {
@@ -149,7 +183,7 @@ describe('winesService review errors', () => {
     })
   })
 
-  it('orchestrates AI, comparison, scanning and favorites', async () => {
+  it('orchestrates AI, comparison and scanning', async () => {
     const dto = { id: 'result-1' } as never
     vi.mocked(winesClient.compareWines).mockResolvedValue(dto)
     vi.mocked(winesClient.getAiProfile).mockResolvedValue(dto)
@@ -157,7 +191,6 @@ describe('winesService review errors', () => {
     vi.mocked(winesClient.generateAiProfile).mockResolvedValue(dto)
     vi.mocked(winesClient.regenerateAiProfile).mockResolvedValue(dto)
     vi.mocked(winesClient.scanWineLabel).mockResolvedValue(dto)
-    vi.mocked(winesClient.getFavoriteWines).mockResolvedValue({ data: [dto], pagination: { page: 1, size: 20, totalElements: 1, totalPages: 1 } } as never)
 
     await winesService.compareWines('wine-a', 'wine-b')
     await winesService.getAiProfile('wine-1')
@@ -165,9 +198,6 @@ describe('winesService review errors', () => {
     await winesService.generateAiProfile('wine-1')
     await winesService.regenerateAiProfile('wine-1')
     await winesService.scanWineLabel('file:///label.jpg')
-    await winesService.addToFavorites('wine-1')
-    await winesService.removeFromFavorites('wine-1')
-    await expect(winesService.getFavoriteWines()).resolves.toMatchObject({ wines: [dto] })
 
     expect(winesClient.generateAiProfile).toHaveBeenCalledWith('wine-1', 'es')
     expect(winesClient.regenerateAiProfile).toHaveBeenCalledWith('wine-1', 'es')

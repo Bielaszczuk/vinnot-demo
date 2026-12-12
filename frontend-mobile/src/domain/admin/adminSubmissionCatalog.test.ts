@@ -52,12 +52,9 @@ describe("submission decision draft", () => {
     expect(defaultSubmissionReason("REJECT")).toBe("NOT_A_WINE");
   });
 
-  it("asks for a note only under Other, a wine only for a merge and valid numbers only for an approval", () => {
+  it("asks for a wine only for a merge and valid numbers only for an approval", () => {
     const draft = emptySubmissionDecisionDraft();
     expect(validateSubmissionDecision(draft)).toEqual([]);
-    expect(validateSubmissionDecision({ ...draft, reasonCode: "OTHER", reasonNote: "  " })).toEqual([
-      { field: "reasonNote", code: "reasonRequired" },
-    ]);
     expect(validateSubmissionDecision({ ...draft, decision: "MERGE_EXISTING", reasonCode: "ALREADY_IN_CATALOG" }))
       .toEqual([{ field: "targetWine", code: "targetWineRequired" }]);
     expect(validateSubmissionDecision({ ...draft, vintage: "20x", alcoholContent: "140" })).toEqual([
@@ -71,9 +68,10 @@ describe("submission decision draft", () => {
   });
 
   it("keeps the previous payload of an approval without corrections", () => {
-    expect(toSubmissionDecisionPayload(emptySubmissionDecisionDraft(), "Datos verificados")).toEqual({
+    expect(toSubmissionDecisionPayload(emptySubmissionDecisionDraft())).toEqual({
       decision: "APPROVE_NEW",
-      reason: "Datos verificados",
+      reasonCode: "VERIFIED_LABEL",
+      note: undefined,
       targetWineId: undefined,
       wineName: undefined,
       wineryName: undefined,
@@ -93,17 +91,29 @@ describe("submission decision draft", () => {
       grapes: ["Malbec", "Cabernet Franc"], country: { id: "ar", name: "Argentina" },
       region: { id: "mza", name: "Mendoza" }, alcoholContent: "13,5",
     };
-    expect(toSubmissionDecisionPayload(corrected, "ok")).toEqual({
-      decision: "APPROVE_NEW", reason: "ok", targetWineId: undefined, wineName: "Gran Reserva",
+    expect(toSubmissionDecisionPayload(corrected)).toEqual({
+      decision: "APPROVE_NEW", reasonCode: "VERIFIED_LABEL", note: undefined, targetWineId: undefined, wineName: "Gran Reserva",
       wineryName: "Catena Zapata", wineType: "RED", vintage: 2019, alcoholContent: 13.5,
       country: "Argentina", region: "Mendoza", grapes: ["Malbec", "Cabernet Franc"],
     });
     expect(toSubmissionDecisionPayload(
-      { ...corrected, decision: "MERGE_EXISTING", targetWine: { id: "wine-1", name: "Malbec" } }, "dup",
+      { ...corrected, decision: "MERGE_EXISTING", reasonCode: "ALREADY_IN_CATALOG", targetWine: { id: "wine-1", name: "Malbec" } },
     )).toEqual({
-      decision: "MERGE_EXISTING", reason: "dup", targetWineId: "wine-1", wineName: undefined,
+      decision: "MERGE_EXISTING", reasonCode: "ALREADY_IN_CATALOG", note: undefined, targetWineId: "wine-1", wineName: undefined,
       wineryName: undefined, wineType: undefined, vintage: undefined, alcoholContent: undefined,
       country: undefined, region: undefined, grapes: undefined,
     });
+  });
+
+  it("sends the preset code, and the moderator's note only under Other, trimmed and up to 500 characters", () => {
+    const rejected = { ...emptySubmissionDecisionDraft("REJECT"), reasonNote: "ignored" };
+    expect(toSubmissionDecisionPayload(rejected)).toMatchObject({ reasonCode: "NOT_A_WINE", note: undefined });
+    const other = { ...rejected, reasonCode: "OTHER" as const, reasonNote: `  ${"n".repeat(510)}  ` };
+    expect(toSubmissionDecisionPayload(other)).toMatchObject({ reasonCode: "OTHER", note: "n".repeat(500) });
+    expect(toSubmissionDecisionPayload({ ...other, reasonNote: "   " })).toMatchObject({ reasonCode: "OTHER", note: undefined });
+  });
+
+  it("lets Other go without a note", () => {
+    expect(validateSubmissionDecision({ ...emptySubmissionDecisionDraft("REJECT"), reasonCode: "OTHER" })).toEqual([]);
   });
 });

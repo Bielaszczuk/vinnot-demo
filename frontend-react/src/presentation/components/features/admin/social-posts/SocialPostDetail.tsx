@@ -8,6 +8,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@components/ui/Button'
+import { ReasonPicker } from '@components/ui/ReasonPicker'
 import {
   captionHasLegalLine,
   hasAnyCopy,
@@ -16,6 +17,12 @@ import {
   type SocialPost,
   type SocialPostAction,
 } from '@domain/admin/socialPost'
+import {
+  MAX_SOCIAL_POST_REJECT_DETAIL_LENGTH,
+  SOCIAL_POST_REJECT_REASONS,
+  isSocialPostRejectReason,
+  type SocialPostRejectReason,
+} from '@domain/admin/socialPostRejection'
 import { FactCheckBadge, MockBadge, PillarChip, StatusBadge, WineDayChip } from './SocialPostChips'
 import { SlideGallery } from './SlideGallery'
 import { SocialPostPublications } from './SocialPostPublications'
@@ -27,14 +34,17 @@ interface SocialPostDetailProps {
   working: boolean
   canRequestIllustration: boolean
   rejecting: boolean
-  reason: string
+  /** The preset picked for the rejection (#556) and, under `OTHER`, its optional detail. */
+  rejectReason: SocialPostRejectReason
+  rejectNote: string
   formatDate: (iso: string) => string
   formatNumber: (value: number) => string
   /** Network whose failed publication is being queued again. */
   retryingNetwork: SocialNetwork | null
   onApprove: () => unknown
   onStartReject: () => unknown
-  onReasonChange: (reason: string) => void
+  onRejectReasonChange: (reason: SocialPostRejectReason) => void
+  onRejectNoteChange: (note: string) => void
   onConfirmReject: () => unknown
   onCancelReject: () => unknown
   onEdit: () => unknown
@@ -46,17 +56,20 @@ interface SocialPostDetailProps {
   schedule?: ReactNode
 }
 
-const FIELD = 'rounded-lg border border-gray-200 px-3 py-2 text-sm'
 
 export function SocialPostDetail({
-  post, language, actions, working, canRequestIllustration, rejecting, reason, formatDate, formatNumber, retryingNetwork,
-  onApprove, onStartReject, onReasonChange, onConfirmReject, onCancelReject, onEdit, onRegenerate, onNewIllustration,
+  post, language, actions, working, canRequestIllustration, rejecting, rejectReason, rejectNote, formatDate, formatNumber,
+  retryingNetwork, onApprove, onStartReject, onRejectReasonChange, onRejectNoteChange, onConfirmReject, onCancelReject, onEdit, onRegenerate, onNewIllustration,
   onLanguageChange, onRetryPublication, schedule,
 }: SocialPostDetailProps) {
   const { t } = useTranslation()
   const { generation, review } = post
   const copy = post.copies[language]
   const can = (action: SocialPostAction) => actions.includes(action)
+  // A preset code is translated, with the detail of Other; free text stored before #556 shows as written.
+  const reviewReason = review?.reason && isSocialPostRejectReason(review.reason)
+    ? [t(`admin.socialPosts.rejectReasons.${review.reason}`), review.reasonDetail].filter(Boolean).join(': ')
+    : review?.reason
   // A pending language offers Regenerate inside its notice, so the action bar does not repeat it.
   const languagePending = copy === null && hasAnyCopy(post)
   return (
@@ -66,7 +79,9 @@ export function SocialPostDetail({
         {post.pillar && <PillarChip pillar={post.pillar} />}
         {post.wineDay && <WineDayChip wineDay={post.wineDay} />}
         {generation.mock && <MockBadge />}
-        <span className="ml-auto text-sm text-gray-600">{t('admin.socialPosts.detail.scheduledFor', { date: formatDate(post.scheduledFor) })}</span>
+        {post.status === 'FAILED'
+          ? <span className="ml-auto text-sm font-medium text-red-700">{t('admin.socialPosts.detail.failedScheduledFor', { date: formatDate(post.scheduledFor) })}</span>
+          : <span className="ml-auto text-sm text-gray-600">{t('admin.socialPosts.detail.scheduledFor', { date: formatDate(post.scheduledFor) })}</span>}
       </div>
 
       {schedule}
@@ -142,7 +157,7 @@ export function SocialPostDetail({
             ? <p>{t('admin.socialPosts.review.automatic', { date: review.reviewedAt ? formatDate(review.reviewedAt) : '—' })}</p>
             : review.reviewedBy && <p>{t('admin.socialPosts.review.reviewedBy', { by: review.reviewedBy, date: review.reviewedAt ? formatDate(review.reviewedAt) : '—' })}</p>}
           {review.editedBy && <p>{t('admin.socialPosts.review.editedBy', { by: review.editedBy })}</p>}
-          {review.reason && !review.automatic && <p>{t('admin.socialPosts.review.reason', { reason: review.reason })}</p>}
+          {reviewReason && !review.automatic && <p>{t('admin.socialPosts.review.reason', { reason: reviewReason })}</p>}
         </section>
       )}
 
@@ -158,15 +173,20 @@ export function SocialPostDetail({
             <p className="text-right text-sm text-gray-600">{t('admin.socialPosts.actions.regenerateApprovedHint')}</p>
           )}
           {rejecting && (
-            <div className="space-y-2 rounded-xl bg-red-50 p-4">
-              <label htmlFor="social-post-reject-reason" className="block text-sm font-medium text-gray-900">{t('admin.socialPosts.actions.rejectReason')}</label>
-              <textarea
-                id="social-post-reject-reason"
-                value={reason}
-                onChange={(event) => onReasonChange(event.target.value)}
-                placeholder={t('admin.socialPosts.actions.rejectReasonPlaceholder')}
-                rows={2}
-                className={`${FIELD} w-full bg-white`}
+            <div className="space-y-3 rounded-xl bg-red-50 p-4">
+              <ReasonPicker
+                legend={t('admin.socialPosts.actions.rejectReason')}
+                reasons={SOCIAL_POST_REJECT_REASONS}
+                value={rejectReason}
+                onChange={onRejectReasonChange}
+                getLabel={(code) => t(`admin.socialPosts.rejectReasons.${code}`)}
+                note={rejectNote}
+                onNoteChange={onRejectNoteChange}
+                noteLabel={t('admin.socialPosts.actions.rejectDetail')}
+                notePlaceholder={t('admin.socialPosts.actions.rejectReasonPlaceholder')}
+                maxNoteLength={MAX_SOCIAL_POST_REJECT_DETAIL_LENGTH}
+                disabled={working}
+                tone="danger"
               />
               <div className="flex justify-end gap-2">
                 <Button variant="ghost" disabled={working} onClick={() => void onCancelReject()}>{t('common.cancel')}</Button>

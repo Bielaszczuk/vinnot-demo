@@ -49,6 +49,8 @@ it('does not request a refund after cancelling the confirmation', async () => {
 it('shows a completed refund without a second refund action', async () => {
   mocks.payment.canRefund = false; mocks.payment.refundStatus = 'SUCCEEDED'; await mount();
   expect(screen.getByRole('status')).toHaveTextContent(en.events.refund.SUCCEEDED);
+  expect(screen.getByText(en.events.registrationManager.paymentLabel.replace('{{status}}', en.events.registrationManager.paymentStatuses.REFUNDED))).toBeInTheDocument();
+  expect(screen.queryByText(en.events.registrationManager.paymentLabel.replace('{{status}}', en.events.registrationManager.paymentStatuses.APPROVED))).toBeNull();
   expect(screen.queryByRole('button', { name: en.events.refund.action })).not.toBeInTheDocument();
 });
 it('offers a retry for a refund Mercado Pago rejected and confirms it before sending it again', async () => {
@@ -111,7 +113,27 @@ it('never carries a note to the next attendee', async () => {
   fireEvent.click(screen.getAllByRole('button', { name: RM.actions.APPROVE })[1]!);
   expect(screen.getByLabelText('Note for Other guest (optional)')).toHaveValue('');
   fireEvent.click(within(screen.getByRole('dialog', { name: RM.actions.APPROVE })).getByRole('button', { name: RM.actions.APPROVE }));
-  await waitFor(() => expect(mocks.review).toHaveBeenLastCalledWith({ registrationId: 'second', action: 'APPROVE', organizerNote: undefined }));
+  await waitFor(() => expect(mocks.review).toHaveBeenLastCalledWith({ registrationId: 'second', action: 'APPROVE' }));
+});
+it('sends one decision for a double click on the confirm button', async () => {
+  mocks.payment.canRefund = false; mocks.registration.status = 'REQUESTED'; mocks.registration.totalAmount = 0;
+  let finish!: () => void
+  mocks.review.mockImplementation(() => new Promise<void>((resolve) => { finish = resolve }));
+  await mount();
+  fireEvent.click(screen.getByRole('button', { name: RM.actions.APPROVE }));
+  const confirm = within(screen.getByRole('dialog', { name: RM.actions.APPROVE })).getByRole('button', { name: RM.actions.APPROVE });
+  fireEvent.click(confirm);
+  fireEvent.click(confirm);
+  expect(mocks.review).toHaveBeenCalledTimes(1);
+  finish();
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalledTimes(1));
+});
+it('sends a preset reject reason as its code', async () => {
+  mocks.payment.canRefund = false; mocks.registration.status = 'REQUESTED'; await mount();
+  fireEvent.click(screen.getByRole('button', { name: RM.actions.REJECT }));
+  fireEvent.click(screen.getByRole('radio', { name: RM.reasons.REJECT.EVENT_FULL }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: RM.actions.REJECT })).getByRole('button', { name: RM.actions.REJECT }));
+  await waitFor(() => expect(mocks.review).toHaveBeenCalledWith({ registrationId: 'registration', action: 'REJECT', organizerNoteCode: 'EVENT_FULL' }));
 });
 it('keeps the dialog and its note when the review fails, with a translated error', async () => {
   mocks.payment.canRefund = false; mocks.registration.status = 'REQUESTED';
@@ -123,6 +145,13 @@ it('keeps the dialog and its note when the review fails, with a translated error
   fireEvent.click(within(screen.getByRole('dialog', { name: RM.actions.REJECT })).getByRole('button', { name: RM.actions.REJECT }));
   await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith({ type: 'error', message: en.errors.api.network }));
   expect(note).toHaveValue('See you there');
+});
+it('says the registration changed elsewhere when its status no longer allows the decision', async () => {
+  mocks.payment.canRefund = false; mocks.registration.status = 'REQUESTED';
+  mocks.review.mockRejectedValue({ status: 400, code: 'INVALID_REGISTRATION_TRANSITION', message: 'x' }); await mount();
+  fireEvent.click(screen.getByRole('button', { name: RM.actions.REJECT }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: RM.actions.REJECT })).getByRole('button', { name: RM.actions.REJECT }));
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith({ type: 'error', message: RM.changedElsewhere }));
 });
 it('shows the pending state only on the attendee being acted on', async () => {
   mocks.payment.canRefund = false; mocks.registration.status = 'REQUESTED'; mocks.list = [mocks.registration, second()];
@@ -139,4 +168,13 @@ it('shows each total as a whole price in the registration currency and filters w
   const filter = screen.getByRole('combobox', { name: en.admin.submissions.statusLabel });
   expect(filter.className).toContain('rounded-xl');
   expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
+});
+it('counts attendees with the plural of the interface language', async () => {
+  mocks.list = [
+    { ...mocks.registration, id: 'single', contactName: 'Solo', attendeeCount: 1 },
+    { ...mocks.registration, id: 'pair', contactName: 'Pair', attendeeCount: 2 },
+  ];
+  await mount();
+  expect(screen.getByText('1 attendee')).toBeInTheDocument();
+  expect(screen.getByText('2 attendees')).toBeInTheDocument();
 });

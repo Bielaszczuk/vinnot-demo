@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { illustrations } from '@shared/illustrations'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppVersionSettings } from '@domain/admin/appVersion'
@@ -98,6 +99,7 @@ describe('admin app versions page', () => {
   it('shows the empty history, the loading state and the retry', () => {
     renderPage({ settings: { data: { ...settings, recentChanges: [] }, isError: false, refetch: vi.fn() } })
     expect(screen.getByText('admin.appVersions.noChanges')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'admin.appVersions.noChanges' }).parentElement?.querySelector('img')).toHaveAttribute('src', illustrations.updateRequired)
     cleanup()
 
     renderPage({ settings: { data: undefined, isError: false, refetch: vi.fn() } })

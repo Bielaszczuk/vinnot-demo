@@ -1,4 +1,5 @@
-import { Image, Pressable, SafeAreaView, StyleSheet, Text } from "react-native";
+import { Image, Pressable, StyleSheet, Text } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import type { ErrorBoundaryProps } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { illustrations } from "@/shared/illustrations";

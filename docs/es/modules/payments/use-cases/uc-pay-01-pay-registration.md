@@ -38,6 +38,7 @@
 ## Reglas de negocio
 
 - Volver del checkout no confirma el pago: lo confirma el servidor al verificarlo con Mercado Pago ([UC-PAY-05](uc-pay-05-confirm-and-reconcile.md)).
+- Un pago rechazado o abandonado deja la inscripción en `AWAITING_PAYMENT`: la persona puede volver a iniciar el checkout mientras dure la reserva.
 - Solo pesos argentinos, de 1 a 20 entradas; la comisión se descuenta al vendedor. Un intento conserva la política con la que se creó aunque después cambie la tasa.
 - En producción el vendedor no puede ser la cuenta de la plataforma; en piloto el total no supera ARS 50 y hay un solo vendedor habilitado.
 - Los clientes muestran el pago solo con el flag de pagos activo.

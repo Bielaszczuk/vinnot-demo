@@ -2,7 +2,7 @@
  * useFollowUser — follow / unfollow with an optimistic update.
  *
  * The button, the profile counters and every cached list flip at once; a failure restores
- * them and warns. When the request settles, profiles, people lists and the feed are refreshed.
+ * them and warns; a 404 (the person is gone or blocked) drops their rows instead. When the request settles, profiles, people lists and the feed are refreshed.
  * People to follow are left as they are, so a followed person keeps showing "Following"
  * until the list is loaded again.
  * Flow: page → hook → social service → client → http
@@ -15,6 +15,7 @@ import { queryKeys } from '@hooks/queries/queryKeys'
 import { socialService } from '@services/social.service'
 import type { UserProfile } from '@domain/user/user.types'
 import type { SocialPage, SocialUser } from '@domain/social/social.types'
+import { isNotFoundError } from '@/presentation/feedback/illustratedState'
 
 export interface FollowTarget {
   id: string
@@ -26,6 +27,13 @@ type Snapshot = [QueryKey, unknown][]
 
 function flipRows<T extends SocialUser>(rows: T[], userId: string, following: boolean): T[] {
   return rows.map((row) => (row.id === userId ? { ...row, following } : row))
+}
+
+function dropCached(data: unknown, userId: string): unknown {
+  if (Array.isArray(data)) return (data as SocialUser[]).filter((row) => row.id !== userId)
+  const page = data as SocialPage<SocialUser> | undefined
+  if (page && Array.isArray(page.items)) return { ...page, items: page.items.filter((row) => row.id !== userId) }
+  return data
 }
 
 function flipCached(data: unknown, userId: string, following: boolean): unknown {
@@ -67,8 +75,17 @@ export function useFollowUser() {
       }
       return { snapshot }
     },
-    onError: (_error, _target, context) => {
+    onError: (error, { id }, context) => {
       for (const [key, data] of context?.snapshot ?? []) queryClient.setQueryData(key, data)
+      if (isNotFoundError(error)) {
+        // Gone or blocked between the two people: retrying cannot help, so drop their rows (suggestions included).
+        queryClient.removeQueries({ queryKey: queryKeys.social.profile(id) })
+        for (const [key, data] of queryClient.getQueriesData({ queryKey: queryKeys.social.all })) {
+          queryClient.setQueryData(key, dropCached(data, id))
+        }
+        addToast({ type: 'error', message: t('social.followUnavailable') })
+        return
+      }
       addToast({ type: 'error', message: t('social.followError') })
     },
     onSettled: (_data, _error, { id }) => {

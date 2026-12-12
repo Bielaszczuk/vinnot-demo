@@ -5,6 +5,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -14,6 +15,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -57,7 +59,7 @@ class WineSearchNativeRepositoryTest {
 
     @Test
     void searchesCatalogThroughOrderedPrefixContainmentAndFuzzyTiers() {
-        EntityManager entityManager = mock(EntityManager.class);
+        EntityManager entityManager = textSearchEntityManager();
         Query prefixQuery = mock(Query.class);
         Query containmentQuery = mock(Query.class);
         Query fuzzyQuery = mock(Query.class);
@@ -93,7 +95,8 @@ class WineSearchNativeRepositoryTest {
                         + "OR catalog.search_text LIKE CAST(:containedWord1 AS TEXT))")
                 .doesNotContain(
                         "ORDER BY relevance DESC, w.id ASC LIMIT :candidateLimit")
-                .doesNotContain("catalog.search_vector @@")
+                .contains("1.5 + CASE WHEN catalog.search_vector @@ (phraseto_tsquery('simple', ")
+                .doesNotContain("AND catalog.search_vector @@")
                 .doesNotContain("w.name % CAST(:searchText AS TEXT)");
         assertThat(sqlCaptor.getAllValues().get(2))
                 .contains("w.name % CAST(:searchText AS TEXT)")
@@ -102,7 +105,7 @@ class WineSearchNativeRepositoryTest {
                 .doesNotContain("OR wy.name ILIKE");
         verify(prefixQuery).setParameter("searchText", "Black tears");
         verify(prefixQuery).setParameter("searchTsQuery", "black:* & tears:*");
-        verify(prefixQuery).setParameter("candidateLimit", 500);
+        verify(prefixQuery).setParameter("candidateLimit", 501);
         verify(prefixQuery).setHint("jakarta.persistence.query.timeout", 2_000);
         verify(containmentQuery).setParameter("containedWord0", "%black%");
         verify(containmentQuery).setParameter("containedWord1", "%tears%");
@@ -113,7 +116,7 @@ class WineSearchNativeRepositoryTest {
 
     @Test
     void prioritizesSubstringCompatibilityForThreeLetterSearches() {
-        EntityManager entityManager = mock(EntityManager.class);
+        EntityManager entityManager = textSearchEntityManager();
         Query containmentQuery = mock(Query.class);
         Query prefixQuery = mock(Query.class);
         Query fuzzyQuery = mock(Query.class);
@@ -136,7 +139,8 @@ class WineSearchNativeRepositoryTest {
         assertThat(sqlCaptor.getAllValues().get(0))
                 .contains("(catalog.search_text LIKE public.catalog_search_unaccent(CAST(:containedWord0 AS TEXT)) "
                         + "OR catalog.search_text LIKE CAST(:containedWord0 AS TEXT))")
-                .doesNotContain("catalog.search_vector @@");
+                .contains("1.5 + CASE WHEN catalog.search_vector @@ (phraseto_tsquery('simple', ")
+                .doesNotContain("AND catalog.search_vector @@");
         assertThat(sqlCaptor.getAllValues().get(1))
                 .contains("catalog.search_vector @@")
                 .doesNotContain("catalog.search_text LIKE");
@@ -260,7 +264,7 @@ class WineSearchNativeRepositoryTest {
 
     @Test
     void filteredTiersReadOnlyTheFilteredCatalogWithIndexableFilterConditions() {
-        EntityManager entityManager = mock(EntityManager.class);
+        EntityManager entityManager = textSearchEntityManager();
         Query prefixQuery = mock(Query.class);
         Query containmentQuery = mock(Query.class);
         Query fuzzyQuery = mock(Query.class);
@@ -316,7 +320,7 @@ class WineSearchNativeRepositoryTest {
 
     @Test
     void staffFilteredFuzzyTierKeepsSeparateActiveAndInactiveBranches() {
-        EntityManager entityManager = mock(EntityManager.class);
+        EntityManager entityManager = textSearchEntityManager();
         Query query = mock(Query.class);
         WineSearchNativeRepository repository = new WineSearchNativeRepository();
         ReflectionTestUtils.setField(repository, "entityManager", entityManager);
@@ -416,25 +420,127 @@ class WineSearchNativeRepositoryTest {
         verify(exactQuery).setParameter("region", "Mendoza");
     }
 
-    /** Filters without a grape keep their wine composite-index statement (#531 leaves it unchanged). */
+    /**
+     * Filters without a grape keep their wine composite-index statement; the country name is resolved to its id
+     * first, so the planner sees an equality the country name index answers in order (#556).
+     */
     @Test
     void filtersWithoutGrapeKeepTheWineNameOrderedStatement() {
         EntityManager entityManager = mock(EntityManager.class);
         Query query = mock(Query.class);
+        Query countryIds = mock(Query.class);
+        UUID argentina = UUID.randomUUID();
         WineSearchNativeRepository repository = new WineSearchNativeRepository();
         ReflectionTestUtils.setField(repository, "entityManager", entityManager);
+        when(entityManager.createNativeQuery(anyString())).thenReturn(countryIds);
+        when(countryIds.getResultList()).thenReturn(List.of(argentina));
         when(entityManager.createNativeQuery(anyString(), eq(WineJpaEntity.class))).thenReturn(query);
         when(query.getResultList()).thenReturn(List.of());
 
         repository.searchAdvanced(null, null, null, "Argentina", null, null, PageRequest.of(0, 20), false);
 
+        verify(entityManager).createNativeQuery(
+                "SELECT c.id FROM countries c WHERE LOWER(c.name) = LOWER(CAST(:name AS VARCHAR))");
+        verify(countryIds).setParameter("name", "Argentina");
         ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
         verify(entityManager).createNativeQuery(sqlCaptor.capture(), eq(WineJpaEntity.class));
         assertThat(sqlCaptor.getValue()).isEqualTo("WITH page_ids AS (SELECT w.id, w.name FROM wines w "
-                + "WHERE w.is_active = true AND w.country_id IN (SELECT c_filter.id FROM countries c_filter "
-                + "WHERE LOWER(c_filter.name) = LOWER(CAST(:country AS VARCHAR))) ORDER BY w.name ASC "
+                + "WHERE w.is_active = true AND w.country_id IN (:countryIds) ORDER BY w.name ASC, w.id ASC "
                 + "OFFSET :pageOffset LIMIT :pageLimit) SELECT w.* FROM page_ids page "
-                + "JOIN wines w ON w.id = page.id ORDER BY page.name ASC");
+                + "JOIN wines w ON w.id = page.id ORDER BY page.name ASC, page.id ASC");
+        verify(query).setParameter("countryIds", List.of(argentina));
+    }
+
+    /** A country or region name that matches no row matches no wine, without reading the wine indexes. */
+    @Test
+    void unknownRegionMatchesNoWine() {
+        EntityManager entityManager = mock(EntityManager.class);
+        Query query = mock(Query.class);
+        Query regionIds = mock(Query.class);
+        WineSearchNativeRepository repository = new WineSearchNativeRepository();
+        ReflectionTestUtils.setField(repository, "entityManager", entityManager);
+        when(entityManager.createNativeQuery(anyString())).thenReturn(regionIds);
+        when(regionIds.getResultList()).thenReturn(List.of());
+        when(entityManager.createNativeQuery(anyString(), eq(WineJpaEntity.class))).thenReturn(query);
+        when(query.getResultList()).thenReturn(List.of());
+
+        var page = repository.searchAdvanced(null, "red", null, null, "Narnia", null, PageRequest.of(0, 20), false);
+
+        assertThat(page.content()).isEmpty();
+        assertThat(page.totalElements()).isZero();
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(entityManager).createNativeQuery(sqlCaptor.capture(), eq(WineJpaEntity.class));
+        assertThat(sqlCaptor.getValue()).contains("WHERE w.is_active = true "
+                + "AND w.wine_type = CAST(:wineType AS VARCHAR) AND FALSE ORDER BY w.name ASC");
+    }
+
+    /**
+     * The prefix and containment tiers run with a pinned, single-process candidate scan; the typo-tolerant tier gets
+     * the configured parallelism back.
+     */
+    @Test
+    void identityTiersPinTheirCandidateScanAndTheFuzzyTierRestoresParallelism() {
+        EntityManager entityManager = mock(EntityManager.class);
+        Query settings = mock(Query.class);
+        Query prefix = mock(Query.class);
+        Query containment = mock(Query.class);
+        Query fuzzy = mock(Query.class);
+        WineSearchNativeRepository repository = new WineSearchNativeRepository();
+        ReflectionTestUtils.setField(repository, "entityManager", entityManager);
+        when(entityManager.createNativeQuery(anyString())).thenReturn(settings);
+        when(entityManager.createNativeQuery(anyString(), eq(WineJpaEntity.class)))
+                .thenReturn(prefix, containment, fuzzy);
+        when(prefix.getResultList()).thenReturn(List.of());
+        when(containment.getResultList()).thenReturn(List.of());
+        when(fuzzy.getResultList()).thenReturn(List.of());
+
+        repository.searchAdvanced("malbek", null, null, null, null, null, PageRequest.of(0, 20), false);
+
+        String pin = "SELECT set_config('synchronize_seqscans', 'off', true), "
+                + "set_config('max_parallel_workers_per_gather', '0', true)";
+        String restore = "SELECT set_config(s.name, s.reset_val, true) FROM pg_settings s "
+                + "WHERE s.name = 'max_parallel_workers_per_gather'";
+        InOrder order = inOrder(entityManager, settings, prefix, containment, fuzzy);
+        order.verify(entityManager).createNativeQuery(pin);
+        order.verify(settings).getSingleResult();
+        order.verify(prefix).getResultList();
+        order.verify(entityManager).createNativeQuery(pin);
+        order.verify(settings).getSingleResult();
+        order.verify(containment).getResultList();
+        order.verify(entityManager).createNativeQuery(restore);
+        order.verify(settings).getSingleResult();
+        order.verify(fuzzy).getResultList();
+    }
+
+    /** Every page of the first 500 results ranks the same candidates; a deeper page ranks enough for itself. */
+    @Test
+    void pagesOfTheFirstFiveHundredResultsRankTheSameCandidates() {
+        assertThat(prefixCandidateLimit(PageRequest.of(0, 20))).isEqualTo(501);
+        assertThat(prefixCandidateLimit(PageRequest.of(24, 20))).isEqualTo(501);
+        assertThat(prefixCandidateLimit(PageRequest.of(70, 7))).isEqualTo(501);
+        assertThat(prefixCandidateLimit(PageRequest.of(30, 20))).isEqualTo(621);
+    }
+
+    private static Object prefixCandidateLimit(PageRequest page) {
+        EntityManager entityManager = textSearchEntityManager();
+        Query tier = mock(Query.class);
+        WineSearchNativeRepository repository = new WineSearchNativeRepository();
+        ReflectionTestUtils.setField(repository, "entityManager", entityManager);
+        when(entityManager.createNativeQuery(anyString(), eq(WineJpaEntity.class))).thenReturn(tier);
+        when(tier.getResultList()).thenReturn(List.of(entity(UUID.randomUUID(), "Malbec")));
+
+        repository.searchAdvanced("malbec", null, null, null, null, null, page, false);
+
+        ArgumentCaptor<Object> limit = ArgumentCaptor.forClass(Object.class);
+        verify(tier).setParameter(eq("candidateLimit"), limit.capture());
+        return limit.getValue();
+    }
+
+    /** An entity manager whose untyped native queries (the candidate scan settings) return a query mock. */
+    private static EntityManager textSearchEntityManager() {
+        EntityManager entityManager = mock(EntityManager.class);
+        when(entityManager.createNativeQuery(anyString())).thenReturn(mock(Query.class));
+        return entityManager;
     }
 
     private static WineJpaEntity entity(UUID id, String name) {
@@ -459,7 +565,7 @@ class WineSearchNativeRepositoryTest {
 
     /** Runs a search no identity tier matches, so the typo-tolerant tier runs, and returns its statement. */
     private static String fuzzyStatement(boolean includeInactive) {
-        EntityManager entityManager = mock(EntityManager.class);
+        EntityManager entityManager = textSearchEntityManager();
         Query query = mock(Query.class);
         WineSearchNativeRepository repository = new WineSearchNativeRepository();
         ReflectionTestUtils.setField(repository, "entityManager", entityManager);

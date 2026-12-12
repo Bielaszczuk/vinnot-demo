@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  changePasswordSchema,
   emailActionSchema,
   loginUserSchema,
-  priceRangeSchema,
   registerUserSchema,
   resetPasswordSchema,
   usernameSchema,
@@ -25,11 +23,7 @@ describe('user validators', () => {
       .toBe(false)
   })
 
-  it('rejects inverted prices and mismatched password changes', () => {
-    expect(priceRangeSchema.safeParse({ min: 20, max: 10 }).success).toBe(false)
-    expect(changePasswordSchema.safeParse({
-      currentPassword: 'old', newPassword: 'Password1', confirmNewPassword: 'Password2',
-    }).success).toBe(false)
+  it('rejects mismatched password resets', () => {
     expect(resetPasswordSchema.safeParse({
       password: 'Password1', confirmPassword: 'Password2',
     }).success).toBe(false)
@@ -52,9 +46,6 @@ describe('user validators', () => {
       username: 'wine.user', email: 'wine@example.com', password: 'Password1', confirmPassword: 'Password1',
       firstName: '', lastName: 'x'.repeat(101),
     }))).toEqual(['auth.firstNameRequired', 'auth.lastNameTooLong'])
-    expect(messages(changePasswordSchema.safeParse({
-      currentPassword: '', newPassword: 'password1', confirmNewPassword: 'password1',
-    }))).toEqual(['auth.currentPasswordRequired', 'auth.passwordUppercase'])
   })
 
   it('still accepts and rejects the same inputs', () => {

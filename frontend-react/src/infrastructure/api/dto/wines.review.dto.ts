@@ -27,6 +27,13 @@ export interface WineReviewDto {
   updatedAt?: string
 }
 
+/** POST/DELETE like answer: the like state after the call, whatever it was before (both calls are idempotent). */
+export interface ReviewLikeResponseDto {
+  message?: string
+  liked: boolean
+  likesCount: number
+}
+
 export interface CreateWineReviewRequestDto {
   rating: number
   title?: string

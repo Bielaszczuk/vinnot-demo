@@ -22,7 +22,8 @@ import java.util.Optional;
 /**
  * The single place where points are awarded and revoked (#455). Every change first locks the member's points row,
  * so two awards for one member never lose an update nor exceed a cap; awards and revocations are idempotent per
- * member, source and key. The per-source daily limit applies before the global daily cap.
+ * member, source and key, and a source that cannot be awarded again after a revocation awards each key once ever.
+ * The per-source daily limit applies before the global daily cap.
  */
 @Service
 public class AwardPointsCommandHandler implements AwardPointsUseCase {
@@ -50,7 +51,7 @@ public class AwardPointsCommandHandler implements AwardPointsUseCase {
         }
         PointsAccount account = locked.get();
         Optional<PointAward> existing = ledger.findAward(command.userId(), command.source(), command.sourceKey());
-        if (existing.isPresent() && existing.get().active()) {
+        if (existing.isPresent() && (existing.get().active() || !command.source().awardableAgainAfterRevocation())) {
             return;
         }
         Instant now = clock.instant();

@@ -3,8 +3,11 @@ package com.vinnot.winery.application.command.handler;
 import java.util.Objects;
 import com.vinnot.shared.domain.exception.EntityNotFoundException;
 import com.vinnot.winery.application.command.model.UpdateWineryCommand;
+import com.vinnot.shared.domain.exception.BusinessRuleViolationException;
+import com.vinnot.winery.application.port.out.WineryLocationReferencePort;
 import com.vinnot.winery.application.port.out.WineryRepositoryPort;
 import com.vinnot.winery.domain.model.Winery;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -26,7 +29,14 @@ import static org.mockito.ArgumentMatchers.argThat;
 class UpdateWineryCommandHandlerTest {
 
     private final WineryRepositoryPort repository = mock(WineryRepositoryPort.class);
-    private final UpdateWineryCommandHandler handler = new UpdateWineryCommandHandler(repository);
+    private final WineryLocationReferencePort locationReferences = mock(WineryLocationReferencePort.class);
+    private final UpdateWineryCommandHandler handler = new UpdateWineryCommandHandler(repository, locationReferences);
+
+    @BeforeEach
+    void everyLocationExists() {
+        when(locationReferences.countryExists(any())).thenReturn(true);
+        when(locationReferences.regionExists(any())).thenReturn(true);
+    }
 
     @Test
     void updatesAggregateIncludingBothDescriptions() {
@@ -85,6 +95,26 @@ class UpdateWineryCommandHandlerTest {
                 id, "Name", null, null, UUID.randomUUID(), null, null,
                 null, null, null, null, null, null, null, null, null)))
                 .isInstanceOf(EntityNotFoundException.class);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void rejectsAnUnknownCountryOrRegionWithoutSaving() {
+        Winery winery = Winery.create("Winery", UUID.randomUUID());
+        UUID missingCountry = UUID.randomUUID();
+        UUID missingRegion = UUID.randomUUID();
+        when(repository.findById(winery.getId())).thenReturn(Optional.of(winery));
+        when(locationReferences.countryExists(missingCountry)).thenReturn(false);
+        when(locationReferences.regionExists(missingRegion)).thenReturn(false);
+
+        assertThatThrownBy(() -> handler.execute(new UpdateWineryCommand(winery.getId(), null, null, null,
+                missingCountry, null, null, null, null, null, null, null, null, null, null, null)))
+                .isInstanceOf(BusinessRuleViolationException.class)
+                .extracting("code").isEqualTo("COUNTRY_NOT_FOUND");
+        assertThatThrownBy(() -> handler.execute(new UpdateWineryCommand(winery.getId(), null, null, null,
+                null, missingRegion, null, null, null, null, null, null, null, null, null, null)))
+                .isInstanceOf(BusinessRuleViolationException.class)
+                .extracting("code").isEqualTo("REGION_NOT_FOUND");
         verify(repository, never()).save(any());
     }
 }

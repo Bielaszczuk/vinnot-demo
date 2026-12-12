@@ -103,7 +103,7 @@ como completados.
 3. Para cambiar el estado, usa el campo «Estado» de «Información básica»:
    - «Borrador»: el evento no se muestra al público.
    - «Publicado»: el evento aparece en Vinnot y acepta inscripciones.
-   - «Completado»: el evento ya terminó.
+   - «Completado»: el evento ya terminó. Solo se ofrece para un evento publicado, agotado o postergado, no para un borrador.
 4. Elige «Guardar cambios».
 
 Notas:
@@ -111,7 +111,7 @@ Notas:
 - El campo «Estado» no ofrece «Cancelado». Para cancelar un evento, usa la acción «Cancelar evento» (ver la sección siguiente), que avisa a las personas inscriptas y devuelve los pagos.
 - «Agotado» lo pone el sistema cuando se llena el cupo y lo quita cuando se libera un lugar; no se elige. En la web, un evento agotado aparece como «Publicado» en el editor; guardar otros cambios no le quita el estado agotado.
 - Un evento cancelado ya no cambia de estado.
-- Un evento completado puede volver a «Publicado» o «Borrador», pero no se puede cancelar.
+- Un evento completado es definitivo: ya no puede volver a «Publicado» o «Borrador», posponerse ni cancelarse.
 - Si vacías un campo opcional, como el teléfono o el sitio web, y guardas, ese dato se borra; los campos que no tocas conservan su valor.
 - Solo puedes editar tus propios eventos.
 

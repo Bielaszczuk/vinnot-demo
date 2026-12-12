@@ -14,6 +14,13 @@ Una page no importa Axios ni un client. Un client no decide qué mensaje mostrar
 Un DTO no cruza hasta presentación: application/domain lo mapea a modelos
 estables.
 
+`npm --prefix frontend-react run lint` hace cumplir estos límites con
+`no-restricted-imports` en `eslint.config.js`, sin importar cómo se escriba el
+import (alias de capa, alias `@/` o ruta relativa): presentación no importa
+infraestructura; domain no importa otras capas, React ni TanStack; application
+no importa presentación ni `src/app`; infraestructura no importa presentación,
+providers de app ni domain.
+
 ## Capas
 
 | Área | Responsabilidad |
@@ -31,8 +38,10 @@ estables.
 
 `AppProviders` establece BrowserRouter, Redux, TanStack Query, i18n, theme,
 toast, confirmación y auth en un orden estable. La instancia de QueryClient es
-única: `staleTime` 5 minutos, `gcTime` 30 minutos, un retry de queries, sin
-refetch automático al enfocar ventana y mutations sin retry global.
+única: `staleTime` 5 minutos, `gcTime` 30 minutos, un retry de queries ante
+fallas de red, servidor, timeout o límite de solicitudes (las demás respuestas
+`4xx`, como `400` o `404`, se muestran enseguida), sin refetch automático al
+enfocar ventana y mutations sin retry global.
 
 ```mermaid
 flowchart TB
@@ -55,7 +64,7 @@ mantiene estable. Hay cuatro niveles:
 - público: auth, home, información/legal, estados de servicio y retorno de checkout;
 - autenticado: catálogo, eventos, bodegas, rutas del vino, comparación, scan, perfil IA, comunidad, perfiles públicos y seguimiento (perfil, seguidores, siguiendo y feed), cuenta, cava y entradas;
 - partner: gestión de eventos propios;
-- admin/moderador: catálogo, perfiles, reseñas y submissions; usuarios quedan bajo admin-only.
+- admin/moderador: catálogo, perfiles, reseñas y submissions; usuarios, notificaciones, publicaciones sociales y versiones de la app quedan bajo admin-only.
 
 Los guards son UX y navegación, no sustituyen seguridad del backend. Las rutas
 administrativas consumen principalmente `/admin/**`, con excepciones: `GET /users`, `PATCH /wines/{id}/ai-profile` y `/regions/*`; catálogo/moderación admiten `ROLE_ADMIN` o

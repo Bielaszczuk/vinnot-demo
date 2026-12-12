@@ -163,6 +163,19 @@ describe("useWineLabelScanViewModel", () => {
     expect(result.current.mode).toBe("camera");
   });
 
+  it.each([
+    ["throws", () => Promise.reject(new Error("no camera"))],
+    ["returns no photo", () => Promise.resolve(null)],
+  ])("explains that the camera is unavailable when it %s, and stays on the viewfinder", async (_case, capture) => {
+    const { result } = renderHook(() => useWineLabelScanViewModel());
+    result.current.cameraRef.current = { capture, recognizeText: async () => [] } as never;
+    await act(async () => result.current.capture());
+    expect(result.current.mode).toBe("camera");
+    expect(result.current.scanErrorKey).toBe("scan.cameraUnavailable");
+    expect(mockShowError).toHaveBeenCalledWith("scan.cameraUnavailable");
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+  });
+
   it("invalidates pending OCR on unmount and suppresses duplicate captures", async () => {
     let finish!: (lines: string[]) => void;
     const capture = jest.fn<() => Promise<string>>().mockResolvedValue("file:///label.jpg");

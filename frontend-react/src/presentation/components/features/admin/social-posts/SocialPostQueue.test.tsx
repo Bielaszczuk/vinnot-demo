@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { illustrations } from '@shared/illustrations'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SocialPost } from '@domain/admin/socialPost'
 import { SocialPostQueue } from './SocialPostQueue'
@@ -67,6 +68,7 @@ describe('social post queue', () => {
 
     rerender(<SocialPostQueue {...base} posts={[]} />)
     expect(screen.getByText('admin.socialPosts.queue.empty')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'admin.socialPosts.queue.empty' }).parentElement?.querySelector('img')).toHaveAttribute('src', illustrations.community)
   })
 
   it('pages the queue when there is more than one page', () => {

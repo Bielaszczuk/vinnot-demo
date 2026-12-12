@@ -17,10 +17,12 @@ import {
 } from "../community/AdminCommunityParts";
 import { useAdminSubmissionsViewModel } from "./useAdminSubmissionsViewModel";
 import { wineTypeLabel } from "../wine/wineTypeLabel";
-import { submissionReasonText } from "../wine/submissionReason";
+import { adminSubmissionReasonText } from "./submissions/submissionDecisionReason";
 import type { AdminWineSubmissionStatus } from "@/domain/admin/admin.types";
 import { SubmissionDecisionPanel } from "./submissions/SubmissionDecisionPanel";
 import { ShieldAlert } from "lucide-react-native";
+import { BrandRefreshControl } from "@/presentation/components/ui/BrandRefreshControl";
+import { useAdminPullRefresh } from "./useAdminPullRefresh";
 
 const STATUSES: AdminWineSubmissionStatus[] = [
   "NEEDS_REVIEW",
@@ -32,6 +34,7 @@ const STATUSES: AdminWineSubmissionStatus[] = [
 ];
 export function AdminSubmissionsScreen() {
   const vm = useAdminSubmissionsViewModel();
+  const pull = useAdminPullRefresh(vm.list.refetch);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const item = vm.detail.currentData;
@@ -42,6 +45,7 @@ export function AdminSubmissionsScreen() {
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 28 }]}
+        refreshControl={<BrandRefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
       >
         <AdminPageHero
           title={vm.t("admin.submissions.title")}
@@ -77,7 +81,7 @@ export function AdminSubmissionsScreen() {
           ))}
         </ScrollView>
         {vm.list.isError ? (
-          <AdminQueryError retry={vm.list.refetch} />
+          <AdminQueryError error={vm.list.error} retry={vm.list.refetch} />
         ) : vm.list.isFetching && !vm.list.currentData ? (
           <Spinner />
         ) : vm.list.currentData?.items.length ? (
@@ -100,6 +104,8 @@ export function AdminSubmissionsScreen() {
           </>
         ) : (
           <EmptyState
+            compact
+            illustration="noWines"
             title={vm.t("common.noResults")}
             description={vm.t("admin.submissions.emptyHelp")}
           />
@@ -113,7 +119,7 @@ export function AdminSubmissionsScreen() {
         onClose={vm.close}
       >
         {vm.detail.isError ? (
-          <AdminQueryError retry={vm.detail.refetch} />
+          <AdminQueryError compact error={vm.detail.error} retry={vm.detail.refetch} />
         ) : !item ? (
           <Spinner />
         ) : (
@@ -141,14 +147,14 @@ export function AdminSubmissionsScreen() {
                   {item.notes}
                 </Text>
               )}
-              {!!submissionReasonText(vm.t, item) && (
+              {!!adminSubmissionReasonText(vm.t, item) && (
                 <DetailField label={vm.t("admin.submissions.reasonPlaceholder")}>
-                  {submissionReasonText(vm.t, item)}
+                  {adminSubmissionReasonText(vm.t, item)}
                 </DetailField>
               )}
             </View>
             {vm.image.isError ? (
-              <AdminQueryError retry={vm.image.refetch} />
+              <AdminQueryError compact error={vm.image.error} retry={vm.image.refetch} />
             ) : vm.image.isLoading ? (
               <Spinner />
             ) : vm.image.currentData ? (

@@ -3,36 +3,24 @@ package com.vinnot.wine.application.command.handler;
 import com.vinnot.shared.application.exception.ExternalServiceUnavailableException;
 import com.vinnot.shared.application.port.FileStoragePort;
 import com.vinnot.wine.application.command.model.SubmitWineCommand;
-import com.vinnot.wine.application.command.model.WineSubmissionCatalogData;
 import com.vinnot.wine.application.port.in.SubmitWineUseCase;
 import com.vinnot.wine.application.port.out.WineLabelRecognitionPort;
-import com.vinnot.wine.application.port.out.WineContributionPointsPort;
-import com.vinnot.wine.application.port.out.WineRepositoryPort;
 import com.vinnot.wine.application.port.out.WineSubmissionModerationPort;
-import com.vinnot.wine.application.port.out.WineSubmissionRepositoryPort;
-import com.vinnot.wine.application.port.out.WineSubmissionLockPort;
-import com.vinnot.wine.application.port.out.WineSubmissionNotificationPort;
 import com.vinnot.wine.application.port.out.WineLabelMetricsPort;
 import com.vinnot.wine.application.query.response.WineSubmissionResponse;
-import com.vinnot.wine.application.query.response.WineSummaryResponse;
-import com.vinnot.wine.application.service.WineLabelCatalogMatcher;
-import com.vinnot.wine.application.service.WineSubmissionCatalogPublisher;
 import com.vinnot.wine.application.service.WineSubmissionCatalogResolver;
+import com.vinnot.wine.application.service.WineSubmissionRegistrar;
 import com.vinnot.wine.domain.model.ExtractedWineLabel;
-import com.vinnot.wine.domain.model.RankedWineLabelCandidate;
-import com.vinnot.wine.domain.model.Wine;
 import com.vinnot.wine.domain.model.WineContentSafetyReview;
 import com.vinnot.wine.domain.model.WineSubmission;
 import com.vinnot.wine.domain.model.WineSubmissionReview;
 import com.vinnot.wine.domain.model.WineSubmissionSystemReason;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayInputStream;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.time.Duration;
 
 @Service
@@ -40,20 +28,18 @@ import java.time.Duration;
 public class SubmitWineCommandHandler implements SubmitWineUseCase {
 
     private final WineLabelRecognitionPort recognitionPort;
-    private final WineLabelCatalogMatcher catalogMatcher;
     private final WineSubmissionModerationPort moderationPort;
-    private final WineSubmissionRepositoryPort submissionRepository;
-    private final WineSubmissionLockPort submissionLockPort;
-    private final WineRepositoryPort wineRepository;
     private final FileStoragePort fileStoragePort;
-    private final WineSubmissionCatalogPublisher catalogPublisher;
-    private final WineSubmissionNotificationPort notificationPort;
     private final WineLabelMetricsPort metricsPort;
     private final WineSubmissionCatalogResolver catalogResolver;
-    private final WineContributionPointsPort points;
+    private final WineSubmissionRegistrar registrar;
 
+    /**
+     * Runs the AI label checks and every label upload before any transaction,
+     * then lets {@link WineSubmissionRegistrar} hold the catalog lock only for
+     * the match, the publication and the save.
+     */
     @Override
-    @Transactional
     public WineSubmissionResponse execute(SubmitWineCommand command) {
         long startedAt = System.nanoTime();
         RecognitionResult recognition = command.hasLabelPhoto()
@@ -78,76 +64,45 @@ public class SubmitWineCommandHandler implements SubmitWineUseCase {
                 firstValue(command.alcoholContent(), extracted.alcoholContent()),
                 command.notes(),
                 catalog.references());
-        submissionLockPort.lock(
-                submission.getWineName(),
-                submission.getWineryName(),
-                submission.getVintage());
-
-        WineLabelCatalogMatcher.MatchResult match = catalogMatcher.match(
-                toMatchingLabel(submission, extracted));
         if (!command.hasLabelPhoto()) {
-            return record(match.exact()
-                    ? saveDuplicate(submission, match, command)
-                    : requireReview(submission, command,
-                            WineSubmissionSystemReason.LABEL_PHOTO_MISSING.storedText(), 0.0), startedAt);
+            return record(registrar.registerWithoutPhoto(submission, extracted,
+                    WineSubmissionSystemReason.LABEL_PHOTO_MISSING.storedText()), startedAt);
         }
         WineContentSafetyReview safetyReview = safelyModerate(submission, command);
         WineSubmissionReview review = combineReviews(
                 safetyReview, recognition, submission);
         if (!review.permitsAutomaticPublication()) {
-            return record(requireReview(submission, command, review), startedAt);
+            return record(holdForReview(submission, command, review), startedAt);
         }
-        if (match.exact()) {
-            return record(saveDuplicate(submission, match, command), startedAt);
-        }
-
-        String imageUrl = storeImage(submission, command);
-        Optional<WineSubmissionCatalogPublisher.PublicationResult> publication =
-                catalogPublisher.publish(
-                        WineSubmissionCatalogData.from(submission),
-                        command.submittedBy(), imageUrl);
-        if (publication.isEmpty()) {
-            fileStoragePort.deleteWineLabel(submission.getId());
-            return record(requireReview(submission, command, review), startedAt);
-        }
-
-        submission.approve(publication.get().wine().getId(), imageUrl, review.confidence());
-        WineSubmission savedSubmission = submissionRepository.save(submission);
-        notificationPort.notifyStatusChanged(savedSubmission);
-        points.submissionApproved(savedSubmission.getSubmittedBy(), savedSubmission.getId(),
-                publication.get().wine().getId());
-        return record(response(
-                savedSubmission,
-                "El vino fue validado y agregado al catálogo",
-                publication.get().summary()), startedAt);
+        return record(publishOrLink(submission, command, extracted, review), startedAt);
     }
 
-    private WineSubmissionResponse saveDuplicate(
-            WineSubmission submission,
-            WineLabelCatalogMatcher.MatchResult match,
-            SubmitWineCommand command) {
-        RankedWineLabelCandidate exact = match.ranked().getFirst();
-        Wine wine = exact.candidate().wine();
+    private WineSubmissionResponse publishOrLink(
+            WineSubmission submission, SubmitWineCommand command,
+            ExtractedWineLabel extracted, WineSubmissionReview review) {
+        WineSubmissionRegistrar.Outcome outcome = registrar.publishOrLink(
+                submission, extracted, review.confidence(), null);
         String imageUrl = null;
-        if (!hasText(wine.getImageUrl()) && command.hasLabelPhoto()) {
+        if (outcome instanceof WineSubmissionRegistrar.ImageRequired) {
             imageUrl = storeImage(submission, command);
-            wine.updateImageUrl(imageUrl);
-            wineRepository.save(wine);
+            outcome = registrar.publishOrLink(
+                    submission, extracted, review.confidence(), imageUrl);
         }
-        submission.markDuplicate(exact.candidate().id(), exact.score(), imageUrl);
-        WineSubmission saved = submissionRepository.save(submission);
-        notificationPort.notifyStatusChanged(saved);
-        var winery = Objects.nonNull(wine.getWineryId())
-                ? match.wineries().get(wine.getWineryId()) : null;
-        WineSummaryResponse summary = WineSummaryResponse.fromDomain(
-                wine,
-                Objects.nonNull(winery) ? winery.name() : null,
-                Objects.nonNull(winery) ? winery.regionName() : null,
-                Objects.nonNull(winery) ? winery.countryName() : null);
-        return response(saved, "El vino ya existía en el catálogo", summary);
+        if (outcome instanceof WineSubmissionRegistrar.Completed completed) {
+            if (Objects.nonNull(imageUrl) && !completed.imageUsed()) {
+                fileStoragePort.deletePublicWineLabel(submission.getId());
+            }
+            return completed.response();
+        }
+        if (Objects.nonNull(imageUrl)) {
+            // Only the public copy exists here. No transaction is open, so deleting every label of the submission
+            // would commit a quarantine cleanup that could remove the label holdForReview uploads next.
+            fileStoragePort.deletePublicWineLabel(submission.getId());
+        }
+        return holdForReview(submission, command, review);
     }
 
-    private WineSubmissionResponse requireReview(
+    private WineSubmissionResponse holdForReview(
             WineSubmission submission,
             SubmitWineCommand command,
             WineSubmissionReview review) {
@@ -156,23 +111,8 @@ public class SubmitWineCommandHandler implements SubmitWineUseCase {
                 : !review.completed()
                         ? WineSubmissionSystemReason.VALIDATION_UNAVAILABLE.storedText()
                         : WineSubmissionSystemReason.LOW_CONFIDENCE.storedText();
-        return requireReview(submission, command, reason, review.confidence());
-    }
-
-    private WineSubmissionResponse requireReview(
-            WineSubmission submission,
-            SubmitWineCommand command,
-            String reason,
-            double confidence) {
-        String imageUrl = command.hasLabelPhoto()
-                ? storeQuarantinedImage(submission, command) : null;
-        submission.requireReview(reason, confidence, imageUrl);
-        WineSubmission saved = submissionRepository.save(submission);
-        notificationPort.notifyStatusChanged(saved);
-        return response(
-                saved,
-                "Recibimos el vino y quedó pendiente de revisión",
-                null);
+        return registrar.holdForReview(submission, reason, review.confidence(),
+                storeQuarantinedImage(submission, command));
     }
 
     private String storeImage(WineSubmission submission, SubmitWineCommand command) {
@@ -238,25 +178,6 @@ public class SubmitWineCommandHandler implements SubmitWineUseCase {
                 firstText(submission.getWineType(), recognition.label().wineType()));
     }
 
-    private ExtractedWineLabel toMatchingLabel(
-            WineSubmission submission, ExtractedWineLabel extracted) {
-        return new ExtractedWineLabel(
-                submission.getWineryName(),
-                submission.getWineName(),
-                submission.getGrapes().isEmpty()
-                        ? null : submission.getGrapes().getFirst(),
-                submission.getVintage(),
-                submission.getWineType(),
-                submission.getRegion(),
-                submission.getCountry(),
-                submission.getAlcoholContent(),
-                extracted.extractionConfidence(),
-                extracted.searchKeywords(),
-                extracted.visualDescription(),
-                extracted.wineLabel(),
-                extracted.observedText());
-    }
-
     private static String firstText(String preferred, String fallback) {
         return hasText(preferred) ? preferred.trim()
                 : hasText(fallback) ? fallback.trim() : null;
@@ -276,12 +197,6 @@ public class SubmitWineCommandHandler implements SubmitWineUseCase {
 
     private static boolean hasText(String value) {
         return Objects.nonNull(value) && !value.isBlank();
-    }
-
-    private WineSubmissionResponse response(
-            WineSubmission submission, String message, WineSummaryResponse wine) {
-        return new WineSubmissionResponse(
-                submission.getId(), submission.getStatus(), message, wine);
     }
 
     private WineSubmissionResponse record(

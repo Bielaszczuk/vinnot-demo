@@ -409,6 +409,33 @@ class RenderSocialMediaServiceTest {
         verify(renderer, times(3)).render(any(), eq(SlideFormat.INSTAGRAM));
     }
 
+    /** A race lost while recording the vignette, after a failed painting or a hero that cannot be stored, stops the run (#556). */
+    @Test
+    void aRaceLostWhileRecordingTheVignetteStopsTheRun() {
+        SocialPost unstored = stored(MarketingFixtures.pending(SATURDAY_SLOT, "CURIOUS_FACT", null));
+        when(storage.storeSocialMedia(endsWith(".png"), any(), anyString())).thenThrow(new IllegalArgumentException("over 5MB"));
+        when(posts.saveMedia(eq(unstored.id()), any(), any())).thenReturn(true, false);
+
+        service.render(unstored.id(), NOW);
+
+        SocialPostMedia storeFailed = last(2);
+        assertThat(storeFailed.illustration().source()).isEqualTo(SocialPostMedia.Source.FALLBACK);
+        assertThat(storeFailed.illustration().reason()).isEqualTo("HERO_STORE_FAILED");
+
+        SocialPost rejected = stored(MarketingFixtures.pending(TUESDAY_SLOT, "CURIOUS_FACT", null));
+        when(images.edit(any())).thenThrow(AiImageGenerationException.rejected("opaque"));
+        when(posts.saveMedia(eq(rejected.id()), any(), any())).thenReturn(true, false);
+
+        service.render(rejected.id(), NOW);
+
+        SocialPostMedia vignette = last(4);
+        assertThat(vignette.illustration().source()).isEqualTo(SocialPostMedia.Source.FALLBACK);
+        assertThat(vignette.illustration().reason()).isEqualTo(AiImageGenerationException.REJECTED);
+        verifyNoInteractions(renderer);
+        verify(storage, never()).storeSocialMedia(anyString(), any(), eq("image/jpeg"));
+        verify(storage, never()).deleteSocialMedia(anyString());
+    }
+
     @Test
     void theSweepQueuesEveryPostStillWaitingForMedia() {
         SocialPost pending = MarketingFixtures.pending(TUESDAY_SLOT, "CURIOUS_FACT", null);

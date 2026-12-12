@@ -49,3 +49,9 @@ it('purges private cache when an authenticated identity leaves or switches', () 
   view.rerender(<AuthProvider><p>Signed out</p></AuthProvider>)
   expect(queryClient.getQueryData(['private-ticket'])).toBeUndefined()
 })
+
+it('renders the page while the session is still being restored', () => {
+  render(<AuthProvider><p>Public page</p></AuthProvider>)
+  expect(screen.getByText('Public page')).toBeInTheDocument()
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+})

@@ -3,20 +3,23 @@ package com.vinnot.marketing.application.service;
 import com.vinnot.marketing.application.model.PublishingSettings;
 import com.vinnot.marketing.application.model.SocialPostAdminResponse;
 import com.vinnot.marketing.application.port.out.ContentPillarCatalog;
-import com.vinnot.marketing.application.port.out.ReviewerEmails;
+import com.vinnot.marketing.application.port.out.ReviewerDirectory;
 import com.vinnot.marketing.application.port.out.SocialMetricsRepository;
 import com.vinnot.marketing.application.port.out.SocialPublicationRepository;
 import com.vinnot.marketing.application.port.out.WineDayCatalog;
 import com.vinnot.marketing.domain.model.GenerationInfo;
+import com.vinnot.marketing.domain.model.MiniChart;
 import com.vinnot.marketing.domain.model.PostCopies;
 import com.vinnot.marketing.domain.model.PostCopy;
 import com.vinnot.marketing.domain.model.PostLanguage;
 import com.vinnot.marketing.domain.model.PostPublishing;
 import com.vinnot.marketing.domain.model.PostReview;
 import com.vinnot.marketing.domain.model.PublicationMetrics;
+import com.vinnot.marketing.domain.model.RejectReason;
 import com.vinnot.marketing.domain.model.SocialPost;
 import com.vinnot.marketing.domain.model.SocialPostMedia;
 import com.vinnot.marketing.domain.model.SocialPublication;
+import com.vinnot.marketing.domain.model.SpotKey;
 import com.vinnot.marketing.domain.service.WeeklyPlanner;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -38,7 +41,7 @@ public class SocialPostPresenter {
     private final ContentPillarCatalog pillars;
     private final WineDayCatalog wineDays;
     private final WeeklyPlanner.Settings settings;
-    private final ReviewerEmails reviewers;
+    private final ReviewerDirectory reviewers;
     private final SocialPublicationRepository publications;
     private final SocialMetricsRepository metrics;
     private final PublishingSettings publishing;
@@ -101,8 +104,19 @@ public class SocialPostPresenter {
             return null;
         }
         return new SocialPostAdminResponse.Copy(copy.hook(),
-                copy.slides().stream().map(slide -> new SocialPostAdminResponse.Slide(slide.title(), slide.body())).toList(),
+                copy.slides().stream().map(SocialPostPresenter::slide).toList(),
                 copy.caption(), copy.hashtags(), copy.altText(), copy.cta(), copy.illustration());
+    }
+
+    private static SocialPostAdminResponse.Slide slide(PostCopy.Slide slide) {
+        MiniChart chart = slide.chart();
+        return new SocialPostAdminResponse.Slide(slide.title(), slide.body(), slide.layout(), code(slide.spot()), code(slide.versusSpot()),
+                Objects.isNull(chart) ? null : new SocialPostAdminResponse.Chart(chart.kind(), chart.from(), chart.to(), chart.rows().stream()
+                        .map(row -> new SocialPostAdminResponse.ChartRow(row.label(), row.value(), row.versus())).toList()));
+    }
+
+    private static String code(SpotKey spot) {
+        return Objects.isNull(spot) ? null : spot.code();
     }
 
     private static SocialPostAdminResponse.Media media(SocialPostMedia media) {
@@ -140,12 +154,19 @@ public class SocialPostPresenter {
         if (Objects.isNull(review)) {
             return null;
         }
-        Map<UUID, String> emails = reviewers.emailsOf(Stream.of(review.reviewedBy(), review.editedBy()).filter(Objects::nonNull).distinct().toList());
-        return new SocialPostAdminResponse.Review(review.reviewedBy(), emailOf(emails, review.reviewedBy()), review.reviewedAt(),
-                review.reason(), review.editedBy(), emailOf(emails, review.editedBy()), review.isAutomatic());
+        Map<UUID, ReviewerDirectory.Reviewer> accounts = reviewers.reviewersOf(
+                Stream.of(review.reviewedBy(), review.editedBy()).filter(Objects::nonNull).distinct().toList());
+        boolean legacy = Objects.nonNull(review.reason()) && !PostReview.AUTO_APPROVED.equals(review.reason())
+                && RejectReason.find(review.reason()).isEmpty();
+        ReviewerDirectory.Reviewer reviewer = accountOf(accounts, review.reviewedBy());
+        ReviewerDirectory.Reviewer editor = accountOf(accounts, review.editedBy());
+        return new SocialPostAdminResponse.Review(review.reviewedBy(), Objects.isNull(reviewer) ? null : reviewer.email(),
+                review.reviewedAt(), legacy ? RejectReason.OTHER.name() : review.reason(), review.editedBy(),
+                Objects.isNull(editor) ? null : editor.email(), review.isAutomatic(), legacy ? review.reason() : review.reasonDetail(),
+                Objects.isNull(editor) ? null : editor.username(), Objects.isNull(reviewer) ? null : reviewer.username());
     }
 
-    private static String emailOf(Map<UUID, String> emails, UUID accountId) {
-        return Objects.isNull(accountId) ? null : emails.get(accountId);
+    private static ReviewerDirectory.Reviewer accountOf(Map<UUID, ReviewerDirectory.Reviewer> accounts, UUID accountId) {
+        return Objects.isNull(accountId) ? null : accounts.get(accountId);
     }
 }

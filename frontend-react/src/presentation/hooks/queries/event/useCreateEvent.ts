@@ -18,7 +18,7 @@ export function useCreateEvent() {
     mutationFn: (data: CreateEventInput) => eventsService.createEvent(data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.events.lists() })
-      void queryClient.invalidateQueries({ queryKey: [...queryKeys.events.all, 'nearby'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.events.allNearby() })
     },
   })
 }

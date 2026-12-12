@@ -27,7 +27,7 @@
 
 ## Flujos alternativos
 
-- 3a. La persona es moderadora: no ve el total de usuarios ni los accesos a usuarios y notificaciones.
+- 3a. La persona es moderadora: la API devuelve `null` en el total de usuarios y los usuarios activos, y el cliente no muestra esos conteos ni los accesos a usuarios y notificaciones.
 - 2a. Una consulta falla: se muestra el error con reintento, nunca cero pendientes.
 
 ## Reglas de negocio

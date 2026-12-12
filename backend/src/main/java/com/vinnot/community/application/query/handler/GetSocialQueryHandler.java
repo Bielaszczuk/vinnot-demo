@@ -6,6 +6,7 @@ import com.vinnot.community.application.port.out.CommunityProfileAccessPort;
 import com.vinnot.community.application.port.out.MemberBadgePort;
 import com.vinnot.community.application.port.out.SensoryFamilyPort;
 import com.vinnot.community.application.port.out.SocialQueryPort;
+import com.vinnot.community.application.port.out.TasteAffinityRefreshPort;
 import com.vinnot.community.application.port.out.SocialQueryPort.LikedWineRow;
 import com.vinnot.community.application.port.out.SocialQueryPort.MemberFacts;
 import com.vinnot.community.application.port.out.SocialQueryPort.MemberRow;
@@ -36,6 +37,7 @@ import com.vinnot.shared.domain.valueobject.PageResult;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -45,7 +47,13 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 
-/** Social reads (#541); each list reads the seals of a whole page in one call. */
+/**
+ * Social reads (#541); each list reads the seals of a whole page in one call. Reads that depend on taste affinities
+ * first refresh the members involved when their ratings changed since the affinities were computed (#556). The
+ * refresh writes in a transaction of its own, so those reads run without a surrounding one: each statement takes and
+ * returns its pooled connection, and the read never holds one while the refresh asks for another. Under PostgreSQL's
+ * read-committed default every statement already reads its own snapshot, so the response is the same.
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -60,6 +68,7 @@ public class GetSocialQueryHandler implements GetSocialUseCase {
     private final TasteQuizRepositoryPort quizzes;
     private final TasteAdjustmentRepositoryPort adjustments;
     private final AvatarUrlResolver avatars;
+    private final TasteAffinityRefreshPort affinities;
 
     @Override
     public PageResult<FollowUserResponse> followers(UUID viewer, UUID userId, int page, int size) {
@@ -76,8 +85,10 @@ public class GetSocialQueryHandler implements GetSocialUseCase {
     }
 
     @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public List<SuggestedUserResponse> suggestions(UUID viewer, int size) {
         PageQuery.bounded(0, size, MAX_SUGGESTIONS);
+        affinities.refreshIfStale(viewer);
         TasteProfile own = TasteProfile.of(social.tastes(List.of(viewer)).getOrDefault(viewer, List.of()));
         boolean rankByAffinity = own.isShareable();
         List<SuggestionRow> rows = social.suggestions(viewer, rankByAffinity, TasteProfile.MIN_RATED_WINES, size);
@@ -111,11 +122,13 @@ public class GetSocialQueryHandler implements GetSocialUseCase {
     }
 
     @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public SocialProfileSummary profile(UUID viewer, UUID userId) {
         MemberFacts facts = visibleFacts(viewer, userId);
         boolean own = userId.equals(viewer);
         boolean cellarVisible = facts.cellarVisibility().visibleTo(own, facts.viewerFollows());
         List<UUID> members = Objects.isNull(viewer) || own ? List.of(userId) : List.of(userId, viewer);
+        members.forEach(affinities::refreshIfStale);
         Map<UUID, List<TasteScore>> tastes = social.tastes(members);
         TasteProfile taste = TasteProfile.of(tastes.getOrDefault(userId, List.of()));
         Integer affinity = null;
@@ -125,7 +138,10 @@ public class GetSocialQueryHandler implements GetSocialUseCase {
         }
         List<TasteSlice> wheel = taste.isShareable() ? wheel(userId) : null;
         TasteTraits liked = taste.isShareable() ? likedTraits(userId) : null;
-        TasteTraits seed = quizzes.find(userId).flatMap(StoredTasteQuiz::completed).map(TasteQuiz::seed).orElse(null);
+        // The quiz answers never reach another member's view (UC-COM-12, #556); only the owner sees what they seed.
+        TasteTraits seed = own
+                ? quizzes.find(userId).flatMap(StoredTasteQuiz::completed).map(TasteQuiz::seed).orElse(null)
+                : null;
         TasteTraitsView traits = TasteTraits.blend(liked, seed, adjustments.find(userId)).map(TasteTraitsView::from)
                 .orElse(null);
         return new SocialProfileSummary(badges.badgeTiers(List.of(userId)).get(userId), facts.followers(),

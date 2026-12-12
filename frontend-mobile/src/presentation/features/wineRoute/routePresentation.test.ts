@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { formatRouteLength } from "./routePresentation";
+import { formatRouteDistance, formatRouteLength } from "./routePresentation";
 
 const t = (key: string, options?: { count?: number }) => `${key}:${options?.count}`;
 
@@ -16,5 +16,17 @@ describe("formatRouteLength", () => {
   it("shows nothing when the route has no length", () => {
     expect(formatRouteLength(0, null, t)).toBe("");
     expect(formatRouteLength(0, 0, t)).toBe("");
+  });
+});
+
+describe("formatRouteDistance", () => {
+  it("shows metres below a kilometre and one decimal above", () => {
+    expect(formatRouteDistance(0.4)).toBe("400 m");
+    expect(formatRouteDistance(12.34)).toBe("12.3 km");
+  });
+
+  it("shows nothing when the route has no distance, so the screens hide it", () => {
+    expect(formatRouteDistance(0)).toBe("");
+    expect(formatRouteDistance(null)).toBe("");
   });
 });

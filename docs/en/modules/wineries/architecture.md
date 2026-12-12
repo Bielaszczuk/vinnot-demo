@@ -50,7 +50,8 @@ read-model names/codes do not replace the reference.
 
 - Name and `countryId` are required on creation.
 - Slug is generated from the name and regenerated when it changes.
-- Coordinates enforce latitude `[-90, 90]` and longitude `[-180, 180]`.
+- Coordinates enforce latitude `[-90, 90]` and longitude `[-180, 180]`, and latitude and longitude are set or cleared together (`INVALID_COORDINATES`).
+- `countryId` and `regionId` must name an existing country and region (422 `COUNTRY_NOT_FOUND`, `REGION_NOT_FOUND`).
 - A location may have an address without coordinates.
 - ES/EN descriptions are updated explicitly and are never mixed by locale.
 - Public search operates on active wineries.
@@ -113,10 +114,15 @@ entity.
 
 #### Write contract and ID lookup
 
-Create/update handlers inject only `WineryRepositoryPort`. They construct
-`Coordinates` when both values are present, `Location` for address/coordinates,
-and `ContactInfo` for email/phone/web. Geography references are resolved in
-persistence; the database enforces FKs.
+Create/update handlers inject `WineryRepositoryPort` and
+`WineryLocationReferencePort`. Before writing, they check through the port that a
+supplied `countryId` and `regionId` exist; an unknown one answers 422
+`COUNTRY_NOT_FOUND` or `REGION_NOT_FOUND` instead of failing on the foreign key.
+Latitude and longitude go together: only one of them answers 400
+`INVALID_COORDINATES` on create and update, never a silently dropped coordinate.
+They construct `Coordinates` when both values are present, `Location` for
+address/coordinates, and `ContactInfo` for email/phone/web. Persistence attaches
+the geography references; the database enforces FKs.
 
 Create returns UUID and update returns void; the controller builds its route's
 response. Update rebuilds location/contact from command values; it does not

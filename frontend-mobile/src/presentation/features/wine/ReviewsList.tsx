@@ -92,7 +92,7 @@ export function ReviewsList({
           {t("reviews.writeReview")}
         </Button>
       ) : isAuthenticated && (myReviewStatus?.hasReview || myReview) ? (
-        <Text style={styles.helperText}>{t("wines.alreadyReviewed", "Ya compartiste tu reseña para este vino.")}</Text>
+        <Text style={styles.helperText}>{t("wines.alreadyReviewed")}</Text>
       ) : null}
 
       {ownReviewQuery.isError && <QueryErrorState error={ownReviewQuery.error}

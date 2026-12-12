@@ -10,6 +10,7 @@ import {
   BottomSheetBackdrop,
   BottomSheetModal,
   BottomSheetScrollView,
+  BottomSheetStickyFooter,
 } from "@/presentation/components/ui/BottomSheet";
 import { Chip } from "@/presentation/components/ui/Chip";
 import { Button } from "@/presentation/components/ui/Button";
@@ -67,6 +68,29 @@ export function CancelEventSheet({ visible, eventTitle, busy = false, onConfirm,
       )}
       backgroundStyle={styles.sheetBackground}
       handleIndicatorStyle={styles.handle}
+      // Keep and confirm stay pinned above the keyboard, also with the "Other" note open.
+      footerComponent={(props) => (
+        <BottomSheetStickyFooter {...props}>
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onPress={close}
+            accessibilityLabel={t("events.cancellation.keep")}
+            style={styles.action}
+          >
+            {t("events.cancellation.keep")}
+          </Button>
+          <Button
+            variant="danger"
+            loading={busy}
+            onPress={confirm}
+            accessibilityLabel={t("events.cancellation.confirm")}
+            style={styles.action}
+          >
+            {t("events.cancellation.confirm")}
+          </Button>
+        </BottomSheetStickyFooter>
+      )}
     >
       <BottomSheetScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
@@ -115,27 +139,6 @@ export function CancelEventSheet({ visible, eventTitle, busy = false, onConfirm,
             style={styles.note}
           />
         ) : null}
-
-        <View style={styles.actions}>
-          <Button
-            variant="danger"
-            fullWidth
-            loading={busy}
-            onPress={confirm}
-            accessibilityLabel={t("events.cancellation.confirm")}
-          >
-            {t("events.cancellation.confirm")}
-          </Button>
-          <Button
-            variant="ghost"
-            fullWidth
-            disabled={busy}
-            onPress={close}
-            accessibilityLabel={t("events.cancellation.keep")}
-          >
-            {t("events.cancellation.keep")}
-          </Button>
-        </View>
       </BottomSheetScrollView>
     </BottomSheetModal>
   );
@@ -144,7 +147,8 @@ export function CancelEventSheet({ visible, eventTitle, busy = false, onConfirm,
 const styles = StyleSheet.create({
   sheetBackground: { backgroundColor: lightTokens.surfaceDefault },
   handle: { backgroundColor: lightTokens.borderStrong },
-  content: { gap: 18, paddingHorizontal: 20, paddingBottom: 32 },
+  // Room under the note so the pinned actions never cover it.
+  content: { gap: 18, paddingHorizontal: 20, paddingBottom: 112 },
   header: { flexDirection: "row", alignItems: "center", gap: 12 },
   headerIcon: {
     width: 44,
@@ -163,5 +167,5 @@ const styles = StyleSheet.create({
   sectionHint: { ...textStyles.caption, color: lightTokens.textTertiary },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
   note: { minHeight: 88, textAlignVertical: "top" },
-  actions: { gap: 10, marginTop: 4 },
+  action: { flex: 1 },
 });

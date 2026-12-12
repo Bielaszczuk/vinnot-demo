@@ -63,12 +63,14 @@ flowchart TB
         ROUTE["wineroute<br/>routes and stops"]
         AI["ai<br/>profile and comparison"]
         PAYMENT["payment<br/>Mercado Pago checkout and refunds"]
-        COMMUNITY["community<br/>reports and blocks"]
+        COMMUNITY["community<br/>follows, profiles, feed, taste, reports and blocks"]
+        GAMIFICATION["gamification<br/>points and seals"]
         LEGAL["legal<br/>terms and acceptance"]
         SUPPORT["support<br/>public enquiries"]
         NOTIFICATION["notification<br/>email, push, preferences and announcements"]
         ACTIVITY["activity<br/>detail views and app opens"]
         ENGAGEMENT["engagement<br/>engagement push planning"]
+        MARKETING["marketing<br/>social media agent"]
     end
 
     MODULES --> SHARED
@@ -84,9 +86,13 @@ flowchart TB
     ENGAGEMENT -. "activity signals" .-> ACTIVITY
     ENGAGEMENT -. "push and budget ports" .-> NOTIFICATION
     NOTIFICATION -. "push open recording" .-> ACTIVITY
+    REVIEW -. "points ports" .-> GAMIFICATION
+    COMMUNITY -. "follower points and seal" .-> GAMIFICATION
+    GAMIFICATION -. "tier push" .-> NOTIFICATION
+    MARKETING -. "staff notices" .-> NOTIFICATION
 ```
 
-[View the full “Domain modules” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-system-map-a3aaf3f5a200.svg)
+[View the full “Domain modules” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-system-map-35408c2b9ebb.svg)
 
 ### Facades and adapters
 
@@ -122,7 +128,7 @@ Dashed arrows are contract collaboration, not access to another module's JPA
 repository. `admin` and `partner` do not own operated aggregates. `sharing`
 reads a minimal JDBC projection and imports no other module. `event` stands
 for the modules that send email or push: `review`, `community`, `payment`,
-`user`, `wine`, `legal`, `support` and `admin` use the same `notification`
+`user`, `wine`, `legal`, `support`, `admin`, `gamification` and `marketing` use the same `notification`
 ports. The `/admin/notifications/**` endpoints do not live in `admin`: the push
 and announcement controllers belong to `notification` and the engagement
 metrics one to `engagement`; `admin` only uses `NotificationPort` for the

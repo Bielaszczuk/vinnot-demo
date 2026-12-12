@@ -2,7 +2,10 @@
 
 Cada módulo del producto es un capítulo completo: qué hace, casos de uso,
 requisitos, arquitectura, diagramas, pruebas y trazabilidad. El backend organiza
-el código con los mismos límites (`backend/src/main/java/com/vinnot/<módulo>`).
+el código con los mismos límites bajo `backend/src/main/java/com/vinnot/`, aunque en
+algunos casos los packages tienen nombres en singular o más cortos: `user`, `wine`,
+`winery` y `region`, `review`, `event`, `payment`, `wineroute` y `notification`; la lógica de
+sugerencias de Notificaciones vive en `engagement`. La página de cada módulo nombra sus packages.
 
 | Módulo | Código | Qué cubre |
 |---|---|---|
@@ -12,7 +15,7 @@ el código con los mismos límites (`backend/src/main/java/com/vinnot/<módulo>`
 | [Bodegas y regiones](wineries/README.md) | `WRY` | Bodegas con su detalle, mapa, contacto y vinos, y las regiones vitivinícolas. |
 | [Reseñas](reviews/README.md) | `REV` | Reseñas de vinos, comentarios y likes. |
 | [Cava](cellar/README.md) | `CEL` | Cava personal: los vinos que guarda cada usuario. |
-| [Comunidad](community/README.md) | `COM` | Denuncias de contenido, bloqueos entre usuarios y la actividad de comunidad de cada persona. |
+| [Comunidad](community/README.md) | `COM` | Seguir a otras personas, perfiles públicos, personas para seguir, el feed de seguidos y el perfil de gusto, además de denuncias de contenido, bloqueos entre usuarios y la actividad de comunidad de cada persona. |
 | [Eventos y entradas](events/README.md) | `EVT` | Descubrimiento de eventos, inscripciones, entradas y eventos cerca del usuario. |
 | [Pagos](payments/README.md) | `PAY` | Cobro de inscripciones con Mercado Pago, cuentas de cobro de organizadores y reembolsos. |
 | [Rutas del vino](wine-routes/README.md) | `RTE` | Rutas del vino con sus paradas y mapa. |

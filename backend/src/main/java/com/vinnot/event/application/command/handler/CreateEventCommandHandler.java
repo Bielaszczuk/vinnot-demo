@@ -20,6 +20,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import com.vinnot.event.application.port.out.PaidEventAvailability;
 import com.vinnot.event.application.service.AnnounceNewEventNearbyService;
+import com.vinnot.event.application.service.EventLinkPolicy;
 import java.time.Instant;
 
 @Service
@@ -30,10 +31,15 @@ public class CreateEventCommandHandler implements CreateEventUseCase {
     private final CoverImageUseCase coverImages;
     private final PaidEventAvailability paidEvents;
     private final AnnounceNewEventNearbyService newEventsNearby;
+    private final EventLinkPolicy links;
 
     @Override
     @Transactional
     public UUID execute(CreateEventCommand command) {
+        links.requireHttps("websiteUrl", command.websiteUrl(), null);
+        links.requireHttps("paymentQrUrl", command.paymentQrUrl(), null);
+        final String imageUrl = links.requireAllowedImage(
+                coverImages.validateReference(command.imageUrl(), null, CoverImageUseCase.Kind.EVENT), null);
         EventType eventType = EventType.valueOf(command.eventType().toUpperCase());
         EventDateRange dateRange = EventDateRange.of(command.startDate(), command.endDate());
 
@@ -74,7 +80,7 @@ public class CreateEventCommandHandler implements CreateEventUseCase {
                 command.paymentAlias(),
                 command.paymentQrUrl(),
                 command.paymentInstructions()));
-        event.updateImageUrl(coverImages.validateReference(command.imageUrl(), null, CoverImageUseCase.Kind.EVENT));
+        event.updateImageUrl(imageUrl);
         event.updateContactInfo(command.contactEmail(), command.contactPhone(), command.websiteUrl());
         applyRequestedStatus(event, command.status());
 

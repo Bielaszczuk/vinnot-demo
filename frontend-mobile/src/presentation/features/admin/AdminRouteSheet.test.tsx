@@ -282,6 +282,9 @@ describe("stops", () => {
     render(<AdminRouteSheet visible editingRoute={{ ...route, stops: [] }} onClose={jest.fn()} />);
     fireEvent.press(screen.getByText("admin.routes.addManualStopCta"));
     expect(screen.getByText("admin.routes.validation.stopNameRequired")).toBeTruthy();
+    // Wineries come from the catalog search; a manual stop starts as a generic attraction.
+    expect(screen.getByRole("radio", { name: "admin.routes.stopTypes.attraction" }).props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByRole("radio", { name: "admin.routes.stopTypes.winery" }).props.accessibilityState).toMatchObject({ checked: false });
 
     fireEvent.changeText(screen.getByLabelText("admin.routes.stopName"), "Mirador del Valle");
     fireEvent.press(screen.getByRole("radio", { name: "admin.routes.stopTypes.viewpoint" }));
@@ -389,6 +392,18 @@ describe("saving", () => {
     render(<AdminRouteSheet visible editingRoute={route} onClose={onClose} />);
     await pressAsync("common.saveChanges");
     expect(mockShowError).toHaveBeenCalledWith("forms.errors.duplicate");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["CANNOT_PUBLISH", "admin.routes.errors.cannotPublish"],
+    ["ROUTE_STOP_COORDINATES_REQUIRED", "admin.routes.errors.stopCoordinatesRequired"],
+  ])("explains a refused publication (%s) and keeps the sheet open", async (code, message) => {
+    mockUpdate.mockRejectedValue({ code });
+    const onClose = jest.fn();
+    render(<AdminRouteSheet visible editingRoute={route} onClose={onClose} />);
+    await pressAsync("common.saveChanges");
+    expect(mockShowError).toHaveBeenCalledWith(message);
     expect(onClose).not.toHaveBeenCalled();
   });
 

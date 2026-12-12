@@ -7,6 +7,7 @@ import com.vinnot.wine.application.port.out.WineRepositoryPort;
 import com.vinnot.wine.application.port.out.WineSubmissionRepositoryPort;
 import com.vinnot.wine.application.query.model.GetAllGrapeTypesQuery;
 import com.vinnot.wine.application.query.model.GetFeaturedWinesQuery;
+import com.vinnot.wine.application.port.out.WineSubmissionReasonCopyPort;
 import com.vinnot.wine.application.query.model.GetMyWineSubmissionsQuery;
 import com.vinnot.wine.application.query.model.GetPopularWinesQuery;
 import com.vinnot.wine.application.query.model.GetRecentWinesQuery;
@@ -104,9 +105,9 @@ class WineCatalogQueryHandlersTest {
         when(submissions.search(any(), any(), any()))
                 .thenReturn(PageResult.of(List.of(submission), 0, 10, 1));
 
-        var mine = new GetMyWineSubmissionsQueryHandler(submissions).execute(
+        var mine = new GetMyWineSubmissionsQueryHandler(submissions, mock(WineSubmissionReasonCopyPort.class)).execute(
                 new GetMyWineSubmissionsQuery(submission.getSubmittedBy(), 0, 10));
-        var admin = new SearchWineSubmissionsQueryHandler(submissions, mock(WineSubmissionAuthorQueryPort.class)).execute(
+        var admin = new SearchWineSubmissionsQueryHandler(submissions, mock(WineSubmissionReasonCopyPort.class), mock(WineSubmissionAuthorQueryPort.class)).execute(
                 new SearchWineSubmissionsQuery(
                         WineSubmissionStatus.NEEDS_REVIEW, "Reserva", 0, 10));
 

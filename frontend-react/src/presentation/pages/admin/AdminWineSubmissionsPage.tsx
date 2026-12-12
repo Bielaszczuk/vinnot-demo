@@ -1,14 +1,17 @@
 import { useTranslation } from 'react-i18next'
+import { EmptyState } from '@components/ui/EmptyState'
 import { useCountryName } from '@hooks/useCountryName'
 import type { AdminWineSubmissionStatus } from '@domain/admin/admin.types'
 import { AdminBackLink } from '@components/features/admin/AdminBackLink'
 import { AdminPageHeader } from '@components/features/admin/AdminPageHeader'
 import { AdminPagination } from '@components/features/admin/AdminPagination'
 import { Spinner } from '@components/ui/Spinner'
+import { SortableHeader } from '@components/features/admin/SortableHeader'
 import { AdminQueryError } from '@components/features/admin/AdminQueryError'
 import { AdminFormDialog } from '@components/features/admin/AdminFormDialog'
 import { useAdminWineSubmissionsViewModel } from './useAdminWineSubmissionsViewModel'
 import { wineTypeLabel } from '@shared/i18n/wineTypeLabel'
+import { formatShortDate } from '@shared/utils/date'
 import { SubmissionDecisionPanel } from './submissions/SubmissionDecisionPanel'
 
 const STATUSES: AdminWineSubmissionStatus[] = [
@@ -54,16 +57,16 @@ export function AdminWineSubmissionsPage() {
 
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         {vm.isError ? <AdminQueryError retry={vm.refetch} /> : vm.isLoading ? <div className="p-12 text-center"><Spinner /></div> : vm.submissions.length === 0 ? (
-          <div className="p-12 text-center text-sm text-gray-500">{vm.t('admin.submissions.empty')}</div>
+          <EmptyState compact illustration="noWines" title={vm.t('admin.submissions.empty')} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="border-b border-gray-100 text-left text-xs uppercase text-gray-500">
-                <th className="px-5 py-3">{vm.t('admin.submissions.wine')}</th>
-                <th className="px-5 py-3">{vm.t('admin.submissions.winery')}</th>
+                <SortableHeader className="px-5 py-3" label={vm.t('admin.submissions.wine')} sortKey="wineName" sort={vm.sort} onSort={vm.toggleSort} />
+                <SortableHeader className="px-5 py-3" label={vm.t('admin.submissions.winery')} sortKey="wineryName" sort={vm.sort} onSort={vm.toggleSort} />
                 <th className="px-5 py-3">{vm.t('admin.submissions.submittedBy')}</th>
-                <th className="px-5 py-3">{vm.t('admin.submissions.statusLabel')}</th>
-                <th className="px-5 py-3">{vm.t('admin.submissions.createdAt')}</th>
+                <SortableHeader className="px-5 py-3" label={vm.t('admin.submissions.statusLabel')} sortKey="status" sort={vm.sort} onSort={vm.toggleSort} />
+                <SortableHeader className="px-5 py-3" label={vm.t('admin.submissions.createdAt')} sortKey="createdAt" sort={vm.sort} onSort={vm.toggleSort} />
                 <th className="px-5 py-3 text-right">{vm.t('admin.common.actions')}</th>
               </tr></thead>
               <tbody className="divide-y divide-gray-100">
@@ -73,7 +76,7 @@ export function AdminWineSubmissionsPage() {
                     <td className="px-5 py-3 text-gray-600">{submission.wineryName}</td>
                     <td className="px-5 py-3 text-gray-600 break-words">{submission.submittedByUsername ? `@${submission.submittedByUsername}` : vm.t('admin.submissions.unknownAuthor')}</td>
                     <td className="px-5 py-3"><span className="rounded-full bg-wine-50 px-2.5 py-1 text-xs text-wine-800">{vm.t(`admin.submissions.status.${submission.status}`)}</span></td>
-                    <td className="px-5 py-3 text-gray-500">{new Date(submission.createdAt).toLocaleString(i18n.resolvedLanguage ?? i18n.language)}</td>
+                    <td className="px-5 py-3 text-gray-500">{formatShortDate(submission.createdAt, i18n.resolvedLanguage ?? i18n.language)}</td>
                     <td className="px-5 py-3 text-right"><button onClick={() => vm.selectSubmission(submission.id)} className="text-sm font-medium text-wine-700 hover:underline">{vm.t('common.view')}</button></td>
                   </tr>
                 ))}
@@ -129,6 +132,9 @@ export function AdminWineSubmissionsPage() {
                     </dd>
                     <dt className="text-gray-500">{vm.t('admin.submissions.confidence')}</dt><dd>{vm.submission.reviewConfidence == null ? '—' : `${Math.round(vm.submission.reviewConfidence * 100)}%`}</dd>
                     <dt className="text-gray-500">{vm.t('admin.submissions.notes')}</dt><dd>{vm.submission.notes ?? '—'}</dd>
+                    {vm.decisionReasonText && (
+                      <><dt className="text-gray-500">{vm.t('admin.submissions.decisionReason')}</dt><dd className="break-words">{vm.decisionReasonText}</dd></>
+                    )}
                   </dl>
                 </div>
                 <SubmissionDecisionPanel vm={vm} submission={vm.submission} />

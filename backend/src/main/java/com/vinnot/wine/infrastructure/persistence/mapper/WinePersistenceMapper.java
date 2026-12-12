@@ -1,10 +1,12 @@
 package com.vinnot.wine.infrastructure.persistence.mapper;
 
+import com.vinnot.shared.domain.valueobject.AltitudeRange;
 import com.vinnot.wine.domain.model.Wine;
 import com.vinnot.wine.domain.valueobject.PriceRange;
 import com.vinnot.wine.domain.valueobject.Rating;
 import com.vinnot.wine.domain.valueobject.ServingTemperature;
 import com.vinnot.wine.domain.valueobject.TasteProfile;
+import com.vinnot.wine.domain.valueobject.VineyardAltitude;
 import com.vinnot.wine.domain.valueobject.WineType;
 import com.vinnot.wine.infrastructure.persistence.entity.WineJpaEntity;
 
@@ -56,6 +58,9 @@ public final class WinePersistenceMapper {
                 .wineType(WineType.valueOf(entity.getWineType().name()))
                 .style(entity.getStyle())
                 .grapes(Objects.nonNull(entity.getGrapes()) ? entity.getGrapes() : new ArrayList<>())
+                .grapeComposition(GrapeCompositionJson.fromRows(entity.getGrapeComposition()))
+                .vineyardAltitude(VineyardAltitude.ofNullable(entity.getVineyardAltitudeMinMeters(),
+                        entity.getVineyardAltitudeMaxMeters()))
                 .allergens(Objects.nonNull(entity.getAllergens()) ? entity.getAllergens() : new ArrayList<>())
                 .descriptionEs(entity.getDescriptionEs())
                 .descriptionEn(entity.getDescriptionEn())
@@ -87,6 +92,9 @@ public final class WinePersistenceMapper {
         if (Objects.nonNull(entity.getRegionEntity())) {
             builder.regionId(entity.getRegionEntity().getId());
             builder.regionName(entity.getRegionEntity().getName());
+            builder.regionAverageAltitudeMeters(entity.getRegionEntity().getAverageAltitudeMeters());
+            builder.regionAltitudeRange(AltitudeRange.ofNullable(entity.getRegionEntity().getAltitudeMinMeters(),
+                    entity.getRegionEntity().getAltitudeMaxMeters(), entity.getRegionEntity().getAltitudeTypicalMeters()));
         }
 
         if (Objects.nonNull(entity.getCountryEntity())) {
@@ -118,6 +126,11 @@ public final class WinePersistenceMapper {
         entity.setWineType(WineJpaEntity.WineTypeEnum.valueOf(wine.getWineType().name()));
         entity.setStyle(wine.getStyle());
         entity.setGrapes(new ArrayList<>(wine.getGrapes()));
+        entity.setGrapeComposition(GrapeCompositionJson.toRows(wine.getGrapeComposition()));
+        if (Objects.nonNull(wine.getVineyardAltitude())) {
+            entity.setVineyardAltitudeMinMeters(wine.getVineyardAltitude().minMeters());
+            entity.setVineyardAltitudeMaxMeters(wine.getVineyardAltitude().maxMeters());
+        }
         entity.setAllergens(new ArrayList<>(wine.getAllergens()));
         entity.setDescriptionEs(wine.getDescriptionEs());
         entity.setDescriptionEn(wine.getDescriptionEn());

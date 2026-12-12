@@ -13,7 +13,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
-import { CalendarDays, CalendarX, ClipboardList, Edit3 } from "lucide-react-native";
+import { CalendarX, ClipboardList, Edit3 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { AppHeader } from "@/presentation/components/layout";
 import { EmptyState, Skeleton } from "@/presentation/components/ui/Feedback";
@@ -33,6 +33,10 @@ import { useDebounce } from "@/presentation/hooks/ui";
 import { adminSectionAccent, editorial, lightTokens, layout, radii, systemColors, wine } from "@/shared/theme/tokens";
 import { fontFamilies, textStyles } from "@/shared/theme/typography";
 import type { AdminEvent } from "@/domain/admin/admin.types";
+import { eventManagementErrorKey } from "@/domain/event/eventManagementError";
+import { getMutationErrorCode } from "@/presentation/store/mutationAdapter";
+import { BrandRefreshControl } from "@/presentation/components/ui/BrandRefreshControl";
+import { useAdminPullRefresh } from "./useAdminPullRefresh";
 
 const PAGE_SIZE = 20;
 
@@ -219,11 +223,12 @@ export function AdminEventsScreen() {
   const [registrationsEvent, setRegistrationsEvent] = useState<AdminEvent | null>(null);
   const debouncedSearch = useDebounce(search, 350);
 
-  const { data, isLoading, isError, refetch } = useAdminEvents(
+  const { data, isLoading, isError, error, refetch } = useAdminEvents(
     page,
     PAGE_SIZE,
     debouncedSearch || undefined,
   );
+  const pull = useAdminPullRefresh(refetch);
   const { remove } = useAdminEventMutations();
   const items: AdminEvent[] = data?.items ?? [];
   const totalPages = Math.ceil((data?.totalItems ?? 0) / PAGE_SIZE);
@@ -231,7 +236,7 @@ export function AdminEventsScreen() {
   const cancellation = useEventCancellation({
     cancel: (input) => remove.mutateAsync(input),
     onSuccess: () => showSuccess(t("admin.events.toastCancelled")),
-    onError: () => showError(t("admin.feedback.deleteError")),
+    onError: (error) => showError(t(eventManagementErrorKey(getMutationErrorCode(error), "admin.feedback.deleteError"))),
   });
 
   return (
@@ -294,12 +299,13 @@ export function AdminEventsScreen() {
           }
           ListEmptyComponent={
             isError ? (
-              <AdminQueryError retry={refetch} />
+              <AdminQueryError error={error} retry={refetch} />
             ) : !isLoading ? (
               <EmptyState
                 title={t("common.noResults")}
                 description={t("admin.events.noEvents")}
-                icon={<CalendarDays size={34} color={editorial.brand} />}
+                compact
+                illustration="event"
               />
             ) : null
           }
@@ -308,6 +314,7 @@ export function AdminEventsScreen() {
             paddingBottom: insets.bottom + 24,
           }}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
+          refreshControl={<BrandRefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
           showsVerticalScrollIndicator={false}
         />
 

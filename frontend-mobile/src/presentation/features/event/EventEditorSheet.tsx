@@ -1,4 +1,4 @@
-import { eventBookingErrorKey } from "@/domain/event/eventBookingError";
+import { eventManagementErrorKey, insecureLinkFields } from "@/domain/event/eventManagementError";
 import { getMutationErrorCode } from "@/presentation/store/mutationAdapter";
 import { EventDraftNotice } from "./EventDraftNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import {
   BottomSheetBackdrop,
   BottomSheetModal,
   BottomSheetScrollView,
+  BottomSheetStickyFooter,
 } from "@/presentation/components/ui/BottomSheet";
 import { Button } from "@/presentation/components/ui/Button";
 import { useToast } from "@/presentation/providers/ToastProvider";
@@ -53,7 +54,11 @@ export function EventEditorSheet({
         showSuccess(t(event?.id ? "partner.updateSuccess" : "partner.createSuccess"));
         onClose();
       } catch (error) {
-        showError(t(eventBookingErrorKey(getMutationErrorCode(error), "partner.saveError")));
+        const code = getMutationErrorCode(error);
+        showError(t(eventManagementErrorKey(code, "partner.saveError")));
+        // The server does not say which link failed: highlight the website when it is the culprit.
+        for (const field of insecureLinkFields(code, { websiteUrl: values.websiteUrl }))
+          editor.form.setError(field, { type: "server", message: t("eventEditor.validation.url") });
       } finally {
         inFlight.current = false;
       }
@@ -85,6 +90,22 @@ export function EventEditorSheet({
         />
       )}
       backgroundStyle={styles.background}
+      // Close and save stay pinned above the keyboard instead of at the end of a long form.
+      footerComponent={(props) => (
+        <BottomSheetStickyFooter {...props}>
+          <Button variant="ghost" disabled={busy} onPress={() => void close()} style={styles.action}>
+            {t("eventDraft.close")}
+          </Button>
+          <Button
+            disabled={busy || editor.draft.blocked}
+            loading={saving || editor.form.formState.isSubmitting}
+            onPress={() => void submit()}
+            style={styles.action}
+          >
+            {t(event?.id ? "common.saveChanges" : "events.createEvent")}
+          </Button>
+        </BottomSheetStickyFooter>
+      )}
     >
       <BottomSheetScrollView
         ref={scroll}
@@ -109,30 +130,19 @@ export function EventEditorSheet({
           runGeocode={editor.runGeocode}
           isGeocoding={editor.isGeocoding}
           onLocationChange={editor.selectLocation}
+          currentStatus={event?.id ? event.status : undefined}
         />}
-        <View style={styles.actions}>
-          <Button variant="ghost" disabled={busy} onPress={() => void close()} style={styles.action}>
-            {t("eventDraft.close")}
-          </Button>
-          <Button
-            disabled={busy || editor.draft.blocked}
-            loading={saving || editor.form.formState.isSubmitting}
-            onPress={() => void submit()}
-            style={styles.action}
-          >
-            {t(event?.id ? "common.saveChanges" : "events.createEvent")}
-          </Button>
-        </View>
       </BottomSheetScrollView>
     </BottomSheetModal>
   );
 }
+const FOOTER_CLEARANCE = 112;
 const styles = StyleSheet.create({
   background: { backgroundColor: colors.surface },
-  content: { padding: 20, paddingBottom: 44, gap: 16 },
+  // Room under the last field so the pinned actions never cover it.
+  content: { padding: 20, paddingBottom: FOOTER_CLEARANCE, gap: 16 },
   header: { gap: 6 },
   title: { fontFamily: fonts.semibold, fontSize: fontSizes["2xl"], color: colors.ink },
   subtitle: { fontFamily: fonts.regular, fontSize: fontSizes.ui, lineHeight: 22, color: colors.muted },
-  actions: { flexDirection: "row", gap: 12 },
   action: { flex: 1 },
 });

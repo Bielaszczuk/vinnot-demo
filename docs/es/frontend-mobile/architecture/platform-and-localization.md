@@ -47,6 +47,14 @@ antes de sincronizar i18next. Perfil permite persistir una nueva elección.
 Para IA, `resolveAiContentLanguage` convierte a `es`/`en` e integra el idioma
 en los argumentos RTK.
 
+Todo texto visible está en los dos archivos de idioma. Las pantallas le pasan a
+`t()` sólo la clave: el código no lleva textos traducidos de respaldo ni ramas por
+idioma. Las pantallas legales y públicas (acerca de, contacto, centro legal,
+bloqueo de términos y revisión de términos) leen sus textos de `publicScreens.*`;
+los temas de contacto son códigos que se traducen al mostrarse
+(`publicScreens.contact.topics.<código>`). Una clave dinámica de un código todavía
+puede mostrar el código crudo cuando un valor nuevo aún no tiene traducción.
+
 ### Idioma y zona horaria de la cuenta
 
 `AccountLocaleSync` (dentro de `LanguagePreferenceProvider`) ejecuta
@@ -129,6 +137,14 @@ almacenamiento requerido por el selector en versiones antiguas de Android.
 Verificar el manifiesto del AAB y probar cámara/galería/mapas en un dispositivo
 físico antes de distribuir. Este cambio requiere un build nativo nuevo.
 
+Los avisos de permisos de iOS siguen el idioma del dispositivo: `app.config.ts`
+declara `locales` (`frontend-mobile/locales/en.json` y `es.json`, bajo `ios`),
+que Expo escribe como `InfoPlist.strings` por idioma para cámara, fotos,
+ubicación, micrófono, movimiento, Face ID y la red local de desarrollo. Los
+textos de `infoPlist` quedan como respaldo para otros idiomas. Es configuración
+nativa: llega con los binarios de la app 0.2.3, y una actualización OTA no lo
+modifica.
+
 | Capacidad | Integración |
 |---|---|
 | Identidad social | Servicio social y adapter nativo Google/Apple/Facebook |
@@ -170,6 +186,8 @@ de `.github/workflows`; los scripts EAS del package son entradas manuales.
 
 El `ToastProvider` conserva la API `showToast/showSuccess/showError/showInfo` y
 renderiza `FeedbackNotice`, también reutilizado por los errores de login y registro.
+El valor de la API está memoizado, así un aviso nuevo no vuelve a renderizar las
+pantallas que la usan.
 La superficie usa Poppins y tokens de Vinnot: fondo blanco, borde rosado suave,
 acento bordó e iconos vectoriales de línea, sin emojis. El tipo se distingue
 por icono y mensaje, no sólo por color. Los textos largos pueden ocupar varias líneas.
@@ -239,7 +257,7 @@ en lugar de publicarse sin el parche.
 
 ## Marca y feedback de capacidades
 
-Los SVG entregados por el titular se conservan en `assets/images/illustrations`.
+Los SVG maestros entregados por el titular se conservan en `assets/brand`.
 `assets/brand/mark.png` y `wordmark.png` son derivados transparentes livianos,
 compartidos byte por byte con web y coloreados con tokens en `VinnotBrand` y
 la marca de carga. `assets/icon.png`, adaptive icon, splash y favicon derivan
@@ -248,9 +266,83 @@ splash necesita otro binario; una OTA sólo cambia la marca dentro de la UI.
 
 Las imágenes de UI son WebP; PNG queda sólo para iconos, adaptive icon, splash,
 favicon y los maestros que lee `scripts/optimize-static-artwork.py`. Metro
-empaqueta sólo los archivos que el código importa, y `assetBundlePatterns`
-filtra esa lista: un archivo sin import no pesa en el binario ni en la OTA.
-#483 borró 21 archivos sin uso de `assets/` (40,6 MB del repositorio).
+empaqueta sólo los archivos que el código importa (`assetBundlePatterns` está
+obsoleto y `expo export` no lo lee): un archivo sin import no pesa en el binario
+ni en la OTA. #483 borró 21 archivos sin uso de `assets/` (40,6 MB del
+repositorio). La portada de inicio `common/main.webp` es idéntica byte a byte al
+hero web (unos 300 kB).
+
+`src/shared/illustrations.ts` registra las 30 ilustraciones de estados y
+secciones de `assets/images/illustrations`, con las mismas claves y archivos que
+web (la suite web verifica ambos registros). La auditoría de 2026-11 sumó
+`updateRequired`, `paymentNotCompleted`, `cameraPermission`, `sessionExpired`,
+`paymentConfirmed`, `refund`, `emailLetter`, `privateCellar`, `aiProfileEmpty`,
+`mapUnavailable` y `eventCancelled` (unos 2,5 MB de bundle, se publican por OTA).
+`IllustratedState` muestra `sessionExpired` en el estado `session` y oculta la
+ilustración de VoiceOver y TalkBack, como `EmptyState`: el título lleva el
+significado.
+
+Los estados de error toman su ilustración del mismo registro. Una pantalla que
+conserva su propio texto elige la ilustración con
+`illustrationForState(resolveIllustratedState(error))`
+(`presentation/feedback/illustratedState.ts`), así un timeout, una consulta sin
+conexión, un servicio no disponible o un error del servidor se ven igual en toda
+la app. `EmptyState` acepta `compact` (una ilustración de 120 puntos en lugar de
+180) cuando el estado comparte la pantalla con un formulario u otras acciones,
+para que la acción principal siga visible en iPhone chicos. La pantalla de
+actualización obligatoria muestra `updateRequired`; el escáner de etiquetas
+muestra `cameraPermission` en el permiso de cámara, `noWines` para un escaneo
+dudoso y una búsqueda manual sin resultados, y la ilustración del fallo para una
+búsqueda manual o un historial de propuestas que fallan; los errores al cargar
+entradas y el error de la comparación muestran la ilustración del fallo; todo
+"no encontrado" (vino, bodega, evento, ruta, entrada) muestra `notFound` bajo
+el encabezado de la pantalla con su propio Volver, y una ruta inexistente
+también ofrece "Explorar rutas". Una respuesta 404 o 400 es un elemento
+inexistente, no un fallo para reintentar (`retryableLoadError`). `EmptyState`
+siempre se estira a lo ancho de su contenedor, así un contenedor centrado no lo
+achica ni colapsa la ilustración de ancho completo. El ingreso muestra
+`sessionExpired` con "Tu sesión expiró" cuando la sesión no se pudo renovar,
+`forbidden` para una cuenta suspendida y `rateLimit` para un ingreso en pausa
+tras varios intentos fallidos, siempre junto a un título corto y sobre la alerta
+existente. El estado de sesión expirada reemplaza el aviso "Iniciá sesión para
+seguir adonde ibas", así el motivo se dice una sola vez. En pantallas bajas
+(`useShortScreen`, ventanas de hasta 740 puntos como el iPhone SE de 667 puntos)
+estos estados del ingreso pasan `inline` a `EmptyState`: una ilustración de 84 por
+64 puntos junto al título, o de 64 por 48 cuando el estado no tiene descripción.
+Una cuenta suspendida o en pausa además ajusta el espaciado del formulario y pasa
+`compact` a su alerta `FeedbackNotice`, así en una ventana de 667 puntos todos los
+campos e Iniciar sesión quedan a la vista sin desplazarse. Un mensaje de contacto cuya recepción no se confirmó muestra la
+ilustración del fallo sobre su alerta.
+
+Los estados que no son errores usan el mismo registro. La vuelta del pago dibuja
+cada comprobante con su ilustración: `paymentConfirmed`, `timeout` mientras está
+pendiente o en revisión, `paymentNotCompleted`, `refund` para un reembolso en
+curso o confirmado, `server` cuando el enlace no puede verificar y `notFound`
+para un pago desconocido. El perfil IA muestra `aiProfileEmpty` cuando el vino no
+tiene perfil y la ilustración del fallo cuando no se puede cargar; un guardado
+fallido del cuestionario de gustos muestra la ilustración del fallo con
+Reintentar y Más tarde. Recuperar contraseña, verificar el email y la página de
+restablecer una vez actualizada la contraseña (o vencido el enlace) muestran
+`emailLetter`, nunca sobre el formulario. Un perfil sin reseñas muestra
+`noReviews`, una cava vacía `emptyCellar` y una cava privada `privateCellar`. El
+pedido de notificaciones muestra una ilustración chica de `notifications` que
+mantiene los dos botones dentro de la hoja de media altura. Los mapas de rutas y
+de eventos sin coordenadas muestran `mapUnavailable`, con el tamaño de la tarjeta
+fija del mapa de eventos. Un evento cancelado muestra `eventCancelled` sobre su
+alerta. Una búsqueda de ayuda sin respuestas muestra `notFound`. Una denuncia
+enviada se confirma dentro de la hoja de denuncia con la ilustración
+`community`, "Denuncia registrada", la nota del comprobante y Cerrar, en lugar de
+un aviso pasajero; los enlaces de denuncia en el detalle de ruta y de evento
+conservan su línea de texto. Los estados chicos dentro de una pantalla (la lista
+de usuarios bloqueados, evento agotado o finalizado) quedan solo con texto.
+
+Las pantallas de administración siguen las mismas reglas. `AdminQueryError`
+recibe el `error` de la consulta fallida y muestra su ilustración (la del
+servidor cuando una sección solo sabe que falló), compacta dentro de hojas y
+secciones apiladas. Una lista o búsqueda de administración vacía muestra una
+ilustración compacta junto a "Sin resultados": `event` para eventos,
+`noReviews` para reseñas, `route` para rutas, `community` para usuarios,
+`winery` para bodegas y `noWines` para vinos y propuestas.
 
 Share cruza servicio/gateway nativo y distingue cancelación, éxito y fallo.
 `useCurrentTime` actualiza cada treinta segundos y al volver a foreground mediante

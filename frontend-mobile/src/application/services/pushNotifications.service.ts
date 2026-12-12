@@ -44,7 +44,7 @@ async function forgetThisDevice(): Promise<void> {
 /**
  * Push notifications for the signed-in account: the permission flow, the Android channels, the device
  * registration and the screen a tap opens. Simulators and emulators cannot receive pushes, so every call is a
- * no-op there.
+ * no-op there, unless a development bundle opts them in (`featureFlags.pushOnSimulator`).
  */
 export const pushNotificationsService = {
   async permission(): Promise<PushPermission> {

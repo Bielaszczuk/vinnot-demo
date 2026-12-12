@@ -26,12 +26,14 @@ import type {
   WineSummary,
 } from "@/domain/wine/wine.types";
 import {
+  appApi,
   useExecuteMutationMutation,
   useLazyExecuteQueryQuery,
   useTypedQuery,
   useTypedQueryList,
 } from "@/presentation/store/api";
 import { useMutationAdapter, useOperationMutation } from "@/presentation/store/mutationAdapter";
+import { useAppDispatch } from "@/presentation/store/hooks";
 import { resolveAiContentLanguage } from "@/shared/i18n/language";
 
 export function useWines(filter?: WineFilter, page = 0, pageSize = 20, enabled = true) {
@@ -119,6 +121,25 @@ export function useMyReviewStatus(wineId: string | undefined, refreshOnMount = f
   return useTypedQuery<{ hasReview: boolean }>(
     wineId ? { key: "wine.myReviewStatus", params: { id: wineId } } : skipToken,
     { refetchOnMountOrArgChange: refreshOnMount },
+  );
+}
+
+/**
+ * Refetches every cached review query of a wine (pages, the reader's own review and the
+ * has-reviewed status), including one whose last attempt failed: pull to refresh retries it.
+ */
+export function useRefetchWineReviews() {
+  const dispatch = useAppDispatch();
+  return useCallback(
+    (wineId: string) =>
+      dispatch((thunkDispatch, getState) => {
+        for (const cached of appApi.util.selectCachedArgsForQuery(getState(), "executeQuery")) {
+          const isWineReviewQuery = cached.key === "wine.reviews" || cached.key === "wine.myReviewStatus";
+          if (!isWineReviewQuery || cached.params?.id !== wineId) continue;
+          void thunkDispatch(appApi.endpoints.executeQuery.initiate(cached, { subscribe: false, forceRefetch: true }));
+        }
+      }),
+    [dispatch],
   );
 }
 

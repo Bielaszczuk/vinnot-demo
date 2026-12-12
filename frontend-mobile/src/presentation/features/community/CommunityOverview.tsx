@@ -29,7 +29,12 @@ export function ReportStatusBadge({ status }: { status: ReportStatus }) {
 
 function Metric({ label, value, pending }: { label: string; value?: number; pending?: boolean }) {
   return (
-    <View style={[styles.metric, pending && styles.pendingMetric]}>
+    // One element per metric, so the number is read with what it counts.
+    <View
+      style={[styles.metric, pending && styles.pendingMetric]}
+      accessible
+      accessibilityLabel={`${label}: ${value ?? "—"}`}
+    >
       <Text style={styles.value}>{value ?? "—"}</Text>
       <Text style={styles.label}>{label}</Text>
     </View>

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFollowMutations } from "@/presentation/hooks/queries/social";
 import { useToast } from "@/presentation/providers/ToastProvider";
+import { getMutationErrorStatus } from "@/presentation/store/mutationAdapter";
 
 export function useFollowToggle(userId: string, serverFollowing: boolean) {
   const { t } = useTranslation();
@@ -29,9 +30,10 @@ export function useFollowToggle(userId: string, serverFollowing: boolean) {
     const next = !following;
     setOverride(next);
     (next ? follow : unfollow).mutate(userId, {
-      onError: () => {
+      onError: (error) => {
         setOverride(null);
-        showError(t("social.followError"));
+        // 404: the member left or blocked you; retrying would never work.
+        showError(t(getMutationErrorStatus(error) === 404 ? "social.followUnavailable" : "social.followError"));
       },
     });
   };

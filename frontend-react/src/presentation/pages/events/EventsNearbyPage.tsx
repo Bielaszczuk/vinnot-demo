@@ -16,22 +16,11 @@ import { Pagination } from '@components/ui/Pagination'
 import { QueryErrorState } from '@components/ui/QueryErrorState'
 import { Select } from '@components/ui/Select'
 import { fieldClassName } from '@components/ui/fieldStyles'
-import type { EventType } from '@domain/event/event.types'
+import { EVENT_TYPES, type EventType } from '@domain/event/event.types'
 import { useEventsNearbyViewModel } from './useEventsNearbyViewModel'
+import { SEARCH_MAX_LENGTH } from '@domain/search/searchLimits'
 
 /* ── filter constants ──────────────────────────────────────────────── */
-
-const EVENT_TYPE_OPTIONS: { value: EventType }[] = [
-  { value: 'TASTING' },
-  { value: 'FESTIVAL' },
-  { value: 'TOUR' },
-  { value: 'WORKSHOP' },
-  { value: 'DINNER' },
-  { value: 'PAIRING' },
-  { value: 'HARVEST' },
-  { value: 'FAIR' },
-  { value: 'COMPETITION' },
-]
 
 const filterWidth = 'min-w-[140px] flex-1 sm:w-auto sm:flex-none'
 
@@ -102,6 +91,7 @@ export function EventsNearbyPage() {
             type="search"
             aria-label={t('common.search')}
             value={search}
+            maxLength={SEARCH_MAX_LENGTH}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('events.searchPlaceholder')}
             className={fieldClassName({ tone: 'onDark', className: 'min-h-12 pl-12' })}
@@ -121,9 +111,9 @@ export function EventsNearbyPage() {
             <option value="" className="bg-gray-800 text-white">
               {t('events.eventType', 'Tipo de evento')}
             </option>
-            {EVENT_TYPE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value} className="bg-gray-800 text-white">
-                {t(`events.types.${opt.value}`, opt.value)}
+            {EVENT_TYPES.map((type) => (
+              <option key={type} value={type} className="bg-gray-800 text-white">
+                {t(`events.types.${type}`)}
               </option>
             ))}
           </Select>

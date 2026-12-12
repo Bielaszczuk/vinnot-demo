@@ -18,6 +18,7 @@ import {
   type PasswordResetLinkStatus,
 } from "@/domain/user/auth.messages";
 import { USER_VALIDATION_MESSAGES as fieldErrors } from "@/domain/user/user.validators";
+import { serverFieldErrors } from "@/domain/validation/serverFieldErrors";
 import type { User } from "@/domain/user/user.types";
 import { AuthApiError, AuthValidationError } from "./auth.errors";
 import type {
@@ -67,6 +68,8 @@ const FRIENDLY_MESSAGES: Record<string, string> = {
   EMAIL_NOT_VERIFIED: authErrors.emailNotVerified,
   TERMS_VERSION_CHANGED: authErrors.termsVersionChanged,
   ACCOUNT_TEMPORARILY_LOCKED: authErrors.temporarilyLocked,
+  ACCOUNT_LOCKED: authErrors.accountLocked,
+  LEGAL_LOCALE_INVALID: authErrors.legalLocaleInvalid,
   EMAIL_ALREADY_EXISTS: authErrors.emailAlreadyExists,
   USERNAME_ALREADY_EXISTS: authErrors.usernameAlreadyExists,
 };
@@ -80,8 +83,9 @@ function mapAuthHttpError(error: unknown, fallbackMessage: string): never {
     if (error.status === 401) {
       throw new AuthApiError(authErrors.invalidCredentials, 401, false);
     }
-    if (error.isValidation && error.details && typeof error.details === "object") {
-      throw new AuthValidationError(fallbackMessage, error.details as Record<string, string[]>);
+    const rejectedFields = error.isValidation ? serverFieldErrors(error.details) : {};
+    if (Object.keys(rejectedFields).length > 0) {
+      throw new AuthValidationError(fallbackMessage, rejectedFields);
     }
     const friendlyMessage = (error.code && FRIENDLY_MESSAGES[error.code]) || fallbackMessage;
     throw new AuthApiError(friendlyMessage, error.status, false, error.code);
@@ -96,7 +100,7 @@ function mapAuthHttpError(error: unknown, fallbackMessage: string): never {
 
 const SESSION_REJECTION_CODES = new Set([
   "INVALID_TOKEN",
-  "ACCOUNT_DISABLED",
+  "ACCOUNT_DEACTIVATED",
   "ACCOUNT_LOCKED",
   "EMAIL_NOT_VERIFIED",
   "USER_NOT_FOUND",

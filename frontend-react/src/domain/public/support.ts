@@ -10,6 +10,10 @@ export interface SupportSubmission extends SupportMessage {
   requestId: string;
   language: SupportLanguage;
 }
+/** What is validated and sent: name, email and message without surrounding spaces. */
+export function normalizeSupportMessage(value: SupportMessage): SupportMessage {
+  return { ...value, name: value.name.trim(), email: value.email.trim(), message: value.message.trim() };
+}
 export function isSupportMessageValid(value: SupportMessage): boolean {
   return (
     value.name.trim().length > 0 &&

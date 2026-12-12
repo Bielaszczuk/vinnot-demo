@@ -22,4 +22,9 @@ class SlidePaletteTest {
         assertThat(SlidePalette.contrastRatio(SlidePalette.WINE, SlidePalette.CREAM)).isGreaterThanOrEqualTo(4.5);
         assertThat(SlidePalette.contrastRatio(SlidePalette.OLIVE, SlidePalette.CREAM)).isGreaterThanOrEqualTo(4.5);
     }
+
+    @Test
+    void theCaptionMeetsAaOnTheTornPaperStrip() {
+        assertThat(SlidePalette.contrastRatio(SlidePalette.SEPIA, SlidePalette.STRIP)).isGreaterThanOrEqualTo(4.5);
+    }
 }

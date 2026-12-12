@@ -1,10 +1,19 @@
 package com.vinnot.payment.application.service;
 
 import com.vinnot.event.application.port.out.*;
+import com.vinnot.event.domain.model.Event;
+import com.vinnot.event.domain.model.EventRegistration;
+import com.vinnot.event.domain.valueobject.EventCapacity;
+import com.vinnot.event.domain.valueobject.EventDateRange;
+import com.vinnot.event.domain.valueobject.EventPaymentStatus;
+import com.vinnot.event.domain.valueobject.EventRegistrationStatus;
+import com.vinnot.event.domain.valueobject.EventStatus;
+import com.vinnot.event.domain.valueobject.EventType;
 import com.vinnot.payment.application.port.out.*;
 import com.vinnot.payment.domain.model.*;
 import com.vinnot.payment.domain.valueobject.CommissionPolicy;
 import com.vinnot.payment.domain.valueobject.TicketPaymentQuote;
+import com.vinnot.shared.domain.exception.BusinessRuleViolationException;
 import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.*;
@@ -143,6 +152,155 @@ class ApplyProviderPaymentServiceTest {
         verify(u.ledger, never()).save(any());
         verifyNoInteractions(u.refunds, u.notices);
         u.untouchedTicketsAndCapacity();
+    }
+
+    /** A paid hold that ended at {@code deadline}; its payment is processed five minutes later (late notice or reconciliation). */
+    private static final class LateSettlement {
+        final EventRepositoryPort events = mock(EventRepositoryPort.class);
+        final EventRegistrationRepositoryPort registrations = mock(EventRegistrationRepositoryPort.class);
+        final PaymentLedger ledger = mock(PaymentLedger.class);
+        final RefundStore refunds = mock(RefundStore.class);
+        final PaymentReconciliationQueue queue = mock(PaymentReconciliationQueue.class);
+        final CheckoutEligibility eligibility = mock(CheckoutEligibility.class);
+        final PaymentNoticeService notices = mock(PaymentNoticeService.class);
+        final Instant deadline = Instant.parse("2026-11-13T12:00:00Z");
+        final Instant processed = deadline.plusSeconds(300);
+        final UUID eventId = UUID.randomUUID(), registrationId = UUID.randomUUID(), buyerId = UUID.randomUUID(), organizerId = UUID.randomUUID();
+        final CheckoutSnapshot snapshot = new CheckoutSnapshot(UUID.randomUUID(), registrationId, eventId, buyerId, organizerId,
+                "123", "Cata", new TicketPaymentQuote(new BigDecimal("10000"), 2, "ARS", CommissionPolicy.DEFAULT), deadline);
+        final ReconciliationClaim claim = new ReconciliationClaim(snapshot.id(), UUID.randomUUID(), 1);
+        final ApplyProviderPaymentService service = new ApplyProviderPaymentService(events, registrations, ledger, refunds, queue,
+                eligibility, Clock.fixed(processed, ZoneOffset.UTC), notices);
+        final Event event;
+        final EventRegistration registration;
+
+        LateSettlement(EventRegistrationStatus status, EventCapacity capacity) {
+            event = Event.builder().id(eventId).eventType(EventType.TASTING).organizerId(organizerId).title("Cata")
+                    .price(new BigDecimal("10000")).status(EventStatus.PUBLISHED).capacity(capacity)
+                    .dateRange(EventDateRange.of(deadline.plusSeconds(86400), deadline.plusSeconds(90000))).build();
+            registration = EventRegistration.builder().id(registrationId).eventId(eventId).userId(buyerId)
+                    .createdAt(deadline.minusSeconds(600)).updatedAt(deadline.minusSeconds(600)).attendeeCount(2)
+                    .totalAmount(new BigDecimal("20000")).currency("ARS").expiresAt(deadline).status(status)
+                    .paymentStatus(EventPaymentStatus.PENDING).externallyManagedPayment(true).build();
+            when(events.findByIdForUpdate(eventId)).thenReturn(Optional.of(event));
+            when(registrations.findByIdForUpdate(registrationId)).thenReturn(Optional.of(registration));
+            when(ledger.find("1")).thenReturn(Optional.empty());
+            when(ledger.creditedPayment(snapshot.id())).thenReturn(Optional.empty());
+            when(refunds.requireRefund(any(), any(), any())).thenReturn(true);
+        }
+
+        ProviderPayment approvedAt(Instant approvedAt) {
+            return new ProviderPayment("1", snapshot.id(), "123", true, new BigDecimal("20000"), "ARS", new BigDecimal("600"),
+                    BigDecimal.ZERO, ProviderPayment.Status.APPROVED, processed, approvedAt);
+        }
+
+        void assertCapacity(int current, int held) {
+            assertThat(event.getCapacity().getCurrentAttendees()).isEqualTo(current);
+            assertThat(event.getCapacity().getHeldAttendees()).isEqualTo(held);
+        }
+
+        void assertConfirmed(ProviderPayment payment) {
+            verify(eligibility).verifyApproval(snapshot, payment.approvedAt());
+            assertThat(registration.getStatus()).isEqualTo(EventRegistrationStatus.CONFIRMED);
+            assertThat(registration.getPaymentStatus()).isEqualTo(EventPaymentStatus.APPROVED);
+            assertThat(registration.getConfirmedAt()).isEqualTo(processed);
+            assertCapacity(2, 0);
+            verify(ledger).save(new PaymentLedger.Entry(payment, true, false));
+            verify(notices).receipt(snapshot, payment);
+            verify(refunds, never()).requireRefund(any(), any(), any());
+            verify(events).save(event);
+            verify(registrations).save(registration);
+        }
+    }
+
+    @Test void aPaymentApprovedBeforeTheHoldEndedConfirmsTheHeldRegistrationWhenItIsProcessedLate() {
+        var late = new LateSettlement(EventRegistrationStatus.AWAITING_PAYMENT, EventCapacity.of(2, 0, 2));
+        var payment = late.approvedAt(late.deadline.minusSeconds(30));
+
+        late.service.apply(late.snapshot, payment, late.claim);
+
+        late.assertConfirmed(payment);
+    }
+
+    @Test void aPaymentApprovedBeforeTheHoldEndedReadmitsTheExpiredRegistrationWhileSpotsAreFree() {
+        var late = new LateSettlement(EventRegistrationStatus.EXPIRED, EventCapacity.of(2, 0, 0));
+        var payment = late.approvedAt(late.deadline.minusSeconds(30));
+
+        late.service.apply(late.snapshot, payment, late.claim);
+
+        late.assertConfirmed(payment);
+    }
+
+    @Test void aPaymentApprovedBeforeTheHoldEndedIsRefundedWhenItsReleasedSpotsWereTaken() {
+        var late = new LateSettlement(EventRegistrationStatus.EXPIRED, EventCapacity.of(2, 0, 2));
+        var payment = late.approvedAt(late.deadline.minusSeconds(30));
+        doThrow(new BusinessRuleViolationException("PAYMENT_RESERVATION_UNAVAILABLE", "Taken"))
+                .when(late.eligibility).verifyApproval(late.snapshot, payment.approvedAt());
+
+        late.service.apply(late.snapshot, payment, late.claim);
+
+        assertThat(late.registration.getStatus()).isEqualTo(EventRegistrationStatus.EXPIRED);
+        assertThat(late.registration.getPaymentStatus()).isEqualTo(EventPaymentStatus.PENDING);
+        late.assertCapacity(0, 2);
+        verify(late.refunds).requireRefund(late.snapshot.id(), "1", payment.amount());
+        verify(late.notices).refundRequested(late.snapshot, payment);
+        verify(late.notices, never()).receipt(any(), any());
+        verify(late.ledger).save(new PaymentLedger.Entry(payment, false, false));
+    }
+
+    /**
+     * The checkout dispatch hands out a stored link without rechecking the reservation, so a buyer can pay for a
+     * registration cancelled after the link was created. That payment, approved in time, finds the reservation no
+     * longer eligible (verifyApproval rejects a cancelled registration, see EventCheckoutReservationServiceTest) and
+     * goes back: no ticket, no capacity, a refund and its notice.
+     */
+    @Test void aPaymentForARegistrationCancelledAfterItsCheckoutLinkWasCreatedIsRefunded() {
+        var late = new LateSettlement(EventRegistrationStatus.CANCELLED, EventCapacity.of(2, 0, 0));
+        var payment = late.approvedAt(late.deadline.minusSeconds(120));
+        doThrow(new BusinessRuleViolationException("PAYMENT_RESERVATION_UNAVAILABLE", "Cancelled"))
+                .when(late.eligibility).verifyApproval(late.snapshot, payment.approvedAt());
+
+        late.service.apply(late.snapshot, payment, late.claim);
+
+        assertThat(late.registration.getStatus()).isEqualTo(EventRegistrationStatus.CANCELLED);
+        assertThat(late.registration.getPaymentStatus()).isEqualTo(EventPaymentStatus.PENDING);
+        late.assertCapacity(0, 0);
+        verify(late.refunds).requireRefund(late.snapshot.id(), "1", payment.amount());
+        verify(late.notices).refundRequested(late.snapshot, payment);
+        verify(late.notices, never()).receipt(any(), any());
+        verify(late.ledger).save(new PaymentLedger.Entry(payment, false, false));
+    }
+
+    @Test void aPaymentApprovedAtOrAfterTheDeadlineIsRefundedWithoutAskingForTheReservation() {
+        for (long offset : new long[]{0, 1}) {
+            var late = new LateSettlement(EventRegistrationStatus.AWAITING_PAYMENT, EventCapacity.of(2, 0, 2));
+            var payment = late.approvedAt(late.deadline.plusSeconds(offset));
+
+            late.service.apply(late.snapshot, payment, late.claim);
+
+            verifyNoInteractions(late.eligibility);
+            assertThat(late.registration.getStatus()).isEqualTo(EventRegistrationStatus.CANCELLED);
+            late.assertCapacity(0, 0);
+            verify(late.notices).refundRequested(late.snapshot, payment);
+            verify(late.ledger).save(new PaymentLedger.Entry(payment, false, false));
+        }
+    }
+
+    @Test void aReplayedLateApprovalNeverMovesCapacityOrSendsAnotherReceipt() {
+        var late = new LateSettlement(EventRegistrationStatus.EXPIRED, EventCapacity.of(2, 0, 0));
+        var payment = late.approvedAt(late.deadline.minusSeconds(30));
+        late.service.apply(late.snapshot, payment, late.claim);
+        when(late.ledger.find("1")).thenReturn(Optional.of(new PaymentLedger.Entry(payment, true, false)));
+        when(late.ledger.creditedPayment(late.snapshot.id())).thenReturn(Optional.of("1"));
+
+        late.service.apply(late.snapshot, payment, late.claim);
+
+        late.assertCapacity(2, 0);
+        assertThat(late.registration.getStatus()).isEqualTo(EventRegistrationStatus.CONFIRMED);
+        verify(late.eligibility, times(1)).verifyApproval(any(), any());
+        verify(late.notices, times(1)).receipt(late.snapshot, payment);
+        verify(late.refunds, never()).requireRefund(any(), any(), any());
+        verify(late.ledger, times(2)).save(new PaymentLedger.Entry(payment, true, false));
     }
 
     private ProviderPayment payment(UUID attempt, String seller, boolean testAccountVerified, String amount, String currency, String fee, Instant now) {

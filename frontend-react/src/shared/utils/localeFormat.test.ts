@@ -1,6 +1,6 @@
 import i18next from 'i18next'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { formatDate, formatDateShort, formatDateTime, formatEventDate, formatRelativeTime, formatTime } from './date'
+import { formatDate, formatDateTime, formatEventDate, formatTime } from './date'
 import { formatCurrency, formatDecimal, formatNumber, formatPercent, formatPrice } from './format'
 import { currentLocale } from './locale'
 
@@ -24,10 +24,8 @@ it('formats dates and times in the app language by default', async () => {
   expect(formatDate(when)).toBe(when.toLocaleDateString('es-AR', { year: 'numeric', month: 'long', day: 'numeric' }))
   await i18next.changeLanguage('en-US')
   expect(formatDate(when)).toBe('March 14, 2026')
-  expect(formatDateShort(when)).toBe('03/14/2026')
   expect(formatTime(when)).toBe(when.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }))
   expect(formatDateTime(when)).toBe(when.toLocaleString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }))
-  expect(formatRelativeTime(new Date(Date.now() - 2 * 60 * 60 * 1000))).toBe('2 hours ago')
   expect(formatDate(when, { month: 'short' }, 'es-AR')).toBe(when.toLocaleDateString('es-AR', { month: 'short' }))
 })
 

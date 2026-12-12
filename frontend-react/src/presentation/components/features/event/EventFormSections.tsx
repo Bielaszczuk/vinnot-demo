@@ -52,8 +52,10 @@ interface EventBasicInfoSectionProps {
   control: Control<EventFormData>
   errors: FieldErrors<EventFormData>
   inputClass: string
-  eventTypes: { value: EventType; label: string }[]
-  statusOptions: { value: EventStatus; label: string; disabled?: boolean }[]
+  eventTypes: readonly EventType[]
+  statusOptions: { value: EventStatus; disabled?: boolean }[]
+  /** The start moved: the editor moves the end with it. */
+  onStartDateChange: (previous: string, next: string) => void
 }
 
 export function EventBasicInfoSection({
@@ -63,6 +65,7 @@ export function EventBasicInfoSection({
   inputClass,
   eventTypes,
   statusOptions,
+  onStartDateChange,
 }: EventBasicInfoSectionProps) {
   const { t } = useTranslation()
 
@@ -112,11 +115,9 @@ export function EventBasicInfoSection({
               control={control}
               render={({ field }) => (
                 <Select {...field} aria-label={t('events.eventType', 'Tipo de evento')}>
-                  {eventTypes.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {t(`events.types.${opt.value}`, {
-                        defaultValue: opt.label,
-                      })}
+                  {eventTypes.map((type) => (
+                    <option key={type} value={type}>
+                      {t(`events.types.${type}`)}
                     </option>
                   ))}
                 </Select>
@@ -134,9 +135,7 @@ export function EventBasicInfoSection({
                 <Select {...field} aria-label={t('events.status', 'Estado')}>
                   {statusOptions.map((opt) => (
                     <option key={opt.value} value={opt.value} disabled={opt.disabled}>
-                      {t(`events.statusLabels.${opt.value.toLowerCase()}`, {
-                        defaultValue: opt.value,
-                      })}
+                      {t(`events.statusLabels.${opt.value.toLowerCase()}`)}
                     </option>
                   ))}
                 </Select>
@@ -153,7 +152,11 @@ export function EventBasicInfoSection({
               <EventDateTimeField
                 label={t('events.startDate', 'Inicio')}
                 value={field.value}
-                onChange={field.onChange}
+                onChange={(value) => {
+                  const previous = field.value
+                  field.onChange(value)
+                  onStartDateChange(previous, value)
+                }}
                 error={errors.startDate?.message}
               />
             )}
@@ -202,7 +205,7 @@ export function EventDetailsSection({
             </label>
             <input
               type="email"
-              placeholder="contacto@ejemplo.com"
+              placeholder={t('common.examples.contactEmail')}
               id="event-contactEmail"
               {...register('contactEmail')}
               className={inputClass}

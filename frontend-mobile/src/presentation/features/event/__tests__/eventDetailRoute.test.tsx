@@ -1,6 +1,8 @@
+import { Image as ExpoImage } from "expo-image";
+import { illustrations } from "@/shared/illustrations";
 import React from "react";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { Alert, Linking } from "react-native";
+import { Alert } from "react-native";
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import EventDetailRoute from "../../../../../app/(app)/(tabs)/events/[id]";
 import { KeyboardAwareScrollView } from "@/presentation/components/ui/KeyboardAwareScrollView";
@@ -61,8 +63,8 @@ jest.mock("react-i18next", () => ({
 
 jest.mock("react-native-maps", () => {
   const mockReact = jest.requireActual<typeof import("react")>("react");
-  const MapView = ({ children }: { children?: React.ReactNode }) =>
-    mockReact.createElement("View", null, children);
+  const MapView = ({ children, accessibilityLabel }: { children?: React.ReactNode; accessibilityLabel?: string }) =>
+    mockReact.createElement("View", { testID: "event-map", accessibilityLabel }, children);
   return { __esModule: true, default: MapView, Marker: () => null };
 });
 
@@ -181,6 +183,7 @@ describe("event detail route", () => {
     mockEventFailure = { status: 404 };
     const screen = render(<EventDetailRoute />);
     expect(screen.getByText("events.notFound")).toBeTruthy();
+    expect(screen.UNSAFE_getAllByType(ExpoImage).map((image) => image.props.source)).toContain(illustrations.notFound);
     expect(screen.queryByText("common.retry")).toBeNull();
   });
 
@@ -243,7 +246,7 @@ describe("event detail route", () => {
     expect(mockPushPrompt.offer).not.toHaveBeenCalled();
   });
 
-  it("opens the organizer contact link for a free registration", async () => {
+  it("never opens the organizer contact link on its own after a free registration", async () => {
     mockEvent.price = 0;
     const screen = render(<EventDetailRoute />);
     fireEvent.press(screen.getByTestId("cta-reserve"));
@@ -255,8 +258,23 @@ describe("event detail route", () => {
         contactActionUrl: "https://wa.me/123",
       });
     });
-    expect(mockOpenExternalLink).toHaveBeenCalledWith("https://wa.me/123");
+    expect(mockOpenExternalLink).not.toHaveBeenCalled();
     expect(mockCheckoutStart).not.toHaveBeenCalled();
+    expect(mockPushPrompt.offer).toHaveBeenCalled();
+  });
+
+  it("opens the organizer email, phone and website from the organizer card", () => {
+    mockEvent.organizer = {
+      id: "org-1", name: "Bodega Norte", email: "org@vinnot.com", phone: "+54 9 261 555-0000",
+      website: "https://bodeganorte.com",
+    } as unknown as typeof mockEvent.organizer;
+    const screen = render(<EventDetailRoute />);
+    fireEvent.press(screen.getByRole("link", { name: "org@vinnot.com" }));
+    fireEvent.press(screen.getByRole("link", { name: "+54 9 261 555-0000" }));
+    fireEvent.press(screen.getByRole("link", { name: "https://bodeganorte.com" }));
+    expect(mockOpenExternalLink.mock.calls.map(([url]) => url)).toEqual([
+      "mailto:org@vinnot.com", "tel:+5492615550000", "https://bodeganorte.com",
+    ]);
   });
 
   it("maps registration errors to booking messages", () => {
@@ -308,18 +326,16 @@ describe("event detail route", () => {
   });
 
   it("shares the event, opens maps and the registration contact link", async () => {
-    const openUrl = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
     mockRegistration = { id: "reg-4", status: "PENDING", contactActionUrl: "https://wa.me/456" };
     const screen = render(<EventDetailRoute />);
     fireEvent.press(screen.getByText("events.share"));
     expect(mockShareLink).toHaveBeenCalledWith({ kind: "events", id: "evt-1", title: "Cata de Malbec" });
     fireEvent.press(screen.getByText("events.openMaps"));
-    expect(openUrl).toHaveBeenCalledWith(
-      `https://maps.google.com/?q=${encodeURIComponent("Bodega Norte Ruta 40 Mendoza Mendoza")}`,
+    expect(mockOpenExternalLink).toHaveBeenCalledWith(
+      `https://maps.apple.com/?q=${encodeURIComponent("Bodega Norte Ruta 40 Mendoza Mendoza")}`,
     );
     fireEvent.press(screen.getByTestId("cta-contact"));
     await waitFor(() => expect(mockOpenExternalLink).toHaveBeenCalledWith("https://wa.me/456"));
-    openUrl.mockRestore();
   });
 
   it("confirms attendance for the current registration", () => {
@@ -329,5 +345,15 @@ describe("event detail route", () => {
     expect(mockConfirmMutate).toHaveBeenCalledWith("reg-5", expect.any(Object));
     mockConfirmMutate.mock.calls[0]![1].onSuccess?.();
     expect(mockShowSuccess).toHaveBeenCalledWith("events.registration.attendanceConfirmed");
+  });
+  it("names the read-only location map for screen readers as the event location, not as a picker", () => {
+    const location = mockEvent.location as { latitude: number | null; longitude: number | null };
+    Object.assign(location, { latitude: -32.9, longitude: -68.8 });
+    try {
+      const screen = render(<EventDetailRoute />);
+      expect(screen.getByTestId("event-map").props.accessibilityLabel).toBe("events.locationMapLabel");
+    } finally {
+      Object.assign(location, { latitude: null, longitude: null });
+    }
   });
 });

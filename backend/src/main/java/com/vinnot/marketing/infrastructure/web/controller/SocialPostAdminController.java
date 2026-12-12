@@ -97,11 +97,12 @@ public class SocialPostAdminController {
     }
 
     @PostMapping("/{id}/reject")
-    @Operation(summary = "Reject a social post with an optional reason (admin)")
+    @Operation(summary = "Reject a social post with an optional preset reason and, for OTHER, an optional detail (admin)")
     public ResponseEntity<SocialPostAdminResponse> reject(@PathVariable UUID id, @AuthenticationPrincipal String principal,
             @RequestBody(required = false) RejectSocialPostRequest request) {
         String reason = Objects.isNull(request) ? null : request.reason();
-        return ResponseEntity.ok(review.reject(id, UUID.fromString(principal), reason, Instant.now()));
+        String detail = Objects.isNull(request) ? null : request.detail();
+        return ResponseEntity.ok(review.reject(id, UUID.fromString(principal), reason, detail, Instant.now()));
     }
 
     @PutMapping("/{id}")

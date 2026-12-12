@@ -192,6 +192,9 @@ it("offers a friendly retry that keeps the answers when saving fails", async () 
     jest.advanceTimersByTime(TASTE_QUIZ_FINISH_MIN_MS);
   });
   expect(screen.getByText("tasteQuiz.error.title")).toBeTruthy();
+  const { Image } = jest.requireActual("expo-image");
+  const { illustrations } = jest.requireActual("@/shared/illustrations");
+  expect(screen.UNSAFE_getAllByType(Image).map((image) => image.props.source)).toContain(illustrations.server);
   expect(mockRouter.replace).not.toHaveBeenCalled();
   fireEvent.press(screen.getByText("tasteQuiz.error.retry"));
   expect(mockMutateAsync).toHaveBeenLastCalledWith({

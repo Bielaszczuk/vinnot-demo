@@ -4,6 +4,8 @@ import com.vinnot.marketing.application.model.RenderedSlide;
 import com.vinnot.marketing.application.model.SlideDeck;
 import com.vinnot.marketing.application.model.SlideFormat;
 import com.vinnot.marketing.application.port.out.SlideRenderer;
+import com.vinnot.marketing.domain.model.PostCopy;
+import com.vinnot.marketing.domain.model.SpotKey;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -22,7 +24,8 @@ import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
 /**
- * Renders carousels with headless Java2D (#492). One deck at a time: the host runs with a 512MB heap, so a second render
+ * Renders carousels with headless Java2D (#492). Content slides with a design (#556) are drawn by
+ * {@link DesignedSlidePainter} with the spot library; slides without one keep the plain card. One deck at a time: the host runs with a 512MB heap, so a second render
  * waits briefly for the single permit and then fails as {@link Reason#BUSY}. Slides are painted and encoded one after
  * another and every canvas is released right after its JPEG is written.
  */
@@ -59,12 +62,20 @@ public class Java2dSlideRenderer implements SlideRenderer {
             DeckArt art = prepare(deck, geometry);
             try {
                 SlidePainter painter = new SlidePainter(geometry, fonts, art);
+                DesignedSlidePainter designed = new DesignedSlidePainter(geometry, fonts, painter, spotArt(deck));
                 List<RenderedSlide> slides = new ArrayList<>(deck.slideCount());
                 slides.add(paint(0, geometry, graphics -> painter.cover(graphics, deck)));
                 for (int index = 0; index < deck.slides().size(); index++) {
                     int position = index + 1;
-                    slides.add(paint(position, geometry,
-                            graphics -> painter.content(graphics, deck.slides().get(position - 1), position, deck.slides().size())));
+                    PostCopy.Slide slide = deck.slides().get(index);
+                    int total = deck.slides().size();
+                    slides.add(paint(position, geometry, graphics -> {
+                        if (slide.designed()) {
+                            designed.paint(graphics, slide, position, total);
+                        } else {
+                            painter.content(graphics, slide, position, total);
+                        }
+                    }));
                 }
                 slides.add(paint(deck.slideCount() - 1, geometry, graphics -> painter.closing(graphics, deck)));
                 return List.copyOf(slides);
@@ -116,6 +127,21 @@ public class Java2dSlideRenderer implements SlideRenderer {
                 ornament(RenderAssets.Ornament.CORNER_RIGHT, SlidePainter.CORNER_SIZE, SlidePainter.CORNER_SIZE),
                 ornament(RenderAssets.Ornament.DIVIDER, SlidePainter.DIVIDER_WIDTH, SlidePainter.DIVIDER_HEIGHT),
                 ornament(RenderAssets.Ornament.SPRIG, SlidePainter.SPRIG_WIDTH, SlidePainter.SPRIG_HEIGHT));
+    }
+
+    /** Spots come from the library; a slide without one falls back to the vignette of the deck's pillar and seed. */
+    private DesignedSlidePainter.SpotArt spotArt(SlideDeck deck) {
+        return new DesignedSlidePainter.SpotArt() {
+            @Override
+            public Optional<BufferedImage> spot(SpotKey spot) {
+                return assets.spot(spot);
+            }
+
+            @Override
+            public Optional<BufferedImage> fallback() {
+                return assets.vignette(deck.pillarCode(), deck.artSeed());
+            }
+        };
     }
 
     private Optional<BufferedImage> heroImage(SlideDeck deck) {

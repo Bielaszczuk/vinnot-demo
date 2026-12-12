@@ -33,3 +33,18 @@ it('changes only the page when the page is passed', () => {
   act(() => result.current.filters.update({ page: 0 }))
   expect(result.current.location.search).toBe('?search=tasting')
 })
+
+it('keeps an explicitly empty value for keys marked keepEmpty and tells whether a key is present', () => {
+  const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={['/wines?region=Cuyo']}>{children}</MemoryRouter>
+  const { result } = renderHook(() => ({
+    filters: useUrlFilters(['country', 'region'] as const, { keepEmpty: ['country'] }),
+    location: useLocation(),
+  }), { wrapper })
+  expect(result.current.filters.has('country')).toBe(false)
+  act(() => result.current.filters.update({ country: '', region: '' }))
+  expect(result.current.location.search).toBe('?country=')
+  expect(result.current.filters.has('country')).toBe(true)
+  expect(result.current.filters.values.country).toBe('')
+  act(() => result.current.filters.update({ country: null }))
+  expect(result.current.location.search).toBe('')
+})

@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Wine as WineIcon } from "lucide-react-native";
 import type { PublicCellarWine } from "@/domain/social/social.types";
 import { Button } from "@/presentation/components/ui/Button";
-import { Skeleton } from "@/presentation/components/ui/Feedback";
+import { EmptyState, Skeleton } from "@/presentation/components/ui/Feedback";
 import { VintagePill } from "@/presentation/components/ui/VintagePill";
 import { RatingGlasses } from "@/presentation/features/wine/rating/RatingGlasses";
 import { lightTokens, radii } from "@/shared/theme/tokens";
@@ -31,7 +31,8 @@ export function ProfileCellarList({
 }) {
   const { t } = useTranslation();
   if (list.isLoading) return <Skeleton height={140} radius={radii.lg} />;
-  if (list.items.length === 0) return <Text style={styles.empty}>{t("social.cellarEmpty")}</Text>;
+  if (list.items.length === 0)
+    return <EmptyState compact illustration="emptyCellar" title={t("social.cellarEmpty")} style={styles.empty} />;
   return (
     <View style={styles.list}>
       {list.items.map((item) => (
@@ -96,5 +97,5 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0, gap: 3, alignItems: "flex-start" },
   name: { ...textStyles.bodyMedium, color: lightTokens.textPrimary },
   winery: { ...textStyles.caption, color: lightTokens.textSecondary },
-  empty: { ...textStyles.bodySmall, color: lightTokens.textTertiary, textAlign: "center", paddingVertical: 16 },
+  empty: { flex: 0, paddingHorizontal: 0, paddingVertical: 16 },
 });

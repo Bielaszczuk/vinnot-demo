@@ -126,7 +126,17 @@ public class OpenAiClient implements AiCompletionService {
 
     @Override
     public Map<String, Object> chatCompletion(String prompt, double temperature, int maxTokens) {
-        return executeWithRetry("text", model, maxTokens, maxAttempts, operationTimeout, () -> {
+        return textCompletion(prompt, temperature, maxTokens, Lane.BACKGROUND);
+    }
+
+    /** Runs in the admission's lowest-priority lane, so it never takes a profile's or comparison's slot (#563). */
+    @Override
+    public Map<String, Object> lowPriorityChatCompletion(String prompt, double temperature, int maxTokens) {
+        return textCompletion(prompt, temperature, maxTokens, Lane.LOW_PRIORITY);
+    }
+
+    private Map<String, Object> textCompletion(String prompt, double temperature, int maxTokens, Lane lane) {
+        return executeWithRetry("text", model, maxTokens, maxAttempts, operationTimeout, lane, () -> {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("model", model);
             body.put("service_tier", serviceTier);
@@ -147,7 +157,7 @@ public class OpenAiClient implements AiCompletionService {
     public Map<String, Object> structuredCompletionWithImage(AiImageCompletionRequest request) {
         requireTimeout(request.timeout());
         return executeWithRetry("vision", visionModel, request.maxTokens(), request.maxAttempts(),
-                request.timeout(), true, () -> {
+                request.timeout(), Lane.INTERACTIVE, () -> {
                     // Encoding occurs only after an execution permit and budget have been acquired.
                     String dataUri = "data:" + request.contentType() + ";base64,"
                             + Base64.getEncoder().encodeToString(request.imageBytes());
@@ -173,11 +183,11 @@ public class OpenAiClient implements AiCompletionService {
 
     private Map<String, Object> executeWithRetry(String operation, String requestedModel, int tokens,
             int configuredAttempts, Duration timeout, Supplier<Map<String, Object>> request) {
-        return executeWithRetry(operation, requestedModel, tokens, configuredAttempts, timeout, false, request);
+        return executeWithRetry(operation, requestedModel, tokens, configuredAttempts, timeout, Lane.BACKGROUND, request);
     }
 
     private Map<String, Object> executeWithRetry(String operation, String requestedModel, int tokens,
-            int configuredAttempts, Duration timeout, boolean interactive, Supplier<Map<String, Object>> request) {
+            int configuredAttempts, Duration timeout, Lane lane, Supplier<Map<String, Object>> request) {
         BigDecimal maximumCost = pricing.maximumCost(requestedModel, tokens);
         int attempts = Math.max(1, Math.min(configuredAttempts, MAX_ATTEMPTS));
         long deadline = System.nanoTime() + timeout.toNanos();
@@ -186,7 +196,7 @@ public class OpenAiClient implements AiCompletionService {
                 return Map.of();
             }
             try {
-                return executeAttempt(requestedModel, tokens, maximumCost, deadline, interactive, request);
+                return executeAttempt(requestedModel, tokens, maximumCost, deadline, lane, request);
             } catch (ExternalServiceUnavailableException exception) {
                 AiOutcome outcome = switch (exception.getCode()) {
                     case "AI_BUDGET_EXHAUSTED" -> AiOutcome.BUDGET_EXHAUSTED;
@@ -212,12 +222,14 @@ public class OpenAiClient implements AiCompletionService {
     }
 
     private Map<String, Object> executeAttempt(String requestedModel, int outputTokens, BigDecimal maximumCost, long deadline,
-            boolean interactive, Supplier<Map<String, Object>> requestBody) throws Exception {
+            Lane lane, Supplier<Map<String, Object>> requestBody) throws Exception {
         // A request someone waits on may queue briefly, but never so long that the call itself cannot finish.
-        var permit = interactive
-                ? admission.acquireInteractive(requestedModel, maximumCost,
-                        Duration.ofNanos(Math.max(0, deadline - System.nanoTime())).minus(MIN_PROVIDER_CALL))
-                : admission.acquire(requestedModel, maximumCost);
+        var permit = switch (lane) {
+            case INTERACTIVE -> admission.acquireInteractive(requestedModel, maximumCost,
+                    Duration.ofNanos(Math.max(0, deadline - System.nanoTime())).minus(MIN_PROVIDER_CALL));
+            case LOW_PRIORITY -> admission.acquireLowPriority(requestedModel, maximumCost);
+            case BACKGROUND -> admission.acquire(requestedModel, maximumCost);
+        };
         Optional<BigDecimal> observed = Optional.of(BigDecimal.ZERO);
         try {
             byte[] requestJson = objectMapper.writeValueAsBytes(requestBody.get());
@@ -365,6 +377,9 @@ public class OpenAiClient implements AiCompletionService {
             throw new IllegalArgumentException("AI timeout must be between 1 millisecond and 60 seconds");
         }
     }
+
+    /** Admission lane of one provider call. */
+    private enum Lane { BACKGROUND, INTERACTIVE, LOW_PRIORITY }
 
     private static final class InvalidProviderContentException extends Exception {
     }

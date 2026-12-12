@@ -24,6 +24,7 @@ Las personas que organizan eventos y el equipo de Vinnot tienen sus propios manu
 - [Rutas del vino y mapas](#rutas-del-vino-y-mapas)
 - [Compartir y abrir enlaces](#compartir-y-abrir-enlaces)
 - [Elegir tus notificaciones](#elegir-tus-notificaciones)
+- [Seguir personas y tu perfil público](#seguir-personas-y-tu-perfil-público)
 - [Denunciar o bloquear](#denunciar-o-bloquear)
 - [Tu cuenta](#tu-cuenta)
 - [Ayuda y contacto](#ayuda-y-contacto)
@@ -309,7 +310,7 @@ El test de gustos son cinco preguntas ilustradas que arman un primer perfil de g
 > - Toca «Saltear» en cualquier pregunta si prefieres no hacerlo: la app no vuelve a ofrecértelo, y puedes hacerlo más tarde desde tu perfil.
 > - Si sales mientras repites el test, tus respuestas anteriores se conservan.
 > - Tu tarjeta de gustos indica «Según tu test de gustos» mientras el perfil se apoya en el test. La rueda de sabores aparece cuando valoras 5 vinos; hasta entonces, en su lugar ves la rueda bloqueada con un candado.
-> - La rueda de sabores es una flor de pétalos de acuarela, uno por cada uva, estilo o región; cuanto mejor lo puntuaste, más largo el pétalo. Muestra una cosa por vez: «Uvas» (al abrir), «Estilos» o «Regiones». Toca un pétalo, o su nombre debajo, para resaltarlo: en el centro ves qué es, su puntaje promedio y cuántos vinos valoraste. Tócalo de nuevo para soltarlo. Las uvas tintas van en tonos granate y violeta, las blancas en dorados y verdes, y las rosadas en rosas.
+> - La rueda de sabores es un anillo de porciones de acuarela, una por cada uva, estilo o región; cuanto mejor la puntuaste, más se acerca su porción al borde. Muestra una cosa por vez: «Uvas» (al abrir), «Estilos» o «Regiones». Toca una porción, o su nombre debajo, para resaltarla: en el centro ves qué es, su puntaje promedio y cuántos vinos valoraste. Tócala de nuevo para soltarla. Las uvas tintas van en tonos granate y violeta, las blancas en dorados y verdes, y las rosadas en rosas.
 > - Si no se pueden guardar las respuestas, toca «Reintentar»: no hace falta responder de nuevo.
 
 ### Ajustar tu paladar
@@ -372,6 +373,7 @@ En «Eventos» encuentras catas, ferias, recorridos y otras experiencias. Puedes
 > - Volver de Mercado Pago no confirma el pago: se confirma cuando Vinnot lo verifica. Si el recibo dice que está pendiente, no vuelvas a pagar.
 > - Una inscripción ya pagada en línea no se cancela desde la app: contacta al organizador para cancelarla y pedir la devolución.
 > - Si el organizador cancela el evento, tu entrada lo indica y los pagos en línea se devuelven.
+> - Una entrada con pago pendiente ofrece «Pagar con Mercado Pago» ahí mismo. Si Mercado Pago rechazó o canceló tu último intento, la entrada y tu inscripción dicen «Pago rechazado» o «Pago cancelado» en vez de «Pendiente»: puedes volver a pagar antes de que venza la reserva.
 > - La referencia de 12 caracteres identifica tu entrada; no hay código QR.
 
 Casos de uso: [UC-EVT-01](../modules/events/use-cases/uc-evt-01-discover-events.md), [UC-EVT-02](../modules/events/use-cases/uc-evt-02-view-event.md), [UC-EVT-03](../modules/events/use-cases/uc-evt-03-register-for-event.md), [UC-EVT-04](../modules/events/use-cases/uc-evt-04-confirm-attendance.md), [UC-EVT-05](../modules/events/use-cases/uc-evt-05-cancel-registration.md), [UC-EVT-06](../modules/events/use-cases/uc-evt-06-my-tickets.md), [UC-PAY-01](../modules/payments/use-cases/uc-pay-01-pay-registration.md), [UC-PAY-02](../modules/payments/use-cases/uc-pay-02-checkout-return.md).
@@ -434,6 +436,39 @@ Decides qué avisos recibes por «Correo» y por «App» en cada categoría.
 
 Casos de uso: [UC-NOT-01](../modules/notifications/use-cases/uc-not-01-manage-preferences.md), [UC-EVT-07](../modules/events/use-cases/uc-evt-07-event-area.md), [UC-NOT-06](../modules/notifications/use-cases/uc-not-06-receive-email.md).
 
+## Seguir personas y tu perfil público
+
+Sigue a los miembros cuyos gustos te interesan y lee sus reseñas nuevas en Inicio.
+
+### Abrir un perfil público
+
+1. Toca el nombre o la foto del autor de una reseña, una fila de una lista de seguidores o seguidos, una sugerencia o una reseña de tu feed. El tuyo está en Perfil → «Mi perfil público».
+2. El perfil muestra la foto, el nombre, el @usuario, el sello y la bio; los contadores «Seguidores», «Siguiendo», «Reseñas» y «Vinos en cava»; «Te sigue» cuando ese miembro te sigue; y la afinidad de gustos contigo en porcentaje.
+3. Debajo están su perfil de gustos y sus reseñas; la pestaña de cava muestra su cava cuando la comparte contigo.
+
+### Seguir y dejar de seguir
+
+1. Toca «Seguir» en un perfil, una fila de una lista o una sugerencia. El botón pasa a «Siguiendo».
+2. Toca «Siguiendo» para dejar de seguir.
+3. Toca el contador «Seguidores» o «Siguiendo» para ver esas listas.
+
+### Tu feed y las sugerencias
+
+1. En Inicio, «De gente que seguís» muestra las reseñas más nuevas de las personas que sigues. Toca «Ver todo» para leerlas todas.
+2. «Personas para seguir» sugiere hasta diez miembros con al menos cinco vinos calificados y gustos parecidos a los tuyos, con su afinidad y su cantidad de reseñas.
+
+### Editar tu perfil público
+
+1. Toca «Editar perfil» en tu perfil o en tu perfil público.
+2. Escribe una bio de hasta 160 caracteres.
+3. En «¿Quién ve tu cava?», elige «Pública», «Solo seguidores» o «Privada», y guarda.
+
+> - Seguir no necesita aprobación. No puedes seguirte a ti mismo, a una cuenta inactiva ni a alguien que bloqueaste o que te bloqueó.
+> - Tus notas y precios de compra nunca se muestran. Tu propia cava siempre la ves.
+> - Las respuestas de tu test de gustos, y lo que se deriva de ellas, sólo se te muestran a ti.
+
+Casos de uso: [UC-COM-05](../modules/community/use-cases/uc-com-05-follow-member.md), [UC-COM-06](../modules/community/use-cases/uc-com-06-view-public-profile.md), [UC-COM-07](../modules/community/use-cases/uc-com-07-view-follow-lists.md), [UC-COM-08](../modules/community/use-cases/uc-com-08-following-feed-and-suggestions.md), [UC-COM-09](../modules/community/use-cases/uc-com-09-edit-public-profile.md).
+
 ## Denunciar o bloquear
 
 Si algo incumple las normas de la comunidad, puedes denunciarlo. Si no quieres interactuar con alguien, puedes bloquearlo.
@@ -459,7 +494,7 @@ Si algo incumple las normas de la comunidad, puedes denunciarlo. Si no quieres i
 
 > - Tu identidad y el detalle de la denuncia solo los ve el equipo de moderación.
 > - No puedes denunciar tu propio contenido. Puedes enviar hasta 10 denuncias por día. Si algo falla, la app te dice por qué: límite alcanzado, demasiados envíos seguidos o contenido que ya no está disponible.
-> - El bloqueo oculta reseñas, comentarios y perfiles entre las dos cuentas e impide likes y comentarios nuevos. Los eventos y las rutas siguen visibles.
+> - El bloqueo oculta reseñas, comentarios y perfiles entre las dos cuentas, impide likes y comentarios nuevos y termina los seguimientos en ambos sentidos. Los eventos y las rutas siguen visibles.
 > - Las denuncias cerradas desaparecen de la lista a los 90 días.
 > - Para pedir que se revise una decisión, escribe por Contacto con la referencia de la denuncia.
 

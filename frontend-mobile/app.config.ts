@@ -118,8 +118,9 @@ const createExpoConfig = ({ config: _config }: ConfigContext): ExpoConfig => ({
   // built from here reach binaries of this exact version only. 0.2.0 moved to Expo SDK 58;
   // 0.2.1 takes the SDK 58 native patch releases and pre-installs @shopify/react-native-skia
   // so the animated points-system emblems can later ship by OTA; 0.2.2 takes the next SDK 58
-  // native patch releases (expo 58.0.21).
-  version: "0.2.2",
+  // native patch releases (expo 58.0.21); 0.2.3 takes react-native 0.88.1, the SDK 58 patches
+  // expo-doctor expects (expo 58.0.25) and the iOS permission-prompt locales below.
+  version: "0.2.3",
   orientation: "portrait",
   scheme: "vinnot",
   userInterfaceStyle: "light",
@@ -128,6 +129,12 @@ const createExpoConfig = ({ config: _config }: ConfigContext): ExpoConfig => ({
   primaryColor: "#ab214c",
   icon: current.icon,
   assetBundlePatterns: ["**/*"],
+  // iOS permission prompts in the device language (InfoPlist.strings per locale); the `infoPlist` strings below stay
+  // the fallback. Native only: it ships in the 0.2.3 binaries and OTA updates do not carry it.
+  locales: {
+    en: "./locales/en.json",
+    es: "./locales/es.json",
+  },
   ios: {
     supportsTablet: false,
     bundleIdentifier: current.bundleIdentifier,

@@ -1,4 +1,4 @@
-import { ClipboardList, Lock, PenLine } from 'lucide-react'
+import { ClipboardList, PenLine } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '@components/ui/EmptyState'
@@ -7,9 +7,11 @@ import { ImageWithFallback } from '@components/ui/ImageWithFallback'
 import { LinkButton } from '@components/ui/LinkButton'
 import { PageLoader } from '@components/ui/PageLoader'
 import { Pagination } from '@components/ui/Pagination'
+import { QueryErrorState } from '@components/ui/QueryErrorState'
 import { VintagePill } from '@components/ui/VintagePill'
 import { GlassRating } from '@components/ui/rating/GlassRating'
 import { UserBadge } from '@components/features/points/UserBadge'
+import { CommunityActions } from '@components/features/community/CommunityActions'
 import { FollowButton } from '@components/features/social/FollowButton'
 import { SocialAvatar } from '@components/features/social/SocialAvatar'
 import { SocialReviewCard } from '@components/features/social/SocialReviewCard'
@@ -28,7 +30,8 @@ export function PublicProfilePage() {
   const { t, profile } = vm
 
   if (vm.isLoading) return <PageLoader />
-  if (vm.isError || !profile) {
+  if (vm.loadFailed) return <div className="py-20"><QueryErrorState error={vm.loadError} onRetry={vm.retry} /></div>
+  if (vm.isMissing || !profile) {
     return <EmptyState illustration="notFound" title={t('social.notFound')} description={t('social.notFoundHint')} />
   }
 
@@ -79,11 +82,11 @@ function ProfileHeader({ vm }: { vm: PublicProfileViewModel }) {
           </div>
           {profile.bio && <p className="mt-3 max-w-xl whitespace-pre-line text-sm leading-relaxed text-white/85">{profile.bio}</p>}
           <dl className="mt-5 grid max-w-xl grid-cols-4 gap-2">
-            <Counter label={t('social.counters.followers')} value={profile.followersCount} to={`/users/${profile.id}/followers`} />
-            <Counter label={t('social.counters.following')} value={profile.followingCount} to={`/users/${profile.id}/following`} />
-            <Counter label={t('social.counters.reviews')} value={profile.reviewsCount} />
+            <Counter label={t('social.counters.followers', { count: profile.followersCount })} value={profile.followersCount} to={`/users/${profile.id}/followers`} />
+            <Counter label={t('social.counters.following', { count: profile.followingCount })} value={profile.followingCount} to={`/users/${profile.id}/following`} />
+            <Counter label={t('social.counters.reviews', { count: profile.reviewsCount })} value={profile.reviewsCount} />
             <Counter
-              label={t('social.counters.cellar')}
+              label={profile.cellarCount == null ? t('social.counters.cellar') : t('social.counters.cellar', { count: profile.cellarCount })}
               value={profile.cellarCount ?? '—'}
               title={profile.cellarCount == null ? t('social.cellarCountHidden') : undefined}
             />
@@ -95,7 +98,11 @@ function ProfileHeader({ vm }: { vm: PublicProfileViewModel }) {
               {t('social.editProfile')}
             </LinkButton>
           ) : (
-            <FollowButton following={profile.following} name={profile.displayName} pending={vm.followPending} onToggle={vm.toggleFollow} />
+            <div className="flex items-center gap-1">
+              <FollowButton following={profile.following} name={profile.displayName} pending={vm.followPending} onToggle={vm.toggleFollow} />
+              {/* Report or block the person, like the app's profile menu. */}
+              <CommunityActions variant="menu" tone="onDark" targetType="USER" targetId={profile.id} authorId={profile.id} />
+            </div>
           )}
         </div>
       </div>
@@ -128,7 +135,7 @@ function ReviewsSection({ vm }: { vm: PublicProfileViewModel }) {
       {vm.reviewsLoading ? (
         <PageLoader compact />
       ) : vm.reviewsError ? (
-        <p className="text-sm text-gray-500">{t('social.loadError')}</p>
+        <QueryErrorState error={vm.reviewsFailure} onRetry={vm.retryReviews} />
       ) : !reviews || reviews.items.length === 0 ? (
         <EmptyState illustration="noReviews" title={t('social.reviewsEmpty')} className="py-6" />
       ) : (
@@ -151,11 +158,11 @@ function CellarSection({ vm }: { vm: PublicProfileViewModel }) {
     <section aria-labelledby="profile-cellar" className="space-y-3">
       <h2 id="profile-cellar" className="text-lg font-semibold text-gray-900">{t('social.cellarTitle')}</h2>
       {vm.cellarLocked ? (
-        <EmptyState icon={<Icon icon={Lock} size="lg" className="text-wine-700" />} title={t('social.cellarLocked')} description={t('social.cellarLockedHint')} className="rounded-2xl border border-border bg-white py-8" />
+        <EmptyState illustration="privateCellar" title={t('social.cellarLocked')} description={t('social.cellarLockedHint')} className="rounded-2xl border border-border bg-white py-8" />
       ) : vm.cellarLoading ? (
         <PageLoader compact />
       ) : vm.cellarError ? (
-        <p className="text-sm text-gray-500">{t('social.loadError')}</p>
+        <QueryErrorState error={vm.cellarFailure} onRetry={vm.retryCellar} />
       ) : !cellar || cellar.items.length === 0 ? (
         <EmptyState illustration="emptyCellar" title={t('social.cellarEmpty')} className="py-6" />
       ) : (

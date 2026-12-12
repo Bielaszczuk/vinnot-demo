@@ -8,7 +8,10 @@ import es from '@i18n/locales/es-AR.json'
 import { PourRating } from './PourRating'
 import { GHOST_CYCLE_MS, GHOST_FADE_IN_MS, GHOST_SLIDE_MS, POUR_GLASS_HEIGHT, UNCORK_MS, barLayout, barThumbLeft, barXAtRating, glassLeft, pourLayout } from './pourGeometry'
 import { TRACK_GRADIENTS, ratingLook } from './ratingLook'
-import { ratingGestureStorage } from '@/infrastructure/storage/ratingGesture.storage'
+
+/** The persisted count of ratings made with the pour control (read as the browser stores it). */
+const gestureCountKey = 'vinnot.rating-gesture-count.v1'
+const gestureCount = () => Number(localStorage.getItem(gestureCountKey))
 
 async function mount(ui: React.ReactElement, lng: 'en-US' | 'es-AR' = 'en-US') {
   const i18n = createInstance()
@@ -143,7 +146,7 @@ describe('PourRating slider bar', () => {
     expect(screen.queryByText('Drag the bottle or the bar to rate')).toBeNull()
     expect(screen.queryByTestId('pour-ghost')).toBeNull()
     expect(barGhost()).toBeNull()
-    expect(ratingGestureStorage.readCount()).toBe(1)
+    expect(gestureCount()).toBe(1)
   })
 
   it('glides a see-through glass along the bar with the drag demo, then it goes', async () => {

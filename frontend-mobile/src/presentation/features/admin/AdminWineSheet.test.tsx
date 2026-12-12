@@ -210,6 +210,8 @@ describe("saving", () => {
         tanninScore: 70,
         bodyScore: 80,
         sweetnessScore: 10,
+        vineyardAltitudeMinMeters: null,
+        vineyardAltitudeMaxMeters: null,
       },
     });
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -330,6 +332,73 @@ describe("grapes", () => {
     expect(mockUpdateWine).toHaveBeenCalledWith(
       expect.objectContaining({ payload: expect.objectContaining({ grapes: ["Cabernet Sauvignon", "Bonarda"] }) }),
     );
+  });
+
+  it("edits the share of each grape and refuses shares that add up to more than 100", async () => {
+    render(
+      <AdminWineSheet
+        visible
+        editingWine={{
+          ...wine,
+          grapes: ["Malbec", "Cabernet Sauvignon"],
+          grapeComposition: [{ grape: "Malbec", percent: 70 }, { grape: "Cabernet Sauvignon", percent: null }],
+        }}
+        onClose={jest.fn()}
+      />,
+    );
+    fireEvent.press(screen.getByText("admin.wines.sections.composition"));
+    expect(screen.getByLabelText("admin.wines.grapePercent(Malbec)").props.value).toBe("70");
+    expect(screen.getByLabelText("admin.wines.grapePercent(Cabernet Sauvignon)").props.value).toBe("");
+    fireEvent.changeText(screen.getByLabelText("admin.wines.grapePercent(Cabernet Sauvignon)"), "40");
+    await pressAsync("common.saveChanges");
+    expect(screen.getByText("admin.wines.validation.grapePercentTotal")).toBeTruthy();
+    expect(mockUpdateWine).not.toHaveBeenCalled();
+
+    fireEvent.changeText(screen.getByLabelText("admin.wines.grapePercent(Cabernet Sauvignon)"), "30");
+    await pressAsync("common.saveChanges");
+    expect(mockUpdateWine).toHaveBeenCalledWith(expect.objectContaining({
+      payload: expect.objectContaining({
+        grapes: ["Malbec", "Cabernet Sauvignon"],
+        grapeComposition: [{ grape: "Malbec", percent: 70 }, { grape: "Cabernet Sauvignon", percent: 30 }],
+      }),
+    }));
+  });
+
+  it("rejects a share that is not a whole number from 1 to 100", async () => {
+    render(<AdminWineSheet visible editingWine={wine} onClose={jest.fn()} />);
+    fireEvent.press(screen.getByText("admin.wines.sections.composition"));
+    fireEvent.changeText(screen.getByLabelText("admin.wines.grapePercent(Malbec)"), "0");
+    await pressAsync("common.saveChanges");
+    expect(screen.getByText("admin.wines.validation.grapePercentInvalid")).toBeTruthy();
+    expect(mockUpdateWine).not.toHaveBeenCalled();
+  });
+
+  it("edits the vineyard altitude and refuses a minimum above the maximum", async () => {
+    render(<AdminWineSheet visible editingWine={{ ...wine, vineyardAltitudeMinMeters: 900 }} onClose={jest.fn()} />);
+    fireEvent.press(screen.getByText("admin.wines.sections.composition"));
+    expect(screen.getByLabelText("admin.wines.altitudeMin").props.value).toBe("900");
+    fireEvent.changeText(screen.getByLabelText("admin.wines.altitudeMin"), "1300");
+    fireEvent.changeText(screen.getByLabelText("admin.wines.altitudeMax"), "1100");
+    await pressAsync("common.saveChanges");
+    expect(screen.getByText("admin.wines.validation.altitudeRange")).toBeTruthy();
+    expect(mockUpdateWine).not.toHaveBeenCalled();
+
+    fireEvent.changeText(screen.getByLabelText("admin.wines.altitudeMin"), "1100");
+    fireEvent.changeText(screen.getByLabelText("admin.wines.altitudeMax"), "1300");
+    await pressAsync("common.saveChanges");
+    expect(mockUpdateWine).toHaveBeenCalledWith(expect.objectContaining({
+      payload: expect.objectContaining({ vineyardAltitudeMinMeters: 1100, vineyardAltitudeMaxMeters: 1300 }),
+    }));
+  });
+
+  it("explains a composition or altitude the backend refuses", async () => {
+    mockUpdateWine.mockRejectedValueOnce({ code: "INVALID_GRAPE_COMPOSITION" });
+    render(<AdminWineSheet visible editingWine={wine} onClose={jest.fn()} />);
+    await pressAsync("common.saveChanges");
+    expect(mockShowError).toHaveBeenCalledWith("admin.wines.errors.invalidGrapeComposition");
+    mockUpdateWine.mockRejectedValueOnce({ code: "INVALID_VINEYARD_ALTITUDE" });
+    await pressAsync("common.saveChanges");
+    expect(mockShowError).toHaveBeenLastCalledWith("admin.wines.errors.invalidVineyardAltitude");
   });
 
   it("offers the taste section when creating a wine too", () => {

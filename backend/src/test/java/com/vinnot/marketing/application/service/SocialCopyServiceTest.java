@@ -136,6 +136,28 @@ class SocialCopyServiceTest {
     }
 
     @Test
+    void aCaptionThatRepeatsTheSlidesIsRewrittenOnceWithTheSlideItRepeated() {
+        SocialPost post = MarketingFixtures.draft(TUESDAY_SLOT, "CURIOUS_FACT", null);
+        when(posts.findById(post.id())).thenReturn(Optional.of(post));
+        Map<String, Object> spanish = new HashMap<>(providerCopy("Hola", "Tercero y algo más.", TAGS));
+        spanish.put("slides", List.of(Map.of("title", "Uno", "body", "Primero"), Map.of("title", "Dos", "body", "Segundo"),
+                Map.of("title", "Tres", "body", "El frío conserva la acidez de la uva.")));
+        spanish.put("caption", "El frío conserva la acidez de la uva. Por eso estos vinos son frescos.");
+        Map<String, Object> repeating = new HashMap<>(providerCopies("Hola"));
+        repeating.put("es", spanish);
+        when(ai.chatCompletion(contains("N facts about X."), anyDouble(), anyInt())).thenReturn(repeating, providerCopies("Más profunda"));
+        when(ai.chatCompletion(contains("Fact-check"), anyDouble(), anyInt())).thenReturn(Map.of("ok", true, "issues", List.of()));
+
+        SocialPost generated = service.generate(post.id(), NOW);
+
+        assertThat(generated.status()).isEqualTo(SocialPostStatus.PENDING_APPROVAL);
+        assertThat(generated.copies().es().hook()).isEqualTo("Más profunda");
+        ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
+        verify(ai, times(3)).chatCompletion(prompt.capture(), anyDouble(), anyInt());
+        assertThat(prompt.getAllValues().get(1)).contains("Your previous answer was rejected: es: caption repeats the text of slide 3");
+    }
+
+    @Test
     void copyStillInvalidAfterTheRewriteFailsTheAttempt() {
         SocialPost post = MarketingFixtures.draft(TUESDAY_SLOT, "CURIOUS_FACT", null);
         when(posts.findById(post.id())).thenReturn(Optional.of(post));
@@ -169,7 +191,11 @@ class SocialCopyServiceTest {
         assertThat(generated.copies().en().hook()).as("both languages are rewritten").isEqualTo("Segunda (en)");
         assertThat(generated.generation().factCheck()).isEqualTo(FactCheck.FLAGGED);
         assertThat(generated.generation().factCheckIssues()).containsExactly("El Malbec no es francés");
-        verify(ai, times(3)).chatCompletion(any(), anyDouble(), anyInt());
+        ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
+        verify(ai, times(3)).chatCompletion(prompt.capture(), anyDouble(), anyInt());
+        assertThat(prompt.getAllValues().get(0)).doesNotContain("El Malbec no es francés");
+        assertThat(prompt.getAllValues().get(2)).as("the regeneration is told what the check found")
+                .startsWith(prompt.getAllValues().get(0)).contains("found these problems:", "- El Malbec no es francés");
     }
 
     @Test
@@ -190,6 +216,54 @@ class SocialCopyServiceTest {
         when(ai.isAvailable()).thenReturn(false);
         assertThat(service.generate(post.id(), NOW).generation().error()).isEqualTo("AI_UNAVAILABLE");
         assertThat(post.generation().attempts()).isEqualTo(2);
+    }
+
+    @Test
+    void anEmptyAnswerFailsFastWithoutARewriteAndNamesTheMissingAnswer() {
+        SocialPost post = MarketingFixtures.draft(TUESDAY_SLOT, "CURIOUS_FACT", null);
+        when(posts.findById(post.id())).thenReturn(Optional.of(post));
+        when(ai.chatCompletion(any(), anyDouble(), anyInt())).thenReturn(Map.of());
+
+        SocialPost failed = service.generate(post.id(), NOW);
+
+        assertThat(failed.status()).isEqualTo(SocialPostStatus.DRAFT);
+        assertThat(failed.copies()).isNull();
+        assertThat(failed.generation().error()).isEqualTo("AI_NO_ANSWER");
+        assertThat(failed.generation().attempts()).isEqualTo(1);
+        verify(ai, times(1)).chatCompletion(any(), anyDouble(), anyInt());
+        verify(posts).saveIfStatus(post, SocialPostStatus.DRAFT);
+    }
+
+    @Test
+    void anEmptyRewriteAnswerIsReportedAsTheMissingAnswerNotAsInvalidCopy() {
+        SocialPost post = MarketingFixtures.draft(TUESDAY_SLOT, "CURIOUS_FACT", null);
+        when(posts.findById(post.id())).thenReturn(Optional.of(post));
+        Map<String, Object> spanishOnly = new HashMap<>(providerCopies("Hola"));
+        spanishOnly.remove("en");
+        when(ai.chatCompletion(any(), anyDouble(), anyInt())).thenReturn(spanishOnly, Map.of());
+
+        SocialPost failed = service.generate(post.id(), NOW);
+
+        assertThat(failed.status()).isEqualTo(SocialPostStatus.DRAFT);
+        assertThat(failed.copies()).isNull();
+        assertThat(failed.generation().error()).isEqualTo("AI_NO_ANSWER");
+        verify(ai, times(2)).chatCompletion(any(), anyDouble(), anyInt());
+    }
+
+    @Test
+    void anEmptyFactCheckAnswerNeverPassesTheCopy() {
+        SocialPost post = MarketingFixtures.draft(TUESDAY_SLOT, "CURIOUS_FACT", null);
+        when(posts.findById(post.id())).thenReturn(Optional.of(post));
+        when(ai.chatCompletion(contains("N facts about X."), anyDouble(), anyInt())).thenReturn(providerCopies("Hola"));
+        when(ai.chatCompletion(contains("Fact-check"), anyDouble(), anyInt())).thenReturn(Map.of());
+
+        SocialPost failed = service.generate(post.id(), NOW);
+
+        assertThat(failed.status()).isEqualTo(SocialPostStatus.DRAFT);
+        assertThat(failed.copies()).isNull();
+        assertThat(failed.generation().error()).isEqualTo("AI_NO_ANSWER");
+        assertThat(failed.generation().factCheck()).isNotEqualTo(FactCheck.PASSED);
+        verify(ai, times(2)).chatCompletion(any(), anyDouble(), anyInt());
     }
 
     @Test
@@ -278,7 +352,8 @@ class SocialCopyServiceTest {
 
     /** The model's answer: the same post in Spanish and in English. */
     static Map<String, Object> providerCopies(String hook) {
-        return Map.of("es", providerCopy(hook, "Un texto corto.", TAGS), "en", providerCopy(hook + " (en)", "A short text.", TAGS_EN));
+        return Map.of("format", "concept", "es", providerCopy(hook, "Un texto corto.", TAGS), "en",
+                providerCopy(hook + " (en)", "A short text.", TAGS_EN));
     }
 
     @Test

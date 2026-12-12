@@ -36,12 +36,15 @@ const ACCEPTING_STATUSES: EventStatus[] = ['PUBLISHED', 'SOLD_OUT'];
  * event apart from a closed one.
  */
 export function eventRegistrationAvailability(
-  event: Pick<Event, 'status' | 'isAvailable' | 'maxAttendees' | 'currentAttendees' | 'availableSpots'>,
+  event: Pick<Event, 'status' | 'isAvailable' | 'maxAttendees' | 'currentAttendees' | 'availableSpots'>
+    & Partial<Pick<Event, 'heldAttendees'>>,
 ): EventRegistrationAvailability {
   if (!ACCEPTING_STATUSES.includes(event.status)) return 'CLOSED';
+  // Places held for pending registrations count as taken, like `availableSpots` on the backend.
+  const taken = event.currentAttendees + (event.heldAttendees ?? 0);
   const full = event.status === 'SOLD_OUT'
     || event.availableSpots === 0
-    || (!!event.maxAttendees && event.currentAttendees >= event.maxAttendees);
+    || (!!event.maxAttendees && taken >= event.maxAttendees);
   if (full) return 'SOLD_OUT';
   return event.isAvailable ? 'OPEN' : 'CLOSED';
 }

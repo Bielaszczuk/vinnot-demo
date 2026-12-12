@@ -1,10 +1,13 @@
 import { Button } from '@components/ui/Button'
+import { EntityPicker } from '@components/ui/EntityPicker'
 import { QueryErrorState } from '@components/ui/QueryErrorState'
-import { Select } from '@components/ui/Select'
 import { Spinner } from '@components/ui/Spinner'
 import { useEventAreaViewModel } from './useEventAreaViewModel'
 
-/** Region picker for "events near you"; the web never asks for a location. */
+/**
+ * Region picker for "events near you"; the web never asks for a location. The catalogue holds thousands of
+ * regions, so it is searched as you type instead of listed in one select.
+ */
 export function EventAreaPicker() {
   const vm = useEventAreaViewModel()
   const { t } = vm
@@ -22,16 +25,22 @@ export function EventAreaPicker() {
           {vm.isApproximate && (
             <span className="mt-2 block text-xs font-medium text-wine-700">{t('notificationPreferences.eventArea.approximate')}</span>
           )}
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-start">
             <div className="flex-1">
-              <Select
+              <EntityPicker
                 id="event-area-region"
-                aria-label={t('notificationPreferences.eventArea.region')}
+                label={t('notificationPreferences.eventArea.region')}
+                hideLabel
                 placeholder={t('notificationPreferences.eventArea.placeholder')}
-                options={vm.options}
-                value={vm.selectedRegionId}
+                query={vm.query}
+                onQueryChange={vm.setQuery}
+                options={vm.matches}
+                getOptionKey={(option) => option.value}
+                getOptionLabel={(option) => option.label}
+                onSelect={(option) => vm.selectRegion(option.value)}
+                emptyLabel={(query) => t('notificationPreferences.eventArea.noMatch', { query })}
+                selectedLabel={vm.selectedLabel}
                 disabled={vm.isSaving}
-                onChange={(event) => vm.selectRegion(event.target.value)}
               />
             </div>
             {vm.hasArea && (

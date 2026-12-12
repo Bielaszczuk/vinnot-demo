@@ -93,6 +93,8 @@ describe("reset password route", () => {
 
     await waitFor(() => expect(screen.getByText("Password updated.")).toBeTruthy());
     expect(mockReset).toHaveBeenCalledWith("opaque", "Password2!x");
+    fireEvent.press(screen.getByText("Sign in"));
+    expect(mockReplace).toHaveBeenCalledWith("/(auth)/login");
   });
 
   it("does not call the API for a link without a token", () => {
@@ -102,5 +104,22 @@ describe("reset password route", () => {
     expect(mockValidate).not.toHaveBeenCalled();
     expect(screen.getByText("The link is incomplete or invalid.")).toBeTruthy();
     expect(screen.queryByText("New password")).toBeNull();
+  });
+  it("checks a second link opened while the screen is open and ignores the first answer", async () => {
+    const answers: Record<string, (status: string) => void> = {};
+    mockValidate.mockImplementation((token) => new Promise((done) => { answers[token] = done; }));
+    const view = render(<ResetPasswordScreen />);
+    expect(mockValidate).toHaveBeenCalledWith("opaque");
+
+    mockParams = { token: "second" };
+    view.rerender(<ResetPasswordScreen />);
+    expect(mockValidate).toHaveBeenLastCalledWith("second");
+    expect(screen.getByText("Checking the link…")).toBeTruthy();
+
+    answers.second!("VALID");
+    await waitFor(() => expect(screen.getByText("New password")).toBeTruthy());
+    answers.opaque!("USED");
+    await waitFor(() => expect(screen.queryByText("This link was already used. Request a new one to recover your account.")).toBeNull());
+    expect(screen.getByText("New password")).toBeTruthy();
   });
 });

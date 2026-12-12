@@ -23,6 +23,7 @@ export function NotificationHistoryTab() {
         records={vm.history.data ?? []}
         loading={vm.history.isLoading}
         failed={vm.history.isError}
+        error={vm.history.error}
         retry={vm.history.refetch}
         onOpen={vm.open}
       />
@@ -47,7 +48,7 @@ export function NotificationHistoryTab() {
         <Text style={notificationStyles.heading}>{t("admin.notifications.metrics.heading")}</Text>
         <Text style={notificationStyles.help}>{t("admin.notifications.metrics.help")}</Text>
         {vm.metrics.isError ? (
-          <AdminQueryError retry={vm.metrics.refetch} />
+          <AdminQueryError compact error={vm.metrics.error} retry={vm.metrics.refetch} />
         ) : (
           <PushMetricsList metrics={vm.metrics.data} typeLabel={vm.typeLabel} />
         )}
@@ -56,7 +57,7 @@ export function NotificationHistoryTab() {
       <View style={notificationStyles.card}>
         <Text style={notificationStyles.heading}>{t("admin.notifications.engagement.heading")}</Text>
         {vm.engagement.isError ? (
-          <AdminQueryError retry={vm.engagement.refetch} />
+          <AdminQueryError compact error={vm.engagement.error} retry={vm.engagement.refetch} />
         ) : (
           <PushEngagementList engagement={vm.engagement.data} typeLabel={vm.typeLabel} />
         )}

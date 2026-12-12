@@ -29,7 +29,7 @@
 
 ## Flujos alternativos
 
-- 3a. La cuenta no existe, está inactiva o hay un bloqueo: la API responde 404. La web muestra «Este perfil no está disponible»; la app muestra el error con la opción de reintentar.
+- 3a. La cuenta no existe, está inactiva o hay un bloqueo: la API responde 404. La web muestra «Este perfil no está disponible»; la app muestra el error con la opción de reintentar. Una cuenta suspendida no está inactiva: su perfil sigue visible, sin su sello.
 - 5a. Es el propio perfil: en lugar de «Seguir» aparece «Editar perfil» ([UC-COM-09](uc-com-09-edit-public-profile.md)), sin «Te sigue» ni afinidad; el perfil de gustos ofrece el test ([UC-COM-12](uc-com-12-take-taste-quiz.md)) y «Ajustar» ([UC-COM-13](uc-com-13-adjust-palate.md)).
 - 6a. La cava no es visible para quien mira: el perfil informa `cellarVisible: false` y `cellarCount: null`, el contador de la cava muestra «—» y la sección muestra un estado bloqueado sin pedir la lista. Si la API responde 403 `CELLAR_NOT_VISIBLE` a la lista, el cliente muestra el mismo estado.
 - 4a. El miembro no tiene reseñas o la cava está vacía: cada sección muestra su estado vacío.
@@ -39,6 +39,7 @@
 
 - La afinidad es la similitud coseno de ambos vectores de gusto, de 0 a 100; no se muestra en el perfil propio ni cuando alguno valoró menos de cinco vinos.
 - Las reseñas son las aprobadas de vinos activos, de la más reciente a la más antigua.
+- El perfil nunca incluye el correo, el teléfono ni los roles del miembro, ni ningún valor derivado de su test de gustos; la política de privacidad («Tu perfil público») detalla qué ven las demás personas.
 - La cava `PUBLIC` la ve cualquier miembro, `FOLLOWERS` solo quienes siguen al dueño y `PRIVATE` nadie; el dueño siempre la ve. La lista nunca incluye notas privadas ni precios de compra.
 - En la app, el menú de tres puntos del perfil permite denunciar o bloquear la cuenta ([UC-COM-01](uc-com-01-report-content.md), [UC-COM-02](uc-com-02-block-user.md)), y el perfil propio se abre desde «Accesos rápidos» › «Mi perfil público».
 - Las páginas admiten hasta 50 elementos; un tamaño mayor responde 422 `INVALID_PAGINATION`.

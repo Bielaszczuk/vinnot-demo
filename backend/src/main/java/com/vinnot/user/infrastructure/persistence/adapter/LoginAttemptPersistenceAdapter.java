@@ -50,11 +50,20 @@ public class LoginAttemptPersistenceAdapter implements LoginAttemptPort {
                 .stream().findFirst().map(Timestamp::toInstant);
     }
 
+    /**
+     * The update re-checks the lock against the latest committed row, so it never clears a lock that started meanwhile,
+     * and it matches no row, writing nothing, when there is no count or ended lock to clear. The lock is read from the
+     * statement's snapshot, like a separate read issued just before.
+     */
     @Override
-    public void clearFailures(UUID userId, Instant now) {
-        jdbc.update("UPDATE users SET failed_login_attempts = 0, login_locked_until = NULL WHERE id = ? AND " + NOT_LOCKED
-                        + " AND (failed_login_attempts <> 0 OR login_locked_until IS NOT NULL)",
-                userId, Timestamp.from(now));
+    public Optional<Instant> clearFailuresUnlessLocked(UUID userId, Instant now) {
+        Timestamp at = Timestamp.from(now);
+        return jdbc.queryForList("WITH cleared AS (UPDATE users SET failed_login_attempts = 0, login_locked_until = NULL"
+                                + " WHERE id = ? AND " + NOT_LOCKED
+                                + " AND (failed_login_attempts <> 0 OR login_locked_until IS NOT NULL) RETURNING id)"
+                                + " SELECT login_locked_until FROM users WHERE id = ? AND login_locked_until > ?",
+                        Timestamp.class, userId, at, userId, at)
+                .stream().findFirst().map(Timestamp::toInstant);
     }
 
     @Override

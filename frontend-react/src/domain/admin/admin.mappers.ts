@@ -12,6 +12,7 @@
 
 import { parseBadgeTier } from '@domain/points/points.tiers'
 import { roundRating } from '@domain/wine/wine.rating'
+import { mapGrapeCompositionFromRaw } from '@domain/wine/wine.grapeComposition'
 import type {
   AdminReview,
   AdminStats,
@@ -27,21 +28,22 @@ import type {
  */
 export interface AdminStatsRaw {
   // @JsonProperty aliases (what the backend actually sends)
-  users?: number
+  /** `null` for moderators (user totals are ADMIN only). */
+  users?: number | null
   wines?: number
   wineries?: number
   events?: number
   reviews?: number
   routes?: number
   // Direct record field names (fallback)
-  totalUsers?: number
+  totalUsers?: number | null
   totalWines?: number
   totalWineries?: number
   totalEvents?: number
   totalReviews?: number
   totalRoutes?: number
   // Extended stats
-  activeUsers?: number
+  activeUsers?: number | null
   publishedEvents?: number
   publishedRoutes?: number
 }
@@ -52,7 +54,7 @@ export interface AdminStatsRaw {
  */
 export function mapAdminStatsFromRaw(raw: AdminStatsRaw): AdminStats {
   return {
-    users: raw.users ?? raw.totalUsers ?? 0,
+    users: raw.users ?? raw.totalUsers ?? null,
     wines: raw.wines ?? raw.totalWines ?? 0,
     wineries: raw.wineries ?? raw.totalWineries ?? 0,
     events: raw.events ?? raw.totalEvents ?? 0,
@@ -176,6 +178,9 @@ export function mapAdminWineFromRaw(raw: Record<string, unknown>): AdminWine {
     tanninScore: (raw.tanninScore ?? null) as number | null,
     bodyScore: (raw.bodyScore ?? null) as number | null,
     sweetnessScore: (raw.sweetnessScore ?? null) as number | null,
+    grapeComposition: mapGrapeCompositionFromRaw(raw.grapeComposition),
+    vineyardAltitudeMinMeters: (raw.vineyardAltitudeMinMeters ?? null) as number | null,
+    vineyardAltitudeMaxMeters: (raw.vineyardAltitudeMaxMeters ?? null) as number | null,
   }
 }
 

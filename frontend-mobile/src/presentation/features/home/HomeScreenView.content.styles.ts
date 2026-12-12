@@ -208,6 +208,7 @@ export const contentStyles = {
     paddingHorizontal: 18,
     marginTop: 8,
   },
+  nearbyEventsLocationAction: { marginTop: 8 },
   nearbyEventsEmptyActionText: {
     color: vinnotColors.white,
     fontFamily: vinnotFonts.semibold,

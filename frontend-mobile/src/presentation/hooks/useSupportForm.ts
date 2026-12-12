@@ -1,7 +1,12 @@
 import { useRef, useState } from "react";
 import { useRetryDeadline } from "./useRetryDeadline";
 import { supportService } from "@/application/services/support.service";
-import { isSupportMessageValid, type SupportLanguage, type SupportMessage } from "@/domain/public/support";
+import {
+  isSupportMessageValid,
+  supportMessageFieldErrors,
+  type SupportLanguage,
+  type SupportMessage,
+} from "@/domain/public/support";
 
 const emptyForm: SupportMessage = { name: "", email: "", subject: "support", message: "" };
 export function useSupportForm(identity?: { email: string; name: string }, language: SupportLanguage = "es") {
@@ -10,6 +15,9 @@ export function useSupportForm(identity?: { email: string; name: string }, langu
   const [sending, setSending] = useState(false);
   const [receipt, setReceipt] = useState<string>();
   const [error, setError] = useState<"invalid" | "failed">();
+  // After a refused try, each field stays marked until it is fixed.
+  const [checked, setChecked] = useState(false);
+  const fieldErrors = checked ? supportMessageFieldErrors(form) : [];
   const [failure, setFailure] = useState<unknown>();
   const retryBlocked = useRetryDeadline(failure);
   const inFlight = useRef(false);
@@ -19,6 +27,7 @@ export function useSupportForm(identity?: { email: string; name: string }, langu
     setError(undefined);
     setFailure(undefined);
     if (!isSupportMessageValid(form)) {
+      setChecked(true);
       setError("invalid");
       return;
     }
@@ -32,6 +41,7 @@ export function useSupportForm(identity?: { email: string; name: string }, langu
       const id = await supportService.submit({ ...form, requestId: attempt.current.id, language });
       setReceipt(id);
       setForm(emptyForm);
+      setChecked(false);
       attempt.current = null;
     } catch (cause) {
       setFailure(cause);
@@ -41,5 +51,5 @@ export function useSupportForm(identity?: { email: string; name: string }, langu
       setSending(false);
     }
   }
-  return { form, setForm, sending, receipt, error, retryBlocked, submit };
+  return { form, setForm, sending, receipt, error, failure, fieldErrors, retryBlocked, submit };
 }

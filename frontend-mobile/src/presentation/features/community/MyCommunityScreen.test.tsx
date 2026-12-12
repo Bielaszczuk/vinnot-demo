@@ -32,7 +32,7 @@ jest.mock("./CommunityOverview", () => ({
 }));
 jest.mock("@/presentation/hooks/useAuth", () => ({ useAuth: () => ({ hasAnyRole: () => false }) }));
 jest.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => (values?.date ? `${key}:${values.date}` : key), i18n: { language: "en-US" } }),
+  useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => (values?.date ? `${key}:${values.date}` : values?.name ? `${key}:${values.name}` : key), i18n: { language: "en-US" } }),
 }));
 jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 20 }) }));
@@ -88,7 +88,8 @@ it("offers a retry button when a list fails and skeletons while loading", () => 
 
 it("unblocks a person and opens contact with real buttons", () => {
   render(<MyCommunityScreen />);
-  fireEvent.press(screen.getByRole("button", { name: "community.unblock" }));
+  // QM4-8: the button names who it unblocks.
+  fireEvent.press(screen.getByRole("button", { name: "community.unblockUser:Ana" }));
   expect(mockUnblock.mutate).toHaveBeenCalledWith("u1");
   fireEvent.press(screen.getByRole("button", { name: "community.contact" }));
   expect(mockRouter.push).toHaveBeenCalledWith("/contact");

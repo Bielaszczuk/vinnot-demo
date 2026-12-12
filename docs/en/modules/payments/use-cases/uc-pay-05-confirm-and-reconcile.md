@@ -23,14 +23,14 @@
 1. Mercado Pago reports a change with `POST /payments/mercadopago/webhooks/{attemptId}`.
 2. The API verifies the notice signature and brings forward that attempt's reconciliation.
 3. The reconciliation job takes pending attempts and reads their payments (up to 20) from the Mercado Pago API with the seller's credentials.
-4. A payment approved before the expiry confirms the registration and sends `PAYMENT_RECEIPT`.
+4. A payment approved before the expiry confirms the registration and sends `PAYMENT_RECEIPT`, even when its notice or the reconciliation arrives after the hold ended.
 5. If there are pending refunds, it sends them to Mercado Pago with an idempotency key and reads the payment again.
 6. It schedules the attempt's next check.
 
 ## Alternative flows
 
 - 2a. The signature is invalid: the API answers 401 and does nothing.
-- 4a. The payment arrives late or is a second payment for the same registration: its refund is requested.
+- 4a. The payment was approved after the expiry, its released places were taken in the meantime, or it is a second payment for the same registration: its refund is requested and no place is taken.
 - 4b. A credited payment whose registration is no longer confirmed, or whose event was cancelled, is refunded automatically and `PAYMENT_REFUND_REQUESTED` is sent.
 - 4c. There is a partial refund, a chargeback or a mediation: the registration is cancelled, the case goes under review and `PAYMENT_REFUNDED` or `PAYMENT_CHARGEBACK` is sent.
 - 1a. No notice arrives: reconciliation checks the attempt anyway on its schedule.
@@ -41,6 +41,7 @@
 
 - Every 5 minutes until one hour after the expiry; after an error, one minute later; then every 30 minutes, 6 hours and 24 hours; it is parked after 180 days.
 - Each attempt credits at most one payment.
+- A payment is judged at the moment Mercado Pago approved it, not when Vinnot processes it. If the expiry job already released the hold, the registration is confirmed again only while the event still has those places free and the buyer has no newer active registration.
 - Until a refund is confirmed, the buyer still sees it as pending.
 - The notice signature is HMAC-SHA256 with a 10-minute window.
 - Payment notices arrive by email and push ([Notifications](../../notifications/README.md)).

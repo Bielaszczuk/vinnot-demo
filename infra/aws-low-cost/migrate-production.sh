@@ -86,6 +86,11 @@ fi
   || fail "$GRANTS differs from the expected grants; install infra/postgres/production-runtime-grants.sql from the approved revision"
 [[ $(docker exec vinnot-prod-postgres-local psql -X -v ON_ERROR_STOP=1 -U vinnot_prod_backup -d vinnot_prod -Atc 'SELECT count(*) FROM flyway_schema_history WHERE NOT success') == 0 ]] \
   || fail 'flyway_schema_history has failed rows; inspect them before migrating'
+# A transaction left open (a stuck manual query, a hung job) holds locks the migration would queue behind, and every
+# read of that table would then queue behind the migration. Only the superuser sees other sessions' activity.
+long_transactions=$(psql_admin -Atc "SELECT pid || ' | ' || date_trunc('second', now() - xact_start) || ' | ' || left(query, 80) FROM pg_stat_activity WHERE datname = 'vinnot_prod' AND backend_type = 'client backend' AND pid <> pg_backend_pid() AND state <> 'idle' AND xact_start < now() - interval '5 minutes'")
+[[ -z "$long_transactions" ]] \
+  || fail "transactions open for more than 5 minutes would block the migration; end them first (pid | age | query): $long_transactions"
 
 step 'Step 1/6: pre-migration backup'
 previous_backup=$(jq -r '.key // ""' backups/last-success.json 2>/dev/null || true)
@@ -115,6 +120,8 @@ relock() {
 trap 'relock; cleanup' EXIT
 password=$(openssl rand -hex 32)
 printf 'VINNOT_MIGRATION_DB_PASSWORD=%s\n' "$password" > migration.env
+# A migration that cannot take its locks within 30 s fails (and PostgreSQL rolls it back) instead of stalling reads.
+psql_admin -c "ALTER ROLE vinnot_prod_migrator SET lock_timeout = '30s'" >/dev/null
 psql_admin -c "ALTER ROLE vinnot_prod_migrator LOGIN PASSWORD '$password'" >/dev/null
 unset password
 

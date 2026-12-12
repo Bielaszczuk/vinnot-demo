@@ -4,6 +4,7 @@ import com.vinnot.shared.domain.exception.DomainException;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.Year;
 import java.util.UUID;
 
@@ -33,6 +34,22 @@ class ReviewTest {
         assertThat(review.isVerified()).isTrue();
         assertThat(review.getHelpfulCount()).isOne();
         assertThat(review.getLikesCount()).isZero();
+    }
+
+    @Test
+    void likesAndHelpfulVotesDoNotMarkTheReviewAsEdited() {
+        Review review = Review.create(
+                UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("4.5"));
+        Instant editedAt = review.getUpdatedAt();
+
+        review.incrementLikesCount();
+        review.incrementHelpfulCount();
+        review.decrementLikesCount();
+        review.setLikesCount(3);
+
+        assertThat(review.getLikesCount()).isEqualTo(3);
+        assertThat(review.getHelpfulCount()).isOne();
+        assertThat(review.getUpdatedAt()).isEqualTo(editedAt);
     }
 
     @Test

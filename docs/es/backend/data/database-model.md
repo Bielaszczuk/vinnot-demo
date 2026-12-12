@@ -38,7 +38,9 @@ redondeada. V51 indexa `push_sends(user_id, category, sent_at)` para los límite
 de push por categoría. V52 agrega `user_taste_affinities` (#306): por usuario,
 una fila por uva (nombre normalizado y etiqueta más común) y por tipo de vino,
 con `score` (promedio, de 0 a 5), `rated_wines` y `computed_at`; se reemplaza
-cada noche desde las puntuaciones de reseñas y cava, se borra en cascada con el
+cada noche desde las puntuaciones de reseñas y cava y, desde #556, se recalcula por
+miembro bajo demanda (ver
+[Afinidades de gusto bajo demanda](#afinidades-de-gusto-bajo-demanda-556)), se borra en cascada con el
 usuario y tiene índice en `(kind, value)` para las coincidencias. V53 agrega
 `review_publication_decisions.reason_code`, opcional (#307: el motivo predefinido
 del rechazo que se le comunica al autor; las aprobaciones y las decisiones
@@ -118,6 +120,15 @@ ampliarse la audiencia. El `id` puede ser el id de solicitud del cliente, así u
 pedido repetido encuentra el primero. Índices sobre los pendientes, `created_at
 DESC` y `sent_by`. Solo una tabla nueva.
 
+V79 (#490) crea `announcement_delivery_stats`: una fila por anuncio, creada por su
+primer conteo, con `emails_sent`, `emails_failed`, `pushes_sent`, `pushes_failed` y
+`pushes_opened` (`bigint NOT NULL`, 0 por defecto, cada uno cambia con un incremento
+atómico). Su clave primaria `announcement_id` referencia `announcements` con
+`ON DELETE CASCADE`. Los anuncios enviados antes no tienen fila, que se lee como
+cero. V79 agrega también el opcional `push_receipts.announcement_id`, sin clave
+foránea, así un recibo no entregado cuenta contra su anuncio; los demás tickets no lo
+tienen. Una tabla nueva y una columna opcional: el binario anterior ignora ambas.
+
 V65 (#405) agrega `push_devices.channels` (`boolean NOT NULL`, `false` por
 defecto: la app creó los canales de Android por categoría),
 `idx_push_devices_last_seen` para eliminar los dispositivos sin registrar durante
@@ -171,6 +182,99 @@ V72 (#482) agrega a `users` el bloqueo temporal del inicio de sesión (ver más
 abajo). V73 (#482) crea `security_events`, la auditoría de seguridad de las
 cuentas (ver [Identidad y autorización](#security_events-v73)). Ambas son
 aditivas: el binario anterior las ignora.
+
+V74–V77 generalizan la comisión de pagos (ver [Pagos online](#pagos-online-v29v38)),
+publican los términos 2026-10-29, eliminan roles y permisos sin uso y conservan el
+historial de pagos al borrar una cuenta. V78 crea `wine_days`, `content_pillars` y
+`social_posts`, el almacenamiento del agente de redes sociales; V80 y V81 agregan la
+media de las publicaciones y el texto en español e inglés, y V82–V84 las tablas de
+publicación (ver [Marketing en redes](#marketing-en-redes-v78v84-v94-v99)). Todas son
+aditivas.
+
+#556 agrega V94–V105:
+
+- V94 reescribe los briefs de `content_pillars` (`brief`, `brief_en`) en lenguaje
+  simple. Solo datos; cada sentencia fija un texto por código, así ejecutarla otra
+  vez no cambia nada.
+- V95 renombra el país guardado como `MG` (código `mg`) a `Madagascar`, solo si
+  ninguna otra fila tiene ese nombre. Solo datos.
+- V96 recalcula `wines.rating_count` y `wines.rating_average` desde las reseñas
+  aprobadas (promedio redondeado a dos decimales, 0 sin reseñas aprobadas). Lee solo
+  los vinos con alguna reseña o con promedio distinto de cero y actualiza solo las
+  filas cuyos valores cambian. Solo realinea las filas desfasadas: cada cambio de una
+  reseña ya bloqueaba el vino y recalculaba ambos (`WineCommandAdapter`).
+- V97 crea `idx_reviews_user_updated` e `idx_cellar_wines_user_updated`, ambos sobre
+  `(user_id, updated_at)`, para el [recálculo bajo demanda de afinidades de gusto](#afinidades-de-gusto-bajo-demanda-556),
+  y elimina `idx_reviews_user_id`, que el nuevo índice de reseñas reemplaza (sigue
+  indexando la clave foránea).
+- V98 agrega `event_registrations.organizer_note_code` (ver
+  [`event_registrations`](#event_registrations)).
+- V99 agrega el opcional `social_posts.review_reason_detail` (ver
+  [Marketing en redes](#marketing-en-redes-v78v84-v94-v99)).
+- V100 crea el índice parcial `idx_wines_active_price_range` sobre
+  `(price_min, price_max) INCLUDE (name, id)` de los vinos activos con precio, y
+  reconstruye los índices de ranking con `id` como última clave:
+  `idx_wines_active_created_page`, `idx_wines_active_rating_page`,
+  `idx_wines_active_popular_page` e `idx_wines_active_recommended_page` reemplazan a
+  `idx_wines_active_created_desc`, `idx_wines_active_rating_desc`,
+  `idx_wines_active_popular` e `idx_wines_active_recommended`, así las páginas por
+  offset son estables y terminan al llegar al tamaño de página.
+- V101 agrega la columna nullable `wine_submissions.review_reason_code` (varchar(40) con
+  un CHECK sobre los códigos predefinidos de moderación) y la completa a partir de las
+  etiquetas predefinidas guardadas en es/en (comparadas con `lower(trim(review_reason))`)
+  solo donde `reviewed_by` está cargado y el estado coincide con la decisión de esa
+  opción. Conserva el texto de `review_reason`, no cambia `updated_at` ni encola avisos;
+  el texto libre y los motivos automáticos quedan como estaban.
+- V102 crea los índices parciales `idx_wineries_active_established_asc` e
+  `idx_wineries_active_established_desc` sobre `(established_year … NULLS LAST, id)` de las
+  bodegas activas, para la lista del staff ordenada por año de fundación; un índice por
+  dirección, porque un orden descendente con `NULLS LAST` no es la lectura inversa de un
+  índice ascendente.
+- V103 recalcula los agregados de puntaje que V96 no seleccionó: un vino sin reseñas
+  cuyo `rating_count` no era cero mientras `rating_average` ya lo era conservaba su
+  cantidad desfasada. Misma definición que V96; los candidatos suman todo vino con
+  cantidad o promedio distinto de cero, e `IS DISTINCT FROM` actualiza solo las filas
+  cuyos valores difieren, así una segunda corrida, un vino que V96 ya corrigió o un
+  vino sin reseñas y con valores en cero no se reescriben. Leer los agregados distintos
+  de cero recorre `wines` una vez. Solo datos.
+- V104 creó `idx_wines_search_name_page` e `idx_wineries_search_name_trgm` para un orden
+  por relevancia de la búsqueda de texto que se retiró antes del release: en el host de
+  desarrollo de 2 GB sus recorridos de índice tardaban segundos. V105 borra los dos
+  índices, porque nadie los lee y solo frenaban las escrituras de vinos y bodegas; V104
+  queda porque desarrollo ya la había aplicado.
+
+#563 agrega V106–V107:
+
+- V106 agrega `regions.average_altitude_m` nullable (entero, CHECK de 0 a 6000), la
+  altitud promedio de los viñedos en metros, y la carga por nombre de región y código
+  de país para las regiones vitícolas del catálogo con un promedio citado con
+  frecuencia (Argentina, España, Bordeaux, Bourgogne, Champagne, Alsace y tres valles
+  chilenos). Las regiones cuyos viñedos abarcan altitudes muy distintas (Córdoba,
+  Buenos Aires, Rhône, Toscana, Valle Central y similares) y las seudorregiones como
+  «Wine of Argentina» quedan en NULL. Los perfiles de IA la leen como referencia
+  regional.
+- V107 crea `wine_catalog_suggestions` (ver
+  [sugerencias de catálogo de la IA](../../modules/ai/architecture.md#sugerencias-de-catálogo-para-datos-faltantes)):
+  `wine_id` (en cascada al borrar el vino), `field` (`GRAPES`, `REGION`, `COUNTRY`),
+  `proposed_value` (≤ 300), `confidence` nullable (`HIGH`, `MEDIUM`), `status`
+  (`PENDING`, `APPROVED`, `REJECTED`), `created_at`, y `reviewed_by` (en null al
+  borrar el usuario) y `reviewed_at` nullables. El índice único parcial
+  `ux_wine_catalog_suggestions_pending` sobre `(wine_id, field) WHERE status = 'PENDING'`
+  mantiene una sugerencia pendiente por vino y campo;
+  `idx_wine_catalog_suggestions_pending_created` sirve a la cola de revisión e
+  `idx_wine_catalog_suggestions_reviewed_by` indexa la clave foránea del revisor.
+
+#568 y #567 agregan V108–V110 (aditivas; sin claves foráneas ni índices nuevos):
+
+| Migración | Cambio |
+|-----------|--------|
+| V108 | `wines.grape_composition` (array jsonb nullable de `{"grape", "percent"}`, percent de 1 a 100 o null, de mayor a menor porcentaje; `wines.grapes` conserva los mismos nombres en el mismo orden) y `wines.vineyard_altitude_min_m` / `_max_m` (enteros nullable, de 0 a 6000, los dos o ninguno, mínimo ≤ máximo): la altitud de los viñedos propios del vino. |
+| V109 | `wine_catalog_suggestions` suma `sources` (array jsonb de `{"url", "title"}`, por defecto `[]`), `proposed_composition` (array jsonb, GRAPES), `proposed_altitude_min_m` / `_max_m` (ALTITUDE, mismos controles que el vino) y el valor de campo `ALTITUDE`. Borra las filas `PENDING` sin fuentes: las sugerencias sin verificar de la búsqueda sólo con conocimiento del modelo. Las filas revisadas quedan. |
+| V110 | `regions.altitude_min_m`, `altitude_max_m`, `altitude_typical_m` (enteros nullable, de 0 a 6000, mínimo ≤ típica ≤ máximo, típica sólo con rango) y `altitude_sources` (array jsonb nullable). Sin carga: los valores llegan después desde una investigación revisada. `average_altitude_m` (V106) se mantiene. |
+
+V97, V100 y V102 corren con `maintenance_work_mem` de 16MB, sin workers paralelos y con
+`lock_timeout` de 30 s; cada índice bloquea las escrituras de su tabla hasta el
+commit mientras las lecturas siguen, y los índices reemplazados se eliminan al final.
 
 ## Fuente de verdad y estrategia de evolución
 
@@ -485,6 +589,11 @@ El catálogo público filtra `is_active=true`. `created_by`, `country_id`,
 `region_id` y `winery_id` usan `SET NULL` al borrar la referencia para no perder
 el vino importado.
 
+`rating_count` y `rating_average` cuentan solo las reseñas aprobadas; cada cambio de
+una reseña bloquea el vino y recalcula ambos, y V96 y V103 realinearon las filas desfasadas.
+V100 indexa los filtros de precio y las páginas de ranking; ver
+[rendimiento de consultas](query-performance.md#paginación-y-orden-determinista).
+
 No existe una unicidad rígida `(name, winery, vintage)`: el catálogo proviene de
 fuentes heterogéneas y la identidad requiere normalización/fuzzy matching. La
 prevención de duplicados se implementa en los casos de uso y con locks
@@ -503,8 +612,8 @@ opcionales con país y región. Borrar una ubicación conserva la bodega mediant
 |---|---|
 | `wine_types` | `code` único, nombres ES/EN, activo, orden |
 | `grape_types` | `name` único, nombre ES, categoría, activo |
-| `countries` | `code` único |
-| `regions` | `(name, country_id)` único; país obligatorio |
+| `countries` | `code` único; `name` en español, los clientes traducen la etiqueta desde el código ISO (V95 nombró `mg`) |
+| `regions` | `(name, country_id)` único; país obligatorio; `average_altitude_m` nullable (0 a 6000 m, V106); rango de altitud nullable `altitude_min_m` ≤ `altitude_typical_m` ≤ `altitude_max_m` con `altitude_sources` (V110) |
 | `event_types` | `code` único, nombres ES/EN, activo, orden |
 | `event_statuses` | igual que tipos más `is_terminal` |
 
@@ -627,6 +736,8 @@ Una restricción única `(wine_id, user_id)` permite una reseña por usuario y v
 Guarda rating decimal, título, comentario, verificación, contadores de utilidad y
 likes, más timestamps. Las FK a usuario y vino son cascade. V64 agrega la `vintage`
 probada opcional (entero, CHECK 1800–2100, sin backfill), independiente de `wines.vintage`.
+V97 reemplaza `idx_reviews_user_id` por `idx_reviews_user_updated (user_id, updated_at)`,
+que sigue indexando la clave foránea al usuario.
 
 ### `review_comments`
 
@@ -648,6 +759,37 @@ Se indexa por revisor, objetivo y fecha de purga. La auditoría vence a los 90 d
 V25 agrega un índice parcial de casos cerrados en `community_reports` para la
 purga horaria después de 90 días desde el cierre; sus acciones se eliminan por
 cascade. Los casos abiertos se conservan. [Contrato de revisión y conservación](../../modules/community/architecture.md).
+
+### `community_reports` y `community_report_actions` (V24)
+
+Reportes privados, separados del contenido público. `community_reports` guarda un caso
+por reporte:
+
+| Columna | Tipo y regla |
+|---|---|
+| `id` | `uuid`, clave primaria |
+| `reporter_id`, `author_id`, `reviewer_id` | `uuid`, opcionales, referencian `users` con `ON DELETE SET NULL` |
+| `target_type` | `varchar(20) NOT NULL`, CHECK `REVIEW`, `COMMENT`, `USER`, `EVENT`, `WINE_ROUTE` y, desde V93, `WINE` |
+| `target_id` | `uuid NOT NULL`, sin clave foránea: borrar el contenido conserva la evidencia |
+| `related_target_id` | `uuid`, opcional (V93): el vino que eligió un miembro en un reporte de calidad del catálogo |
+| `reason` | `varchar(30) NOT NULL`, CHECK `SPAM`, `HARASSMENT`, `HATE`, `SEXUAL_CONTENT`, `VIOLENCE`, `PRIVACY`, `MISINFORMATION`, `OTHER` y, desde V93, `CATALOG_QUALITY` |
+| `description`, `excerpt` | `varchar(2000) NOT NULL` |
+| `status` | `varchar(20) NOT NULL`, CHECK `OPEN`, `IN_REVIEW`, `RESOLVED` o `DISMISSED` |
+| `decision` | `varchar(2000)`, opcional |
+| `created_at`, `updated_at` | `timestamptz NOT NULL` |
+
+El índice único parcial `community_report_open_unique (reporter_id, target_type,
+target_id)` admite un reporte abierto (`OPEN` o `IN_REVIEW`) por denunciante y
+objetivo; otros índices cubren el historial del denunciante `(reporter_id,
+created_at DESC)`, el autor, el revisor y la cola `(status, created_at, id)`. V93
+agrega `community_report_open_catalog_pair` (ver
+[Escaneo de etiquetas](#escaneo-de-etiquetas-v90v93)).
+
+`community_report_actions` es el historial de decisiones de cada caso: `id` de
+identidad (`bigint`), `report_id` (`ON DELETE CASCADE`), `reviewer_id`
+(`ON DELETE SET NULL`), el `status` resultante, `decision` opcional (hasta 2000
+caracteres) y `created_at`, con índices por `(report_id, id)` y `reviewer_id`. El DER
+está en [Comunidad y evidencia privada](../diagrams/relational-model.md#comunidad-y-evidencia-privada-v24).
 
 ### `review_likes`
 
@@ -672,6 +814,8 @@ toca cuando se vuelve a escribir el mismo entero. Una migración posterior puede
 eliminar `rating` y el trigger cuando ya no pueda ejecutarse ninguna revisión
 anterior. Otros miembros leen una cava solo a través del listado de comunidad, que
 nunca selecciona `notes` ni `purchase_price` y respeta `users.cellar_visibility`.
+V97 agrega `idx_cellar_wines_user_updated (user_id, updated_at)`; la clave única
+`(user_id, wine_id)` se mantiene.
 
 ### `user_follows` (V87)
 
@@ -696,8 +840,9 @@ está pendiente.
 | `updated_at` | `timestamptz NOT NULL`, por defecto `now()`; se reescribe en cada repetición |
 
 Repetir el test sobrescribe la fila; saltearlo inserta solo cuando no hay fila, así
-nunca borra un test completado. El perfil público lee la semilla calculada a partir
-de las respuestas y nunca las respuestas mismas.
+nunca borra un test completado. Solo el perfil de su dueño lee la semilla calculada a
+partir de las respuestas; la vista de otro miembro nunca recibe las respuestas ni la
+semilla (#556).
 
 ### `user_taste_adjustments` (V89)
 
@@ -713,8 +858,24 @@ rasgo de estructura; sin fila, el rasgo muestra su valor calculado.
 
 La clave primaria es `(user_id, trait)`. Un cambio inserta o actualiza los rasgos
 que fija y borra los que limpia; restablecer borra todas las filas del miembro. El
-perfil público muestra cada puntaje manual en lugar del valor calculado o del test
-de su rasgo.
+perfil muestra cada puntaje manual en lugar del valor calculado de su rasgo (o del
+valor del test, que solo ve su dueño).
+
+### Afinidades de gusto bajo demanda (#556)
+
+`user_taste_affinities` (V52) se recalcula cada noche y, desde #556, por miembro bajo
+demanda. Antes de leer un perfil, las sugerencias o el estado del test, cada miembro
+involucrado reconstruye sus filas desde sus propias puntuaciones solo cuando una de
+sus reseñas o entradas de cava cambió después del `computed_at` de las filas, o
+cuando todavía no tiene filas y ahora tiene una puntuación que genera alguna. La
+verificación es una sola consulta a los índices `(user_id, updated_at)` de V97 y no
+escribe nada si las filas están al día. Corre en su propia transacción corta con
+advisory locks y se saltea, conservando las filas guardadas, mientras corre el
+recálculo nocturno u otro recálculo del mismo miembro; un recálculo fallido nunca
+hace fallar la lectura. Una puntuación borrada no mueve ninguna fecha, así que la
+refleja el recálculo nocturno. El porcentaje de afinidad entre quien mira y otro
+miembro se calcula en cada lectura desde las filas de ambos y nunca se guarda, y
+ningún rasgo del test llega a otro miembro.
 
 ## Eventos e inscripciones
 
@@ -779,6 +940,15 @@ Agregados posteriores:
   La función del trigger de V35 se reemplaza con el mismo tipo, claves y
   payload, pero omite la fila `ORGANIZER` cuando el cambio lo hizo el
   organizador o cuando una cancelación masiva del evento cancela la inscripción.
+- V98 `organizer_note_code` (`varchar(40)`, nullable, CHECK `EVENT_FULL`,
+  `REQUIREMENTS_NOT_MET`, `DUPLICATE_REGISTRATION`, `CONFIRMING_AVAILABILITY` o
+  `GROUP_EXCEEDS_CAPACITY`): el motivo predefinido del organizador como un código que
+  traducen los clientes. `organizer_note` conserva el texto libre (el motivo «Otro»,
+  notas de aprobación) y el texto heredado que la migración no pudo convertir con
+  seguridad. La migración convierte la nota automática de lista de espera del
+  servidor y los textos predefinidos en español e inglés cuyo estado todavía
+  identifica la acción que los escribió, y vacía `organizer_note`; `status`,
+  `payment_status` y `notification_version` no cambian, así no se encola ningún aviso.
 
 ```mermaid
 stateDiagram-v2
@@ -990,6 +1160,53 @@ ese país, sin distinguir acentos ni mayúsculas; la bodega, solo cuando el nomb
 coincide con una única bodega; y deja en `proposed_grapes` las uvas de `grapes` que
 no existen en `grape_types`.
 
+## Marketing en redes (V78–V84, V94, V99)
+
+El almacenamiento del módulo de marketing. Contrato del módulo:
+[Marketing en redes](../../modules/marketing/README.md#datos); claves y todas las
+columnas en el [DER por contexto](../diagrams/relational-model.md#agente-de-redes-sociales-v78-v80v81-v94-v99).
+
+### `wine_days` (V78)
+
+El calendario de días del vino, cargado por V78: `code` (`varchar(64)`, clave
+primaria), `name_es` y `name_en`, `kind` (CHECK `GRAPE`, `STYLE`, `PROFESSION`,
+`NATIONAL` o `GENERIC`), `date_rule` (resuelve la fecha de cada año), `priority`
+(CHECK de 1 a 3) y el opcional `country_code` (`char(2)`).
+
+### `content_pillars` (V78, V81–V84, V94)
+
+Los temas de las publicaciones: `code` (`varchar(32)`, clave primaria), `name_es`,
+`name_en`, `weight` (CHECK `>= 1`), `brief` y `brief_en` (`text NOT NULL`, las
+instrucciones de redacción; `brief_en` desde V81), `sort_order` único,
+`auto_approve` (V82, `false` por defecto) y `active` (V83, `true` por defecto). V84
+agrega seis pilares y apaga `HUMOR`; V94 reescribe los briefs en lenguaje simple.
+
+### `social_posts` (V78–V82, V99)
+
+Una publicación por turno:
+
+| Columna | Tipo y regla |
+|---|---|
+| `id` | `uuid`, clave primaria |
+| `status` | `varchar(20) NOT NULL`, CHECK `DRAFT`, `PENDING_APPROVAL`, `APPROVED`, `REJECTED`, `SCHEDULED`, `PUBLISHED` o `FAILED` |
+| `scheduled_for` | `timestamptz NOT NULL`, único |
+| `language` | `varchar(8) NOT NULL`, `es-AR` por defecto; sin uso desde que cada publicación lleva texto en español e inglés (V81) |
+| `pillar_code` | `varchar(32) NOT NULL`, referencia `content_pillars` |
+| `wine_day_code` | `varchar(64)`, opcional, referencia `wine_days` |
+| `copy`, `generation` | `jsonb`, opcionales; `copy` guarda el texto en español e inglés desde V81 |
+| `media` | `jsonb`, opcional (V80) |
+| `publishing` | `jsonb`, opcional (V82): `{startedAt, finishedAt, error}` |
+| `reviewed_by`, `edited_by` | `uuid`, opcionales, referencian `users` con `ON DELETE SET NULL` |
+| `reviewed_at` | `timestamptz`, opcional |
+| `review_reason` | `text`, opcional: un código predefinido de rechazo; las filas rechazadas antes de V99 conservan el texto que escribió quien revisó, que la API de administración muestra como `OTHER` con ese texto como detalle |
+| `review_reason_detail` | `text`, opcional (V99): el detalle de un rechazo `OTHER`, hasta 500 caracteres validados por la aplicación |
+| `created_at`, `updated_at` | `timestamptz NOT NULL` |
+
+Hay índices por `(status, scheduled_for)`, `pillar_code`, `wine_day_code`,
+`reviewed_by` y `edited_by`. `social_publications`, `social_post_metrics` y
+`social_accounts` (V82) se describen en el
+[DER por contexto](../diagrams/relational-model.md#publicación-en-redes-v82v84).
+
 ## Política de borrado referencial
 
 | Relación | Acción | Motivo |
@@ -1008,6 +1225,14 @@ no existen en `grape_types`.
 | autor → versiones mínimas de la app/cambios | set null | el email guardado conserva la auditoría |
 | usuario → eventos de seguridad | set null | el vínculo con la persona se va en el acto; las filas desvinculadas se purgan a los 180 días |
 | usuario → cuentas de pago/intentos de conexión | cascade | credenciales sin dueño no sirven |
+| usuario → puntos, premios, movimientos, escaneos de etiquetas, confirmaciones de códigos de barras | cascade | datos personales; el borrado definitivo elimina los puntos |
+| vino → vino encontrado o elegido en un escaneo | set null | el registro del escaneo se conserva |
+| vino → embedding de imagen, confirmaciones de códigos de barras | cascade | derivados del vino |
+| anuncio → estadísticas de entrega | cascade | los contadores pertenecen al envío |
+| reporte → acciones | cascade | el historial es parte del caso |
+| denunciante/autor/revisor → reportes y acciones | set null | se conserva la evidencia del caso |
+| revisor/editor → publicaciones en redes | set null | la publicación se conserva |
+| pilar/día del vino → publicaciones en redes | no action | catálogos cargados por migraciones |
 | inscripción/evento/usuario → intentos de checkout y evidencia de pago | no action | se conserva el historial financiero |
 
 El cascade técnico no reemplaza las reglas de privacidad. Cada caso de uso de

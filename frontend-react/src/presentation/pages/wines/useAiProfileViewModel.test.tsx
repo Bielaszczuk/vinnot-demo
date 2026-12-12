@@ -37,3 +37,19 @@ describe('profile generation navigation intent', () => {
     expect(mocks.generate).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('profile generation feedback', () => {
+  beforeEach(() => { vi.clearAllMocks(); mocks.id = 'a'; mocks.search = '?generate=1' })
+
+  it('names the generated profile when it is ready', async () => {
+    mocks.generate.mockResolvedValue({})
+    renderHook(() => useAiProfileViewModel())
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith({ type: 'success', message: 'aiProfile.generateSuccess' }))
+  })
+
+  it('says the generation failed, not that a profile could not be loaded', async () => {
+    mocks.generate.mockRejectedValue(new Error('down'))
+    renderHook(() => useAiProfileViewModel())
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith({ type: 'error', message: 'aiProfile.generateError' }))
+  })
+})

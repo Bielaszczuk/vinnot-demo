@@ -164,6 +164,17 @@ class DatabaseIndexContractPostgresIntegrationTest {
     }
 
     @Test
+    void theTasteAffinityFreshnessCheckHasAMemberUpdateIndexOnEachTable() {
+        // Empty test tables let the planner pick any index on user_id, so the contract pins the definitions.
+        assertThat(indexDefinition("idx_reviews_user_updated"))
+                .contains("ON public.reviews USING btree (user_id, updated_at)");
+        assertThat(indexDefinition("idx_cellar_wines_user_updated"))
+                .contains("ON public.cellar_wines USING btree (user_id, updated_at)");
+        assertThat(indexNames("reviews")).as("superseded by the member update index")
+                .doesNotContain("idx_reviews_user_id");
+    }
+
+    @Test
     void keepsCatalogSearchSynchronizedAfterIdentityChanges() {
         UUID wineryId = UUID.randomUUID();
         UUID wineId = UUID.randomUUID();

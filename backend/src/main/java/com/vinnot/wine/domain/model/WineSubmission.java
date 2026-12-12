@@ -32,6 +32,7 @@ public class WineSubmission extends AggregateRoot<UUID> {
     private WineSubmissionStatus status;
     private String imageUrl;
     private String reviewReason;
+    private WineSubmissionReviewReasonCode reviewReasonCode;
     private Double reviewConfidence;
     private UUID matchedWineId;
     private UUID createdWineId;
@@ -57,6 +58,7 @@ public class WineSubmission extends AggregateRoot<UUID> {
         this.status = builder.status;
         this.imageUrl = builder.imageUrl;
         this.reviewReason = builder.reviewReason;
+        this.reviewReasonCode = builder.reviewReasonCode;
         this.reviewConfidence = builder.reviewConfidence;
         this.matchedWineId = builder.matchedWineId;
         this.createdWineId = builder.createdWineId;
@@ -142,24 +144,24 @@ public class WineSubmission extends AggregateRoot<UUID> {
     }
 
     public void approveByAdmin(
-            UUID wineId, String storedImageUrl, UUID reviewerId, String reason) {
-        reviewTransition(WineSubmissionStatus.APPROVED, reviewerId, reason,
+            UUID wineId, String storedImageUrl, UUID reviewerId, WineSubmissionReviewReason reason) {
+        reviewTransition(WineSubmissionDecision.APPROVE_NEW, WineSubmissionStatus.APPROVED, reviewerId, reason,
                 null, wineId, storedImageUrl, false);
     }
 
-    public void mergeByAdmin(UUID wineId, UUID reviewerId, String reason) {
-        reviewTransition(WineSubmissionStatus.DUPLICATE, reviewerId, reason,
+    public void mergeByAdmin(UUID wineId, UUID reviewerId, WineSubmissionReviewReason reason) {
+        reviewTransition(WineSubmissionDecision.MERGE_EXISTING, WineSubmissionStatus.DUPLICATE, reviewerId, reason,
                 wineId, null, null, false);
     }
 
-    public void rejectByAdmin(UUID reviewerId, String reason) {
-        reviewTransition(WineSubmissionStatus.REJECTED, reviewerId, reason,
+    public void rejectByAdmin(UUID reviewerId, WineSubmissionReviewReason reason) {
+        reviewTransition(WineSubmissionDecision.REJECT, WineSubmissionStatus.REJECTED, reviewerId, reason,
                 null, null, null, false);
     }
 
-    public void requestCorrections(UUID reviewerId, String reason) {
-        reviewTransition(WineSubmissionStatus.CHANGES_REQUESTED, reviewerId, reason,
-                null, null, imageUrl, imageQuarantined);
+    public void requestCorrections(UUID reviewerId, WineSubmissionReviewReason reason) {
+        reviewTransition(WineSubmissionDecision.REQUEST_CORRECTIONS, WineSubmissionStatus.CHANGES_REQUESTED,
+                reviewerId, reason, null, null, imageUrl, imageQuarantined);
     }
 
     private void transition(
@@ -173,6 +175,7 @@ public class WineSubmission extends AggregateRoot<UUID> {
         }
         this.status = target;
         this.reviewReason = clean(reason);
+        this.reviewReasonCode = null;
         this.reviewConfidence = Math.max(0.0, Math.min(1.0, confidence));
         this.matchedWineId = matchedId;
         this.createdWineId = createdId;
@@ -190,9 +193,33 @@ public class WineSubmission extends AggregateRoot<UUID> {
         }
     }
 
+    /**
+     * Checks a moderator's decision before any of its effects (publishing, image promotion) run: the submission waits
+     * for review and the reason explains the decision.
+     */
+    public void assertDecidable(WineSubmissionDecision decision, WineSubmissionReviewReason reason) {
+        assertReviewable();
+        requireReasonFor(decision, reason);
+    }
+
+    private static void requireReasonFor(WineSubmissionDecision decision, WineSubmissionReviewReason reason) {
+        if (Objects.isNull(reason)) {
+            throw new DomainException("INVALID_SUBMISSION_REVIEW", "Decision reason is required");
+        }
+        if (!reason.code().explains(decision)) {
+            throw new DomainException("INVALID_SUBMISSION_REVIEW", "Decision reason " + reason.code()
+                    + " does not explain " + decision + "; use one of "
+                    + WineSubmissionReviewReasonCode.codesFor(decision));
+        }
+    }
+
+    /**
+     * A moderator's decision. The preset reason is stored as its code; the review reason text keeps only the note of
+     * {@link WineSubmissionReviewReasonCode#OTHER}.
+     */
     private void reviewTransition(
-            WineSubmissionStatus target, UUID reviewerId, String reason,
-            UUID matchedId, UUID createdId, String storedImageUrl,
+            WineSubmissionDecision decision, WineSubmissionStatus target, UUID reviewerId,
+            WineSubmissionReviewReason reason, UUID matchedId, UUID createdId, String storedImageUrl,
             boolean quarantined) {
         if (status != WineSubmissionStatus.NEEDS_REVIEW) {
             throw new DomainException(
@@ -202,12 +229,11 @@ public class WineSubmission extends AggregateRoot<UUID> {
         if (Objects.isNull(reviewerId)) {
             throw new DomainException("INVALID_SUBMISSION_REVIEW", "Reviewer is required");
         }
-        if (Objects.isNull(reason) || reason.isBlank()) {
-            throw new DomainException("INVALID_SUBMISSION_REVIEW", "Decision reason is required");
-        }
-        transition(target, reason, Objects.requireNonNullElse(reviewConfidence, 0.0),
+        requireReasonFor(decision, reason);
+        transition(target, reason.note(), Objects.requireNonNullElse(reviewConfidence, 0.0),
                 matchedId, createdId, storedImageUrl, quarantined, reviewerId,
                 WineSubmissionStatus.NEEDS_REVIEW);
+        this.reviewReasonCode = reason.code();
     }
 
     private static String clean(String value) {
@@ -279,12 +305,17 @@ public class WineSubmission extends AggregateRoot<UUID> {
         return reviewReason;
     }
 
+    /** A moderator's preset reason, or {@code null} for an automatic review or a decision recorded as free text. */
+    public WineSubmissionReviewReasonCode getReviewReasonCode() {
+        return reviewReasonCode;
+    }
+
     /**
-     * The automatic review's reason as a stable code. Empty when an administrator decided (their text is
-     * shown as written) or when there is no reason.
+     * The automatic review's reason as a stable code. Empty when an administrator decided (their preset code or text
+     * is shown instead, even after their account is deleted) or when there is no reason.
      */
     public Optional<WineSubmissionSystemReason> systemReason() {
-        if (Objects.nonNull(reviewedBy) || Objects.isNull(reviewReason)) {
+        if (Objects.nonNull(reviewedBy) || Objects.nonNull(reviewReasonCode) || Objects.isNull(reviewReason)) {
             return Optional.empty();
         }
         return Optional.of(WineSubmissionSystemReason.fromStoredText(reviewReason));
@@ -340,6 +371,7 @@ public class WineSubmission extends AggregateRoot<UUID> {
         private WineSubmissionStatus status;
         private String imageUrl;
         private String reviewReason;
+        private WineSubmissionReviewReasonCode reviewReasonCode;
         private Double reviewConfidence;
         private UUID matchedWineId;
         private UUID createdWineId;
@@ -421,6 +453,11 @@ public class WineSubmission extends AggregateRoot<UUID> {
 
         public Builder reviewReason(String value) {
             this.reviewReason = value;
+            return this;
+        }
+
+        public Builder reviewReasonCode(WineSubmissionReviewReasonCode value) {
+            this.reviewReasonCode = value;
             return this;
         }
 

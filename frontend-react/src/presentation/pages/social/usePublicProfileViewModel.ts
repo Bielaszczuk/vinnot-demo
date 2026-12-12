@@ -6,6 +6,7 @@ import { useFollowUser } from '@hooks/queries/social/useFollowUser'
 import { useUserCellar, useUserProfile, useUserReviews } from '@hooks/queries/social/useSocialQueries'
 import { useTasteQuiz } from '@hooks/queries/user/useTasteQuiz'
 import { returnSearchFor } from '@domain/user/returnPath'
+import { isMissingByIdError } from '@/presentation/feedback/illustratedState'
 import { useTasteStructureEditor } from './useTasteStructureEditor'
 
 /**
@@ -26,6 +27,8 @@ export function usePublicProfileViewModel() {
   const cellarQuery = useUserCellar(id, cellarPage, Boolean(profile?.cellarVisible))
   const follow = useFollowUser()
 
+  // Unknown, blocked or malformed (404/400): not available, even over a profile cached before a block.
+  const isMissing = !id || (profileQuery.isError && isMissingByIdError(profileQuery.error))
   const isOwn = Boolean(user && profile && user.id === profile.id)
   const tasteQuiz = useTasteQuiz(isOwn)
   const structureEditor = useTasteStructureEditor(profile?.tasteTraits ?? null)
@@ -45,7 +48,11 @@ export function usePublicProfileViewModel() {
     t,
     profile,
     isLoading: profileQuery.isPending && Boolean(id),
-    isError: profileQuery.isError || !id,
+    isMissing,
+    /** A network or server failure before anything loaded: worth a retry, not "not available". */
+    loadFailed: profileQuery.isError && !isMissing && !profile,
+    loadError: profileQuery.error,
+    retry: () => void profileQuery.refetch(),
     isOwn,
     followPending: profile ? follow.isPending(profile.id) : false,
     toggleFollow,
@@ -58,12 +65,16 @@ export function usePublicProfileViewModel() {
     reviews: reviewsQuery.data,
     reviewsLoading: reviewsQuery.isPending,
     reviewsError: reviewsQuery.isError,
+    reviewsFailure: reviewsQuery.error,
+    retryReviews: () => void reviewsQuery.refetch(),
     reviewsPage,
     setReviewsPage,
     cellar,
     cellarLocked,
     cellarLoading: !cellarLocked && cellarQuery.isPending,
     cellarError: cellarQuery.isError,
+    cellarFailure: cellarQuery.error,
+    retryCellar: () => void cellarQuery.refetch(),
     cellarPage,
     setCellarPage,
     formatDate,

@@ -154,8 +154,10 @@ const componentFolders = ['backend', 'frontend-react', 'frontend-mobile', 'docs'
 // Everything each validation job reads inside the component folders, cross-component inputs included.
 export const componentInputs = {
   backend: ['backend'],
-  // Web tests compare the brand artwork and illustrations with the mobile copies.
-  web: ['frontend-react', 'frontend-mobile/assets'],
+  // Web tests compare the brand artwork, illustrations and illustration list with the mobile copies,
+  // and the slide editor's spot art with the backend renderer's spots.
+  web: ['frontend-react', 'frontend-mobile/assets', 'frontend-mobile/src/shared/illustrations.ts',
+    'backend/src/main/resources/marketing/render/spots'],
   // Mobile backport tests read the documentation site's pinned manifest.
   mobile: ['frontend-mobile', 'docs-site/scripts/security-backports'],
   // The site renders docs/ and installs through mobile's reviewed backport script.

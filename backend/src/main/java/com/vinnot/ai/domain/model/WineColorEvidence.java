@@ -18,9 +18,19 @@ public final class WineColorEvidence {
     /** The wine family whose color scale a cue speaks to. */
     public enum Family { RED, WHITE, ROSE }
 
-    /** The catalog facts color depends on; any of them may be missing. */
+    /**
+     * The catalog facts color depends on; any of them may be missing. {@code regionAltitudeMeters} is the average
+     * vineyard altitude of the region, a regional reference rather than this wine's own vineyard.
+     */
     public record Facts(String name, String style, String wineType, List<String> grapes, String region,
-                        String subregion, String country, Integer vintage, Integer sweetness) {
+                        String subregion, String country, Integer vintage, Integer sweetness,
+                        Integer regionAltitudeMeters) {
+
+        /** Facts without a regional altitude reference. */
+        public Facts(String name, String style, String wineType, List<String> grapes, String region,
+                     String subregion, String country, Integer vintage, Integer sweetness) {
+            this(name, style, wineType, grapes, region, subregion, country, vintage, sweetness, null);
+        }
     }
 
     private static final int MAX_GRAPES = 4;
@@ -31,6 +41,9 @@ public final class WineColorEvidence {
     private static final int MATURE_YEARS = 10;
     private static final int FRESH_ROSE_YEARS = 1;
     private static final int FADING_ROSE_YEARS = 3;
+    /** Regional average altitudes, in meters, from which sunlight visibly deepens a wine's color. */
+    private static final int HIGH_ALTITUDE_METERS = 900;
+    private static final int VERY_HIGH_ALTITUDE_METERS = 1500;
 
     private static final Pattern ROSE_NAME = pattern("rose", "rosado", "rosato", "blush", "pink");
     private static final Pattern BLANC_DE_BLANCS = pattern("blanc de blancs");
@@ -87,6 +100,7 @@ public final class WineColorEvidence {
             cues.add("Blend: the color mixes these grapes; even a small share of a deeply pigmented one darkens it");
         }
         area.ifPresent(place -> cues.add("Place: " + place.cue(family)));
+        regionalAltitude(facts.regionAltitudeMeters()).ifPresent(cues::add);
         age(facts.vintage(), currentYear, family).ifPresent(cues::add);
         cues.addAll(winemaking(text, type, family, WineGrowingArea.place(facts.country()), area));
         if (family == Family.WHITE && Objects.nonNull(facts.sweetness()) && facts.sweetness() >= SWEET_SCORE) {
@@ -115,6 +129,17 @@ public final class WineColorEvidence {
         boolean whiteWine = "white".equals(type) || BLANC_DE_NOIRS.matcher(text).find()
                 || WHITE_PORT.matcher(text).find();
         return allRed && !whiteWine ? Family.RED : Family.WHITE;
+    }
+
+    private static Optional<String> regionalAltitude(Integer meters) {
+        if (Objects.isNull(meters)) {
+            return Optional.empty();
+        }
+        String effect = meters >= VERY_HIGH_ALTITUDE_METERS
+                ? "very high: strong sunlight deepens the core and keeps a violet rim"
+                : meters >= HIGH_ALTITUDE_METERS ? "high: strong sunlight deepens the color and keeps it fresh"
+                : "low: altitude adds no extra depth to the color";
+        return Optional.of("Regional altitude: vineyards in this region average about " + meters + " m, " + effect);
     }
 
     private static Optional<String> age(Integer vintage, int currentYear, Family family) {

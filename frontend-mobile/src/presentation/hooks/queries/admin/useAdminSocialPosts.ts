@@ -20,6 +20,7 @@ import {
   type SocialPostCopyDraft,
   type SocialPostLanguage,
   type SocialPostPage,
+  type SocialPostRejection,
   type SocialPostStatus,
   type SocialNetwork,
   type WineDay,
@@ -34,7 +35,8 @@ const detailRequest = (id: string) => ({ key: "admin.socialPosts.detail", params
 export function useAdminSocialPosts(page: number, size: number, status: SocialPostStatus, pollingInterval = 0) {
   return useTypedQuery<SocialPostPage>(
     { key: "admin.socialPosts.list", params: { page, size, status } },
-    { pollingInterval },
+    // Refetched on open: the queue changes on its own (planning, auto-approval, publishing).
+    { pollingInterval, refetchOnMountOrArgChange: true },
   );
 }
 
@@ -73,9 +75,9 @@ export function useApproveSocialPost() {
 }
 
 export function useRejectSocialPost() {
-  return useReviewMutation(({ id, reason }: { id: string; reason: string }) => ({
+  return useReviewMutation(({ id, rejection }: { id: string; rejection: SocialPostRejection }) => ({
     key: "admin.socialPosts.reject",
-    params: { id, reason },
+    params: { id, rejection },
   }));
 }
 

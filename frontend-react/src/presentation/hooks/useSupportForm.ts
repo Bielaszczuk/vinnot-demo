@@ -3,6 +3,7 @@ import { useRetryDeadline } from "./useRetryDeadline";
 import { supportService } from "@/application/services/support.service";
 import {
   isSupportMessageValid,
+  normalizeSupportMessage,
   type SupportLanguage,
   type SupportMessage,
 } from "@/domain/public/support";
@@ -27,7 +28,8 @@ export function useSupportForm(identity?: { email: string; name: string }, langu
     if (inFlight.current || retryBlocked) return;
     setError(undefined);
     setFailure(undefined);
-    if (!isSupportMessageValid(form)) {
+    const request = normalizeSupportMessage(form);
+    if (!isSupportMessageValid(request)) {
       setError("invalid");
       return;
     }
@@ -35,10 +37,10 @@ export function useSupportForm(identity?: { email: string; name: string }, langu
     setSending(true);
     setReceipt(undefined);
     try {
-      const content = JSON.stringify(form);
+      const content = JSON.stringify(request);
       if (attempt.current?.content !== content)
         attempt.current = { content, id: supportService.newRequestId() };
-      const id = await supportService.submit({ ...form, requestId: attempt.current.id, language });
+      const id = await supportService.submit({ ...request, requestId: attempt.current.id, language });
       setReceipt(id);
       setForm(emptyForm);
       attempt.current = null;

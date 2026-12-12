@@ -180,7 +180,7 @@ export function WineryDetailsPage() {
       {/* Not found */}
       {!displayWinery && !isLoading && !loadFailed && (
         <EmptyState
-          illustration="winery"
+          illustration="notFound"
           title={t('wineries.notFound', 'Bodega no encontrada')}
           action={<LinkButton to="/wines" variant="link">{t('wineDetails.browseCatalog')}</LinkButton>}
         />

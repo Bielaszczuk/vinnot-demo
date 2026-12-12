@@ -9,19 +9,19 @@ import { textStyles } from "@/shared/theme/typography";
 export function PointsProgress({ summary }: { summary: PointsSummary }) {
   const { t } = useTranslation();
   const progress = tierProgress(summary);
+  const nextLabel = progress.nextTier
+    ? t("points.toNext", { count: progress.remaining, tier: t(`points.tiers.${progress.nextTier}`) })
+    : t("points.topTier");
   return (
     <View style={styles.wrapper}>
       <Text style={styles.points}>{t("points.pointsCount", { count: summary.points })}</Text>
       <Text style={styles.tier}>{t(`points.tiers.${summary.tier}`)}</Text>
-      <View style={styles.bar} accessibilityRole="progressbar"
+      {/* The bar says what it measures, not only a percent. */}
+      <View style={styles.bar} accessible accessibilityRole="progressbar" accessibilityLabel={nextLabel}
         accessibilityValue={{ min: 0, max: 100, now: Math.round(progress.fraction * 100) }}>
         <View style={[styles.fill, { width: `${progress.fraction * 100}%` }]} />
       </View>
-      <Text style={styles.next}>
-        {progress.nextTier
-          ? t("points.toNext", { count: progress.remaining, tier: t(`points.tiers.${progress.nextTier}`) })
-          : t("points.topTier")}
-      </Text>
+      <Text style={styles.next}>{nextLabel}</Text>
     </View>
   );
 }

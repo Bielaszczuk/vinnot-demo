@@ -33,4 +33,10 @@ describe("community actions menu button", () => {
     fireEvent.click(trigger);
     expect(screen.queryByRole("menu")).toBeNull();
   });
+  it("uses light trigger colors on a dark header and the gray ones elsewhere", () => {
+    const { rerender } = render(<CommunityActionsMenu label="More options" items={[]} tone="onDark" />);
+    expect(screen.getByRole("button", { name: "More options" })).toHaveClass("text-white/80");
+    rerender(<CommunityActionsMenu label="More options" items={[]} />);
+    expect(screen.getByRole("button", { name: "More options" })).toHaveClass("text-gray-500");
+  });
 });

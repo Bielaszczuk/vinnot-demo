@@ -22,14 +22,14 @@
 
 1. The person opens Events.
 2. If they shared their location and applied no filters, the client calls `GET /events/discovery` with a 100 km radius and up to 50 events.
-3. The API returns the nearby events and, separately, other current events outside the radius.
-4. The client shows the nearby ones and then the others, with date, place, type and price.
+3. The API returns the events inside the radius; `otherEvents` stays empty whenever at least one event is nearby.
+4. The client shows the nearby events, with date, place, type and price.
 
 ## Alternative flows
 
 - 2a. Without a location or with text, type, country or region filters: the client calls the paged `GET /events` with those filters.
 - 2b. On the app, the person searches for an area: the app geocodes it and calls `GET /events/nearby` with a 100 km radius.
-- 3a. There are no nearby events: only the other events are shown, without presenting them as nearby.
+- 3a. There are no nearby events: the API returns every current event ordered by distance in `otherEvents`, and only those are shown, without presenting them as nearby.
 - 3b. Invalid coordinates, radius or paging: the API answers 422.
 - 4a. On the app, events with coordinates are also shown on a map, centered at a nearby zoom (about 30 km) on the searched area, the person's location or the first event.
 
@@ -51,11 +51,11 @@ sequenceDiagram
     U->>C: Opens Events
     C->>API: GET /events/discovery (100 km)
     API->>DB: Current events by distance
-    API->>C: nearbyEvents and otherEvents
-    C->>U: Nearby and other events
+    API->>C: nearbyEvents, or otherEvents when none is nearby
+    C->>U: Nearby events, or the others
 ```
 
-[View the full “UC-EVT-01 · Discover events” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-events-use-cases-uc-evt-01-discover-events-28ed9cc8a974.svg)
+[View the full “UC-EVT-01 · Discover events” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-events-use-cases-uc-evt-01-discover-events-59e3bcc38e0f.svg)
 
 Component diagram in Lucidchart: [WEB UC-EVT-01](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [APK UC-EVT-01](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit).
 

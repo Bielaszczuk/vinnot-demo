@@ -30,6 +30,7 @@
 ## Flujos alternativos
 
 - 3a. La persona elige eliminar la cuenta y confirma: el cliente envía `DELETE /admin/users/{id}` y la cuenta se borra.
+- 3b. La persona edita el nombre o el apellido y guarda: el cliente envía `PATCH /admin/users/{id}` con `{firstName, lastName}` (como máximo 100 caracteres cada uno; un borrador sin cambios no envía nada) y la API responde 204.
 - 4a. El cambio quita el acceso de administración propio o deja sin administradores activos: la API responde 422.
 - 6a. La persona cancela la confirmación: la acción no se ejecuta.
 
@@ -48,7 +49,7 @@ sequenceDiagram
     participant API as API Vinnot
     actor U as Persona del equipo
     participant N as Notificaciones
-    C->>API: GET /users
+    C->>API: GET /admin/users
     U->>C: Elige rol
     C->>API: PUT /admin/users/{id}/role
     API->>C: 403 si falta confirmar identidad
@@ -56,7 +57,7 @@ sequenceDiagram
     API->>N: Aviso de cambio de rol
 ```
 
-[Ver diagrama de «UC-ADM-10 · Gestionar usuarios y roles» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-admin-use-cases-uc-adm-10-manage-users-8dbdc7d8d1d7.svg)
+[Ver diagrama de «UC-ADM-10 · Gestionar usuarios y roles» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-admin-use-cases-uc-adm-10-manage-users-854f3fd6fba7.svg)
 
 Diagrama de componentes en Lucidchart: [WEB UC-USR-01](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [WEB UC-USR-02](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [WEB UC-USR-04](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [WEB UC-AUTH-12](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [APK UC-ADM-06](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit).
 
@@ -64,7 +65,7 @@ Diagrama de componentes en Lucidchart: [WEB UC-USR-01](https://lucid.app/lucidch
 
 | Capa | Ubicación |
 |---|---|
-| Endpoints | `GET /users`, `GET /admin/users/{id}`, `PUT /admin/users/{id}/role`, `DELETE /admin/users/{id}`, `POST /auth/reauthenticate` |
+| Endpoints | `GET /admin/users`, `GET /admin/users/{id}`, `PATCH /admin/users/{id}`, `PUT /admin/users/{id}/role`, `DELETE /admin/users/{id}`, `POST /auth/reauthenticate` |
 | Backend | [`UserAdminController.java`](../../../../../backend/src/main/java/com/vinnot/admin/infrastructure/web/controller/UserAdminController.java), [`AssignRoleCommandHandler.java`](../../../../../backend/src/main/java/com/vinnot/user/application/command/handler/AssignRoleCommandHandler.java), [`DeleteUserAdminCommandHandler.java`](../../../../../backend/src/main/java/com/vinnot/user/application/command/handler/DeleteUserAdminCommandHandler.java), [`AdminUserSafety.java`](../../../../../backend/src/main/java/com/vinnot/user/application/service/AdminUserSafety.java), [`AdminSensitiveActionInterceptor.java`](../../../../../backend/src/main/java/com/vinnot/admin/infrastructure/web/AdminSensitiveActionInterceptor.java) |
 | Web | [`AdminUsersPage.tsx`](../../../../../frontend-react/src/presentation/pages/admin/AdminUsersPage.tsx), [`useAdminUsersViewModel.ts`](../../../../../frontend-react/src/presentation/pages/admin/useAdminUsersViewModel.ts), [`useAdminUserMutations.ts`](../../../../../frontend-react/src/presentation/hooks/queries/admin/useAdminUserMutations.ts), [`ReauthenticationDialog.tsx`](../../../../../frontend-react/src/presentation/components/auth/ReauthenticationDialog.tsx), [`admin.service.ts`](../../../../../frontend-react/src/application/services/admin.service.ts), [`admin.client.ts`](../../../../../frontend-react/src/infrastructure/api/clients/admin.client.ts) |
 | App | `frontend-mobile/app/(app)/admin/users.tsx`, [`AdminUsersScreen.tsx`](../../../../../frontend-mobile/src/presentation/features/admin/AdminUsersScreen.tsx), [`AdminUserActionSheet.tsx`](../../../../../frontend-mobile/src/presentation/features/admin/AdminUserActionSheet.tsx), [`ReauthenticationDialog.tsx`](../../../../../frontend-mobile/src/presentation/features/auth/ReauthenticationDialog.tsx), [`admin.service.ts`](../../../../../frontend-mobile/src/application/services/admin.service.ts), [`admin.client.ts`](../../../../../frontend-mobile/src/infrastructure/api/clients/admin.client.ts) |

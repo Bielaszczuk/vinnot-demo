@@ -29,6 +29,21 @@ class PublishingModelsTest {
     }
 
     @Test
+    void eachImageTakesItsOwnAltTextOrTheSharedOne() {
+        NetworkCaption caption = new NetworkCaption("Hoy es el día del Merlot.", null, List.of("#vinnot"), null);
+        List<String> urls = List.of("https://cdn.vinnot.app/1.jpg", "https://cdn.vinnot.app/2.jpg");
+        PublishRequest shared = new PublishRequest(UUID.randomUUID(), SocialNetwork.INSTAGRAM, urls, "Copa de vino", caption);
+        assertThat(shared.imageAltTexts()).isEmpty();
+        assertThat(shared.altTextOf(1)).isEqualTo("Copa de vino");
+        PublishRequest own = new PublishRequest(UUID.randomUUID(), SocialNetwork.INSTAGRAM, urls, "Copa de vino", caption,
+                List.of("Portada", "«Merlot». Gráfico de puntos: Cuerpo 3 de 5."));
+        assertThat(own.altTextOf(0)).isEqualTo("Portada");
+        assertThat(own.altTextOf(1)).isEqualTo("«Merlot». Gráfico de puntos: Cuerpo 3 de 5.");
+        assertThatThrownBy(() -> new PublishRequest(UUID.randomUUID(), SocialNetwork.INSTAGRAM, urls, "Copa", caption, List.of("Solo una")))
+                .as("one alt text per image").isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void aCaptionWithoutHashtagsHasNone() {
         NetworkCaption threads = new NetworkCaption("Merlot, el tinto amable", null, null, "Vino");
 

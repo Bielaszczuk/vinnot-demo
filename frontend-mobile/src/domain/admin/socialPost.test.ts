@@ -9,6 +9,9 @@ import {
   LEGAL_LINES,
   SOCIAL_POST_REJECT_REASONS,
   allowedActions,
+  isAutoApproveGloballyOff,
+  scheduleSubtitleKey,
+  toRejection,
   canRequestIllustration,
   canRetryPublication,
   canSwitchAutoApprove,
@@ -33,12 +36,20 @@ import {
   type WineDay,
 } from "./socialPost";
 
+const plain = { layout: null, spot: null, versusSpot: null, chart: null };
 const copy: SocialPostCopy = {
   hook: "Malbec day",
   slides: [
-    { title: "Uno", body: "Cuerpo uno" },
-    { title: "Dos", body: "Cuerpo dos" },
-    { title: "Tres", body: "Cuerpo tres" },
+    { title: "Uno", body: "Cuerpo uno", ...plain },
+    {
+      title: "Dos",
+      body: "Cuerpo dos",
+      layout: "CHART",
+      spot: "barrel",
+      versusSpot: null,
+      chart: { kind: "DOTS", from: null, to: null, rows: [{ label: "Taninos", value: 4, versus: null }] },
+    },
+    { title: "Tres", body: "Cuerpo tres", layout: "SPOT", spot: "soil-clay", versusSpot: null, chart: null },
   ],
   caption: `Brindemos.\n\n${LEGAL_LINES.es}`,
   hashtags: ["#vinnot", "#malbec", "#vino", "#argentina", "#wine"],
@@ -107,6 +118,9 @@ describe("copy draft", () => {
     expect(draft.hashtags).toBe("#vinnot #malbec #vino #argentina #wine");
     expect(copyFromDraft(draft, "es").caption).toBe(copy.caption);
 
+    // The slides keep their design, so saving an edit never turns them into plain cards.
+    expect(copyFromDraft(draft, "es").slides).toEqual(copy.slides);
+
     const english = copyFromDraft({ ...draft, caption: "  Cheers  " }, "en");
     expect(english.caption).toBe(`Cheers\n\n${LEGAL_LINES.en}`);
     expect(english).not.toHaveProperty("illustration");
@@ -126,12 +140,18 @@ describe("copy draft", () => {
     expect(copyDraftErrors(draftFromCopy(copy), "es")).toEqual([]);
   });
 
+  it("reports a slide design the backend would refuse", () => {
+    const draft = draftFromCopy(copy);
+    draft.slides[1] = { ...draft.slides[1]!, chart: null };
+    expect(copyDraftErrors(draft, "es")).toEqual(["SLIDE_CHART_REQUIRED"]);
+  });
+
   it("reports the copy limits", () => {
     const long = (length: number) => "x".repeat(length);
     const draft = {
       ...draftFromCopy(copy),
       hook: long(61),
-      slides: [{ title: long(41), body: long(161) }],
+      slides: [{ title: long(41), body: long(161), ...plain }],
       caption: long(600),
       hashtags: "#a #b",
       altText: long(201),
@@ -181,8 +201,22 @@ describe("review actions", () => {
     expect(isMediaPending(undefined)).toBe(false);
   });
 
-  it("offers one-tap reject reasons that end with Other", () => {
-    expect(SOCIAL_POST_REJECT_REASONS.at(-1)).toBe("OTHER");
+  it("offers the backend's one-tap reject reasons, ending with Other", () => {
+    expect(SOCIAL_POST_REJECT_REASONS).toEqual([
+      "FACT_ERROR", "CONFUSING", "OFF_TONE", "REPETITIVE", "WEAK_VISUALS", "WRONG_TIMING", "OTHER",
+    ]);
+  });
+
+  it("sends the reject code, and a trimmed detail only under Other", () => {
+    expect(toRejection("CONFUSING", "ignored")).toEqual({ reason: "CONFUSING" });
+    expect(toRejection("OTHER", "  Demasiado técnico  ")).toEqual({ reason: "OTHER", detail: "Demasiado técnico" });
+    expect(toRejection("OTHER", "   ")).toEqual({ reason: "OTHER" });
+    expect(toRejection("OTHER", "x".repeat(520))).toEqual({ reason: "OTHER", detail: "x".repeat(500) });
+  });
+
+  it("tells when auto-approval is off for the whole platform", () => {
+    expect(isAutoApproveGloballyOff([{ autoApproveGloballyEnabled: true }, { autoApproveGloballyEnabled: false }])).toBe(true);
+    expect(isAutoApproveGloballyOff([{ autoApproveGloballyEnabled: true }])).toBe(false);
   });
 });
 
@@ -293,5 +327,14 @@ describe("reschedule and publish now error codes", () => {
       "SOCIAL_POST_MEDIA_NOT_READY",
       "SOCIAL_PUBLISHING_OFF",
     ]);
+  });
+});
+
+describe("schedule subtitle", () => {
+  it("says scheduled only while the post can still go out on its date", () => {
+    for (const status of ["DRAFT", "PENDING_APPROVAL", "APPROVED", "SCHEDULED"] as const)
+      expect(scheduleSubtitleKey(status)).toBe("admin.socialPosts.detail.scheduledFor");
+    for (const status of ["REJECTED", "FAILED", "PUBLISHED"] as const)
+      expect(scheduleSubtitleKey(status)).toBe("admin.socialPosts.detail.plannedFor");
   });
 });

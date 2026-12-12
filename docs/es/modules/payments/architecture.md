@@ -114,6 +114,10 @@ Cambiar a otro vendedor cuando la cuenta ya tiene operaciones devuelve
    durante la llamada ni reintentar solo. `MercadoPagoCheckoutAdapter` crea la preferencia
    con `marketplace_fee`, la referencia del intento, la dirección de avisos y el regreso
    con el recibo cifrado, y solo acepta un enlace de `https://www.mercadopago.com.ar/checkout/v1/redirect`.
+   Una llamada o confirmación fallida se registra en el log con el intento y solo el tipo de
+   excepción, nunca su mensaje. Una vez guardado `READY`, el enlace se devuelve sin volver a
+   revisar la reserva: si se canceló mientras tanto, la liquidación devuelve su pago, y los
+   pedidos siguientes la revisan antes.
 
 Iniciar un checkout marca la inscripción como gestionada por el proveedor
 (`externally_managed_payment`): desde ahí el pago no se informa ni se aprueba a mano.
@@ -154,7 +158,9 @@ El aviso de Mercado Pago no acredita nada: solo adelanta la conciliación del in
 proveedor con las credenciales del vendedor, y valida entorno, vendedor, moneda, importe
 exacto y comisión. La cola (`PostgresPaymentReconciliationQueue`) usa
 `FOR UPDATE SKIP LOCKED` con un lease de 15 minutos; el scheduler procesa hasta diez
-trabajos por ciclo.
+trabajos por ciclo. `PaymentReconciliationScheduler` corre solo con `app.payments.enabled` y
+`app.payments.settlement-enabled`, en el pool `paymentTaskScheduler`, con demora inicial
+`app.payments.initial-delay-ms` (60000) y demora fija `app.payments.poll-delay-ms` (60000).
 
 `ReconciliationSchedule`: cada 5 minutos hasta una hora después del vencimiento (ante
 un error, al minuto); después, 30 minutos el primer día, 6 horas la primera semana y
@@ -167,10 +173,17 @@ transacción:
 
 | Situación | Efecto |
 |---|---|
-| Pago aprobado antes del vencimiento | Confirma la inscripción y envía `PAYMENT_RECEIPT` |
+| Pago aprobado antes del vencimiento, aunque se procese después de que venció la reserva | Confirma la inscripción y envía `PAYMENT_RECEIPT`; una reserva que la tarea de vencimientos ya liberó vuelve a tomar su cupo solo si sigue libre |
 | Pago acreditado cuya inscripción ya no está confirmada, o cuyo evento se canceló | Pide la devolución total y envía `PAYMENT_REFUND_REQUESTED` |
-| Pago tardío o segundo pago de la misma inscripción | Pide su devolución sin tomar cupo |
+| Pago aprobado después del vencimiento, aprobado a tiempo pero con su cupo liberado ya ocupado, o segundo pago de la misma inscripción | Pide su devolución sin tomar cupo |
 | Devolución parcial, contracargo o mediación | Cancela la inscripción, deja el caso en revisión y envía `PAYMENT_REFUNDED` o `PAYMENT_CHARGEBACK` |
+| Pago rechazado o todavía pendiente | No cambia nada: la inscripción sigue en `AWAITING_PAYMENT`, quien compra puede volver a pagar con un checkout nuevo mientras dure la reserva, y la tarea de vencimientos libera el cupo cuando termina |
+
+Las reglas de tiempo se juzgan en el `approvedAt` del pago, no al procesarlo:
+`CheckoutEligibility.verifyApproval` revisa la reserva en ese instante, y una inscripción ya
+`EXPIRED` se readmite (`Event.readmitAttendees`) solo si su cupo sigue libre y quien compra no
+tiene otra inscripción activa más nueva. Iniciar o entregar un checkout (`verify`) sigue
+exigiendo una reserva vigente.
 
 Cada intento acredita como mucho un pago, y la evidencia más vieja o repetida no repite
 efectos. Los avisos se encolan en la misma transacción, así una liquidación revertida
@@ -268,7 +281,9 @@ devuelve el estado, sin datos de la persona.
 un lease de 60 segundos, fuera de transacciones. Una autorización revocada o vencida deja
 la cuenta para reconectar; `RenewalFailureRecorder` guarda el fallo y encola
 `PAYMENT_ACCOUNT_RECONNECT_REQUIRED` (email y push) una sola vez por conexión (`V58`).
-Los fallos temporales se reintentan a los cinco minutos.
+Los fallos temporales se reintentan a los cinco minutos. `PaymentCredentialRenewalScheduler` corre
+solo con `app.payments.enabled`, con demora inicial `app.payments.initial-delay-ms` (30000 por
+defecto para esta tarea) y demora fija `app.payments.renewal-delay-ms` (300000).
 
 ### Datos
 

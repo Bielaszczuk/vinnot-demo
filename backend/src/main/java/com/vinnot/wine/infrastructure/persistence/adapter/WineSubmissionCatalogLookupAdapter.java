@@ -61,6 +61,13 @@ public class WineSubmissionCatalogLookupAdapter implements WineSubmissionCatalog
     }
 
     @Override
+    public Optional<RegionEntry> matchRegionInAnyCountry(String name) {
+        return single(regionRepository.findAll().stream()
+                .filter(region -> CatalogNameNormalizer.sameName(name, region.getName()))
+                .toList(), WineSubmissionCatalogLookupAdapter::entry);
+    }
+
+    @Override
     public Optional<CatalogEntry> matchWinery(String name) {
         if (CatalogNameNormalizer.normalize(name).isEmpty()) {
             return Optional.empty();

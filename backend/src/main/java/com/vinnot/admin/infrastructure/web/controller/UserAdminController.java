@@ -1,5 +1,7 @@
 package com.vinnot.admin.infrastructure.web.controller;
 
+import com.vinnot.admin.application.query.model.AdminUserSortField;
+import com.vinnot.shared.infrastructure.web.sort.SortParameters;
 import com.vinnot.admin.application.port.in.GetAdminUserByIdUseCase;
 import com.vinnot.admin.application.port.in.SearchAdminUsersUseCase;
 import com.vinnot.admin.application.query.model.GetAdminUserByIdQuery;
@@ -64,10 +66,13 @@ public class UserAdminController {
     public ResponseEntity<PageResult<UserAdminResponse>> list(
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(required = false) String sortDirection) {
 
         PageResult<UserAdminResponse> response = searchUseCase.execute(
-                new SearchAdminUsersQuery(search, page, size));
+                new SearchAdminUsersQuery(search, page, size,
+                        SortParameters.parse(sortBy, sortDirection, AdminUserSortField.class)));
         return ResponseEntity.ok(response);
     }
 

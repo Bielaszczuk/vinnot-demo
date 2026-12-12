@@ -22,14 +22,14 @@
 
 1. La persona abre Eventos.
 2. Si compartió su ubicación y no aplicó filtros, el cliente pide `GET /events/discovery` con un radio de 100 km y hasta 50 eventos.
-3. La API devuelve los eventos cercanos y, aparte, otros eventos vigentes fuera del radio.
-4. El cliente muestra los cercanos y luego los demás, con fecha, lugar, tipo y precio.
+3. La API devuelve los eventos dentro del radio; `otherEvents` queda vacío siempre que haya al menos un evento cercano.
+4. El cliente muestra los eventos cercanos, con fecha, lugar, tipo y precio.
 
 ## Flujos alternativos
 
 - 2a. Sin ubicación o con filtros de texto, tipo, país o región: el cliente pide `GET /events` paginado con esos filtros.
 - 2b. En la app, la persona busca una zona: la app la geocodifica y pide `GET /events/nearby` con radio de 100 km.
-- 3a. No hay eventos cercanos: se muestran solo los otros eventos, sin presentarlos como cercanos.
+- 3a. No hay eventos cercanos: la API devuelve en `otherEvents` todos los eventos vigentes ordenados por distancia; se muestran solo los otros eventos, sin presentarlos como cercanos.
 - 3b. Coordenadas, radio o paginación inválidos: la API responde 422.
 - 4a. En la app, los eventos con coordenadas también se ven en un mapa, centrado con un zoom cercano (unos 30 km) en la zona buscada, la ubicación de la persona o el primer evento.
 
@@ -51,11 +51,11 @@ sequenceDiagram
     U->>C: Abre Eventos
     C->>API: GET /events/discovery (100 km)
     API->>DB: Eventos vigentes por distancia
-    API->>C: nearbyEvents y otherEvents
-    C->>U: Cercanos y otros eventos
+    API->>C: nearbyEvents, u otherEvents si no hay cercanos
+    C->>U: Eventos cercanos, o los demás
 ```
 
-[Ver diagrama de «UC-EVT-01 · Descubrir eventos» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-events-use-cases-uc-evt-01-discover-events-952f405d0277.svg)
+[Ver diagrama de «UC-EVT-01 · Descubrir eventos» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-events-use-cases-uc-evt-01-discover-events-572461d9caaf.svg)
 
 Diagrama de componentes en Lucidchart: [WEB UC-EVT-01](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [APK UC-EVT-01](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit).
 

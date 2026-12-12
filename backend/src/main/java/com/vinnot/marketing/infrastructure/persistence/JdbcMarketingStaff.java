@@ -1,7 +1,7 @@
 package com.vinnot.marketing.infrastructure.persistence;
 
 import com.vinnot.marketing.application.port.out.AdminRecipients;
-import com.vinnot.marketing.application.port.out.ReviewerEmails;
+import com.vinnot.marketing.application.port.out.ReviewerDirectory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -12,11 +12,11 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The administrators who approve social posts: active, not locked accounts holding {@code ROLE_ADMIN}, and the emails of
- * whoever reviewed or edited a post (#489).
+ * The administrators who approve social posts: active, not locked accounts holding {@code ROLE_ADMIN}, and the email and
+ * username of whoever reviewed or edited a post (#489, #556).
  */
 @Component
-public class JdbcMarketingStaff implements AdminRecipients, ReviewerEmails {
+public class JdbcMarketingStaff implements AdminRecipients, ReviewerDirectory {
     private final JdbcTemplate jdbc;
 
     public JdbcMarketingStaff(JdbcTemplate jdbc) {
@@ -32,14 +32,15 @@ public class JdbcMarketingStaff implements AdminRecipients, ReviewerEmails {
     }
 
     @Override
-    public Map<UUID, String> emailsOf(Collection<UUID> accountIds) {
-        Map<UUID, String> emails = new HashMap<>();
+    public Map<UUID, Reviewer> reviewersOf(Collection<UUID> accountIds) {
+        Map<UUID, Reviewer> reviewers = new HashMap<>();
         if (accountIds.isEmpty()) {
-            return emails;
+            return reviewers;
         }
-        jdbc.query("SELECT id, email FROM users WHERE id = ANY(?)",
-                row -> { emails.put(row.getObject("id", UUID.class), row.getString("email")); },
+        jdbc.query("SELECT id, email, username FROM users WHERE id = ANY(?)",
+                row -> { reviewers.put(row.getObject("id", UUID.class),
+                        new Reviewer(row.getString("email"), row.getString("username"))); },
                 (Object) accountIds.toArray(UUID[]::new));
-        return emails;
+        return reviewers;
     }
 }

@@ -103,7 +103,7 @@ them as completed.
 3. To change the status, use the "Status" field in "Basic information":
    - "Draft": the event is not shown to the public.
    - "Published": the event appears on Vinnot and accepts registrations.
-   - "Completed": the event is over.
+   - "Completed": the event is over. It is offered only for an event that is published, sold out or postponed, not for a draft.
 4. Choose "Save changes".
 
 Notes:
@@ -111,7 +111,7 @@ Notes:
 - The "Status" field does not offer "Cancelled". To cancel an event, use the "Cancel event" action (see the next section), which notifies registered people and refunds payments.
 - "Sold out" is set by the system when the capacity fills up and removed when a place frees up; you do not choose it. On the web, a sold-out event shows as "Published" in the editor; saving other changes keeps it sold out.
 - A cancelled event cannot change status again.
-- A completed event can go back to "Published" or "Draft", but it cannot be cancelled.
+- A completed event is final: it can no longer go back to "Published" or "Draft", be postponed or be cancelled.
 - If you empty an optional field, such as the phone or the website, and save, that value is cleared; fields you do not touch keep their value.
 - You can only edit your own events.
 

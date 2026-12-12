@@ -1,8 +1,8 @@
 package com.vinnot.marketing.infrastructure.render;
 
 import com.vinnot.marketing.application.model.SlideDeck;
-import com.vinnot.marketing.application.port.out.SlideRenderer;
 import com.vinnot.marketing.domain.model.PostCopy;
+import com.vinnot.marketing.infrastructure.render.SlideStack.Block;
 
 import java.awt.Color;
 import java.awt.Font;
@@ -11,6 +11,10 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+
+import static com.vinnot.marketing.infrastructure.render.SlideStack.gap;
+import static com.vinnot.marketing.infrastructure.render.SlideStack.height;
+import static com.vinnot.marketing.infrastructure.render.SlideStack.stack;
 
 /**
  * Lays out the three slide kinds of #492 on a prepared canvas: the cover (hero image, hook, wordmark), the content cards
@@ -88,16 +92,9 @@ final class SlidePainter {
     }
 
     void content(Graphics2D graphics, PostCopy.Slide slide, int position, int total) {
-        graphics.drawImage(art.background(), 0, 0, null);
-        corners(graphics);
-        FittedText marker = TextFitter.line(position + " / " + total, fonts.bodyMedium(), MARKER_SIZE, MARKER_TRACKING);
-        marker.drawCentered(graphics, SlidePalette.OLIVE, geometry.left(), geometry.top(), geometry.safeWidth());
-        FittedText wordmark = TextFitter.line(WORDMARK, fonts.display(), SMALL_WORDMARK, WORDMARK_TRACKING);
-        float wordmarkTop = geometry.safeBottom() - wordmark.height();
-        wordmark.drawCentered(graphics, SlidePalette.WINE, geometry.left(), wordmarkTop, geometry.safeWidth());
-
-        float regionTop = geometry.top() + marker.height() + GAP;
-        float regionBottom = wordmarkTop - GAP;
+        Region free = contentChrome(graphics, position, total, true);
+        float regionTop = free.top();
+        float regionBottom = free.bottom();
         float region = regionBottom - regionTop;
         List<Block> blocks = new ArrayList<>();
         blocks.add(text(fit(slide.title(), fonts.display(), TITLE, region * TITLE_SHARE), SlidePalette.WINE));
@@ -108,6 +105,23 @@ final class SlidePainter {
         }
         blocks.add(text(fit(slide.body(), fonts.body(), BODY, region * BODY_SHARE), SlidePalette.SEPIA));
         stack(graphics, blocks, regionTop, regionBottom);
+    }
+
+    /**
+     * The frame every content card shares: the paper, the corner flourishes when asked, the "n / total" marker and the small
+     * wordmark. Returns the free region between the marker and the wordmark.
+     */
+    Region contentChrome(Graphics2D graphics, int position, int total, boolean withCorners) {
+        graphics.drawImage(art.background(), 0, 0, null);
+        if (withCorners) {
+            corners(graphics);
+        }
+        FittedText marker = TextFitter.line(position + " / " + total, fonts.bodyMedium(), MARKER_SIZE, MARKER_TRACKING);
+        marker.drawCentered(graphics, SlidePalette.OLIVE, geometry.left(), geometry.top(), geometry.safeWidth());
+        FittedText wordmark = TextFitter.line(WORDMARK, fonts.display(), SMALL_WORDMARK, WORDMARK_TRACKING);
+        float wordmarkTop = geometry.safeBottom() - wordmark.height();
+        wordmark.drawCentered(graphics, SlidePalette.WINE, geometry.left(), wordmarkTop, geometry.safeWidth());
+        return new Region(geometry.top() + marker.height() + GAP, wordmarkTop - GAP);
     }
 
     void closing(Graphics2D graphics, SlideDeck deck) {
@@ -146,29 +160,8 @@ final class SlidePainter {
         }
     }
 
-    /**
-     * Draws the blocks one under the other, centred as a group between {@code top} and {@code bottom}. Every box is
-     * budgeted from the same region, so an overflow is a layout defect and fails instead of drawing text over art.
-     */
-    private static void stack(Graphics2D graphics, List<Block> blocks, float top, float bottom) {
-        float total = height(blocks);
-        if (total > bottom - top + 1f) {
-            throw new SlideRenderer.SlideRenderingException(SlideRenderer.Reason.TEXT_DOES_NOT_FIT,
-                    "Slide layout of " + Math.round(total) + "px overflows its " + Math.round(bottom - top) + "px region");
-        }
-        float cursor = top + Math.max(0f, (bottom - top - total) / 2f);
-        for (Block block : blocks) {
-            block.painter().paint(graphics, cursor);
-            cursor += block.height();
-        }
-    }
-
     private Block text(FittedText text, Color color) {
         return new Block(text.height(), (graphics, top) -> text.drawCentered(graphics, color, geometry.left(), top, geometry.safeWidth()));
-    }
-
-    private static float height(List<Block> blocks) {
-        return (float) blocks.stream().mapToDouble(Block::height).sum();
     }
 
     private Block image(BufferedImage image) {
@@ -184,19 +177,14 @@ final class SlidePainter {
                 width, height, null));
     }
 
-    private static Block gap(float height) {
-        return new Block(height, (graphics, top) -> { });
-    }
-
     /** Largest and floor font size of a text role, and its line pitch as a multiple of the font's line height. */
-    private record TextStyle(float maxSize, float minSize, float lineSpacing) {
+    record TextStyle(float maxSize, float minSize, float lineSpacing) {
     }
 
-    private record Block(float height, Painter painter) {
-    }
-
-    @FunctionalInterface
-    private interface Painter {
-        void paint(Graphics2D graphics, float top);
+    /** A vertical band of the canvas, from {@code top} to {@code bottom}. */
+    record Region(float top, float bottom) {
+        float height() {
+            return bottom - top;
+        }
     }
 }

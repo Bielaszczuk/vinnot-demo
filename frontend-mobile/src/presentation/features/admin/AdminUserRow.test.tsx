@@ -47,6 +47,7 @@ it.each([
   [{}, "Active", "Activo"],
   [{ enabled: false }, "Disabled", "Deshabilitado"],
   [{ locked: true, enabled: false }, "Suspended", "Suspendida"],
+  [{ emailVerified: false }, "Email not verified", "Correo sin verificar"],
 ] as const)(
   "updates status, role and missing last-access label when language changes (%s)",
   async (overrides, english, spanish) => {

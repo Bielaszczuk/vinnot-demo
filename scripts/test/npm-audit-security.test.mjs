@@ -4,7 +4,7 @@ import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { evaluateNpmAudit } from '../audit-npm-dependencies.mjs';
+import { evaluateNpmAudit, temporaryAdvisoryExceptions } from '../audit-npm-dependencies.mjs';
 import { fileURLToPath } from 'node:url';
 import { readBackportManifest, backportManifestHash, backportManifestHashes } from '../../frontend-mobile/scripts/apply-security-backports.mjs';
 const lockContents = readFileSync(new URL('../../frontend-mobile/package-lock.json', import.meta.url));
@@ -128,4 +128,67 @@ test('projects without a reviewed backport manifest never pass high findings', (
   for (const project of ['frontend-react', 'unknown', 'toString', '__proto__']) {
     assert.throws(() => evaluateNpmAudit(docsSiteArgs({ project })), /not verified/);
   }
+});
+
+// Temporary exception for GHSA-fc5q-39xc-vjpf (issue #564): picomatch with no fixed release.
+const picomatchAdvisory = { source: 1247710, url: 'https://github.com/advisories/GHSA-fc5q-39xc-vjpf', name: 'picomatch',
+  dependency: 'picomatch', severity: 'high', range: '<=4.0.7' };
+const beforeExpiry = new Date('2026-11-18T00:00:00Z');
+const projectLocks = {
+  'frontend-react': readFileSync(new URL('../../frontend-react/package-lock.json', import.meta.url)),
+  'frontend-mobile': lockContents,
+  'docs-site': docsSite.lockContents,
+};
+function picomatchFixture(project) {
+  const nodes = Object.keys(temporaryAdvisoryExceptions[0].paths[project]);
+  return totals({ auditReportVersion: 2, vulnerabilities: {
+    picomatch: { name: 'picomatch', severity: 'high', nodes, via: [{ ...picomatchAdvisory }] },
+    tinyglobby: { name: 'tinyglobby', severity: 'high', nodes: ['node_modules/tinyglobby'], via: ['picomatch'] },
+    vite: { name: 'vite', severity: 'high', nodes: ['node_modules/vite'], via: ['picomatch', 'tinyglobby'] },
+  } });
+}
+const picomatchArgs = (project, change) => ({ report: picomatchFixture(project), auditStatus: 1, project,
+  lockContents: projectLocks[project], remediationProof: undefined, now: beforeExpiry, ...change });
+test('the picomatch exception passes only its advisory at the reviewed install paths, without backport proof', () => {
+  for (const project of ['frontend-react', 'frontend-mobile', 'docs-site']) {
+    const report = picomatchFixture(project); const snapshot = JSON.stringify(report);
+    const result = evaluateNpmAudit(picomatchArgs(project, { report }));
+    assert.deepEqual(result, { exception: true, remediatedAdvisories: [],
+      temporaryExceptions: [{ advisory: picomatchAdvisory.url, issue: 564, expires: '2026-12-31' }] });
+    assert.equal(JSON.stringify(report), snapshot);
+  }
+});
+test('the picomatch exception blocks again after its expiry date', () => {
+  assert.equal(evaluateNpmAudit(picomatchArgs('frontend-react', { now: new Date('2026-12-31T23:59:59Z') })).exception, true);
+  for (const now of [new Date('2027-01-01T00:00:00Z'), new Date('invalid')]) {
+    assert.throws(() => evaluateNpmAudit(picomatchArgs('frontend-react', { now })), /expired on 2026-12-31 \(issue #564\)/);
+  }
+});
+test('the picomatch exception never covers other paths, versions, projects or advisory fields', () => {
+  const lock = JSON.parse(projectLocks['frontend-react']); lock.packages['node_modules/picomatch'].version = '4.0.8';
+  assert.throws(() => evaluateNpmAudit(picomatchArgs('frontend-react', { lockContents: JSON.stringify(lock) })), /Unreviewed vulnerable package/);
+  for (const project of ['unknown', 'toString', '__proto__']) {
+    assert.throws(() => evaluateNpmAudit(picomatchArgs('frontend-react', { project })), /Unreviewed vulnerable package/);
+  }
+  for (const alter of [r => r.vulnerabilities.picomatch.nodes.push('node_modules/other/node_modules/picomatch'),
+    r => r.vulnerabilities.picomatch.nodes = [], r => r.vulnerabilities.picomatch.severity = 'critical',
+    r => r.vulnerabilities.picomatch.via[0].source++, r => r.vulnerabilities.picomatch.via[0].range = '<=4.0.8',
+    r => r.vulnerabilities.picomatch.via[0].severity = 'critical', r => r.vulnerabilities.picomatch.via[0].dependency = 'other',
+    r => r.vulnerabilities.vite.via = [{ ...picomatchAdvisory, name: 'vite', dependency: 'vite' }],
+    r => r.vulnerabilities.vite.via.push({ ...picomatchAdvisory, url: 'https://github.com/advisories/GHSA-other' }),
+    r => r.vulnerabilities.vite.via = []]) {
+    const report = picomatchFixture('frontend-react'); alter(report); totals(report);
+    assert.throws(() => evaluateNpmAudit(picomatchArgs('frontend-react', { report })));
+  }
+});
+test('entries that also reach a backported root still need the verified backport proof', () => {
+  const report = docsSiteFixture();
+  report.vulnerabilities.picomatch = { name: 'picomatch', severity: 'high',
+    nodes: Object.keys(temporaryAdvisoryExceptions[0].paths['docs-site']), via: [{ ...picomatchAdvisory }] };
+  report.vulnerabilities.micromatch.via.push('picomatch'); totals(report);
+  const result = evaluateNpmAudit(docsSiteArgs({ report, now: beforeExpiry }));
+  assert.equal(result.exception, true);
+  assert.deepEqual(result.remediatedAdvisories, [advisories.braces.url]);
+  assert.equal(result.backportManifestHash, backportManifestHashes['docs-site']);
+  assert.throws(() => evaluateNpmAudit(docsSiteArgs({ report, now: beforeExpiry, remediationProof: undefined })), /not verified/);
 });

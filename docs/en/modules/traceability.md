@@ -9,26 +9,26 @@ test totals count references, not files.
 
 | Module | Use cases | Web requirements | APK requirements | Test cases | Backend tests | Web tests | App tests |
 |---|---|---|---|---|---|---|---|
-| [Users and account](users/README.md) | 23 | 30 | 35 | 68 | 59 | 34 | 44 |
-| [Legal](legal/README.md) | 8 | 7 | 7 | 27 | 18 | 11 | 11 |
+| [Users and account](users/README.md) | 23 | 30 | 36 | 74 | 61 | 35 | 45 |
+| [Legal](legal/README.md) | 8 | 7 | 7 | 28 | 18 | 11 | 11 |
 | [Wines](wines/README.md) | 9 | 12 | 27 | 53 | 42 | 11 | 25 |
-| [Wineries and regions](wineries/README.md) | 3 | 4 | 5 | 13 | 8 | 4 | 6 |
-| [Reviews](reviews/README.md) | 7 | 10 | 10 | 33 | 24 | 10 | 10 |
+| [Wineries and regions](wineries/README.md) | 3 | 4 | 5 | 13 | 9 | 4 | 6 |
+| [Reviews](reviews/README.md) | 7 | 11 | 11 | 33 | 24 | 10 | 10 |
 | [Cellar](cellar/README.md) | 6 | 7 | 8 | 26 | 13 | 11 | 8 |
-| [Community](community/README.md) | 4 | 4 | 4 | 23 | 13 | 8 | 4 |
-| [Events and tickets](events/README.md) | 9 | 16 | 15 | 46 | 30 | 21 | 15 |
+| [Community](community/README.md) | 13 | 21 | 22 | 76 | 39 | 34 | 30 |
+| [Events and tickets](events/README.md) | 9 | 16 | 16 | 46 | 30 | 21 | 15 |
 | [Payments](payments/README.md) | 6 | 3 | 2 | 30 | 32 | 12 | 12 |
 | [Wine routes](wine-routes/README.md) | 4 | 7 | 7 | 15 | 4 | 7 | 11 |
 | [Sharing](sharing/README.md) | 3 | 7 | 8 | 15 | 4 | 5 | 5 |
 | [Notifications](notifications/README.md) | 7 | 9 | 14 | 43 | 58 | 5 | 28 |
-| [Activity](activity/README.md) | 3 | 0 | 4 | 15 | 11 | 0 | 8 |
+| [Activity](activity/README.md) | 3 | 0 | 4 | 16 | 11 | 0 | 8 |
 | [Points and seals](gamification/README.md) | 4 | 8 | 9 | 24 | 24 | 15 | 17 |
 | [AI profiles and comparisons](ai/README.md) | 4 | 8 | 10 | 20 | 20 | 5 | 8 |
-| [Social media marketing](marketing/README.md) | 10 | 31 | 3 | 66 | 108 | 56 | 19 |
+| [Social media marketing](marketing/README.md) | 12 | 37 | 8 | 87 | 154 | 78 | 73 |
 | [Support and public information](support/README.md) | 3 | 5 | 5 | 10 | 6 | 8 | 7 |
-| [Partners](partner/README.md) | 6 | 7 | 7 | 23 | 12 | 12 | 14 |
-| [Administration and moderation](admin/README.md) | 15 | 34 | 33 | 64 | 58 | 41 | 34 |
-| **Total** | **134** | **209** | **213** | **614** | **544** | **276** | **286** |
+| [Partners](partner/README.md) | 6 | 7 | 7 | 23 | 13 | 12 | 14 |
+| [Administration and moderation](admin/README.md) | 15 | 34 | 33 | 64 | 58 | 42 | 34 |
+| **Total** | **145** | **233** | **239** | **696** | **620** | **326** | **367** |
 
 ## Users and account
 
@@ -38,19 +38,19 @@ The module matrix is in [Testing](users/testing.md).
 |---|---|---|---|---|---|
 | [`UC-USR-01`](users/use-cases/uc-usr-01-sign-up.md) | RF-WEB-USR-01, RF-WEB-USR-02, RF-WEB-USR-03, RF-APK-USR-01, RF-APK-USR-02, RF-APK-USR-03 | CP-USR-01, CP-USR-02, CP-USR-03, CP-USR-04 | 5 | 3 | 2 |
 | [`UC-USR-02`](users/use-cases/uc-usr-02-verify-email.md) | RF-WEB-USR-04, RF-APK-USR-04 | CP-USR-05, CP-USR-06, CP-USR-07 | 5 | 0 | 1 |
-| [`UC-USR-03`](users/use-cases/uc-usr-03-sign-in.md) | RF-WEB-USR-05, RF-WEB-USR-06, RF-APK-USR-05, RF-APK-USR-06 | CP-USR-08, CP-USR-09, CP-USR-10, CP-USR-11, CP-USR-12, CP-USR-67 | 5 | 5 | 3 |
+| [`UC-USR-03`](users/use-cases/uc-usr-03-sign-in.md) | RF-WEB-USR-05, RF-WEB-USR-06, RF-APK-USR-05, RF-APK-USR-06 | CP-USR-08, CP-USR-09, CP-USR-10, CP-USR-11, CP-USR-12, CP-USR-67, CP-USR-73 | 5 | 5 | 3 |
 | [`UC-USR-04`](users/use-cases/uc-usr-04-social-sign-in.md) | RF-WEB-USR-07, RF-WEB-USR-08, RF-APK-USR-07, RF-APK-USR-08, RF-APK-USR-09, RF-APK-USR-10 | CP-USR-13, CP-USR-14, CP-USR-15, CP-USR-16 | 4 | 2 | 3 |
 | [`UC-USR-05`](users/use-cases/uc-usr-05-complete-profile.md) | RF-WEB-USR-09, RF-APK-USR-11 | CP-USR-17, CP-USR-18 | 1 | 0 | 2 |
 | [`UC-USR-06`](users/use-cases/uc-usr-06-restore-session.md) | RF-WEB-USR-10, RF-WEB-USR-11, RF-APK-USR-12, RF-APK-USR-13 | CP-USR-19, CP-USR-20, CP-USR-21, CP-USR-22 | 5 | 4 | 5 |
-| [`UC-USR-07`](users/use-cases/uc-usr-07-resume-protected-destination.md) | RF-WEB-USR-12, RF-APK-USR-14 | CP-USR-23, CP-USR-24 | 1 | 2 | 4 |
+| [`UC-USR-07`](users/use-cases/uc-usr-07-resume-protected-destination.md) | RF-WEB-USR-12, RF-APK-USR-14 | CP-USR-23, CP-USR-24, CP-USR-74 | 1 | 2 | 4 |
 | [`UC-USR-08`](users/use-cases/uc-usr-08-sign-out.md) | RF-WEB-USR-13, RF-APK-USR-15 | CP-USR-25, CP-USR-26 | 2 | 2 | 2 |
 | [`UC-USR-09`](users/use-cases/uc-usr-09-request-password-recovery.md) | RF-WEB-USR-14, RF-APK-USR-16 | CP-USR-27, CP-USR-28 | 2 | 1 | 0 |
 | [`UC-USR-10`](users/use-cases/uc-usr-10-reset-password.md) | RF-WEB-USR-15, RF-APK-USR-17 | CP-USR-29, CP-USR-30, CP-USR-31 | 3 | 0 | 2 |
 | [`UC-USR-11`](users/use-cases/uc-usr-11-confirm-email-change.md) | RF-WEB-USR-16 | CP-USR-32, CP-USR-33 | 2 | 0 | n/a |
 | [`UC-USR-12`](users/use-cases/uc-usr-12-reauthenticate.md) | — | CP-USR-34, CP-USR-35, CP-USR-36 | 5 | 3 | 2 |
-| [`UC-USR-13`](users/use-cases/uc-usr-13-view-profile.md) | RF-WEB-USR-17, RF-WEB-USR-18, RF-APK-USR-18, RF-APK-USR-19, RF-APK-USR-20 | CP-USR-37 | 1 | 1 | 2 |
-| [`UC-USR-14`](users/use-cases/uc-usr-14-edit-profile.md) | RF-WEB-USR-19, RF-APK-USR-21 | CP-USR-38, CP-USR-39, CP-USR-40, CP-USR-41 | 3 | 2 | 1 |
-| [`UC-USR-15`](users/use-cases/uc-usr-15-change-avatar.md) | RF-WEB-USR-20, RF-APK-USR-22 | CP-USR-42, CP-USR-43, CP-USR-44, CP-USR-45 | 1 | 1 | 2 |
+| [`UC-USR-13`](users/use-cases/uc-usr-13-view-profile.md) | RF-WEB-USR-17, RF-WEB-USR-18, RF-APK-USR-18, RF-APK-USR-19, RF-APK-USR-20, RF-APK-USR-36 | CP-USR-37, CP-USR-70 | 1 | 1 | 2 |
+| [`UC-USR-14`](users/use-cases/uc-usr-14-edit-profile.md) | RF-WEB-USR-19, RF-APK-USR-21 | CP-USR-38, CP-USR-39, CP-USR-40, CP-USR-41, CP-USR-71 | 3 | 2 | 1 |
+| [`UC-USR-15`](users/use-cases/uc-usr-15-change-avatar.md) | RF-WEB-USR-20, RF-APK-USR-22 | CP-USR-42, CP-USR-43, CP-USR-72, CP-USR-44, CP-USR-45 | 1 | 1 | 2 |
 | [`UC-USR-16`](users/use-cases/uc-usr-16-change-password.md) | RF-WEB-USR-21, RF-APK-USR-23 | CP-USR-46, CP-USR-47, CP-USR-48, CP-USR-68 | 4 | 2 | 1 |
 | [`UC-USR-17`](users/use-cases/uc-usr-17-request-email-change.md) | RF-WEB-USR-22, RF-APK-USR-24 | CP-USR-49, CP-USR-50 | 1 | 2 | 1 |
 | [`UC-USR-18`](users/use-cases/uc-usr-18-deactivate-account.md) | RF-WEB-USR-23, RF-APK-USR-25 | CP-USR-51, CP-USR-52, CP-USR-53 | 3 | 1 | 2 |
@@ -67,7 +67,7 @@ The module matrix is in [Testing](legal/testing.md).
 | Use case | Requirements | Test cases | Backend | Web | App |
 |---|---|---|---|---|---|
 | [`UC-LEG-01`](legal/use-cases/uc-leg-01-legal-centre.md) | RF-WEB-LEG-01, RF-APK-LEG-01 | CP-LEG-01, CP-LEG-02 | 2 | 1 | 1 |
-| [`UC-LEG-02`](legal/use-cases/uc-leg-02-accept-at-sign-up.md) | RF-WEB-LEG-02, RF-APK-LEG-02 | CP-LEG-03, CP-LEG-04, CP-LEG-05, CP-LEG-06, CP-LEG-07 | 3 | 3 | 3 |
+| [`UC-LEG-02`](legal/use-cases/uc-leg-02-accept-at-sign-up.md) | RF-WEB-LEG-02, RF-APK-LEG-02 | CP-LEG-03, CP-LEG-04, CP-LEG-05, CP-LEG-06, CP-LEG-07, CP-LEG-28 | 3 | 3 | 3 |
 | [`UC-LEG-03`](legal/use-cases/uc-leg-03-check-acceptance.md) | RF-WEB-LEG-03, RF-APK-LEG-03 | CP-LEG-08, CP-LEG-09, CP-LEG-10, CP-LEG-11 | 2 | 3 | 3 |
 | [`UC-LEG-04`](legal/use-cases/uc-leg-04-accept-current-version.md) | RF-WEB-LEG-04, RF-WEB-LEG-05, RF-WEB-LEG-06, RF-APK-LEG-04, RF-APK-LEG-05, RF-APK-LEG-06 | CP-LEG-12, CP-LEG-13, CP-LEG-14, CP-LEG-15 | 4 | 3 | 3 |
 | [`UC-LEG-05`](legal/use-cases/uc-leg-05-decline-and-sign-out.md) | RF-WEB-LEG-07, RF-APK-LEG-07 | CP-LEG-16, CP-LEG-17 | 0 | 1 | 1 |
@@ -98,7 +98,7 @@ The module matrix is in [Testing](wineries/testing.md).
 | Use case | Requirements | Test cases | Backend | Web | App |
 |---|---|---|---|---|---|
 | [`UC-WRY-01`](wineries/use-cases/uc-wry-01-view-winery.md) | RF-WEB-WRY-01, RF-WEB-WRY-02, RF-WEB-WRY-03, RF-WEB-WRY-04, RF-APK-WRY-01, RF-APK-WRY-02, RF-APK-WRY-03, RF-APK-WRY-04 | CP-WRY-01, CP-WRY-02, CP-WRY-03, CP-WRY-04, CP-WRY-05 | 3 | 3 | 4 |
-| [`UC-WRY-02`](wineries/use-cases/uc-wry-02-search-wineries.md) | RF-APK-WRY-05 | CP-WRY-06, CP-WRY-07, CP-WRY-13, CP-WRY-08, CP-WRY-09 | 2 | n/a | 1 |
+| [`UC-WRY-02`](wineries/use-cases/uc-wry-02-search-wineries.md) | RF-APK-WRY-05 | CP-WRY-06, CP-WRY-07, CP-WRY-13, CP-WRY-08, CP-WRY-09 | 3 | n/a | 1 |
 | [`UC-WRY-03`](wineries/use-cases/uc-wry-03-countries-and-regions.md) | — | CP-WRY-10, CP-WRY-11, CP-WRY-12 | 3 | 1 | 1 |
 
 ## Reviews
@@ -107,7 +107,7 @@ The module matrix is in [Testing](reviews/testing.md).
 
 | Use case | Requirements | Test cases | Backend | Web | App |
 |---|---|---|---|---|---|
-| [`UC-REV-01`](reviews/use-cases/uc-rev-01-read-reviews.md) | RF-WEB-REV-01, RF-WEB-REV-02, RF-APK-REV-01, RF-APK-REV-02 | CP-REV-01, CP-REV-02, CP-REV-03, CP-REV-04, CP-REV-33 | 4 | 4 | 3 |
+| [`UC-REV-01`](reviews/use-cases/uc-rev-01-read-reviews.md) | RF-WEB-REV-01, RF-WEB-REV-02, RF-APK-REV-01, RF-APK-REV-02, RF-WEB-REV-11, RF-APK-REV-11 | CP-REV-01, CP-REV-02, CP-REV-03, CP-REV-04, CP-REV-33 | 4 | 4 | 3 |
 | [`UC-REV-02`](reviews/use-cases/uc-rev-02-publish-review.md) | RF-WEB-REV-03, RF-WEB-REV-04, RF-APK-REV-03, RF-APK-REV-04 | CP-REV-05, CP-REV-06, CP-REV-07, CP-REV-08, CP-REV-32 | 5 | 2 | 3 |
 | [`UC-REV-03`](reviews/use-cases/uc-rev-03-edit-review.md) | RF-WEB-REV-05, RF-APK-REV-05 | CP-REV-09, CP-REV-10, CP-REV-11, CP-REV-12, CP-REV-13 | 3 | 1 | 1 |
 | [`UC-REV-04`](reviews/use-cases/uc-rev-04-delete-review.md) | RF-WEB-REV-06, RF-APK-REV-06 | CP-REV-14, CP-REV-15, CP-REV-16, CP-REV-17, CP-REV-18 | 2 | 1 | 1 |
@@ -138,6 +138,15 @@ The module matrix is in [Testing](community/testing.md).
 | [`UC-COM-02`](community/use-cases/uc-com-02-block-user.md) | RF-WEB-COM-03, RF-APK-COM-03 | CP-COM-09, CP-COM-10, CP-COM-11, CP-COM-12, CP-COM-13, CP-COM-14 | 2 | 2 | 1 |
 | [`UC-COM-03`](community/use-cases/uc-com-03-my-community.md) | RF-WEB-COM-04, RF-APK-COM-04 | CP-COM-15, CP-COM-16, CP-COM-17, CP-COM-18 | 2 | 2 | 1 |
 | [`UC-COM-04`](community/use-cases/uc-com-04-report-outcome-and-retention.md) | — | CP-COM-19, CP-COM-20, CP-COM-21, CP-COM-76 | 4 | n/a | n/a |
+| [`UC-COM-05`](community/use-cases/uc-com-05-follow-member.md) | RF-WEB-COM-05, RF-WEB-COM-06, RF-APK-COM-05, RF-APK-COM-06, RF-APK-COM-22 | CP-COM-22, CP-COM-23, CP-COM-24, CP-COM-25, CP-COM-26, CP-COM-27, CP-COM-28 | 3 | 3 | 4 |
+| [`UC-COM-06`](community/use-cases/uc-com-06-view-public-profile.md) | RF-WEB-COM-07, RF-WEB-COM-08, RF-WEB-COM-09, RF-APK-COM-07, RF-APK-COM-08, RF-APK-COM-09 | CP-COM-29, CP-COM-30, CP-COM-31, CP-COM-32, CP-COM-33, CP-COM-34 | 3 | 2 | 3 |
+| [`UC-COM-07`](community/use-cases/uc-com-07-view-follow-lists.md) | RF-WEB-COM-10, RF-APK-COM-10 | CP-COM-35, CP-COM-36, CP-COM-37, CP-COM-38 | 1 | 1 | 1 |
+| [`UC-COM-08`](community/use-cases/uc-com-08-following-feed-and-suggestions.md) | RF-WEB-COM-11, RF-WEB-COM-12, RF-APK-COM-11, RF-APK-COM-12 | CP-COM-39, CP-COM-40, CP-COM-41, CP-COM-42, CP-COM-43 | 1 | 3 | 2 |
+| [`UC-COM-09`](community/use-cases/uc-com-09-edit-public-profile.md) | RF-WEB-COM-13, RF-APK-COM-13 | CP-COM-44, CP-COM-45, CP-COM-46, CP-COM-47 | 3 | 3 | 1 |
+| [`UC-COM-10`](community/use-cases/uc-com-10-view-taste-profile.md) | RF-WEB-COM-14, RF-WEB-COM-17, RF-APK-COM-14, RF-APK-COM-17 | CP-COM-48, CP-COM-49, CP-COM-50, CP-COM-51, CP-COM-52, CP-COM-53, CP-COM-54 | 4 | 3 | 1 |
+| [`UC-COM-11`](community/use-cases/uc-com-11-explore-taste-wheel.md) | RF-WEB-COM-15, RF-WEB-COM-16, RF-WEB-COM-17, RF-APK-COM-15, RF-APK-COM-16, RF-APK-COM-17 | CP-COM-55, CP-COM-56, CP-COM-57, CP-COM-58, CP-COM-59, CP-COM-60 | 4 | 2 | 4 |
+| [`UC-COM-12`](community/use-cases/uc-com-12-take-taste-quiz.md) | RF-WEB-COM-18, RF-WEB-COM-19, RF-WEB-COM-20, RF-APK-COM-18, RF-APK-COM-19, RF-APK-COM-20 | CP-COM-61, CP-COM-62, CP-COM-63, CP-COM-64, CP-COM-65, CP-COM-66, CP-COM-67, CP-COM-68 | 4 | 6 | 8 |
+| [`UC-COM-13`](community/use-cases/uc-com-13-adjust-palate.md) | RF-WEB-COM-21, RF-APK-COM-21 | CP-COM-69, CP-COM-70, CP-COM-71, CP-COM-72, CP-COM-73, CP-COM-74 | 3 | 3 | 2 |
 
 ## Events and tickets
 
@@ -150,7 +159,7 @@ The module matrix is in [Testing](events/testing.md).
 | [`UC-EVT-03`](events/use-cases/uc-evt-03-register-for-event.md) | RF-WEB-EVT-08, RF-WEB-EVT-09, RF-WEB-EVT-10, RF-WEB-EVT-11, RF-WEB-EVT-12, RF-APK-EVT-08, RF-APK-EVT-09, RF-APK-EVT-10, RF-APK-EVT-11, RF-APK-EVT-12 | CP-EVT-11, CP-EVT-12, CP-EVT-13, CP-EVT-14, CP-EVT-15, CP-EVT-16, CP-EVT-17, CP-EVT-18, CP-EVT-19, CP-EVT-20 | 5 | 3 | 3 |
 | [`UC-EVT-04`](events/use-cases/uc-evt-04-confirm-attendance.md) | RF-WEB-EVT-13, RF-APK-EVT-13 | CP-EVT-21, CP-EVT-22, CP-EVT-23, CP-EVT-24 | 2 | 1 | 1 |
 | [`UC-EVT-05`](events/use-cases/uc-evt-05-cancel-registration.md) | RF-WEB-EVT-14, RF-APK-EVT-14 | CP-EVT-25, CP-EVT-26, CP-EVT-27, CP-EVT-28 | 2 | 2 | 1 |
-| [`UC-EVT-06`](events/use-cases/uc-evt-06-my-tickets.md) | RF-WEB-EVT-15 | CP-EVT-29, CP-EVT-30, CP-EVT-31, CP-EVT-32 | 1 | 2 | 2 |
+| [`UC-EVT-06`](events/use-cases/uc-evt-06-my-tickets.md) | RF-WEB-EVT-15, RF-APK-EVT-16 | CP-EVT-29, CP-EVT-30, CP-EVT-31, CP-EVT-32 | 1 | 2 | 2 |
 | [`UC-EVT-07`](events/use-cases/uc-evt-07-event-area.md) | RF-WEB-EVT-16, RF-APK-EVT-15 | CP-EVT-33, CP-EVT-34, CP-EVT-35, CP-EVT-36, CP-EVT-37 | 4 | 4 | 3 |
 | [`UC-EVT-08`](events/use-cases/uc-evt-08-event-lifecycle.md) | — | CP-EVT-38, CP-EVT-39, CP-EVT-40 | 3 | n/a | n/a |
 | [`UC-EVT-09`](events/use-cases/uc-evt-09-attendee-notices.md) | — | CP-EVT-41, CP-EVT-42, CP-EVT-43, CP-EVT-44, CP-EVT-45 | 8 | n/a | n/a |
@@ -209,7 +218,7 @@ The module matrix is in [Testing](activity/testing.md). Reading the signals to c
 
 | Use case | Requirements | Test cases | Backend | Web | App |
 |---|---|---|---|---|---|
-| [`UC-ACT-01`](activity/use-cases/uc-act-01-record-detail-view.md) | RF-APK-ACT-01, RF-APK-ACT-02 | CP-ACT-01, CP-ACT-02, CP-ACT-03, CP-ACT-04, CP-ACT-05, CP-ACT-06 | 4 | n/a | 4 |
+| [`UC-ACT-01`](activity/use-cases/uc-act-01-record-detail-view.md) | RF-APK-ACT-01, RF-APK-ACT-02 | CP-ACT-01, CP-ACT-02, CP-ACT-03, CP-ACT-04, CP-ACT-05, CP-ACT-06, CP-ACT-16 | 4 | n/a | 4 |
 | [`UC-ACT-02`](activity/use-cases/uc-act-02-record-app-open.md) | RF-APK-ACT-03, RF-APK-ACT-04 | CP-ACT-07, CP-ACT-08, CP-ACT-09, CP-ACT-10, CP-ACT-11 | 4 | n/a | 4 |
 | [`UC-ACT-03`](activity/use-cases/uc-act-03-purge-expired-signals.md) | — | CP-ACT-12, CP-ACT-13, CP-ACT-14, CP-ACT-15 | 3 | n/a | n/a |
 
@@ -241,18 +250,18 @@ The module matrix is in [Testing](marketing/testing.md).
 
 | Use case | Requirements | Test cases | Backend | Web | App |
 |---|---|---|---|---|---|
-| [`UC-MKT-01`](marketing/use-cases/uc-mkt-01-plan-week.md) | RF-WEB-MKT-01, RF-WEB-MKT-02, RF-WEB-MKT-03, RF-WEB-MKT-04, RF-WEB-MKT-16, RF-WEB-MKT-17, RF-WEB-MKT-32 | CP-MKT-01, CP-MKT-02, CP-MKT-03, CP-MKT-04, CP-MKT-05, CP-MKT-06, CP-MKT-07, CP-MKT-32, CP-MKT-33, CP-MKT-67, CP-MKT-68 | 14 | 5 | n/a |
-| [`UC-MKT-02`](marketing/use-cases/uc-mkt-02-approve-post.md) | RF-WEB-MKT-05, RF-WEB-MKT-06, RF-WEB-MKT-07, RF-WEB-MKT-16 | CP-MKT-08, CP-MKT-09, CP-MKT-10, CP-MKT-11, CP-MKT-12, CP-MKT-13, CP-MKT-34, CP-MKT-35, CP-MKT-36 | 9 | 11 | n/a |
-| [`UC-MKT-03`](marketing/use-cases/uc-mkt-03-wine-day-calendar.md) | RF-WEB-MKT-08 | CP-MKT-14, CP-MKT-15 | 4 | 6 | n/a |
-| [`UC-MKT-04`](marketing/use-cases/uc-mkt-04-render-post-media.md) | RF-WEB-MKT-09, RF-WEB-MKT-10, RF-WEB-MKT-11, RF-WEB-MKT-12, RF-WEB-MKT-13, RF-WEB-MKT-14, RF-WEB-MKT-18 | CP-MKT-16, CP-MKT-17, CP-MKT-18, CP-MKT-19, CP-MKT-20, CP-MKT-21, CP-MKT-22, CP-MKT-23, CP-MKT-24, CP-MKT-25, CP-MKT-26, CP-MKT-27, CP-MKT-28, CP-MKT-37, CP-MKT-38 | 18 | 5 | n/a |
-| [`UC-MKT-05`](marketing/use-cases/uc-mkt-05-new-illustration.md) | RF-WEB-MKT-15 | CP-MKT-29, CP-MKT-30, CP-MKT-31 | 4 | 5 | n/a |
-| [`UC-MKT-06`](marketing/use-cases/uc-mkt-06-publish-post.md) | RF-WEB-MKT-19, RF-WEB-MKT-20, RF-WEB-MKT-21, RF-WEB-MKT-22, RF-WEB-MKT-23, RF-WEB-MKT-31, RF-WEB-MKT-33, RF-APK-MKT-01 | CP-MKT-39, CP-MKT-40, CP-MKT-41, CP-MKT-42, CP-MKT-43, CP-MKT-44, CP-MKT-45, CP-MKT-46, CP-MKT-47, CP-MKT-69 | 23 | 5 | 5 |
-| [`UC-MKT-07`](marketing/use-cases/uc-mkt-07-retry-publication.md) | RF-WEB-MKT-24, RF-APK-MKT-01 | CP-MKT-48, CP-MKT-49, CP-MKT-50, CP-MKT-51 | 5 | 4 | 4 |
-| [`UC-MKT-08`](marketing/use-cases/uc-mkt-08-collect-metrics-weight-pillars.md) | RF-WEB-MKT-25, RF-WEB-MKT-26, RF-APK-MKT-01, RF-APK-MKT-02 | CP-MKT-52, CP-MKT-53, CP-MKT-54, CP-MKT-55 | 9 | 4 | 3 |
-| [`UC-MKT-09`](marketing/use-cases/uc-mkt-09-auto-approve-by-pillar.md) | RF-WEB-MKT-27, RF-WEB-MKT-28, RF-APK-MKT-02 | CP-MKT-56, CP-MKT-57, CP-MKT-58, CP-MKT-59, CP-MKT-60 | 10 | 5 | 4 |
-| [`UC-MKT-10`](marketing/use-cases/uc-mkt-10-connect-network-account.md) | RF-WEB-MKT-29, RF-WEB-MKT-30, RF-WEB-MKT-23, RF-APK-MKT-03 | CP-MKT-61, CP-MKT-62, CP-MKT-63, CP-MKT-64, CP-MKT-65, CP-MKT-66 | 14 | 6 | 3 |
-| [`UC-MKT-11`](marketing/use-cases/uc-mkt-11-reschedule-post.md) | RF-WEB-MKT-34, RF-APK-MKT-04 | CP-MKT-70, CP-MKT-71, CP-MKT-72, CP-MKT-73, CP-MKT-74 | 6 | 7 | 8 |
-| [`UC-MKT-12`](marketing/use-cases/uc-mkt-12-publish-post-now.md) | RF-WEB-MKT-35, RF-APK-MKT-04 | CP-MKT-75, CP-MKT-76, CP-MKT-77, CP-MKT-78, CP-MKT-79 | 6 | 5 | 6 |
+| [`UC-MKT-01`](marketing/use-cases/uc-mkt-01-plan-week.md) | RF-WEB-MKT-01, RF-WEB-MKT-02, RF-WEB-MKT-03, RF-WEB-MKT-04, RF-WEB-MKT-16, RF-WEB-MKT-17, RF-WEB-MKT-32, RF-WEB-MKT-36, RF-WEB-MKT-37, RF-APK-MKT-06 | CP-MKT-01, CP-MKT-02, CP-MKT-03, CP-MKT-04, CP-MKT-05, CP-MKT-06, CP-MKT-07, CP-MKT-32, CP-MKT-33, CP-MKT-67, CP-MKT-68, CP-MKT-81, CP-MKT-82, CP-MKT-85 | 22 | 8 | 6 |
+| [`UC-MKT-02`](marketing/use-cases/uc-mkt-02-approve-post.md) | RF-WEB-MKT-05, RF-WEB-MKT-06, RF-WEB-MKT-07, RF-WEB-MKT-16, RF-WEB-MKT-36, RF-APK-MKT-05 | CP-MKT-08, CP-MKT-09, CP-MKT-10, CP-MKT-11, CP-MKT-12, CP-MKT-13, CP-MKT-34, CP-MKT-35, CP-MKT-36, CP-MKT-83, CP-MKT-84, CP-MKT-86 | 14 | 14 | 8 |
+| [`UC-MKT-03`](marketing/use-cases/uc-mkt-03-wine-day-calendar.md) | RF-WEB-MKT-08, RF-APK-MKT-07 | CP-MKT-14, CP-MKT-15 | 4 | 6 | 7 |
+| [`UC-MKT-04`](marketing/use-cases/uc-mkt-04-render-post-media.md) | RF-WEB-MKT-09, RF-WEB-MKT-10, RF-WEB-MKT-11, RF-WEB-MKT-12, RF-WEB-MKT-13, RF-WEB-MKT-14, RF-WEB-MKT-18 | CP-MKT-16, CP-MKT-17, CP-MKT-18, CP-MKT-19, CP-MKT-20, CP-MKT-21, CP-MKT-22, CP-MKT-23, CP-MKT-24, CP-MKT-25, CP-MKT-26, CP-MKT-27, CP-MKT-28, CP-MKT-37, CP-MKT-38 | 29 | 6 | n/a |
+| [`UC-MKT-05`](marketing/use-cases/uc-mkt-05-new-illustration.md) | RF-WEB-MKT-15, RF-APK-MKT-08 | CP-MKT-29, CP-MKT-30, CP-MKT-31 | 4 | 6 | 7 |
+| [`UC-MKT-06`](marketing/use-cases/uc-mkt-06-publish-post.md) | RF-WEB-MKT-19, RF-WEB-MKT-20, RF-WEB-MKT-21, RF-WEB-MKT-22, RF-WEB-MKT-23, RF-WEB-MKT-31, RF-WEB-MKT-33, RF-APK-MKT-01 | CP-MKT-39, CP-MKT-40, CP-MKT-41, CP-MKT-42, CP-MKT-43, CP-MKT-44, CP-MKT-45, CP-MKT-46, CP-MKT-47, CP-MKT-69, CP-MKT-80 | 28 | 6 | 6 |
+| [`UC-MKT-07`](marketing/use-cases/uc-mkt-07-retry-publication.md) | RF-WEB-MKT-24, RF-APK-MKT-01 | CP-MKT-48, CP-MKT-49, CP-MKT-50, CP-MKT-51 | 5 | 4 | 6 |
+| [`UC-MKT-08`](marketing/use-cases/uc-mkt-08-collect-metrics-weight-pillars.md) | RF-WEB-MKT-25, RF-WEB-MKT-26, RF-APK-MKT-01, RF-APK-MKT-02 | CP-MKT-52, CP-MKT-53, CP-MKT-54, CP-MKT-55 | 9 | 5 | 6 |
+| [`UC-MKT-09`](marketing/use-cases/uc-mkt-09-auto-approve-by-pillar.md) | RF-WEB-MKT-27, RF-WEB-MKT-28, RF-APK-MKT-02 | CP-MKT-56, CP-MKT-57, CP-MKT-58, CP-MKT-59, CP-MKT-60, CP-MKT-87 | 10 | 5 | 6 |
+| [`UC-MKT-10`](marketing/use-cases/uc-mkt-10-connect-network-account.md) | RF-WEB-MKT-29, RF-WEB-MKT-30, RF-WEB-MKT-23, RF-APK-MKT-03 | CP-MKT-61, CP-MKT-62, CP-MKT-63, CP-MKT-64, CP-MKT-65, CP-MKT-66 | 15 | 6 | 6 |
+| [`UC-MKT-11`](marketing/use-cases/uc-mkt-11-reschedule-post.md) | RF-WEB-MKT-34, RF-APK-MKT-04 | CP-MKT-70, CP-MKT-71, CP-MKT-72, CP-MKT-73, CP-MKT-74 | 7 | 6 | 8 |
+| [`UC-MKT-12`](marketing/use-cases/uc-mkt-12-publish-post-now.md) | RF-WEB-MKT-35, RF-APK-MKT-04 | CP-MKT-75, CP-MKT-76, CP-MKT-77, CP-MKT-78, CP-MKT-79 | 7 | 6 | 7 |
 
 ## Support and public information
 
@@ -271,7 +280,7 @@ The module matrix is in [Testing](partner/testing.md).
 | Use case | Requirements | Test cases | Backend | Web | App |
 |---|---|---|---|---|---|
 | [`UC-PAR-01`](partner/use-cases/uc-par-01-list-own-events.md) | RF-WEB-PAR-01, RF-APK-PAR-01 | CP-PAR-01, CP-PAR-02 | 0 | 4 | 4 |
-| [`UC-PAR-02`](partner/use-cases/uc-par-02-create-event.md) | RF-WEB-PAR-02, RF-APK-PAR-02 | CP-PAR-03, CP-PAR-04, CP-PAR-05, CP-PAR-06 | 1 | 2 | 3 |
+| [`UC-PAR-02`](partner/use-cases/uc-par-02-create-event.md) | RF-WEB-PAR-02, RF-APK-PAR-02 | CP-PAR-03, CP-PAR-04, CP-PAR-05, CP-PAR-06 | 2 | 2 | 3 |
 | [`UC-PAR-03`](partner/use-cases/uc-par-03-edit-event.md) | RF-WEB-PAR-03, RF-WEB-PAR-04, RF-APK-PAR-03, RF-APK-PAR-04 | CP-PAR-07, CP-PAR-21, CP-PAR-23, CP-PAR-08, CP-PAR-09, CP-PAR-10, CP-PAR-22 | 4 | 4 | 2 |
 | [`UC-PAR-04`](partner/use-cases/uc-par-04-cancel-event.md) | RF-WEB-PAR-05, RF-APK-PAR-05 | CP-PAR-11, CP-PAR-12, CP-PAR-13, CP-PAR-14 | 2 | 2 | 3 |
 | [`UC-PAR-05`](partner/use-cases/uc-par-05-review-registrations.md) | RF-WEB-PAR-06, RF-WEB-PAR-07, RF-APK-PAR-06, RF-APK-PAR-07 | CP-PAR-15, CP-PAR-16, CP-PAR-17, CP-PAR-18 | 2 | 0 | 2 |
@@ -285,7 +294,7 @@ The module matrix is in [Testing](admin/testing.md).
 |---|---|---|---|---|---|
 | [`UC-ADM-01`](admin/use-cases/uc-adm-01-dashboard.md) | RF-WEB-ADM-01, RF-WEB-ADM-02, RF-APK-ADM-01, RF-APK-ADM-02 | CP-ADM-01, CP-ADM-02, CP-ADM-03 | 1 | 0 | 2 |
 | [`UC-ADM-02`](admin/use-cases/uc-adm-02-manage-wines.md) | RF-WEB-ADM-03, RF-WEB-ADM-04, RF-WEB-ADM-05, RF-WEB-ADM-06, RF-WEB-ADM-07, RF-WEB-ADM-08, RF-APK-ADM-03, RF-APK-ADM-04, RF-APK-ADM-05, RF-APK-ADM-06, RF-APK-ADM-07, RF-APK-ADM-08 | CP-ADM-04, CP-ADM-05, CP-ADM-06, CP-ADM-07 | 5 | 5 | 4 |
-| [`UC-ADM-03`](admin/use-cases/uc-adm-03-manage-wineries.md) | RF-WEB-ADM-09, RF-APK-ADM-09 | CP-ADM-08, CP-ADM-09, CP-ADM-10 | 3 | 2 | 2 |
+| [`UC-ADM-03`](admin/use-cases/uc-adm-03-manage-wineries.md) | RF-WEB-ADM-09, RF-APK-ADM-09 | CP-ADM-08, CP-ADM-09, CP-ADM-10 | 3 | 3 | 2 |
 | [`UC-ADM-04`](admin/use-cases/uc-adm-04-manage-events.md) | RF-WEB-ADM-10, RF-WEB-ADM-11, RF-WEB-ADM-12, RF-APK-ADM-10, RF-APK-ADM-11, RF-APK-ADM-12 | CP-ADM-11, CP-ADM-12, CP-ADM-13, CP-ADM-14, CP-ADM-56 | 3 | 3 | 2 |
 | [`UC-ADM-05`](admin/use-cases/uc-adm-05-manage-routes.md) | RF-WEB-ADM-13, RF-WEB-ADM-14, RF-WEB-ADM-15, RF-APK-ADM-13, RF-APK-ADM-14, RF-APK-ADM-15 | CP-ADM-15, CP-ADM-16, CP-ADM-17, CP-ADM-18 | 2 | 1 | 1 |
 | [`UC-ADM-06`](admin/use-cases/uc-adm-06-review-wine-submissions.md) | RF-WEB-ADM-16, RF-WEB-ADM-17, RF-WEB-ADM-18, RF-WEB-ADM-19, RF-WEB-ADM-20, RF-APK-ADM-16, RF-APK-ADM-17, RF-APK-ADM-18, RF-APK-ADM-19, RF-APK-ADM-20 | CP-ADM-19, CP-ADM-20, CP-ADM-21, CP-ADM-22, CP-ADM-23, CP-ADM-24 | 1 | 2 | 2 |

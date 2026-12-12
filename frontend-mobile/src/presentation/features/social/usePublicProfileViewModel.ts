@@ -17,12 +17,18 @@ import { useTasteStructureEditor } from "./useTasteStructureEditor";
 
 const NO_STRUCTURE: never[] = [];
 
+function isNotFound(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { status?: unknown }).status === 404;
+}
+
 export type ProfileSection = "reviews" | "cellar";
 
 export function usePublicProfileViewModel(userId: string | undefined) {
   const { user } = useAuth();
   const profileQuery = usePublicProfile(userId);
-  const profile = profileQuery.data;
+  // A 404 means the account is gone or blocked one of you: the cached copy must not stay on screen.
+  const gone = profileQuery.isError && isNotFound(profileQuery.error);
+  const profile = gone ? undefined : profileQuery.data;
   const isOwn = !!user && !!userId && user.id === userId;
   const follow = useFollowToggle(userId ?? "", profile?.following ?? false);
   // Only the owner sees the quiz entry, so only the owner asks for the quiz state.
@@ -49,6 +55,7 @@ export function usePublicProfileViewModel(userId: string | undefined) {
     profile,
     isLoading: profileQuery.isLoading && !profile,
     isError: profileQuery.isError && !profile,
+    notFound: gone,
     error: profileQuery.error,
     isRefreshing: profileQuery.isFetching && !!profile,
     isOwn,

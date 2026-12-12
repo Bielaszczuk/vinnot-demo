@@ -24,12 +24,12 @@ en [Administración](../admin/README.md); los vinos de cada bodega se leen desde
 | Regla | Detalle | Dónde |
 |---|---|---|
 | Acceso | Bodegas, países y regiones requieren sesión | [`SecurityConfig.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/config/SecurityConfig.java) |
-| Búsqueda | Por nombre sin distinguir mayúsculas, con filtro de país (nombre o código ISO) y de región (nombre), ambos sin distinguir mayúsculas; solo bodegas activas | [`SearchWineriesQueryHandler.java`](../../../../backend/src/main/java/com/vinnot/winery/application/query/handler/SearchWineriesQueryHandler.java) |
+| Búsqueda | Texto dentro del nombre, la razón social o el nombre SEO, sin distinguir mayúsculas pero sí tildes («bodega lopez» no encuentra «Bodega López»; `%`, `_` y `\` coinciden literalmente), con filtro de país (nombre o código ISO) y de región (nombre), ambos sin distinguir mayúsculas; solo bodegas activas | [`SearchWineriesQueryHandler.java`](../../../../backend/src/main/java/com/vinnot/winery/application/query/handler/SearchWineriesQueryHandler.java) |
 | Paginación | Páginas de 20 por defecto y de hasta 100 | [`SearchWineriesQueryHandler.java`](../../../../backend/src/main/java/com/vinnot/winery/application/query/handler/SearchWineriesQueryHandler.java) |
 | Coordenadas | Latitud entre -90 y 90 y longitud entre -180 y 180; una bodega puede tener dirección sin coordenadas | [`winery/domain`](../../../../backend/src/main/java/com/vinnot/winery/domain/) |
 | Geocodificación | Si faltan coordenadas, la ficha las busca y la API solo las guarda con el permiso `WINERY_UPDATE` | [`WineryController.java`](../../../../backend/src/main/java/com/vinnot/winery/infrastructure/web/controller/WineryController.java) |
 | Países y regiones | Listas completas, sin paginar, ordenadas por nombre | [`RegionController.java`](../../../../backend/src/main/java/com/vinnot/region/infrastructure/web/controller/RegionController.java) |
-| Límites de uso | 180 lecturas de bodegas por minuto y 300 por minuto para el resto | [`RateLimitPolicyResolver.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/security/RateLimitPolicyResolver.java) |
+| Límites de uso | 180 lecturas de bodegas por minuto y 1500 por día ([cupo diario del catálogo](../../backend/architecture/security-and-authorization.md#cupo-diario-del-catálogo): al superarlo, 429 y se bloquea la cuenta con sesión), y 300 por minuto para el resto | [`RateLimitPolicyResolver.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/security/RateLimitPolicyResolver.java) |
 
 ## Dónde vive
 

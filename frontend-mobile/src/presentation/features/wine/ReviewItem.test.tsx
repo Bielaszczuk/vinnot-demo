@@ -11,7 +11,7 @@ jest.mock("@/presentation/hooks/useAuth", () => ({
     hasAnyRole: (roles: string[]) => roles.some((role) => mockAuth.roles.includes(role)),
   }),
 }));
-type Callbacks = { onSuccess?: () => void; onError?: () => void };
+type Callbacks = { onSuccess?: () => void; onError?: (error?: unknown) => void };
 const mockDelete = jest.fn<void, [unknown, Callbacks]>();
 const mockLike = jest.fn<void, [unknown, Callbacks]>();
 const mockPending = { like: false, remove: false };
@@ -146,6 +146,14 @@ describe("review feedback", () => {
     expect(mockLike).toHaveBeenCalledWith({ wineId: "wine", reviewId: "review", liked: undefined }, expect.any(Object));
     mockLike.mock.calls[0]![1].onError?.();
     expect(mockShowError).toHaveBeenCalledWith("reviews.errorLike");
+  });
+
+  it("says the review is gone when the like answers 404", () => {
+    mockPending.like = false;
+    renderReview();
+    fireEvent.press(screen.getByRole("button", { name: "reviews.likeLabel:3" }));
+    mockLike.mock.calls[0]![1].onError?.({ status: 404, code: "NOT_FOUND" });
+    expect(mockShowError).toHaveBeenCalledWith("reviews.likeUnavailable");
   });
 });
 it("shows the reviewer's seal after the name and keeps the name when there is none", () => {

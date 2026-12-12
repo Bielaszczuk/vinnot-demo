@@ -30,3 +30,11 @@ export function toCancellationRequest(
   const trimmed = note?.trim().slice(0, MAX_CANCELLATION_NOTE_LENGTH) ?? "";
   return reason === "OTHER" && trimmed ? { reason, note: trimmed } : { reason };
 }
+
+/** Body of the cancel endpoints: the reason travels as `reasonCode`, as every cancel endpoint reads it. */
+export function toCancellationBody(request: EventCancellationRequest): {
+  reasonCode: EventCancellationReason;
+  note?: string;
+} {
+  return request.note ? { reasonCode: request.reason, note: request.note } : { reasonCode: request.reason };
+}

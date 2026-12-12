@@ -1,4 +1,4 @@
-import { useState, type ComponentType } from "react";
+import { useState, type ComponentType, type Ref } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -6,6 +6,7 @@ import {
   TextInput,
   View,
   type StyleProp,
+  type TextInputInstance,
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
@@ -18,6 +19,8 @@ import { radii, iconStrokes, lightTokens } from "@/shared/theme/tokens";
 type AuthFieldIcon = "user" | "mail" | "lock";
 
 type AuthTextFieldProps = TextInputProps & {
+  /** Lets a form move the focus to this field (keyboard Next). */
+  ref?: Ref<TextInputInstance>;
   label: string;
   icon?: AuthFieldIcon;
   error?: string;
@@ -32,6 +35,7 @@ const icons: Record<AuthFieldIcon, ComponentType<LucideProps>> = {
 };
 
 export function AuthTextField({
+  ref,
   label,
   icon = "user",
   error,
@@ -67,6 +71,7 @@ export function AuthTextField({
         />
         <TextInput
           {...inputProps}
+          ref={ref}
           editable={editable}
           secureTextEntry={isSecure && !revealed}
           placeholderTextColor={authColors.placeholder}

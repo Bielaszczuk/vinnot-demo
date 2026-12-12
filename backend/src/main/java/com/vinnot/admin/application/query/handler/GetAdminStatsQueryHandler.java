@@ -28,13 +28,13 @@ public class GetAdminStatsQueryHandler implements GetAdminStatsUseCase {
     @Transactional(readOnly = true)
     public AdminStatsResponse execute(GetAdminStatsQuery query) {
         return new AdminStatsResponse(
-                userQueryPort.count(),
+                query.includeMembers() ? userQueryPort.count() : null,
                 wineQueryPort.count(),
                 wineryQueryPort.count(),
                 eventQueryPort.count(),
                 reviewQueryPort.count(),
                 routeQueryPort.count(),
-                userQueryPort.countActiveTrue(),
+                query.includeMembers() ? userQueryPort.countActiveTrue() : null,
                 eventQueryPort.countPublished(),
                 routeQueryPort.countPublished()
         );

@@ -110,7 +110,7 @@ decisión falla con `INVALID_SUBMISSION_TRANSITION`.
 
 `APPROVED` referencia `createdWineId`; `DUPLICATE` referencia `matchedWineId`.
 Una decisión automática no inventa `reviewedBy`; una decisión humana exige
-revisor y motivo no vacío.
+revisor y un código de motivo que explique la decisión.
 
 El diagrama representa el flujo invocado por los handlers. El dominio también
 expone `reject(reason, confidence)` para `PENDING`, pero el ingreso HTTP utiliza
@@ -138,26 +138,30 @@ sequenceDiagram
     C->>H: SubmitWineCommand
     H->>R: extraer identidad
     H->>H: combinar form y extracción
-    H->>L: lock(nombre, bodega, cosecha)
-    H->>M: buscar duplicado
     H->>S: moderar texto + imagen
     alt validación incompleta/insegura/no vinícola
         H->>F: guardar en cuarentena
-        H->>DB: NEEDS_REVIEW
+        H->>DB: NEEDS_REVIEW (transacción corta, sin lock)
         H-->>U: 202 pendiente
-    else match exacto
-        H->>H: completar imagen faltante si es seguro
-        H->>DB: DUPLICATE
-        H-->>U: 202 + vino existente
-    else nuevo publicable
-        H->>F: guardar imagen pública
-        H->>P: crear referencias y Wine
-        H->>DB: APPROVED
-        H-->>U: 201 + vino creado
+    else etiqueta validada
+        H->>L: lock(nombre, bodega, cosecha) en una transacción corta
+        H->>M: buscar duplicado
+        opt hace falta imagen pública y todavía no se guardó
+            H->>F: guardar imagen pública (lock liberado)
+            H->>L: volver a tomar el lock y repetir el match
+        end
+        alt match exacto
+            H->>DB: DUPLICATE (completa la imagen faltante)
+            H-->>U: 202 + vino existente
+        else vino nuevo
+            H->>P: crear referencias y Wine
+            H->>DB: APPROVED
+            H-->>U: 201 + vino creado
+        end
     end
 ```
 
-[Ver diagrama de «Ingreso end-to-end» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-wines-submissions-51ef5fe32d43.svg)
+[Ver diagrama de «Ingreso end-to-end» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-wines-submissions-587523eae4b2.svg)
 
 ### Diagrama de actividad: de la propuesta a la publicación
 
@@ -168,12 +172,13 @@ flowchart TD
     start((" ")) --> a1("Enviar el formulario con la foto de la etiqueta")
     a1 --> a2("Validar y re-encodear la imagen")
     a2 --> a3("Reconocer la identidad y combinarla con el formulario")
-    a3 --> a4("Tomar el lock de nombre, bodega y cosecha")
-    a4 --> a5("Buscar duplicado y moderar texto e imagen")
+    a3 --> a4("Moderar texto e imagen")
+    a4 --> d0{" "}
+    d0 -->|"[inseguro, incompleto o sin proveedor]"| a8("Imagen en cuarentena: NEEDS_REVIEW")
+    d0 -->|"[seguro y con etiqueta de vino]"| a5("Tomar el lock de nombre, bodega y cosecha y buscar duplicado")
     a5 --> d1{" "}
     d1 -->|"[match exacto]"| a6("DUPLICATE: vincular al vino existente")
-    d1 -->|"[nuevo, seguro y con etiqueta de vino]"| a7("Publicar Wine e imagen: APPROVED")
-    d1 -->|"[inseguro, incompleto o sin proveedor]"| a8("Imagen en cuarentena: NEEDS_REVIEW")
+    d1 -->|"[vino nuevo]"| a7("Publicar Wine e imagen: APPROVED")
     a8 --> a9("Revisión de admin o moderador")
     a9 --> d2{" "}
     d2 -->|"[APPROVE_NEW]"| a7
@@ -189,7 +194,7 @@ flowchart TD
     style stop fill:#30262c,stroke:#30262c
 ```
 
-[Ver diagrama de «Diagrama de actividad: de la propuesta a la publicación» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-wines-submissions-62ee51cd3a61.svg)
+[Ver diagrama de «Diagrama de actividad: de la propuesta a la publicación» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-wines-submissions-0a32a842585d.svg)
 
 ## Formulario de la app
 
@@ -262,11 +267,12 @@ usuario definitivamente ni publica material no certificado.
 ### Propuesta sin foto
 
 Sin parte `image` (`SubmitWineCommand.hasLabelPhoto()` es falso), el handler no
-reconoce la etiqueta, no modera y no guarda imagen. Solo corre el matcher con los
-datos del formulario: una coincidencia exacta pasa a `DUPLICATE` vinculada a ese
-vino, sin agregarle imagen; cualquier otro caso pasa a `NEEDS_REVIEW` con el
-motivo `LABEL_PHOTO_MISSING` (texto guardado "No label photo was attached").
-Nunca se publica automáticamente.
+reconoce la etiqueta, no modera y no guarda imagen. El matcher recibe los datos
+del formulario sin evidencia de etiqueta (`wineLabel=false`), así que no devuelve
+candidatos y la propuesta pasa a `NEEDS_REVIEW` con el motivo
+`LABEL_PHOTO_MISSING` (texto guardado "No label photo was attached"); el staff la
+vincula a un vino existente o la aprueba. Nunca se publica ni se vincula
+automáticamente.
 
 ## Deduplicación y concurrencia
 
@@ -281,6 +287,18 @@ La clave de lock concatena nombre, bodega y cosecha normalizados:
 `PostgresWineSubmissionLockAdapter` usa
 `pg_advisory_xact_lock(hashtextextended(key, 0))`. El lock dura la transacción y
 serializa intentos equivalentes sin crear una fila de coordinación permanente.
+
+El lock se mantiene solo durante el trabajo en la base. `SubmitWineCommandHandler`
+ejecuta el reconocimiento de la etiqueta, la moderación y toda subida de imagen
+fuera de cualquier transacción; después `WineSubmissionRegistrar` abre una
+transacción corta que toma el lock, ejecuta el matcher y guarda el resultado.
+Cuando ese resultado necesita una imagen pública que todavía no se guardó (un
+vino nuevo, o un match exacto sin imagen), la transacción no escribe nada, el
+handler guarda la imagen con el lock liberado y una segunda transacción vuelve a
+tomar el lock y a hacer el match. Si en el medio se publicó una propuesta
+equivalente que ya tiene imagen, la propuesta queda `DUPLICATE` y la imagen sin
+uso se borra. Una espera `NEEDS_REVIEW` no publica nada, así que se guarda sin
+el lock.
 
 Antes de publicar automáticamente se ejecuta el matcher. En revisión admin,
 `APPROVE_NEW` vuelve a tomar el lock y crea el vino: respeta la decisión de quien
@@ -371,10 +389,36 @@ sincrónicamente durante el request. [Storage y límites](../../backend/use-case
 |---|---|---|
 | `APPROVE_NEW` | catálogo corregido opcional | siempre crea el vino |
 | `MERGE_EXISTING` | `targetWineId` | vincula a vino existente |
-| `REJECT` | motivo | rechazo terminal |
-| `REQUEST_CORRECTIONS` | motivo | queda esperando corrección del usuario |
+| `REJECT` | — | rechazo terminal |
+| `REQUEST_CORRECTIONS` | — | queda esperando corrección del usuario |
 
-Todas exigen reason. `APPROVE_NEW` permite sobreescribir los datos propuestos
+Toda decisión exige un motivo predefinido, enviado como `reasonCode` en el cuerpo
+de `PATCH /admin/wine-submissions/{id}/decision` y guardado como código
+(`wine_submissions.review_reason_code`, V101) que cada persona lee en su idioma:
+
+| Decisión | `reasonCode` aceptados |
+|---|---|
+| `APPROVE_NEW` | `VERIFIED_LABEL`, `NEW_TO_CATALOG`, `OTHER` |
+| `MERGE_EXISTING` | `ALREADY_IN_CATALOG`, `SAME_WINE_OTHER_NAME`, `OTHER` |
+| `REJECT` | `NOT_A_WINE`, `DUPLICATE_SUBMISSION`, `INAPPROPRIATE`, `OTHER` |
+| `REQUEST_CORRECTIONS` | `LABEL_UNREADABLE`, `MISSING_DETAILS`, `WRONG_DETAILS`, `OTHER` |
+
+El código ignora mayúsculas y espacios alrededor. `note` (hasta 500 caracteres)
+es opcional y se guarda sólo con `OTHER`, en `review_reason`; un motivo
+predefinido no guarda texto. `reason`, el campo de texto libre anterior, se sigue
+leyendo cuando falta `reasonCode`: si nombra un código, o la etiqueta en es o en
+que la web y la app envían para un motivo predefinido (texto exacto sin espacios
+alrededor, sin distinguir mayúsculas), y ese código explica la decisión, se usa
+ese código; cualquier otro texto queda como nota de `OTHER`. Un motivo
+ausente, un código desconocido o un código de otra decisión responde 400 `E1001`
+con `details[0].field` `reasonCode` y los códigos aceptados; no se publica ni se
+promueve nada. V101 asigna el código a las decisiones guardadas antes como la
+etiqueta en es o en de un motivo predefinido (sin distinguir mayúsculas ni espacios
+alrededor, sólo donde el estado indica qué decisión la escribió) y conserva su
+texto; el texto libre, los motivos automáticos y las filas ambiguas quedan sin
+código.
+
+`APPROVE_NEW` permite sobreescribir los datos propuestos
 con `WineSubmissionCatalogData`; los valores no nulos/no vacíos del admin tienen
 precedencia. `MERGE_EXISTING` exige un target existente.
 
@@ -400,9 +444,13 @@ El email se redacta en el `preferred_language` actual de quien envió la
 propuesta, leído al momento de la entrega; el español es sólo el valor por
 defecto. El estado se muestra como texto legible y localizado (por ejemplo
 "Necesita revisión" / "Needs review"), nunca como el nombre del enum. Los
-motivos siguen dos reglas:
+motivos siguen estas reglas:
 
-- el motivo de un administrador se muestra tal como fue escrito;
+- el motivo predefinido de un moderador se envía como `decisionReasonCode` y se
+  muestra como texto localizado (`decisionReason.*` en
+  `submission_{es,en}.properties`); la nota de `OTHER`, o el texto que un
+  moderador guardó antes de que existieran los códigos, se muestra tal como fue
+  escrito, y `OTHER` sin nota dice que no hay observaciones adicionales;
 - un motivo registrado por la revisión automática (sin `reviewedBy`) se envía
   como código `WineSubmissionSystemReason` y se muestra como texto localizado.
   El texto guardado en `review_reason` no cambia, por lo que los moderadores lo
@@ -413,8 +461,14 @@ motivos siguen dos reglas:
 
 Las respuestas con el detalle de una propuesta (la lista de quien la envió y la
 cola de moderación) traen el mismo código en `reasonCode`, para que la web y la
-app muestren el motivo en el idioma de cada persona; vale `null` cuando el motivo
-lo escribió un administrador. Si no hay un proveedor de moderación configurado o
+app muestren el motivo en el idioma de cada persona; vale `null` cuando decidió un
+moderador. También traen `decisionReasonCode`, el motivo predefinido del moderador
+(nullable: `null` para una revisión automática o una decisión guardada como texto
+libre antes de que existieran los códigos); con `OTHER`, `reviewReason` tiene la
+nota. Para un motivo predefinido guardado sin texto, `reviewReason` trae el texto
+del motivo en el idioma de quien lee (`Accept-Language`, `es` o `en`, español por
+defecto), el mismo texto `decisionReason.*` que usa el correo, para que las apps
+que sólo leen `reviewReason` sigan mostrando el motivo. Si no hay un proveedor de moderación configurado o
 no responde, el motivo registrado es `MODERATION_UNAVAILABLE`. Una propuesta sin
 foto registra `LABEL_PHOTO_MISSING`, que se muestra como «Se envió sin foto de la
 etiqueta, así que un administrador la revisará antes de publicarla.» / "It was sent
@@ -474,8 +528,10 @@ Ver rutas y payloads en [Catálogo de API](../../backend/architecture/api.md).
 - reconocimiento o moderación no disponible deriva a review;
 - contenido unsafe no se publica;
 - exacto se marca duplicate;
-- sin foto no reconoce ni modera: exacto es duplicate sin imagen y el resto
-  `NEEDS_REVIEW` con `LABEL_PHOTO_MISSING`;
+- sin foto no reconoce ni modera y la propuesta queda `NEEDS_REVIEW` con
+  `LABEL_PHOTO_MISSING` (la rama de duplicado del registrar para un match exacto
+  está cubierta por tests unitarios, pero el matcher nunca lo devuelve sin
+  evidencia de etiqueta);
 - aprobación admin de una propuesta sin foto publica el vino sin imagen;
 - vino existente sin imagen se completa una vez;
 - datos incompletos limpian imagen pública y crean cuarentena;

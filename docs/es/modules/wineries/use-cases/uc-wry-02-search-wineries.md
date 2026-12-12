@@ -35,7 +35,7 @@
 
 ## Reglas de negocio
 
-- La búsqueda no distingue mayúsculas; también acepta filtro de país, por nombre (`Argentina`, como lo envían la web y la app del equipo) o por código ISO (`ar`), y filtro por nombre de región; ambos filtros ignoran mayúsculas.
+- La búsqueda no distingue mayúsculas pero sí tildes (a diferencia de la búsqueda de vinos, «lopez» no encuentra «López»); también acepta filtro de país, por nombre (`Argentina`, como lo envían la web y la app del equipo) o por código ISO (`ar`), y filtro por nombre de región; ambos filtros ignoran mayúsculas.
 - El tamaño de página va de 1 a 100; fuera de ese rango responde 422 `INVALID_PAGINATION`.
 - La web no tiene listado de bodegas: se llega a cada ficha desde vinos y rutas.
 

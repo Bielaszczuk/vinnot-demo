@@ -12,6 +12,7 @@ const mockAuth: { user: { id: string; onboardingCompleted?: boolean } | null; is
 };
 const mockRequests: (Request | symbol)[] = [];
 let mockQuiz: TasteQuizState | undefined;
+let mockPoints: { pendingCelebration: string | null; showWelcome: boolean } | undefined;
 
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock("@/presentation/hooks/useAuth", () => ({ useAuth: () => mockAuth }));
@@ -24,6 +25,10 @@ jest.mock("@/presentation/store/api", () => {
     useTypedQuery: (request: Request | symbol) => {
       mockRequests.push(request);
       if (request === skipToken) return idle;
+      if ((request as Request).key === "user.points") {
+        if (!results.has(mockPoints)) results.set(mockPoints, { ...idle, data: mockPoints });
+        return results.get(mockPoints);
+      }
       if (!results.has(mockQuiz)) results.set(mockQuiz, { ...idle, data: mockQuiz });
       return results.get(mockQuiz);
     },
@@ -39,6 +44,7 @@ function wait() {
 }
 
 beforeEach(() => {
+  mockPoints = { pendingCelebration: null, showWelcome: false };
   jest.useFakeTimers();
   jest.clearAllMocks();
   mockRequests.length = 0;
@@ -86,4 +92,24 @@ it("waits for the profile completion before asking the server", () => {
   wait();
   expect(mockPush).not.toHaveBeenCalled();
   expect(mockRequests.every((request) => typeof request === "symbol")).toBe(true);
+});
+
+// QM4-10: the tier celebration and the points welcome come first; the quiz waits for them.
+it("waits for the points celebration or welcome card to close before opening the quiz", () => {
+  mockAuth.user = { id: "celebrating-user", onboardingCompleted: true };
+  mockQuiz = prompt(true);
+  mockPoints = { pendingCelebration: "BROTE", showWelcome: false };
+  const { rerender } = render(<TasteQuizPromptHost />);
+  wait();
+  expect(mockPush).not.toHaveBeenCalled();
+
+  mockPoints = { pendingCelebration: null, showWelcome: true };
+  rerender(<TasteQuizPromptHost />);
+  wait();
+  expect(mockPush).not.toHaveBeenCalled();
+
+  mockPoints = { pendingCelebration: null, showWelcome: false };
+  rerender(<TasteQuizPromptHost />);
+  wait();
+  expect(mockPush).toHaveBeenCalledWith("/(app)/taste-quiz");
 });

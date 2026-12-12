@@ -218,4 +218,17 @@ class WineColorEvidenceTest {
         assertThat(cues("Riesling Noble Rot", "WHITE", List.of("Riesling"), null, null, null))
                 .anyMatch(cue -> cue.contains("late-harvest"));
     }
+    @Test
+    void readsTheRegionalAverageAltitudeAsAReferenceCue() {
+        List<String> high = WineColorEvidence.cues(new WineColorEvidence.Facts("Tinto", null, "RED", List.of(),
+                "Valle Inventado", null, "Argentina", null, null, 1650), YEAR);
+        List<String> low = WineColorEvidence.cues(new WineColorEvidence.Facts("Tinto", null, "RED", List.of(),
+                "Llano Inventado", null, "Argentina", null, null, 300), YEAR);
+
+        assertThat(high).containsExactly("Regional altitude: vineyards in this region average about 1650 m, very high: "
+                + "strong sunlight deepens the core and keeps a violet rim");
+        assertThat(low).containsExactly("Regional altitude: vineyards in this region average about 300 m, low: "
+                + "altitude adds no extra depth to the color");
+        assertThat(cues("Tinto", "RED", List.of(), "Valle Inventado", "Argentina", null)).isEmpty();
+    }
 }

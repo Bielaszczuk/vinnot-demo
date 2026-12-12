@@ -70,9 +70,9 @@ describe("admin HTTP contracts", () => {
     expect(reviews.items[2]?.reviewer).toBeNull();
   });
   it("sends the cancellation reason as the body of the event DELETE", async () => {
-    await adminApiClient.deleteEvent("evt", { reason: "OTHER", note: "Moved" });
+    await adminApiClient.deleteEvent("evt", { reasonCode: "OTHER", note: "Moved" });
     expect(transport.delete).toHaveBeenCalledWith("/admin/events/evt", {
-      data: { reason: "OTHER", note: "Moved" },
+      data: { reasonCode: "OTHER", note: "Moved" },
     });
     await adminApiClient.deleteEvent("evt");
     expect(transport.delete).toHaveBeenLastCalledWith("/admin/events/evt");

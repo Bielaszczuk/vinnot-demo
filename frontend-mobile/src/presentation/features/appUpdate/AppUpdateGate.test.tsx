@@ -1,7 +1,9 @@
 import React from "react";
 import { BackHandler, Linking, Text } from "react-native";
 import { act, fireEvent, render } from "@testing-library/react-native";
+import { Image } from "expo-image";
 import { AppUpdateGate } from "./AppUpdateGate";
+import { illustrations } from "@/shared/illustrations";
 import { appVersionService } from "@/application/services/appVersion.service";
 
 const mockShowError = jest.fn();
@@ -61,6 +63,16 @@ describe("AppUpdateGate", () => {
       fireEvent.press(button);
     });
     expect(Linking.openURL).toHaveBeenCalledWith(url);
+  });
+
+  it("draws the update illustration as decoration next to the heading", async () => {
+    requirement.mockResolvedValue({ required: true, storeUrl: IOS_STORE });
+    const ui = await renderGate();
+    const art = ui.UNSAFE_getByType(Image);
+    expect(art.props.source).toBe(illustrations.updateRequired);
+    expect(art.props.accessible).toBe(false);
+    expect(ui.getByRole("header", { name: "forceUpdate.title" })).toBeTruthy();
+    expect(ui.getByLabelText("forceUpdate.actionLabel")).toBeTruthy();
   });
 
   it("swallows the Android back button while blocked", async () => {

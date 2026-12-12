@@ -42,6 +42,28 @@ describe("admin.mappers", () => {
     expect(stats.routes).toBe(2);
   });
 
+  it("keeps member counts empty when the server withholds them from a moderator", () => {
+    const stats = mapAdminStatsFromRaw({
+      totalUsers: null,
+      activeUsers: null,
+      totalWines: 4,
+      totalWineries: 3,
+      totalEvents: 7,
+      totalReviews: 22,
+      totalRoutes: 2,
+    });
+
+    expect(stats.users).toBeNull();
+    expect(stats.activeUsers).toBeNull();
+    expect(stats.wines).toBe(4);
+  });
+
+  it("reads whether the account confirmed its email, verified when the field is absent", () => {
+    expect(mapAdminUserFromRaw({ id: "u1", emailVerified: false }).emailVerified).toBe(false);
+    expect(mapAdminUserFromRaw({ id: "u2", emailVerified: true }).emailVerified).toBe(true);
+    expect(mapAdminUserFromRaw({ id: "u3" }).emailVerified).toBe(true);
+  });
+
   it("normalizes roles and full name", () => {
     const user = mapAdminUserFromRaw({
       id: "usr-1",
@@ -106,6 +128,26 @@ describe("admin.mappers", () => {
       title: "Cata",
       currency: "ARS",
     });
+  });
+});
+
+it("maps an admin wine's grape composition and vineyard altitude, empty when absent", () => {
+  expect(mapAdminWineFromRaw({
+    id: "wine-1",
+    name: "Red Blend",
+    grapes: ["Merlot", "Pinot Noir"],
+    grapeComposition: [{ grape: "Merlot", percent: 70 }, { grape: "Pinot Noir", percent: 30 }],
+    vineyardAltitudeMinMeters: 400,
+    vineyardAltitudeMaxMeters: 450,
+  })).toMatchObject({
+    grapeComposition: [{ grape: "Merlot", percent: 70 }, { grape: "Pinot Noir", percent: 30 }],
+    vineyardAltitudeMinMeters: 400,
+    vineyardAltitudeMaxMeters: 450,
+  });
+  expect(mapAdminWineFromRaw({ id: "wine-2", name: "Reserva" })).toMatchObject({
+    grapeComposition: null,
+    vineyardAltitudeMinMeters: null,
+    vineyardAltitudeMaxMeters: null,
   });
 });
 

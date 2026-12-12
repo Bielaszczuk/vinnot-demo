@@ -29,7 +29,7 @@ export function WineDayList({
       </Text>
       <Text style={styles.help}>{t("admin.socialPosts.wineDays.help")}</Text>
       {failed ? (
-        <AdminQueryError retry={retry} />
+        <AdminQueryError compact retry={retry} />
       ) : loading ? (
         <Skeleton height={96} />
       ) : days.length === 0 ? (

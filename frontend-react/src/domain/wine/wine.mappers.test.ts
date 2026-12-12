@@ -32,6 +32,27 @@ describe('wine mappers', () => {
     expect(mapWineToDto(wine)).toMatchObject({ name: 'Reserva', wineType: 'red' })
   })
 
+  it('maps the grape composition and the vineyard altitude, reading missing ones as none', () => {
+    expect(mapWineFromDto({
+      id: 'w', name: 'Piedra Parada Red Blend', wineType: 'red', grapes: ['Merlot', 'Pinot Noir'],
+      grapeComposition: [{ grape: 'Merlot', percent: 70 }, { grape: 'Pinot Noir', percent: 30 }],
+      vineyardAltitudeMinMeters: 300, vineyardAltitudeMaxMeters: 350,
+    })).toMatchObject({
+      grapeVarieties: ['Merlot', 'Pinot Noir'],
+      grapeComposition: [{ grape: 'Merlot', percent: 70 }, { grape: 'Pinot Noir', percent: 30 }],
+      vineyardAltitudeMinMeters: 300, vineyardAltitudeMaxMeters: 350,
+    })
+    expect(mapWineFromDto({ id: 'w', name: 'R', wineType: 'red', grapes: ['Malbec'] })).toMatchObject({
+      grapeVarieties: ['Malbec'], grapeComposition: null, vineyardAltitudeMinMeters: null, vineyardAltitudeMaxMeters: null,
+    })
+  })
+
+  it('keeps the language of the catalog food pairing text', () => {
+    expect(mapWineFromDto({ id: 'w', name: 'R', wineType: 'red', foodPairing: 'Asado', foodPairingLanguage: 'es' }))
+      .toMatchObject({ foodPairing: 'Asado', foodPairingLanguage: 'es' })
+    expect(mapWineFromDto({ id: 'w', name: 'R', wineType: 'red' })).toMatchObject({ foodPairingLanguage: null })
+  })
+
   it('maps tasting details awards reviews and comments', () => {
     expect(mapTastingNotesFromDto({
       appearance: 'Ruby', finish: 'Long', body: 'full', sweetness: 'dry',

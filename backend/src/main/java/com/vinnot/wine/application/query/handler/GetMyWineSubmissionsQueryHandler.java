@@ -3,6 +3,7 @@ package com.vinnot.wine.application.query.handler;
 import com.vinnot.shared.domain.valueobject.PageQuery;
 import com.vinnot.shared.domain.valueobject.PageResult;
 import com.vinnot.wine.application.port.in.GetMyWineSubmissionsUseCase;
+import com.vinnot.wine.application.port.out.WineSubmissionReasonCopyPort;
 import com.vinnot.wine.application.port.out.WineSubmissionRepositoryPort;
 import com.vinnot.wine.application.query.model.GetMyWineSubmissionsQuery;
 import com.vinnot.wine.application.query.response.WineSubmissionDetailsResponse;
@@ -16,6 +17,7 @@ public class GetMyWineSubmissionsQueryHandler
         implements GetMyWineSubmissionsUseCase {
 
     private final WineSubmissionRepositoryPort repository;
+    private final WineSubmissionReasonCopyPort reasonCopy;
 
     @Override
     @Transactional(readOnly = true)
@@ -25,6 +27,6 @@ public class GetMyWineSubmissionsQueryHandler
                 query.page(), query.size(), "createdAt", PageQuery.SortDirection.DESC);
         return repository.findBySubmittedBy(query.userId(), page)
                 .map(submission -> WineSubmissionDetailsResponse.fromDomain(
-                        submission, false));
+                        submission, false, null, code -> reasonCopy.presetText(code, query.language()).orElse(null)));
     }
 }

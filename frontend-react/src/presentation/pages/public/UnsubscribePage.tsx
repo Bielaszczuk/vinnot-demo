@@ -6,7 +6,7 @@ import { useUnsubscribeViewModel } from './useUnsubscribeViewModel'
 export function UnsubscribePage() {
   const { t, status, message, canConfirm, confirm } = useUnsubscribeViewModel()
   return (
-    <AuthActionLayout title={t('unsubscribe.title')} description={t('unsubscribe.description')}>
+    <AuthActionLayout illustration="emailLetter" title={t('unsubscribe.title')} description={t('unsubscribe.description')}>
       <AuthActionMessage status={status === 'failed' ? 'error' : status} message={message} />
       {(canConfirm || status === 'loading') && (
         <Button className="w-full" isLoading={status === 'loading'} onClick={confirm}>

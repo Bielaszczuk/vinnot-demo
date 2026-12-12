@@ -32,7 +32,12 @@ describe('shared content navigation', () => {
     expect(safeNativeIntent(`vinnot://${kind}/${contentId}`)).toBe(`/${destination}/${contentId}`);
     expect(safeNativeIntent(`https://dev.vinnot.com/share/${kind}/${contentId}`)).toBe(`/${destination}/${contentId}`);
   });
-  it.each(['https://evil.test/share/wines/', 'http://vinnot.com/share/wines/', 'https://vinnot.com.evil.test/share/wines/', '/share/unknown/', '/share/wines/../', '/share/wines/invalid-'])('bounds invalid shared paths', prefix => {
+  it.each(['https://evil.test/share/wines/', 'http://vinnot.com/share/wines/', 'https://vinnot.com.evil.test/share/wines/', '/share/unknown/'])('bounds invalid shared paths', prefix => {
     expect(safeNativeIntent(prefix + contentId)).toBe('/');
   });
+  it.each(['vinnot://wines/abc', 'vinnot://events/123', 'vinnot://wine-routes/x', '/share/wines/../' + contentId,
+    '/share/wines/invalid-' + contentId, 'https://vinnot.com/share/wines/abc?lang=en'])(
+    'shows not found, never the home screen, for a content link with a malformed id: %s', path => {
+      expect(safeNativeIntent(path)).toBe('/not-found');
+    });
 });

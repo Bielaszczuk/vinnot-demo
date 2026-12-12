@@ -12,7 +12,8 @@ import java.util.Objects;
  * characters, 3 to 7 slides (title up to 40, body up to 160), caption up to 600 before the legal line, 5 to 10 hashtags
  * including {@code #vinnot}, alt text up to 200 and a call to action. The legal line of the copy's {@link PostLanguage} is
  * appended by {@link #of}, never left to the model. The optional {@code illustration} (#492) is a short English visual
- * subject for the hero image, up to 200 characters; copy stored before it existed has none.
+ * subject for the hero image, up to 200 characters; copy stored before it existed has none. Each slide may carry a design
+ * (#556): a layout, a spot illustration and a mini-chart, see {@link Slide}.
  */
 public record PostCopy(String hook, List<Slide> slides, String caption, List<String> hashtags, String altText, String cta,
         String illustration) {
@@ -29,11 +30,50 @@ public record PostCopy(String hook, List<Slide> slides, String caption, List<Str
     public static final int ILLUSTRATION_MAX = 200;
     private static final String BRAND_TAG = "#vinnot";
 
-    /** One card of the carousel. */
-    public record Slide(String title, String body) {
+    /**
+     * One card of the carousel. {@code title} is its headline (a few big words) and {@code body} the caption strip that
+     * continues it. The design (#556) is optional and all or nothing: a slide stored before it existed has no layout and
+     * no design fields. With a layout, {@code spot} picks an illustration from the {@link SpotKey} catalog (optional in
+     * every layout); a {@code CHART} slide requires a {@link MiniChart} without second sides; a {@code VERSUS} slide may
+     * name the second side's spot in {@code versusSpot} (an edit requires both spots, see {@link PostCopy#requireVersusSpots}) and may carry a dots or bars chart whose rows all compare both
+     * sides; a {@code SPOT} slide has neither.
+     */
+    public record Slide(String title, String body, SlideLayout layout, SpotKey spot, SpotKey versusSpot, MiniChart chart) {
         public Slide {
             title = required(title, "slide title", SLIDE_TITLE_MAX);
             body = required(body, "slide body", SLIDE_BODY_MAX);
+            design(layout, spot, versusSpot, chart);
+        }
+
+        /** A slide without design: the plain title and body card. */
+        public Slide(String title, String body) {
+            this(title, body, null, null, null, null);
+        }
+
+        /** Whether the slide has a layout, and with it a design. */
+        public boolean designed() {
+            return Objects.nonNull(layout);
+        }
+
+        private static void design(SlideLayout layout, SpotKey spot, SpotKey versusSpot, MiniChart chart) {
+            if (Objects.isNull(layout)) {
+                if (Objects.nonNull(spot) || Objects.nonNull(versusSpot) || Objects.nonNull(chart)) {
+                    throw new InvalidPostCopyException("slide layout is required with a spot or a chart");
+                }
+                return;
+            }
+            if (layout != SlideLayout.VERSUS && Objects.nonNull(versusSpot)) {
+                throw new InvalidPostCopyException("only a VERSUS slide has a versusSpot");
+            }
+            if (layout == SlideLayout.SPOT && Objects.nonNull(chart)) {
+                throw new InvalidPostCopyException("a SPOT slide has no chart; use CHART");
+            }
+            if (layout == SlideLayout.CHART && (Objects.isNull(chart) || !chart.single())) {
+                throw new InvalidPostCopyException("a CHART slide requires a chart without versus values");
+            }
+            if (layout == SlideLayout.VERSUS && Objects.nonNull(chart) && (chart.kind() == MiniChart.Kind.SCALE || !chart.compares())) {
+                throw new InvalidPostCopyException("a VERSUS chart is DOTS or BARS with a versus value on every row");
+            }
         }
     }
 
@@ -75,21 +115,58 @@ public record PostCopy(String hook, List<Slide> slides, String caption, List<Str
         return new PostCopy(safeHook, slides, body + "\n\n" + language.legalLine(), tags, safeAlt, safeCta, optional(illustration));
     }
 
+    /**
+     * The copy, once every {@code VERSUS} slide names both sides' spots: the rule an edit must meet (#556 re-audit). It is
+     * checked on write only, so copy stored or generated before it keeps loading.
+     */
+    public PostCopy requireVersusSpots() {
+        for (int index = 0; index < slides.size(); index++) {
+            Slide slide = slides.get(index);
+            if (slide.layout() == SlideLayout.VERSUS && (Objects.isNull(slide.spot()) || Objects.isNull(slide.versusSpot()))) {
+                throw new InvalidPostCopyException("slides[" + index + "]", InvalidPostCopyException.SLIDE_VERSUS_SPOTS,
+                        "a VERSUS slide requires spot and versusSpot");
+            }
+        }
+        return this;
+    }
+
     /** The same copy with another illustration subject. */
     public PostCopy withIllustration(String subject) {
         return new PostCopy(hook, slides, caption, hashtags, altText, cta, optional(subject));
     }
 
     /**
-     * SHA-256 (hex) of what the rendered images show: hook, slides, call to action and illustration subject. Caption,
-     * hashtags and alt text are not drawn, so editing them keeps the rendered media.
+     * SHA-256 (hex) of what the rendered images show: hook, slides with their design, call to action and illustration
+     * subject. Caption, hashtags and alt text are not drawn, so editing them keeps the rendered media. A slide without
+     * design adds nothing beyond its title and body, so copy stored before slide designs (#556) keeps its hash and its
+     * rendered media.
      */
     public String mediaHash() {
         StringBuilder drawn = new StringBuilder();
         field(drawn, hook);
-        slides.forEach(slide -> field(field(drawn, slide.title()), slide.body()));
+        slides.forEach(slide -> design(field(field(drawn, slide.title()), slide.body()), slide));
         field(field(drawn, cta), illustration);
         return ContentHash.sha256(drawn.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void design(StringBuilder target, Slide slide) {
+        if (!slide.designed()) {
+            return;
+        }
+        // '#' never starts a length-prefixed field, so a design never reads as the next slide's title.
+        field(field(field(target.append('#'), slide.layout().name()), code(slide.spot())), code(slide.versusSpot()));
+        MiniChart chart = slide.chart();
+        if (Objects.isNull(chart)) {
+            field(target, null);
+            return;
+        }
+        field(field(field(target, chart.kind().name()), chart.from()), chart.to()).append(chart.rows().size()).append(':');
+        chart.rows().forEach(row -> field(field(field(target, row.label()), String.valueOf(row.value())),
+                Objects.isNull(row.versus()) ? null : String.valueOf(row.versus())));
+    }
+
+    private static String code(SpotKey spot) {
+        return Objects.isNull(spot) ? null : spot.code();
     }
 
     private static StringBuilder field(StringBuilder target, String value) {

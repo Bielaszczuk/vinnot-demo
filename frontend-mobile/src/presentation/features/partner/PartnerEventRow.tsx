@@ -2,6 +2,7 @@ import { ActivityIndicator, Text, View } from "react-native";
 import { CalendarDays, ClipboardList, Edit3, MapPin, Trash2, Users } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import type { PartnerEvent } from "@/domain/partner/partner.types";
+import { isEventFinal } from "@/domain/event/eventEditor";
 import { MotionPressable } from "@/presentation/components/ui/MotionPressable";
 import { vinnotColors } from "@/shared/theme/vinnotTheme";
 import { formatEventPrice } from "../event/eventPresentation";
@@ -19,6 +20,8 @@ type Props = {
 
 export function PartnerEventRow({ item, onManageRegistrations, onEdit, onDelete, editPending = false }: Props) {
   const { t, i18n } = useTranslation();
+  // The server refuses to cancel a cancelled or completed event.
+  const cancelUnavailable = isEventFinal(item.status);
   const badge = statusStyle(item.status);
   const location = [item.locationName, item.locationCity, item.locationRegion]
     .filter(Boolean)
@@ -94,14 +97,19 @@ export function PartnerEventRow({ item, onManageRegistrations, onEdit, onDelete,
         </MotionPressable>
         <MotionPressable
           onPress={onDelete}
-          disabled={["CANCELLED", "COMPLETED"].includes(item.status.toUpperCase())}
+          disabled={cancelUnavailable}
           hitSlop={8}
-          style={rowStyles.deleteBtn}
+          style={[rowStyles.deleteBtn, cancelUnavailable && rowStyles.unavailableBtn]}
           accessibilityRole="button"
           accessibilityLabel={t("partner.deleteEvent")}
+          accessibilityHint={cancelUnavailable ? t("partner.cancelUnavailable") : undefined}
+          accessibilityState={{ disabled: cancelUnavailable }}
           pressedScale={0.92}
         >
-          <Trash2 size={15} color={vinnotColors.danger} />
+          <Trash2
+            size={15}
+            color={cancelUnavailable ? vinnotColors.muted : vinnotColors.danger}
+          />
         </MotionPressable>
       </View>
     </View>

@@ -136,7 +136,7 @@ Accesos a tintos, blancos, rosados y espumantes en el inicio.
 
 Arriba del inicio; en la web también en el panel editorial del ingreso. En la
 web se llama `home-hero.webp` y se precarga en `index.html`; en la app es
-`common/main.webp`.
+`common/main.webp`, idéntica byte a byte a `home-hero.webp` de la web.
 
 ![Lámina: imagen principal del inicio](./img/catalog/home-hero.webp)
 
@@ -214,6 +214,6 @@ Estos archivos no se muestran en la app. No tienen lámina.
 |---|---|
 | `frontend-mobile/assets/images/common/*.png` (19), `winery/*.jpg` (4), `mock/*.jpg` (2) | Originales: `scripts/optimize-static-artwork.py` genera a partir de ellos las ilustraciones, las portadas de rutas, las botellas de respaldo y la imagen de los correos. |
 | `frontend-react/public/images/icons/`, `frontend-mobile/assets/images/icons/` (79 SVG de Reshot) | Sin uso en las dos apps. |
-| `frontend-mobile/assets/images/illustrations/*.svg` (4 logos vectoriales) | Sin uso. |
+| `frontend-mobile/assets/brand/*.svg` (4 logos vectoriales) | Maestros del dueño; la app no los importa. |
 | `frontend-mobile/assets/brand/splash.svg`, `adaptive-icon-foreground.svg` | Sin uso. |
 | `frontend-react/public/favicon.svg`, `icons.svg` | Sin uso (restos de la plantilla de Vite). |

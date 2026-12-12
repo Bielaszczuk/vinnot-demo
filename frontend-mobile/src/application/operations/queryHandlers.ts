@@ -8,6 +8,7 @@ import { adminService } from "@/application/services/admin.service";
 import { adminNotificationsService } from "@/application/services/adminNotifications.service";
 import { adminSocialPostsService } from "@/application/services/adminSocialPosts.service";
 import { adminSocialAccountsService } from "@/application/services/adminSocialAccounts.service";
+import { adminCatalogSuggestionsService } from "@/application/services/adminCatalogSuggestions.service";
 import type { SocialPostStatus } from "@/domain/admin/socialPost";
 import type {
   AnnouncementAudience,
@@ -219,6 +220,8 @@ const queryHandlers: Record<QueryOperationKey, QueryOperationHandler> = {
   "admin.socialPosts.detail": (p) => adminSocialPostsService.getPost(String(p?.id)),
   "admin.socialPosts.wineDays": (p) => adminSocialPostsService.getWineDays(Number(p?.year)),
   "admin.socialPosts.pillars": () => adminSocialPostsService.getPillars(),
+  "admin.catalogSuggestions.list": (p) =>
+    adminCatalogSuggestionsService.list(Number(p?.page ?? 0), Number(p?.size ?? 20)),
   "admin.socialAccounts.list": () => adminSocialAccountsService.getAccounts(),
   "partner.events": (params) =>
     partnerService.getMyEvents(

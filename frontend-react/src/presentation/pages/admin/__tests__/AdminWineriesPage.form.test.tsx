@@ -272,6 +272,16 @@ it('maps backend error codes to messages and flags the rejected fields', async (
   expect(mocks.toast).toHaveBeenLastCalledWith({ type: 'error', message: forms.errors.invalidCoordinates })
   expect(field(en.admin.wineries.latitude)).toHaveAccessibleDescription(forms.validation.rejected)
 
+  mocks.update.mutateAsync.mockRejectedValueOnce({ status: 422, code: 'COUNTRY_NOT_FOUND', message: 'Country not found' })
+  await save(en.admin.wineries.saveChanges)
+  expect(mocks.toast).toHaveBeenLastCalledWith({ type: 'error', message: forms.errors.countryNotFound })
+  expect(field(`${en.admin.wineries.country} *`)).toHaveAccessibleDescription(forms.validation.rejected)
+
+  mocks.update.mutateAsync.mockRejectedValueOnce({ status: 422, code: 'REGION_NOT_FOUND', message: 'Region not found' })
+  await save(en.admin.wineries.saveChanges)
+  expect(mocks.toast).toHaveBeenLastCalledWith({ type: 'error', message: forms.errors.regionNotFound })
+  expect(field(en.admin.wineries.region)).toHaveAccessibleDescription(forms.validation.rejected)
+
   mocks.update.mutateAsync.mockRejectedValueOnce({ status: 409, code: 'DUPLICATE_ENTRY', message: 'duplicate' })
   await save(en.admin.wineries.saveChanges)
   expect(mocks.toast).toHaveBeenLastCalledWith({

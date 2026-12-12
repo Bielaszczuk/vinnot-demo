@@ -38,11 +38,15 @@ La inscripción paga sólo se confirma con un cobro verificado por el módulo pa
 | `/events/upcoming` | consulta específica de próximos eventos |
 | `/events/nearby` | consulta geográfica del repositorio; no es el algoritmo de discovery |
 | `/events/discovery` | candidatos acotados + Haversine local + partición por radio |
-| `/events/{id}` | proyección de la entidad obtenida por UUID |
+| `/events/{id}` | proyección de la entidad obtenida por UUID, más `organizerName` (nombre completo de la cuenta organizadora, o su nombre de usuario si el nombre está vacío; `null` si la cuenta ya no existe) |
 | `/events/my-events` | eventos del organizador autenticado |
-| `/events/{eventId}/registrations/me` | inscripción del principal; consulta autenticada |
+| `/events/{eventId}/registrations/me` | inscripción del principal; consulta autenticada; trae el mismo `contactActionUrl` que la respuesta de la inscripción (`EventContactActionUrl`: WhatsApp si el evento tiene teléfono, si no email, en el idioma de avisos de la persona inscripta; `null` sin datos de contacto) y `lastPaymentAttemptStatus` desde `RegistrationPaymentAttemptReader` (el estado de Mercado Pago del último pago observado, `null` si no hay) |
 
 Los listados públicos usan PUBLISHED y SOLD_OUT con endDate > now. El detalle usa findById y la política publishedOnce con estado distinto de DRAFT; el organizador y ADMIN/MODERATOR conservan lectura privada. Así se mantienen enlaces de eventos históricos publicados sin exponer borradores. `EventDetailsResponse.publiclyVisible` (`Event.isPubliclyVisible()`: publicado alguna vez y estado distinto de `DRAFT`) dice si el evento tiene página pública; un evento cancelado sin haberse publicado no la tiene. Las rutas se expresan relativas a /api.
+
+Campos de capacidad: `currentAttendees` cuenta asistentes confirmados, `heldAttendees` los lugares retenidos por inscripciones que esperan pago o confirmación de asistencia, y `availableSpots` es `maxAttendees - currentAttendees - heldAttendees` (nunca menor a 0, `null` sin límite). El detalle y todos los listados resumidos (`/events`, `/events/upcoming`, `/events/nearby`, `/events/discovery`, `/events/my-events`) devuelven los tres, así un cliente puede mostrar un evento agotado por reservas cuando `availableSpots` es 0 aunque `currentAttendees` esté por debajo del límite.
+
+Enlaces del evento: `EventLinkPolicy` (servicio de aplicación que usan `CreateEventCommandHandler` y `UpdateEventCommandHandler`) solo admite enlaces `https` para el sitio web y el QR de pago (400 `EVENT_URL_NOT_HTTPS`). La imagen es una portada gestionada (`/api/uploads/covers/<id>.webp`, con la propiedad validada por `CoverImageUseCase`) o una URL `https` en el host público del almacenamiento (`app.storage.r2.public-base-url`) o en un host listado en `app.events.image-hosts` (`EVENT_IMAGE_HOSTS`, separados por coma); cualquier otro host responde 400 `EVENT_IMAGE_HOST_NOT_ALLOWED`. Un valor igual al guardado no se vuelve a validar, así los eventos guardados antes de estas reglas conservan y pueden reenviar sus enlaces; nada reescribe los datos guardados.
 
 ### Algoritmo de discovery
 
@@ -106,6 +110,17 @@ flowchart TD
 | report-payment / titular | Cualquier estado | Rechazado: no se aceptan declaraciones de pago |
 | cancelar inscripción / titular | no terminal, salvo CONFIRMED con pago verificado por el proveedor (online) | CANCELLED; libera hold o cupo confirmado. Un pago online confirmado devuelve 422 `PAID_REGISTRATION_REQUIRES_ORGANIZER`: el reembolso lo autoriza el organizador, así que la persona asistente debe contactarlo |
 | expire / scheduler | estado con hold y expiresAt <= now | EXPIRED; held -= n |
+| pago del proveedor / liquidación de pagos | AWAITING_PAYMENT, o EXPIRED por el scheduler, si Mercado Pago aprobó antes de expiresAt | CONFIRMED; held -= n, current += n (desde EXPIRED: current += n solo si el cupo sigue libre; si no, se devuelve el pago) |
+
+Las respuestas de inscripción traen `organizerNoteCode` y `organizerNote`. El código es un
+motivo que traduce el cliente, con la redacción de la acción que muestra el estado
+(`REJECTED` para un rechazo, `WAITLISTED` para una lista de espera): los predefinidos del
+organizador (ver [Partners](../partner/architecture.md#revisión-de-inscripciones)) y
+`GROUP_EXCEEDS_CAPACITY`, que pone el sistema cuando una solicitud no entra en los lugares
+libres. `organizerNote` es texto libre que se muestra tal como se escribió; en inscripciones
+revisadas antes de V98 todavía puede guardar el texto del predefinido en el idioma que usó el
+organizador, porque V98 convierte solo los textos cuyo estado todavía dice qué predefinido los
+escribió.
 
 La revisión verifica rol admin o organizerId=requestingUserId y que registration.eventId coincida con el evento de la ruta. Los endpoints personales derivan el usuario del principal y validan propiedad en el handler. Cancelar el evento cambia el agregado Event; cancelar una inscripción es otra operación.
 
@@ -145,16 +160,20 @@ flowchart TD
 
 Crear evento exige EVENT_CREATE; editar/publicar/cancelar exige EVENT_UPDATE o EVENT_UPDATE_OWN. Revisar/listar inscripciones usa esas autoridades más ownership. Solicitar, confirmar, informar pago y cancelar inscripción exige sesión. Los contratos administrativos se detallan en [Administración](../admin/architecture.md#backend) y [Partners](../partner/architecture.md#backend).
 
-Las actualizaciones (`PATCH /events/{id}`, `PUT /partner/events/{id}` y `PATCH /admin/events/{id}`) no cancelan: pedir un cambio de estado a `CANCELLED` responde 400 `USE_CANCEL_ENDPOINT`, porque la cancelación tiene su propio endpoint con motivo y avisos. Reenviar el estado actual, incluido `SOLD_OUT` o `CANCELLED`, no cuenta como cambio de estado y el resto de los campos se guarda.
+Las actualizaciones (`PATCH /events/{id}`, `PUT /partner/events/{id}` y `PATCH /admin/events/{id}`) no cancelan: pedir un cambio de estado a `CANCELLED` responde 400 `USE_CANCEL_ENDPOINT`, porque la cancelación tiene su propio endpoint con motivo y avisos. Reenviar el estado actual, incluido `SOLD_OUT` o `CANCELLED`, no cuenta como cambio de estado y el resto de los campos se guarda. `COMPLETED` y `CANCELLED` son finales: desde `COMPLETED`, pedir `PUBLISHED` responde 400 `CANNOT_PUBLISH`, `DRAFT` 400 `CANNOT_DRAFT`, `POSTPONED` 400 `CANNOT_POSTPONE` y cancelar 400 `CANNOT_CANCEL`. Solo un evento `PUBLISHED`, `SOLD_OUT` o `POSTPONED` se puede completar: pedir `COMPLETED` desde `DRAFT` responde 400 `CANNOT_COMPLETE`, porque completar es final y un borrador nunca se ofreció.
 
-La cancelación acepta un cuerpo JSON opcional `{"reason": "...", "note": "..."}`
+La cancelación acepta un cuerpo JSON opcional `{"reasonCode": "...", "note": "..."}`
 en `PATCH /events/{id}/cancel`, `DELETE /partner/events/{id}`,
-`PATCH /admin/events/{id}/cancel` y `DELETE /admin/events/{id}`. `reason` es uno
+`PATCH /admin/events/{id}/cancel` y `DELETE /admin/events/{id}`; `reason`, el
+nombre anterior de `reasonCode`, se sigue leyendo cuando falta `reasonCode`.
+El código no distingue mayúsculas ni espacios alrededor y es uno
 de `UNFORESEEN_CIRCUMSTANCES` (el valor preseleccionado, que también se usa si
 falta el cuerpo o el motivo),
 `SCHEDULING_CONFLICT`, `VENUE_UNAVAILABLE`, `INSUFFICIENT_ATTENDANCE`, `WEATHER`,
 `HEALTH_AND_SAFETY` u `OTHER`; `note` (hasta 280 caracteres) solo se conserva con
-`OTHER`. El motivo no se guarda: `EventCancellationService` lee las inscripciones
+`OTHER`. En todos estos endpoints, un código desconocido
+responde 400 `E1001` con `details` que nombran el campo (`reasonCode` o `reason`)
+y los códigos aceptados. El motivo no se guarda: `EventCancellationService` lee las inscripciones
 activas antes de la cascada y encola un correo `EVENT_CANCELLED_ATTENDEE` por
 cada una, con el motivo y qué pasa con el dinero (`CancellationRefund`:
 `ONLINE` para un pago en línea aprobado, que se devuelve automáticamente al mismo medio de pago ([Pagos](../payments/README.md)), `ORGANIZER` para un pago directo
@@ -168,8 +187,10 @@ Un cambio de inicio, fin o lugar en un evento `PUBLISHED` o `SOLD_OUT` (por
 dirección, ciudad, región, país); un cambio solo de coordenadas o de URL del mapa
 no cuenta. Después de guardar, `UpdateEventCommandHandler` entrega el horario
 anterior a `EventScheduleChangeService`, que encola un correo
-`EVENT_CHANGED_ATTENDEE` por inscripción confirmada con los valores nuevos y, para
-lo que cambió, los anteriores. La clave incluye la versión de horario, así que
+`EVENT_CHANGED_ATTENDEE` por inscripción que ocupa un lugar (`CONFIRMED`,
+`AWAITING_PAYMENT` o `AWAITING_ATTENDEE_CONFIRMATION`) con los valores nuevos y,
+para lo que cambió, los anteriores; las solicitudes pendientes (`REQUESTED`) y en
+lista de espera no reciben aviso. La clave incluye la versión de horario, así que
 guardar los mismos valores otra vez no envía nada. Los borradores y los eventos
 cancelados no envían aviso de cambio.
 
@@ -179,7 +200,7 @@ Códigos relevantes: NOT_AVAILABLE, REGISTRATION_CLOSED, REGISTRATION_LIMIT_EXCE
 
 Los comandos de inscripción guardan evento e inscripción dentro de @Transactional. Los métodos findByIdForUpdate usan PESSIMISTIC_WRITE; las constraints controlan contadores no negativos y capacidad total. Una solicitud manual REQUESTED no consume hold. El workflow no promueve WAITLISTED automáticamente por liberar cupos.
 
-EventLifecycleScheduler usa initial-delay 60000 ms y fixed-delay 300000 ms configurables. MaintainEventLifecycleCommandHandler completa PUBLISHED/SOLD_OUT cuyo endDate venció y procesa hasta 200 holds expirados: recarga cada inscripción bloqueada, revalida expiración, bloquea evento, libera hold y guarda ambos. Las fechas se comparan como Instant.
+EventLifecycleScheduler usa demora inicial `app.events.lifecycle-initial-delay-ms` (60000 ms) y demora fija `app.events.lifecycle-delay-ms` (300000 ms). MaintainEventLifecycleCommandHandler completa PUBLISHED/SOLD_OUT cuyo endDate venció y procesa hasta 200 holds expirados, cada uno en su propia transacción (EventHoldExpirationService): bloquea el evento, después la inscripción, revalida expiración, libera hold y guarda ambos. Un hold que falla se registra en el log como WARN con el id de la inscripción y el código de error, y el resto del lote sigue. Una regla de negocio rota (`DomainException`) pertenece a su fila y nunca corta la ejecución; tras 5 fallas seguidas de otro tipo (base de datos o pool no disponibles) la ejecución se corta con un único ERROR que nombra el tipo de excepción y cuántos holds quedan, y la próxima ejecución los reintenta. Las fechas se comparan como Instant.
 
 EventReminderScheduler (`app.events.reminders.enabled`, true por defecto;
 initial-delay `app.events.reminders.initial-delay-ms` 60000 ms, fixed-delay
@@ -235,7 +256,7 @@ La copia de contacto en `EventRegistration` queda independiente del perfil. Guar
 ### Correos de inscripción
 
 - V35 genera trabajos durables por versión/estado y destinatario (asistente/organizador) dentro de la transacción. El caso de uso omite versiones ya superadas. SES usa HTML y texto plano de marca, es/en, datos escapados y fecha límite real; los errores seguros se reintentan por el outbox. Entrega al menos una vez: un corte después de enviar y antes del acuse puede duplicar un correo. No hay backfill de reservas históricas.
-- El aviso al asistente usa el idioma elegido al inscribirse; el aviso al organizador usa su `preferred_language`. Las fechas del correo usan la zona horaria del evento (`events.timezone`, un identificador IANA que se muestra junto a cada fecha), igual para todos los destinatarios. V40 la completa con `users.timezone` del organizador al crear el evento y completó los eventos existentes del mismo modo; no forma parte de ningún contrato HTTP. Los mensajes encolados antes de V40 se siguen mostrando en UTC y lo indican.
+- El aviso al asistente usa el idioma elegido al inscribirse, que el agregado de la inscripción guarda en `event_registrations.notification_language` en el mismo insert (`es` si el cliente lo omite o manda otro valor); el aviso al organizador usa su `preferred_language`. Las fechas del correo usan la zona horaria del evento (`events.timezone`, un identificador IANA que se muestra junto a cada fecha), igual para todos los destinatarios. V40 la completa con `users.timezone` del organizador al crear el evento y completó los eventos existentes del mismo modo; no forma parte de ningún contrato HTTP. Los mensajes encolados antes de V40 se siguen mostrando en UTC y lo indican.
 - El organizador no recibe correos por los cambios que hizo él mismo: aprobar, rechazar o pasar a lista de espera registra `event_registrations.last_actor_id` y el trigger de V40 omite el aviso al organizador. Los cambios del asistente (inscripción, confirmación, cancelación propia), de un administrador o de los pagos siguen llegando al organizador.
 - Cancelar un evento (cancelar o eliminar) envía a cada asistente su propio aviso y ningún aviso al organizador por inscripción. Cuando lo canceló otra persona, `EventCancellationService` encola un único `EVENT_CANCELLED_ORGANIZER_SUMMARY` al organizador con el nombre del evento y la cantidad de inscripciones canceladas (clave `event-cancelled-summary:<eventId>`); si el organizador cancela su propio evento, o la cancelación no canceló ninguna inscripción, no se envía.
 
@@ -289,6 +310,31 @@ El detalle se coordina en `useEventDetailsViewModel`. Las mutaciones de
 confirmación/cancelación/checkout actualizan la caché de inscripción propia y después
 invalidan el detalle del evento. La gestión usa `EventRegistrationsManagerModal`.
 
+### Estados, cupo y motivos del organizador
+
+- El cupo se cuenta como lo cuenta el backend: `eventCapacity` (`@domain/event/eventCapacity`)
+  suma `heldAttendees` (lugares retenidos por inscripciones que esperan el pago o la
+  confirmación del asistente) a los asistentes confirmados, así que la barra de cupo y
+  «Agotado» también aplican cuando solo las retenciones llenan el evento (`availableSpots = 0`).
+- La fila de estado sale de `eventStatusDisplay`: primero cancelado, postergado, borrador y
+  finalizado; después «pasado» cuando el evento terminó; después agotado (por estado,
+  asistentes o retenciones); si no, próximo.
+- Una inscripción rechazada o en lista de espera muestra el motivo del organizador traducido
+  desde `organizerNoteCode`, leído con la redacción de rechazo o de lista de espera según su
+  estado (`organizerNoteKey` en `@domain/event/organizerNote`, incluido
+  `GROUP_EXCEEDS_CAPACITY`); un `organizerNote` libre se muestra tal como se escribió.
+- En `EventRegistrationsManagerModal`, rechazar y pasar a lista de espera ofrecen motivos
+  predefinidos de un toque («Sin motivo» preseleccionado; «Otro» con una nota opcional de
+  hasta 1000 caracteres). Un motivo predefinido viaja como `organizerNoteCode`, mientras que
+  «Otro» y la nota de aprobación viajan como `organizerNote` (`registrationReviewDecision` en
+  `@domain/admin/moderationReasons`); un doble clic envía la decisión una sola vez.
+- Cancelar un evento envía el motivo elegido como `reasonCode` (y como `reason` para el
+  contrato anterior), con la nota solo para `OTHER`.
+- En el editor de partner y de administración, un evento nuevo ofrece solo Borrador o
+  Publicado; `COMPLETED` y `CANCELLED` son finales, así que el selector muestra solo el estado
+  actual, deshabilitado. `requestedEventStatus` nunca pide `SOLD_OUT` ni `CANCELLED` desde el
+  editor, y los rechazos `CANNOT_*` se traducen al guardar y al cancelar.
+
 ### Errores y consistencia
 
 Permiso denegado, sin eventos cercanos y error de API son resultados distintos.
@@ -329,8 +375,8 @@ pantalla muestra su propio aviso traducido y solo mientras lista otros eventos.
 ### Detalle e inscripción
 
 El detalle carga evento e inscripción propia de forma separada. La consulta
-personal se habilita con sesión. El formulario recoge cantidad de asistentes,
-nombre/correo de la cuenta precargados, celular con selector de país y cantidad acotada de asistentes. No solicita acompañantes, nota ni declaración de pago; los `companionNames` existentes sólo se muestran en la hoja del gestor. Las reglas persistentes de
+personal se habilita con sesión. El formulario recoge una cantidad acotada de entradas (hasta 20) y
+un celular con selector de país. El nombre y el correo de la cuenta vienen precargados; no solicita acompañantes, nota ni declaración de pago; los `companionNames` existentes sólo se muestran en la hoja del gestor. Las reglas persistentes de
 capacidad y plazo se resuelven en backend.
 
 1. Abrir detalle por ID y leer configuración de inscripción.
@@ -354,6 +400,25 @@ no muestra éxito para AWAITING_PAYMENT; `registrationStatusTone` define el
 icono del estado propio. Si la cuenta está incompleta, la hoja ofrece "Ir a mi
 perfil". En Mis entradas, un error de carga ofrece "Reintentar"; "no
 encontrada" sólo se muestra ante 404 o respuesta vacía.
+
+### Estados, cupo y motivos del organizador
+
+- `takenSpots` cuenta `maxAttendees - availableSpots` (o los asistentes confirmados más
+  `heldAttendees`): lo usan el contador y la barra de cupo, una nota muestra los lugares
+  retenidos y un evento lleno solo por retenciones avisa que pueden liberarse lugares. Un
+  evento finalizado dice que terminó y no ofrece inscripción.
+- `organizerNoteKey` traduce `organizerNoteCode` según el estado, igual que en la web, y
+  `EventRegistrationsManagerSheet` envía un motivo predefinido de rechazo o de lista de espera
+  como `organizerNoteCode` (`src/domain/admin/moderationReasons.ts`).
+- `canCancelRegistration` oculta «Cancelar inscripción» en las inscripciones terminadas y en
+  una entrada paga verificada por el proveedor (`isPaidAdmission`), que solo cancela el organizador.
+- La hoja de cancelación del evento envía `reasonCode` (`toCancellationBody` en
+  `src/domain/event/eventCancellation.ts`), con la nota (hasta 280 caracteres) solo para `OTHER`.
+- `editorStatusOptions` (`src/domain/event/eventEditor.ts`) ofrece Borrador o Publicado para
+  un evento nuevo o un borrador; un evento final (`isEventFinal`: `COMPLETED` o `CANCELLED`)
+  conserva solo su estado; solo un evento publicado, agotado o postergado también puede marcarse
+  como Completado. `CANCELLED` nunca se ofrece, y `eventManagementError` nombra cada rechazo
+  `CANNOT_*` o de enlace (`CANNOT_COMPLETE` tiene su propio mensaje).
 
 ### Errores y consistencia
 

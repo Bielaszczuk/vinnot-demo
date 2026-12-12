@@ -20,16 +20,26 @@ export function useHomeSocialViewModel() {
     [i18n.language],
   )
 
+  const people = suggestions.data ?? []
+
   return {
     t,
     viewerId: user?.id,
+    // "Similar taste" only when a match exists; new members get active people with no affinity yet.
+    suggestionsSubtitle: people.some((person) => person.affinityPercent != null)
+      ? t('social.suggestionsSubtitle')
+      : t('social.suggestionsSubtitleActive'),
     feed: feed.data?.items ?? [],
     feedLoading: feed.isPending,
     feedError: feed.isError,
+    feedFailure: feed.error,
+    retryFeed: () => void feed.refetch(),
     hasMoreFeed: (feed.data?.totalItems ?? 0) > 0,
-    suggestions: suggestions.data ?? [],
+    suggestions: people,
     suggestionsLoading: suggestions.isPending,
     suggestionsError: suggestions.isError,
+    suggestionsFailure: suggestions.error,
+    retrySuggestions: () => void suggestions.refetch(),
     isPending: follow.isPending,
     toggleFollow: (row: SocialUser) => follow.toggle({ id: row.id, following: row.following }),
     formatDate,

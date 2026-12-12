@@ -40,7 +40,7 @@
 - Las uvas unen grafías en cualquier alfabeto, mayúsculas o acentos (por ejemplo, las grafías griegas y latinas de una misma uva son una porción).
 - Las uvas toman los colores de su tono: granate, rubí y violeta para las tintas, rosados para los rosados, dorado y verde para las blancas; los estilos usan el color de cada tipo de vino y las regiones, tonos bien distintos. El país de la región no se muestra.
 - Las etiquetas de los estilos se traducen al idioma de la interfaz.
-- La cuenta de vinos valorados es la suma de las filas `TYPE` del miembro en `user_taste_affinities`; la rueda se calcula en cada pedido y no muestra vinos, así que una cava privada no queda expuesta.
+- La cuenta de vinos valorados es la suma de las filas `TYPE` del miembro en `user_taste_affinities`, actualizadas antes de la lectura cuando las reseñas o la cava del miembro cambiaron después de calcularlas, así que la quinta valoración desbloquea la rueda en el momento; la rueda se calcula en cada pedido y no muestra vinos, así que una cava privada no queda expuesta.
 
 ## Diagrama
 

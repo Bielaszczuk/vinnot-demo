@@ -25,6 +25,7 @@ import com.vinnot.shared.application.command.FieldUpdates;
 import lombok.RequiredArgsConstructor;
 import com.vinnot.event.application.port.out.PaidEventAvailability;
 import com.vinnot.event.application.service.AnnounceNewEventNearbyService;
+import com.vinnot.event.application.service.EventLinkPolicy;
 import com.vinnot.event.domain.valueobject.EventCancellation;
 import com.vinnot.shared.domain.exception.DomainException;
 import java.time.Instant;
@@ -42,6 +43,7 @@ public class UpdateEventCommandHandler implements UpdateEventUseCase {
     private final EventCancellationService cancellations;
     private final EventScheduleChangeService scheduleChanges;
     private final AnnounceNewEventNearbyService newEventsNearby;
+    private final EventLinkPolicy links;
 
     @Override
     @Transactional
@@ -69,7 +71,10 @@ public class UpdateEventCommandHandler implements UpdateEventUseCase {
         String previousImage = event.getImageUrl();
         final boolean publishedBefore = event.isPublishedOnce();
         final EventScheduleChangeService.Schedule previousSchedule = EventScheduleChangeService.Schedule.of(event);
-        String resolvedImage = coverImages.validateReference(command.imageUrl(), previousImage, CoverImageUseCase.Kind.EVENT);
+        String resolvedImage = links.requireAllowedImage(
+                coverImages.validateReference(command.imageUrl(), previousImage, CoverImageUseCase.Kind.EVENT), previousImage);
+        links.requireHttps("websiteUrl", command.websiteUrl(), event.getWebsiteUrl());
+        links.requireHttps("paymentQrUrl", command.paymentQrUrl(), event.getRegistrationSettings().getPaymentQrUrl());
 
         FieldUpdates updates = new FieldUpdates(command.clearFields(), Set.of(
                 "description", "locationName", "locationAddress", "locationCity", "locationRegion",

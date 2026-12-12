@@ -31,12 +31,24 @@ admin lo usa solo mientras un envío sigue saliendo. `useTypedQuery` y
 esperado por la feature. Los tipos del hook no son validación de payload en
 runtime: la normalización se realiza en servicios y mappers.
 
+`wine.list` respeta el contrato de búsqueda del backend: una búsqueda de texto
+simple envía sólo `search` (más el tipo, la uva, el país o la región que la
+persona eligió) y nunca un `sortBy` por defecto, añada, precio, puntaje ni
+destacado, porque cualquiera de ellos saca al backend de su camino por
+relevancia. La página conserva `totalExact`: cuando es false el conteo dice «Más
+de N vinos…», sea cual sea N. Todos los campos de búsqueda se detienen en 512
+caracteres, el máximo que acepta la API (`SEARCH_MAX_LENGTH`).
+
 ## Invalidación implementada
 
 `queryTags` y `mutationTags` son políticas puras de aplicación. Usan la clave y
 los parámetros de la operación; el adaptador RTK aplica invalidación únicamente
 si la mutación termina sin error, incluidos resultados `null`/204. Un fallo o
-cancelación no implica que los datos hayan cambiado.
+cancelación no implica que los datos hayan cambiado, con una excepción: un 404 de
+`social.follow`, `wine.review.toggleLike`, `cellar.update` o `cellar.remove`
+significa que el perfil, la reseña o la entrada de bodega en pantalla ya no
+existe, así que invalida los mismos tags que un éxito y se refrescan las listas
+que todavía lo muestran.
 
 | Recurso consultado | Alcance de tag |
 |---|---|
@@ -68,7 +80,16 @@ afectado, no una invalidación de toda la aplicación.
 RTK Query recarga entradas invalidadas con suscriptores; las no suscritas se
 descartan para una lectura posterior. La política no reemplaza objetos de dominio
 directamente. Escanear y comparar no invalidan el catálogo. La comparación tampoco
-se repite al recuperar foco: sus solicitudes responden a selección/reintento del usuario.
+se repite al recuperar foco ni conexión: sus solicitudes responden a
+selección/reintento del usuario.
+
+Una consulta cuyo último intento falló no aporta tags, así las escrituras
+posteriores no la vuelven a ejecutar (una búsqueda del catálogo que falla ya no se
+repite después de cada reseña). Vuelve a ejecutarse con su acción de reintento, al
+recuperar foco o conexión, con el gesto de actualizar o con argumentos nuevos. El
+gesto de actualizar del detalle del vino también recarga las páginas de reseñas
+de ese vino y el estado de la reseña propia (`useRefetchWineReviews`), incluidas
+las que fallaron.
 
 ## Secuencia de lectura y escritura
 
@@ -104,7 +125,31 @@ sequenceDiagram
 `toApiError` conserva `message`, `status`, `code` y `details` disponibles.
 El transporte normaliza Axios; el escáner aplica además su clasificador de
 errores para seleccionar mensajes. La recuperación concreta pertenece a cada
-flujo, no a una promesa de retry uniforme.
+flujo, no a una promesa de retry uniforme. Una lectura de detalle respondida con
+404 o 400 (un id mal formado como `/wines/abc`) muestra el estado de no encontrado
+de la pantalla, sin reintento (`retryableLoadError`); el detalle de vino pide el
+estado del perfil IA y de la reseña propia, y registra la vista, sólo después de
+cargar el vino. Los likes de reseñas son idempotentes (`{liked, likesCount}`); un
+like sobre una reseña borrada mientras tanto dice «Esta reseña ya no está
+disponible.». Editar una entrada de bodega quitada desde otro dispositivo dice
+«Este vino ya no está en tu bodega.» y cierra la hoja; quitarla de nuevo cuenta
+como quitada.
+
+Los detalles de validación (`details: [{field, message}]` de 400 `E1001` y 400
+`INVALID_REQUEST`, o el mapa heredado) se vuelven errores por campo con
+`serverFieldErrors`: cada campo nombrado muestra «Revisá este dato.» traducido y el
+texto en inglés del servidor nunca llega a la UI. El servicio de auth lo usa en
+registro e inicio de sesión, y `getMutationFieldErrors` en mutaciones como editar
+perfil y cambiar contraseña. El registro además marca en su campo un email o
+usuario ya usado (`EMAIL_ALREADY_EXISTS`, `USERNAME_ALREADY_EXISTS`) y vuelve a
+mostrar el aviso de error de arriba. Tienen texto propio, entre otros,
+`ACCOUNT_LOCKED`, `LEGAL_LOCALE_INVALID` (se recargan los términos),
+`FIRST_NAME_REQUIRED`, `USERNAME_ALREADY_EXISTS` al editar el perfil, `E2001`
+(contraseña actual incorrecta, marcada en ese campo) y `WEAK_PASSWORD` (marcada en
+la nueva); los formularios de catálogo suman `DATA_INTEGRITY_VIOLATION`,
+`INVALID_DATE` y `REQUEST_BODY_TOO_LARGE`, que las subidas de imagen también
+muestran como «demasiado grande». Un refresh respondido con `ACCOUNT_DEACTIVATED`
+termina la sesión guardada igual que `ACCOUNT_LOCKED`.
 
 `useOperationMutation` expone cancelación de la promesa RTK. El dispatcher pasa
 `AbortSignal` al handler y la operación de escaneo lo propaga al servicio/cliente.
@@ -119,9 +164,12 @@ sesión. `clearSession` limpia persistencia y reinicia la caché; el reducer bor
 la identidad al comenzar esa operación. `AuthProvider` inyecta callbacks de
 tokens y refresh en Axios para evitar una dependencia de infraestructura al store.
 
-`refetchOnFocus` está configurado en `appApi`. Los listeners y el lifecycle
-nativo del store determinan la entrega de eventos de foco; la configuración no
-equivale a persistencia offline ni sincronización en segundo plano.
+`refetchOnFocus` y `refetchOnReconnect` están configurados en `appApi`. Los
+listeners y el lifecycle nativo del store entregan los eventos de foco. La app no
+tiene un monitor de red nativo, así que el transporte es la señal de reconexión:
+un `NETWORK_ERROR` marca la API sin conexión y la siguiente solicitud exitosa la
+marca conectada, lo que recarga una vez las consultas montadas. La configuración
+no equivale a persistencia offline ni sincronización en segundo plano.
 
 `GET /app-versions/minimum` usa la instancia compartida `http` sin requerir
 sesión: un token vencido en esa ruta pública llega al backend como llamada

@@ -35,18 +35,20 @@ stateDiagram-v2
 
 CANCELLED es terminal: ninguna transición gestionada sale de él (`CANNOT_PUBLISH`,
 `CANNOT_DRAFT`, `CANNOT_POSTPONE`, `CANNOT_COMPLETE`), así que un evento cancelado
-no puede completarse y luego volver a publicarse.
+no puede completarse y luego volver a publicarse. Completar también es final, así
+que solo se puede completar un evento que se ofreció (PUBLISHED, SOLD_OUT o
+POSTPONED); un borrador o un evento ya completado responde `CANNOT_COMPLETE`.
 
 | Método | Guardia del agregado | Resultado |
 |---|---|---|
 | `publish` | status != CANCELLED | PUBLISHED |
 | `cancel` | status != COMPLETED | CANCELLED |
-| `complete` | status != CANCELLED (`CANNOT_COMPLETE`) | COMPLETED |
+| `complete` | status es PUBLISHED, SOLD_OUT o POSTPONED (`CANNOT_COMPLETE`) | COMPLETED |
 | `transitionTo(DRAFT)` | status != CANCELLED | DRAFT |
 | `transitionTo(POSTPONED)` | status != CANCELLED && status != COMPLETED | POSTPONED |
 | `transitionTo(SOLD_OUT)` | no admitido manualmente | INVALID_EVENT_STATUS |
 
-La actualización de capacidad asigna SOLD_OUT si se agota; al liberar cupos cambia SOLD_OUT a PUBLISHED. El enum EventStatus no contiene ARCHIVED. El mantenimiento completa eventos vencidos mediante una actualización masiva del repositorio, no mediante una invocación de Event.complete por fila.
+La actualización de capacidad asigna SOLD_OUT si se agota; al liberar cupos cambia SOLD_OUT a PUBLISHED. El enum EventStatus no contiene ARCHIVED. El mantenimiento completa eventos vencidos mediante una actualización masiva del repositorio, no mediante una invocación de Event.complete por fila; solo toma eventos PUBLISHED y SOLD_OUT, así que nunca completa un borrador.
 
 ## Inscripciones y pago
 

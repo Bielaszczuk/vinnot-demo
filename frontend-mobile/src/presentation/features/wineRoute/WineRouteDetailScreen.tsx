@@ -1,4 +1,4 @@
-import { exitWineRouteDetail } from "@/presentation/navigation/discoveryNavigation";
+import { exitWineRouteDetail, WINE_ROUTES_ROUTE } from "@/presentation/navigation/discoveryNavigation";
 import { CommunityActions } from "@/presentation/features/community/CommunityActions";
 /**
  * Wine Route Detail Screen.
@@ -19,6 +19,7 @@ import { RouteCoverImage } from "./RouteCoverImage";
 import { useWineRouteDetailViewModel } from "./useWineRouteDetailViewModel";
 import { useCountryName } from "@/presentation/hooks/useCountryName";
 import { QueryErrorState } from "@/presentation/components/ui/QueryErrorState";
+import { retryableLoadError } from "@/presentation/feedback/illustratedState";
 import { vinnotColors } from "@/shared/theme/vinnotTheme";
 import { RouteDifficultyGlyph } from "./RouteGlyph";
 import { RouteMap } from "./RouteMap";
@@ -62,6 +63,8 @@ export function WineRouteDetailScreen({ id }: { id: string | undefined }) {
   }
 
   if (!route) {
+    // A 404 is a missing route (with Explore routes), not a failure to retry.
+    const loadError = retryableLoadError(routeQuery.isError, routeQuery.error);
     return (
       <View style={styles.screen}>
         <AppHeader
@@ -69,13 +72,14 @@ export function WineRouteDetailScreen({ id }: { id: string | undefined }) {
           showBack
           onBack={() => exitWineRouteDetail(router)}
         />
-        {routeQuery.isError ? (
-          <QueryErrorState error={routeQuery.error} onRetry={() => void routeQuery.refetch()} />
+        {loadError ? (
+          <QueryErrorState error={loadError} onRetry={() => void routeQuery.refetch()} />
         ) : (
           <EmptyState
-            illustration="route"
+            illustration="notFound"
             title={t("wineRoutes.notFound")}
             action={{ label: t("common.back"), onPress: () => exitWineRouteDetail(router) }}
+            secondaryAction={{ label: t("wineRoutes.explore"), onPress: () => router.replace(WINE_ROUTES_ROUTE) }}
           />
         )}
       </View>
@@ -123,7 +127,7 @@ export function WineRouteDetailScreen({ id }: { id: string | undefined }) {
               <View style={styles.stopsBadge}>
                 <MapPin size={15} color={vinnotColors.brand} />
                 <Text style={styles.stopsText}>
-                  {route.stops.length} {t("wineRoutes.stops")}
+                  {t("wineRoutes.stopCount", { count: route.stops.length })}
                 </Text>
               </View>
             </View>
@@ -219,6 +223,7 @@ function Meta({ icon, value }: { icon: ReactNode; value: string }) {
 }
 
 function Quick({ label, value }: { label: string; value: string }) {
+  if (!value) return null;
   return (
     <View style={styles.quickItem}>
       <Text style={styles.quickLabel}>{label}</Text>

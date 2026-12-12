@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { WineReviewComment } from "@domain/wine/wine.types";
 import { ReviewComments } from "./ReviewComments";
+import { illustrations } from "@shared/illustrations";
 
 const state = vi.hoisted(() => ({
   addToast: vi.fn(),
@@ -110,4 +111,29 @@ it("shows each comment author's @username in muted text, and nothing when it is 
   const handle = screen.getByText("@lucia");
   expect(handle).toHaveClass("text-gray-500");
   expect(screen.getAllByText(/^@/)).toHaveLength(1);
+});
+
+it("posts one comment when Enter is pressed twice while the first post is still in flight", async () => {
+  state.mutateAsync.mockReturnValue(new Promise(() => {}));
+  render(<ReviewComments wineId="wine" reviewId="review" />);
+  const input = screen.getByPlaceholderText("reviews.comments.placeholder");
+  fireEvent.change(input, { target: { value: "Once" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(state.mutateAsync).toHaveBeenCalledTimes(1);
+});
+
+it("confirms a deleted comment and moves focus to the comment field", async () => {
+  state.comments = [comment("c2", "reader")];
+  render(<ReviewComments wineId="wine" reviewId="review" />);
+  fireEvent.click(screen.getByRole("button", { name: "common.delete" }));
+  await waitFor(() => expect(state.addToast).toHaveBeenCalledWith({ type: "success", message: "reviews.comments.deleted" }));
+  expect(screen.getByPlaceholderText("reviews.comments.placeholder")).toHaveFocus();
+});
+
+it("shows the compact reviews illustration when a review has no comments yet", () => {
+  render(<ReviewComments wineId="wine" reviewId="review" />);
+  const empty = screen.getByRole("heading", { name: "reviews.comments.empty" });
+  expect(empty.parentElement?.querySelector("img")).toHaveAttribute("src", illustrations.noReviews);
+  expect(empty.parentElement?.querySelector("img")).toHaveAttribute("alt", "");
 });

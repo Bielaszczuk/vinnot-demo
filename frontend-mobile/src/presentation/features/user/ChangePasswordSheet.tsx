@@ -16,9 +16,17 @@ import { Button } from "@/presentation/components/ui/Button";
 import { TextField } from "@/presentation/components/ui/TextField";
 import { useChangePassword } from "@/presentation/hooks/queries/user";
 import { useToast } from "@/presentation/providers/ToastProvider";
-import { changePasswordSchema, type ChangePasswordInput } from "@/domain/user/user.validators";
+import { useSignOut } from "@/presentation/hooks/useSignOut";
+import { getMutationErrorCode, getMutationFieldErrors } from "@/presentation/store/mutationAdapter";
+import {
+  changePasswordSchema,
+  USER_VALIDATION_MESSAGES,
+  type ChangePasswordInput,
+} from "@/domain/user/user.validators";
 import { lightTokens } from "@/shared/theme/tokens";
 import { textStyles } from "@/shared/theme/typography";
+
+const PASSWORD_FIELDS = ["currentPassword", "newPassword"] as const;
 
 interface ChangePasswordSheetProps {
   visible: boolean;
@@ -31,11 +39,13 @@ export function ChangePasswordSheet({ visible, onClose }: ChangePasswordSheetPro
   const snapPoints = useMemo(() => ["76%"], []);
   const changePassword = useChangePassword();
   const { showSuccess, showError } = useToast();
+  const { restartSession } = useSignOut();
 
   const {
     control,
     handleSubmit,
     reset,
+    setError,
     formState: { errors },
   } = useForm<ChangePasswordInput>({
     resolver: zodResolver(changePasswordSchema),
@@ -67,8 +77,27 @@ export function ChangePasswordSheet({ visible, onClose }: ChangePasswordSheetPro
         onSuccess: () => {
           showSuccess(t("profile.toastPasswordChanged"));
           onClose();
+          // The new password ends every session, this one included: sign in again now, not silently later.
+          void restartSession();
         },
-        onError: () => showError(t("profile.toastPasswordError")),
+        onError: (error) => {
+          // Each rejection is told on the field it is about: never "check your current password" for a weak new one.
+          const code = getMutationErrorCode(error);
+          if (code === "E2001") {
+            setError("currentPassword", { type: "server", message: USER_VALIDATION_MESSAGES.currentPasswordIncorrect });
+            showError(t("profile.toastCurrentPasswordIncorrect"));
+            return;
+          }
+          if (code === "WEAK_PASSWORD") {
+            setError("newPassword", { type: "server", message: USER_VALIDATION_MESSAGES.passwordWeak });
+          }
+          const fieldErrors = getMutationFieldErrors(error);
+          for (const field of PASSWORD_FIELDS) {
+            const message = fieldErrors[field]?.[0];
+            if (message) setError(field, { type: "server", message });
+          }
+          showError(t("profile.toastPasswordError"));
+        },
       },
     );
   };

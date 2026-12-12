@@ -178,6 +178,22 @@ class JdbcActivityPostgresIntegrationTest {
         }
     }
 
+    @Test
+    void viewedContentExistsOnlyForStoredWinesRoutesEventsAndWineries() {
+        JdbcViewedContentAdapter content = new JdbcViewedContentAdapter(jdbc);
+        UUID wine = UUID.randomUUID();
+        UUID winery = UUID.randomUUID();
+        jdbc.update("INSERT INTO wineries(id,name,is_active) VALUES (?,'Viewed winery',true)", winery);
+        jdbc.update("INSERT INTO wines(id,name,wine_type,winery_id) VALUES (?,'Viewed wine','RED',?)", wine, winery);
+
+        assertThat(content.exists(ContentKind.WINE, wine)).isTrue();
+        assertThat(content.exists(ContentKind.WINERY, winery)).isTrue();
+        for (ContentKind kind : ContentKind.values()) {
+            assertThat(content.exists(kind, UUID.randomUUID())).as(kind.name()).isFalse();
+        }
+        assertThat(content.exists(ContentKind.ROUTE, wine)).as("an id of another kind").isFalse();
+    }
+
     private static UUID user() {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO users(id,username,email,password,first_name,last_name) VALUES (?,?,?,'fixture','Test','Member')",

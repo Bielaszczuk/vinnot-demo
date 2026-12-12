@@ -64,7 +64,7 @@ export function LanguageSheet({ visible, language, onSelect, onClose }: Language
               <MotionPressable
                 key={option}
                 accessibilityRole="radio"
-                accessibilityState={{ selected }}
+                accessibilityState={{ checked: selected, selected }}
                 accessibilityLabel={t(`profile.languages.${option}`)}
                 onPress={() => onSelect(option)}
                 style={[

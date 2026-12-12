@@ -20,12 +20,17 @@
       "nameMax": "Maximum 100 characters.",
       "phoneMax": "Maximum 50 characters.",
       "avatarUrlInvalid": "Enter a valid URL.",
-      "bioMax": "Your bio can have up to 160 characters."
+      "bioMax": "Your bio can have up to 160 characters.",
+      "currentPasswordIncorrect": "Your current password is not correct.",
+      "passwordWeak": "Use at least 8 characters with an uppercase letter, a lowercase letter, and a number."
+    },
+    "server": {
+      "fieldInvalid": "Check this field."
     }
   },
   "authErrors": {
     "invalidCredentials": "Invalid email or password.",
-    "temporarilyLocked": "Sign-in is paused for a few minutes after several failed attempts. Wait a little and try again, or reset your password.",
+    "temporarilyLocked": "Too many attempts. Wait a few minutes or reset your password.",
     "emailNotVerified": "Verify your email before signing in.",
     "offline": "No connection. Check your internet.",
     "refreshFailed": "We could not renew your session.",
@@ -55,7 +60,9 @@
     "appleDeletionAuthorizationMissing": "Apple did not return the authorization needed to delete the account.",
     "facebookNotConfigured": "Facebook Login is not configured.",
     "facebookCancelled": "Facebook sign-in was cancelled.",
-    "facebookInvalidIdentity": "Facebook did not return a valid identity."
+    "facebookInvalidIdentity": "Facebook did not return a valid identity.",
+    "accountLocked": "This account is locked. Contact support if you think it is a mistake.",
+    "legalLocaleInvalid": "We could not record the terms in that language. Review them again and accept to continue."
   },
   "authMessages": {
     "emailVerified": "Your email is verified.",
@@ -77,7 +84,8 @@
     "line": "Line type",
     "lineMobile": "Mobile",
     "lineLandline": "Landline",
-    "landlineHint": "Enter the area code and the landline number, without 0."
+    "landlineHint": "Enter the area code and the landline number, without 0.",
+    "invalidForCountry": "Check the area code and number for the selected country."
   },
   "eventBooking": {
     "title": "Register for {{title}}",
@@ -91,8 +99,8 @@
     "privacy": "The organizer receives these details to manage your registration. This registration keeps its own contact even if you later change your profile phone.",
     "manualNotice": "The organizer will review your request. Submitting does not guarantee a place until the required approval and confirmation are complete.",
     "automaticNotice": "If there is capacity, your free registration is confirmed when submitted. Otherwise it joins the waitlist.",
-    "holdNotice": "If there is capacity, places are held for {{minutes}} minutes. Confirm attendance before the hold expires.",
-    "paidNotice": "Continue to Mercado Pago. You have {{minutes}} minutes to pay; your ticket is confirmed once payment is verified.",
+    "holdNotice": "If there is capacity, places are held for {{duration}}. Confirm attendance before the hold expires.",
+    "paidNotice": "Continue to Mercado Pago. You have {{duration}} to pay; your ticket is confirmed once payment is verified.",
     "companion": "Companion {{number}} (optional)",
     "note": "Message for the organizer",
     "total": "Estimated total: {{currency}} {{amount}}",
@@ -135,6 +143,7 @@
     "error": "Error",
     "retry": "Retry",
     "linkOpenError": "We could not open the link.",
+    "openSettings": "Open settings",
     "cancel": "Cancel",
     "confirm": "Confirm",
     "save": "Save",
@@ -151,7 +160,6 @@
     "results": "results",
     "previous": "Previous",
     "next": "Next",
-    "available": "available",
     "tryAgain": "Try again",
     "goHome": "Go home",
     "saveChanges": "Save changes",
@@ -188,7 +196,10 @@
       "discard": "Discard"
     },
     "avatarOf": "{{name}}'s avatar",
-    "closeFilters": "Close filters"
+    "closeFilters": "Close filters",
+    "sheetHandle": "Sheet",
+    "sheetHandleHint": "Swipe down to close it.",
+    "done": "Done"
   },
   "auth": {
     "login": "Login",
@@ -221,12 +232,14 @@
     "updatePassword": "Update password",
     "verifyEmailTitle": "Email verification",
     "verifyEmailDescription": "We are validating your account link.",
+    "verifyEmailDoneDescription": "Your email is verified. You can sign in now.",
+    "verifyEmailFailedTitle": "We couldn't verify your email",
+    "verifyEmailFailedDescription": "The link is invalid, already used or expired. Enter your email and we will send you a new one.",
     "checkEmailTitle": "Check your email",
     "checkEmailDescription": "We sent a verification link to {{email}}.",
     "resendVerification": "Resend verification email",
     "backToLogin": "Back to sign in",
     "missingActionToken": "The link is incomplete or invalid.",
-    "missingVerificationEmail": "We could not find the email to verify.",
     "accountActionError": "We could not complete the operation. Please try again.",
     "socialLoginError": "We could not sign in with that provider.",
     "connectingProvider": "Connecting to {{provider}}…",
@@ -240,6 +253,7 @@
     "welcomeBack": "Welcome back",
     "welcomeTo": "Welcome to",
     "signInToContinue": "Sign in to continue your wine journey",
+    "signInToContinueDestination": "Sign in to continue where you were headed.",
     "createAccount": "Create an account",
     "createAccountButton": "Create account",
     "joinCommunity": "Join the wine community",
@@ -282,7 +296,16 @@
     "sessionExpired": "Your session has expired. Please log in again.",
     "orRegisterWithEmail": "Or sign up with email",
     "validatingResetLink": "Checking the link…",
-    "requestNewResetLink": "Request a new link"
+    "requestNewResetLink": "Request a new link",
+    "verifyAccountTitle": "Verify your email",
+    "verifyAccountDescription": "Your account is not verified yet. Enter the email you signed up with and we will send you a new link.",
+    "emailOrUsernamePlaceholder": "your@email.com or username",
+    "blockedStates": {
+      "accountLocked": "Account suspended",
+      "temporarilyLocked": "Sign-in paused",
+      "sessionExpired": "Your session expired",
+      "sessionExpiredDescription": "Sign in again to pick up where you left off."
+    }
   },
   "socialOnboarding": {
     "eyebrow": "Your Vinnot identity",
@@ -448,7 +471,8 @@
     "acidity": "Acidity",
     "acidityLow": "Low",
     "acidityHigh": "High",
-    "viewFullProfile": "View full wine profile"
+    "viewFullProfile": "View full wine profile",
+    "vineyardAltitude": "Vineyard altitude"
   },
   "compare": {
     "removeWine": "Remove {{label}}",
@@ -614,6 +638,7 @@
     "available": "events available",
     "eventType": "Type",
     "locationDenied": "Location access is off",
+    "locationRationale": "Turn on your location to see nearby events first",
     "locationError": "We could not get your location",
     "locationSearchPlaceholder": "Search place or address…",
     "searchLocation": "Search location",
@@ -629,6 +654,7 @@
     "yourLocation": "Your location",
     "mapUnavailable": "Map unavailable",
     "mapUnavailableDesc": "This event does not have coordinates yet.",
+    "locationMapLabel": "Event location map",
     "mapListUnavailableDesc": "No events with a location to show on the map yet.",
     "capacity": "Capacity",
     "almostFull": "Almost full!",
@@ -722,6 +748,10 @@
       "payTransfer": "Bank transfer",
       "payQr": "QR code",
       "payAtVenue": "Pay at venue",
+      "paymentAttempt": {
+        "REJECTED": "Payment declined",
+        "CANCELLED": "Payment cancelled"
+      },
       "cancelRegistration": "Cancel registration",
       "cancelPrompt": "Do you want to cancel your registration for this event?",
       "cancelled": "Registration cancelled",
@@ -823,9 +853,11 @@
           "NONE": "No reason",
           "EVENT_FULL": "The event is full for now",
           "CONFIRMING_AVAILABILITY": "We are confirming availability",
-          "OTHER": "Other"
+          "OTHER": "Other",
+          "GROUP_EXCEEDS_CAPACITY": "Your group is larger than the spots left"
         }
-      }
+      },
+      "transitionError": "This registration already changed, so that decision no longer applies. The list was refreshed."
     },
     "refund": {
       "action": "Refund payment",
@@ -868,7 +900,16 @@
     "availableCount_one": "{{value}} event available",
     "availableCount_other": "{{value}} events available",
     "attendeeCount_one": "{{value}} attendee",
-    "attendeeCount_other": "{{value}} attendees"
+    "attendeeCount_other": "{{value}} attendees",
+    "heldSpots_one": "{{count}} spot is held while its reservation is completed.",
+    "heldSpots_other": "{{count}} spots are held while their reservations are completed.",
+    "soldOutNotice": "No spots left.",
+    "soldOutByHolds": "No spots left for now: some are held by pending reservations and may free up if they expire.",
+    "endedNotice": "This event has already taken place.",
+    "ended": "Event ended",
+    "noResults": "No events match",
+    "noResultsDesc": "Try another search or remove some filters.",
+    "clearSearchAndFilters": "Clear search and filters"
   },
   "wineries": {
     "title": "Wineries",
@@ -887,7 +928,10 @@
     "visitWebsite": "Visit website",
     "noWines": "This winery has no published wines yet",
     "noWineriesDesc": "Try adjusting search or filters",
-    "mapUnavailable": "The map is currently unavailable"
+    "mapUnavailable": "The map is currently unavailable",
+    "availableCount_one": "{{formatted}} winery available",
+    "availableCount_other": "{{formatted}} wineries available",
+    "loadErrorSubtitle": "We could not load the wineries"
   },
   "wineRoutes": {
     "navigationFailed": "We could not open Maps. Please try again.",
@@ -901,7 +945,6 @@
     "availableCount_one": "{{count, number}} route available",
     "availableCount_other": "{{count, number}} routes available",
     "searchPlaceholder": "Search routes, regions or wineries…",
-    "stops": "stops",
     "duration": "Estimated duration",
     "distance": "Distance",
     "difficultyLabel": "Difficulty",
@@ -933,7 +976,9 @@
       "accommodation": "Accommodation"
     },
     "days_one": "{{count}} day",
-    "days_other": "{{count}} days"
+    "days_other": "{{count}} days",
+    "stopCount_one": "{{count, number}} stop",
+    "stopCount_other": "{{count, number}} stops"
   },
   "cellar": {
     "editNotes": "Edit notes",
@@ -968,11 +1013,12 @@
     "addSheetSubtitle": "Search for a wine and save your personal notes.",
     "selectWineError": "Select a wine to add.",
     "addSuccess": "Wine added to your cellar",
-    "addError": "Could not add wine.",
+    "addError": "We could not add the wine to your cellar. Please try again.",
     "updateSuccess": "Changes saved",
-    "updateError": "Could not update wine.",
+    "updateError": "We could not save your changes to this cellar entry. Please try again.",
+    "entryGone": "This wine is no longer in your cellar.",
     "deleteSuccess": "Wine removed from your cellar.",
-    "deleteError": "Could not remove wine.",
+    "deleteError": "We could not remove the wine from your cellar. Please try again.",
     "confirmDelete": "Remove from your cellar?",
     "confirmDeleteDesc": "This wine will be removed from your cellar. This can't be undone.",
     "segments": {
@@ -1013,7 +1059,7 @@
     "adminPanelDesc": "Manage content, users and moderation.",
     "partnerPanel": "Partner panel",
     "partnerPanelDesc": "Manage your events and published experiences.",
-    "editProfileDesc": "Update your username, first name, and last name.",
+    "editProfileDesc": "Update your username, name, phone, bio and who sees your cellar.",
     "changeAvatar": "Change photo",
     "changeAvatarDesc": "Choose a profile photo for your account.",
     "changePassword": "Change password",
@@ -1027,13 +1073,14 @@
     "newPassword": "New password",
     "confirmNewPassword": "Confirm new password",
     "minChars": "Minimum 8 characters",
-    "toastPasswordChanged": "Password changed successfully",
-    "toastPasswordError": "Error changing password. Please verify your current password.",
+    "toastPasswordChanged": "Password changed. Sign in again with your new password.",
+    "toastPasswordError": "We could not change your password. Please try again.",
     "toastPasswordSetupSent": "We sent you a secure link to create your password.",
     "toastPasswordSetupError": "We could not send the password setup link.",
     "chooseFromGallery": "Choose from gallery",
     "takePhoto": "Take photo",
-    "avatarPermissionDenied": "We need permission to access your photos or camera.",
+    "avatarPermissionTitle": "No access to photos or camera",
+    "avatarPermissionDenied": "To change your photo, allow access to your photos or camera in the device settings.",
     "avatarSuccess": "Avatar updated.",
     "avatarError": "Could not update avatar.",
     "settingsDesc": "Account information, security, and status.",
@@ -1110,7 +1157,7 @@
     "verified": "Verified",
     "pending": "Pending",
     "dangerZone": "Danger zone",
-    "dangerZoneDesc": "Your account will be deactivated and you will no longer be able to sign in.",
+    "dangerZoneDesc": "Your account will be deactivated and you will be signed out. You can reactivate it when you sign in again.",
     "deactivateAccount": "Deactivate account",
     "deactivateAccountConfirmTitle": "Deactivate your account?",
     "deactivateAccountConfirmMessage": "Your current session will be closed. You can restore your profile and data by reactivating the account on your next sign-in.",
@@ -1134,8 +1181,10 @@
     "toastAccountDeactivationError": "The account could not be deactivated",
     "toastEmailChangeRequested": "We sent a link to the new email address to confirm the change.",
     "toastEmailChangeError": "We could not start the email change.",
+    "toastAccountDeleted": "Your account was deleted.",
     "toastAccountDeletionError": "The account could not be deleted.",
-    "toastDeleteBlockedByPaidEvents": "You have upcoming events with paid tickets. Cancel them first so buyers get their money back; then you can delete your account."
+    "toastDeleteBlockedByPaidEvents": "You have upcoming events with paid tickets. Cancel them first so buyers get their money back; then you can delete your account.",
+    "toastCurrentPasswordIncorrect": "Your current password is not correct."
   },
   "home": {
     "noRatedWines": "There are no rated wines to feature yet.",
@@ -1151,6 +1200,7 @@
     "getStartedFree": "Get started free",
     "ctaTitle": "Ready to start your wine journey?",
     "ctaDescription": "Join thousands of wine enthusiasts discovering new favorites every day. It's free to get started.",
+    "ctaDescriptionSignedIn": "Keep discovering new favorites with thousands of wine lovers.",
     "createFreeAccount": "Create free account",
     "startExploring": "Start exploring",
     "primaryCta": "Explore wines",
@@ -1174,6 +1224,8 @@
     "events": {
       "emptyTitle": "No nearby events",
       "emptyBody": "We have not found events near your location yet.",
+      "locationTitle": "Events near you",
+      "locationBody": "Turn on your location to see nearby events. You can also explore every event.",
       "explore": "Explore events"
     },
     "actions": {
@@ -1276,7 +1328,8 @@
       "toastDeleteError": "We could not cancel the event"
     },
     "noSearchResults": "No events match your search",
-    "noSearchResultsDesc": "Try another name, venue or city."
+    "noSearchResultsDesc": "Try another name, venue or city.",
+    "cancelUnavailable": "Completed and cancelled events cannot be cancelled."
   },
   "roles": {
     "ROLE_ADMIN": "Admin",
@@ -1399,11 +1452,56 @@
       "useValue": "Use «{{name}}»",
       "wineTypeHint": "Tap the chosen type again to keep the submitted one.",
       "validation": {
-        "reasonRequired": "Write the reason or pick one from the list.",
         "targetWineRequired": "Choose the existing wine to merge into.",
         "vintageInvalid": "Enter a vintage between 1800 and 2100.",
-        "alcoholInvalid": "Enter an alcohol percentage between 0 and 100."
+        "alcoholInvalid": "Enter an alcohol percentage between 0 and 100.",
+        "reasonInvalid": "This reason does not fit the chosen decision. Pick another reason."
       }
+    },
+    "catalogSuggestions": {
+      "title": "Catalog suggestions",
+      "shortTitle": "Suggestions",
+      "subtitle": "Grapes, regions, countries and altitudes the AI proposes for wines that lack them, backed by verified sources",
+      "emptyTitle": "No pending suggestions",
+      "emptyHelp": "When the AI proposes missing data for a wine, you can review it here.",
+      "noWinery": "Unknown winery",
+      "openWine": "Open wine",
+      "fields": {
+        "GRAPES": "Grapes",
+        "REGION": "Region",
+        "COUNTRY": "Country",
+        "ALTITUDE": "Vineyard altitude"
+      },
+      "confidence": {
+        "HIGH": "High confidence",
+        "MEDIUM": "Medium confidence"
+      },
+      "matched": "In the catalog: {{name}}",
+      "noMatch": "Matches no catalog entry",
+      "approve": "Approve",
+      "chooseAndApprove": "Choose and approve",
+      "reject": "Reject",
+      "approved": "Suggestion approved",
+      "rejected": "Suggestion rejected",
+      "outdatedNotice": "The wine already has this data. Reject the suggestion.",
+      "pickerTitle": "Choose a catalog entry",
+      "pickerHelp": "Choose the catalog entry that fits the wine.",
+      "proposed": "The AI proposes: {{name}}",
+      "regionCountry": "Country of the region",
+      "chooseCountry": "Choose a country",
+      "chooseRegion": "Choose a region",
+      "chooseCountryFirst": "Choose the country first",
+      "approveWithChoice": "Approve with this entry",
+      "choiceRequired": "Choose a catalog entry to approve.",
+      "errors": {
+        "notFound": "The suggestion no longer exists.",
+        "alreadyReviewed": "Someone else already reviewed this suggestion.",
+        "outdated": "The wine already has this data. Reject the suggestion.",
+        "unresolved": "The proposed value matches no single catalog entry. Choose one to approve.",
+        "invalidChoice": "The chosen entry does not fit this wine. Choose another one.",
+        "generic": "The decision could not be saved. Try again."
+      },
+      "sources": "Verified sources"
     },
     "feedback": {
       "loadError": "Unable to load data",
@@ -1474,7 +1572,7 @@
       "manageRoutes": "Manage routes",
       "manageRoutesDesc": "Wine tourism routes",
       "moderateReviews": "Moderate reviews",
-      "moderateReviewsDesc": "Delete inappropriate reviews",
+      "moderateReviewsDesc": "Review community reviews and remove inappropriate ones",
       "manageNotifications": "Notifications",
       "manageNotificationsDesc": "Announcements, push switches and metrics",
       "manageSocialPosts": "Social posts",
@@ -1620,8 +1718,22 @@
         "priceInvalid": "Enter a valid price, with no minus sign.",
         "priceRange": "The maximum price can't be lower than the minimum.",
         "imageUrlTooLong": "The URL can be up to 500 characters.",
-        "tooManyGrapes": "You can add up to 50 grapes."
-      }
+        "tooManyGrapes": "You can add up to 50 grapes.",
+        "grapePercentInvalid": "Each percent must be a whole number from 1 to 100.",
+        "grapePercentTotal": "The grape percents can't add up to more than 100.",
+        "altitudeInvalid": "Enter whole meters from 0 to 6000.",
+        "altitudeRange": "The maximum altitude can't be lower than the minimum."
+      },
+      "errors": {
+        "invalidVintage": "The vintage must be 1900 or later.",
+        "invalidGrapeComposition": "The grape percents are not valid: whole numbers from 1 to 100 adding up to 100 at most.",
+        "invalidVineyardAltitude": "The altitude is not valid: 0 to 6000 m, with the minimum not above the maximum."
+      },
+      "grapePercent": "{{name}} %",
+      "grapePercentsHint": "Optional: a whole percent for each grape, up to 100 in total. Leave it blank when no source states it.",
+      "altitudeMin": "Minimum altitude (m)",
+      "altitudeMax": "Maximum altitude (m)",
+      "altitudeHint": "Altitude of the wine's vineyards, 0 to 6000 m. For a single value, fill in either one."
     },
     "aiProfile": {
       "title": "Wine expert profile",
@@ -1853,6 +1965,10 @@
         "stopNameTooLong": "The stop name can be up to 255 characters.",
         "stopAddressTooLong": "The address can be up to 500 characters.",
         "stopDurationInvalid": "Enter the minutes as a whole number greater than 0."
+      },
+      "errors": {
+        "cannotPublish": "A published route needs at least one stop. Add a stop or save it as a draft.",
+        "stopCoordinatesRequired": "Every stop of a published route needs a map location. Locate the stops marked without GPS or save it as a draft."
       }
     },
     "wineries": {
@@ -1956,6 +2072,13 @@
         "emailInvalid": "Enter a valid email, for example contact@winery.com.",
         "websiteTooLong": "The website can be up to 500 characters.",
         "websiteInvalid": "Enter a web address, for example www.winery.com."
+      },
+      "emailPlaceholder": "contact@winery.com",
+      "websitePlaceholder": "https://www.winery.com",
+      "errors": {
+        "countryNotFound": "The selected country no longer exists. Choose it again.",
+        "regionNotFound": "The selected region no longer exists. Choose it again.",
+        "invalidCoordinates": "Enter both latitude and longitude, or leave both empty."
       }
     },
     "users": {
@@ -2007,7 +2130,8 @@
       "statusLabels": {
         "locked": "Suspended",
         "active": "Active",
-        "disabled": "Disabled"
+        "disabled": "Disabled",
+        "unverified": "Email not verified"
       },
       "toastRoleUpdated": "{{username}} role updated",
       "toastRoleUpdateError": "Error updating role",
@@ -2019,7 +2143,12 @@
       "saveAccount": "Save details",
       "accountUpdated": "Account details updated",
       "accountError": "We couldn't save the details. Please try again.",
-      "nameTooLong": "Use up to {{max}} characters."
+      "nameTooLong": "Use up to {{max}} characters.",
+      "accountStatus": "Account status",
+      "emailVerifiedYes": "Email verified",
+      "emailVerifiedNo": "The email is not verified yet",
+      "suspensionReason": "Suspension reason",
+      "deletePermanent": "The account is deleted permanently and this cannot be undone. We will let them know by email."
     },
     "common": {
       "actions": "Actions",
@@ -2429,7 +2558,8 @@
         "hashtags": "Hashtags",
         "altText": "Alt text",
         "cta": "Call to action",
-        "mock": "Mock"
+        "mock": "Mock",
+        "plannedFor": "Was planned for {{date}}"
       },
       "generation": {
         "heading": "Generation",
@@ -2449,7 +2579,8 @@
         "editedBy": "Edited by {{by}}",
         "reason": "Reason: {{reason}}",
         "automatic": "Approved automatically",
-        "automaticAt": "On {{date}}"
+        "automaticAt": "On {{date}}",
+        "reasonDetail": "Detail: {{detail}}"
       },
       "actions": {
         "approve": "Approve",
@@ -2463,22 +2594,26 @@
         "saved": "Copy saved.",
         "conflict": "The post changed status and this action no longer applies.",
         "error": "The action could not be completed. Try again.",
-        "regenerateApprovedHint": "Regenerating drops the approval: the post goes back to pending once both copies are ready."
+        "regenerateApprovedHint": "Regenerating drops the approval: the post goes back to pending once both copies are ready.",
+        "errors": {
+          "INVALID_REJECT_REASON": "The server did not accept that reason. Pick another one and try again.",
+          "INVALID_POST_COPY": "The server did not accept the copy. Check each slide's design and the limits, then save again."
+        }
       },
       "reject": {
         "label": "Rejection reason",
-        "hint": "Pick a reason. If none fits, pick Other and tell it in your own words.",
-        "note": "Tell us the reason",
-        "notePlaceholder": "E.g.: the tone is not Vinnot's",
-        "noteRequired": "Write the rejection reason."
+        "hint": "Pick a reason. If none fits, pick Other and add a detail if you want.",
+        "note": "Detail (optional)",
+        "notePlaceholder": "E.g.: the second slide repeats the cover"
       },
       "rejectReasons": {
-        "OFF_BRAND_TONE": "The tone is not Vinnot's",
-        "FACTUAL_ERROR": "It has a factual error",
-        "WEAK_HOOK": "The hook is weak",
-        "WRONG_DATE": "The date does not fit",
-        "POOR_SLIDES": "The slides do not look right",
-        "OTHER": "Other"
+        "OTHER": "Other",
+        "FACT_ERROR": "A fact is wrong or doubtful",
+        "CONFUSING": "It is confusing or too technical",
+        "OFF_TONE": "The tone is not Vinnot's",
+        "REPETITIVE": "It repeats a recent post",
+        "WEAK_VISUALS": "The slides or the illustration look wrong",
+        "WRONG_TIMING": "The topic does not suit the day"
       },
       "editor": {
         "heading": "Edit copy ({{language}})",
@@ -2510,8 +2645,31 @@
           "HASHTAGS_COUNT": "Use between 5 and 10 hashtags.",
           "HASHTAGS_VINNOT": "Include #vinnot among the hashtags.",
           "ALT_TEXT_TOO_LONG": "The alt text has up to 200 characters.",
-          "CTA_REQUIRED": "Write the call to action."
-        }
+          "CTA_REQUIRED": "Write the call to action.",
+          "SLIDE_CHART_REQUIRED": "A chart slide needs its chart.",
+          "SLIDE_CHART_ROWS": "A chart has 1 to 5 rows.",
+          "SLIDE_CHART_SCALE_ENDS": "A scale needs its start and its end.",
+          "SLIDE_CHART_LABEL": "Each chart row needs a name of up to 24 characters, and so do the scale ends.",
+          "SLIDE_CHART_VALUE": "Chart values go from 1 to 5.",
+          "SLIDE_CHART_VERSUS": "A versus chart uses dots or bars with both sides on every row; a chart slide has one side only.",
+          "SLIDE_VERSUS_SPOTS": "A versus slide needs both illustrations: the first side and the second side."
+        },
+        "layout": "Design of slide {{index}}",
+        "spot": "Illustration",
+        "spotFirst": "First side illustration",
+        "spotSecond": "Second side illustration",
+        "noSpot": "No illustration",
+        "chart": "Chart",
+        "addChart": "Add a chart",
+        "chartKind": "Chart type",
+        "scaleFrom": "Scale start",
+        "scaleTo": "Scale end",
+        "chartRow": "Row {{index}}",
+        "firstSide": "{{label}}, first side",
+        "secondSide": "{{label}}, second side",
+        "removeChartRow": "Remove row {{index}}",
+        "addChartRow": "Add a row",
+        "removeChart": "Remove the chart"
       },
       "wineDays": {
         "heading": "Wine days",
@@ -2630,7 +2788,8 @@
           }
         },
         "lastRotating": "You can't switch off the last active pillar: the planner needs at least one.",
-        "switchError": "Couldn't change the pillar. Try again."
+        "switchError": "Couldn't change the pillar. Try again.",
+        "autoApproveGloballyOff": "Automatic approval is off for the whole platform: these switches are saved but approve nothing until it is turned on."
       },
       "accounts": {
         "heading": "Connected networks",
@@ -2644,7 +2803,8 @@
         },
         "mode": {
           "CONFIG": "Configured on the server",
-          "OAUTH": "Connected from the web admin"
+          "OAUTH": "Connected from the web admin",
+          "OAUTH_PENDING": "Connect it from the web admin"
         },
         "account": "Account: {{name}}",
         "expiresAt": "Expires on {{date}}",
@@ -2676,6 +2836,63 @@
         "SOCIAL_POST_DATE_TAKEN": "Another post is already on that day. Pick another date.",
         "SOCIAL_POST_MEDIA_NOT_READY": "The slides are not ready to publish yet. Try again in a few minutes.",
         "SOCIAL_PUBLISHING_OFF": "Social publishing is switched off or no network is enabled."
+      },
+      "layouts": {
+        "PLAIN": "Plain",
+        "SPOT": "Illustration",
+        "CHART": "Chart",
+        "VERSUS": "Versus"
+      },
+      "chartKinds": {
+        "DOTS": "Dots",
+        "BARS": "Bars",
+        "SCALE": "Scale"
+      },
+      "chart": {
+        "decrease": "Lower {{label}}",
+        "increase": "Raise {{label}}"
+      },
+      "spots": {
+        "soil-limestone": "Limestone soil",
+        "soil-clay": "Clay soil",
+        "soil-granite": "Granite soil",
+        "soil-slate": "Slate soil",
+        "sun-climate": "Sun and climate",
+        "relief-altitude": "Relief and altitude",
+        "rain": "Rain",
+        "barrel": "Barrel",
+        "steel-tank": "Steel tank",
+        "map-vineyard": "Vineyard map",
+        "vine-spring": "Vine in spring",
+        "vine-summer": "Vine in summer",
+        "vine-autumn": "Vine in autumn",
+        "vine-winter": "Vine in winter",
+        "thermometer": "Thermometer",
+        "grape-malbec": "Malbec grapes",
+        "grape-cabernet-sauvignon": "Cabernet Sauvignon grapes",
+        "grape-merlot": "Merlot grapes",
+        "grape-syrah": "Syrah grapes",
+        "grape-tempranillo": "Tempranillo grapes",
+        "grape-pinot-noir": "Pinot Noir grapes",
+        "grape-chardonnay": "Chardonnay grapes",
+        "grape-sauvignon-blanc": "Sauvignon Blanc grapes",
+        "grape-torrontes": "Torrontés grapes",
+        "glass-white": "Glass of white",
+        "glass-rose": "Glass of rosé",
+        "glass-red": "Glass of red",
+        "glass-orange": "Glass of orange wine",
+        "aroma-red-fruit": "Red fruit aromas",
+        "aroma-black-fruit": "Black fruit aromas",
+        "aroma-citrus": "Citrus aromas",
+        "aroma-floral": "Floral aromas",
+        "aroma-spice": "Spice aromas",
+        "aroma-wood": "Wood aromas",
+        "food-cheese": "Cheese",
+        "food-red-meat": "Red meat",
+        "food-poultry": "Poultry",
+        "food-fish": "Fish",
+        "food-vegetables": "Vegetables",
+        "food-dessert": "Desserts"
       }
     }
   },
@@ -2740,7 +2957,7 @@
     "titleCount": "Reviews ({{count}})",
     "sortBy": "Sort by:",
     "sortRecent": "Most recent",
-    "sortPopular": "Most popular",
+    "sortPopular": "Most liked",
     "yourReview": "Your review",
     "edited": "(edited)",
     "user": "User",
@@ -2752,6 +2969,7 @@
     "errorSave": "Error saving review. Please try again.",
     "errorDelete": "Error deleting review",
     "errorLike": "Error updating like",
+    "likeUnavailable": "This review is no longer available.",
     "duplicateReview": "You have already reviewed this wine",
     "deleteConfirmTitle": "Delete review",
     "deleteConfirmMessage": "Are you sure you want to delete this review? This action cannot be undone.",
@@ -2891,6 +3109,7 @@
     "errorDescription": "We couldn't process your image. Please try again.",
     "cameraError": "Could not access camera. Please check permissions.",
     "scanError": "Failed to scan image. Please try again.",
+    "cameraUnavailable": "We could not use the camera. You can search for the wine by name.",
     "offlineError": "Vinnot is unreachable. Check your connection and try again.",
     "timeoutError": "Analysis took longer than expected. Retry with this photo or search for the wine by name.",
     "sessionExpired": "Your session expired. Sign in again to scan a label.",
@@ -2989,7 +3208,9 @@
         "NEEDS_REVIEW": "We received the wine. The team will review it before publishing it.",
         "CHANGES_REQUESTED": "We received the wine, but it needs corrections. Check it in your submissions.",
         "PENDING": "We received the wine. We're validating it."
-      }
+      },
+      "vintageRange": "Enter a vintage between 1800 and {{max}}.",
+      "alcoholRange": "Enter a percentage between 0 and 100, for example 13.5."
     },
     "captureHint": "Frame the label and tap the button to take a photo.",
     "rateLimitError": "You have reached the scan limit for now. Wait a few minutes or search for the wine by name.",
@@ -3038,6 +3259,7 @@
     "reportUser": "Report user",
     "reason": "Reason",
     "details": "Description (up to 2000 characters)",
+    "detailsRequired": "For “Other”, tell us in a few words what is wrong.",
     "send": "Submit report",
     "sent": "Report received",
     "error": "The action could not be completed. Please try again.",
@@ -3045,6 +3267,7 @@
     "blockConfirm": "Block this person? Reviews, comments and profiles will be hidden between both accounts. Events, routes and registrations are preserved.",
     "blocked": "User blocked",
     "unblock": "Unblock",
+    "unblockUser": "Unblock {{name}}",
     "blockedUsers": "Blocked users",
     "myReports": "My reports",
     "empty": "No items",
@@ -3212,7 +3435,8 @@
       "guide": "This strip is always visible",
       "stage": "Photo to adjust",
       "stageHint": "Drag to move the photo and pinch to zoom. With a screen reader, swipe up or down to zoom in or out."
-    }
+    },
+    "tooLarge": "The image is too large to upload. Choose a smaller one."
   },
   "eventEditor": {
     "introduction": "Complete each section at your own pace. You can save a draft before publishing your event.",
@@ -3237,7 +3461,9 @@
     "externalPayment": "Attendees pay through Mercado Pago when registering. Tickets are confirmed automatically after payment verification. Connect your account before publishing. Mercado Pago fees are paid by the organizer.",
     "commissionRate": "Vinnot deducts {{rate}}% of the ticket price.",
     "fixErrors": "Review the highlighted fields before saving. Sections with errors are open.",
-    "mapHelp": "Pan and zoom the map. Tap the correct place or drag the marker to select the location.",
+    "mapHelp": "Pinch to zoom, or tap “Move the map” to pan it. Tap the correct place or drag the marker to select the location.",
+    "moveMap": "Move the map",
+    "lockMap": "Lock the map",
     "mapLabel": "Location selection map",
     "selectedPoint": "Selected point: {{latitude}}, {{longitude}}",
     "noPoint": "No point selected yet. Search for a place or select it on the map.",
@@ -3255,7 +3481,7 @@
       "registrationHoldMinutes": "A temporary reservation must last between 5 and 10080 whole minutes.",
       "currency": "Select Argentine pesos (ARS).",
       "email": "Enter a valid email address.",
-      "url": "Enter a valid web address starting with https:// or http://."
+      "url": "Enter a valid web address starting with https://."
     },
     "currencyArs": "ARS · Argentine peso",
     "connectPayments": "Connect my Mercado Pago",
@@ -3265,8 +3491,18 @@
     "checkingPayments": "Checking your connection…",
     "paymentsStatusError": "We could not check your connection. Please try again.",
     "paymentsConnectError": "We could not open the Mercado Pago connection. Check your connection and try again.",
+    "paymentsLinkFailed": "We could not link your Mercado Pago account. Please try again.",
     "reconnectPayments": "Connect another account",
-    "newTitle": "New event"
+    "newTitle": "New event",
+    "holdEquals": "That is {{duration}}.",
+    "statusFinal": "Completed and cancelled events keep their status.",
+    "errors": {
+      "finalStatus": "This event already ended or was cancelled, so its status can no longer change.",
+      "cannotCancel": "A completed event can no longer be cancelled.",
+      "cannotComplete": "Only a published, sold-out or postponed event can be marked as completed.",
+      "urlNotHttps": "Links must start with https://. Check the website and the cover image.",
+      "imageHostNotAllowed": "Upload the cover from your device: links to images on other sites are not accepted."
+    }
   },
   "eventDraft": {
     "loading": "Recovering draft…",
@@ -3333,14 +3569,22 @@
       "UNAVAILABLE": {
         "title": "Check your payment status",
         "body": "This link cannot verify the result. Open My tickets to check your reservation status."
+      },
+      "INVALID": {
+        "title": "We could not find this payment",
+        "body": "This link does not belong to a payment we know. Open My tickets to check your reservations."
       }
     },
-    "detailError": "We couldn't load this ticket. Please try again."
+    "detailError": "We couldn't load this ticket. Please try again.",
+    "paymentNotCompleted": "The payment is not completed yet. You can try again before the reservation expires."
   },
   "eventDateTime": {
     "clear": "Clear {{label}}",
     "chooseDate": "{{label}}: choose date",
-    "chooseTime": "{{label}}: choose time"
+    "chooseTime": "{{label}}: choose time",
+    "set": "Choose date and time",
+    "setLabel": "{{label}}: choose date and time",
+    "notSet": "Not set"
   },
   "notificationPreferences": {
     "title": "Notifications",
@@ -3379,7 +3623,7 @@
       },
       "COMMUNITY": {
         "name": "Community",
-        "description": "Replies and activity on your reviews."
+        "description": "Replies and likes on your reviews, new followers, milestones and the tiers you reach."
       },
       "RECOMMENDATIONS": {
         "name": "Recommendations",
@@ -3639,7 +3883,10 @@
       "concurrentUpdate": "Someone else changed it while you were editing. Reload and try again.",
       "notFound": "This record no longer exists. Reload the list.",
       "forbidden": "You don't have permission to make this change.",
-      "invalid": "The server rejected some of the data. Check the form."
+      "invalid": "The server rejected some of the data. Check the form.",
+      "integrity": "The data points to a record that no longer exists or clashes with another one. Reload and try again.",
+      "invalidDate": "One of the dates is not valid. Check the dates and try again.",
+      "tooLarge": "The file is too large to upload. Choose a smaller one."
     }
   },
   "social": {
@@ -3771,7 +4018,8 @@
       "FOLLOWERS": "Followers only",
       "PRIVATE": "Private"
     },
-    "reviewOfA11y": "Review of {{wine}} by {{name}}"
+    "reviewOfA11y": "Review of {{wine}} by {{name}}",
+    "followUnavailable": "This profile is no longer available."
   },
   "tasteQuiz": {
     "eyebrow": "Your taste profile",
@@ -3819,5 +4067,98 @@
       "retry": "Try again",
       "later": "Later"
     }
+  },
+  "location": {
+    "enable": "Turn on location"
+  },
+  "publicScreens": {
+    "about": {
+      "eyebrow": "Every bottle, a conversation",
+      "footerTitle": "Beyond the label",
+      "discoverRoutes": "Discover wine routes",
+      "getInTouch": "Get in touch"
+    },
+    "contact": {
+      "title": "Contact",
+      "eyebrow": "A direct line to Vinnot",
+      "heroTitle": "Let's talk",
+      "summary": "A question, an idea or something we can do better. We're here to listen.",
+      "intro": "Tell us how we can help. Never include passwords, payment details or verification codes.",
+      "faq": "Frequently asked questions",
+      "name": "Name",
+      "email": "Email",
+      "accountEmail": "We'll reply to the email linked to your account.",
+      "topic": "Topic",
+      "topics": {
+        "support": "Support",
+        "privacy": "Privacy",
+        "report": "Report",
+        "appeal": "Review a decision",
+        "partnership": "Partnership",
+        "general": "General"
+      },
+      "message": "Message",
+      "dataUse": "Your contact details and message are used to handle this request.",
+      "privacyPolicy": "Privacy policy",
+      "invalid": "Check the required fields and email.",
+      "failed": "We couldn't confirm receipt. Your message is still here; you can retry.",
+      "retryBlocked": "Please wait before retrying, as requested by the service.",
+      "received": "Request received. Reference:",
+      "copied": "Copied",
+      "copyReference": "Copy reference",
+      "copyFailed": "Couldn't copy. Select the reference to copy it manually.",
+      "send": "Send enquiry",
+      "errors": {
+        "name": "Enter your name.",
+        "email": "Enter a valid email address.",
+        "message": "Write your message."
+      },
+      "failedTitle": "Message not confirmed"
+    },
+    "legal": {
+      "title": "Legal and privacy",
+      "eyebrow": "Clear rules, thoughtful choices",
+      "heroTitle": "Legal, privacy and trust",
+      "summary": "Understand the service, your choices and the rules of our community.",
+      "categories": {
+        "terms": "Using Vinnot",
+        "platform": "Community and trust",
+        "privacy": "Privacy and controls"
+      },
+      "operator": "Operator and contact",
+      "help": "Help and FAQs",
+      "contact": "Contact and reports",
+      "about": "About Vinnot"
+    },
+    "terms": {
+      "checking": "Checking your account…",
+      "signOut": "Not now · sign out",
+      "signOutFailed": "Please try signing out again.",
+      "retry": "Try again",
+      "title": "Your agreement",
+      "beforeContinuing": "Before we continue",
+      "verifyFailed": "We couldn't verify your agreement",
+      "reviewIntro": "Review the current terms. Your choice is saved to your account, across devices.",
+      "accept": "Accept and continue",
+      "legalInformation": "Legal information",
+      "contactPrivacy": "Contact and privacy requests",
+      "loading": "Loading the current terms…",
+      "loadFailed": "We couldn't confirm the agreement. Reload it before accepting. Your other information is preserved.",
+      "reload": "Reload terms",
+      "hideText": "Hide text",
+      "readFullText": "Read the full text",
+      "acceptVersion": "I accept the Vinnot Terms of Use, version {{version}}.",
+      "privacyNote": "Consult our Privacy Policy to learn how we handle your data. Accepting terms does not enable optional cookies or marketing.",
+      "privacyPolicy": "Privacy policy"
+    }
+  },
+  "duration": {
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "and": "and"
   }
 }

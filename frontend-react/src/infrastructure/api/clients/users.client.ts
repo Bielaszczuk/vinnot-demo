@@ -1,7 +1,7 @@
 import http from '@infrastructure/http/http'
 import { resolveApiAssetUrl } from '@infrastructure/http/resolveApiAssetUrl'
 import { API_ENDPOINTS } from '@config/constants'
-import type { ApiResponse, PaginatedResponse } from '@api/api.types'
+import type { ApiResponse } from '@api/api.types'
 import type {
   UserDto,
   UserProfileDto,
@@ -12,7 +12,6 @@ import type {
   CompleteUserOnboardingRequestDto,
   DeleteOwnAccountDto,
   RequestEmailChangeDto,
-  UserFilterParamsDto,
   UserPointsDto,
   PointsAcknowledgementRequestDto,
 } from '@api/dto/users.dto'
@@ -23,19 +22,6 @@ import { normalizeUserReview, toSocialPage, withWineImage } from './socialTransp
  * Users API client
  */
 export const usersClient = {
-  /**
-   * Get paginated list of users (admin only)
-   */
-  async getUsers(params?: UserFilterParamsDto): Promise<PaginatedResponse<UserDto>> {
-    const response = await http.get<PaginatedResponse<UserDto>>(API_ENDPOINTS.USERS, {
-      params,
-    })
-    return {
-      ...response.data,
-      data: response.data.data.map(normalizeUserDto),
-    }
-  },
-
   /**
    * Get a user by ID
    */

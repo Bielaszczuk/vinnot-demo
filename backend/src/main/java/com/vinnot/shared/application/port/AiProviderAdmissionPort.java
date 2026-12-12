@@ -19,6 +19,13 @@ public interface AiProviderAdmissionPort {
         return acquire(model, maximumCostUsd);
     }
 
+    /**
+     * Admission for optional work that must never cost a profile or comparison its slot, such as catalog suggestion
+     * lookups (#563). It uses its own single lane, outside the background and interactive slots, and fails fast when
+     * that lane is busy.
+     */
+    Permit acquireLowPriority(String model, BigDecimal maximumCostUsd);
+
     /** Empty cost means unknown billing: retain the reservation, release execution capacity. */
     void complete(Permit permit, Optional<BigDecimal> observedCostUsd);
 

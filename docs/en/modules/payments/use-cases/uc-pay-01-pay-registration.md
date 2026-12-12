@@ -38,6 +38,7 @@
 ## Business rules
 
 - Returning from checkout does not confirm the payment: the server confirms it when it verifies it with Mercado Pago ([UC-PAY-05](uc-pay-05-confirm-and-reconcile.md)).
+- A rejected or abandoned payment leaves the registration `AWAITING_PAYMENT`: the person can start checkout again while the hold lasts.
 - Argentine pesos only, 1 to 20 tickets; the fee is deducted from the seller. An attempt keeps the policy it was created with even if the rate changes later.
 - In production the seller cannot be the platform account; in pilot the total does not exceed ARS 50 and only one seller is allowed.
 - Clients only show payment when the payments flag is on.

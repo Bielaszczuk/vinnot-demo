@@ -42,6 +42,12 @@ public class UpdateUserProfileCommandHandler implements UpdateUserProfileUseCase
         }
 
         ProfileName profileName = resolveProfileName(command, user);
+        // A first name, once the account has one, cannot be blanked (#556); an account that never had one (a social
+        // sign-in without a name) may keep it empty.
+        boolean hadFirstName = Objects.nonNull(user.getFirstName()) && !user.getFirstName().isBlank();
+        if (hadFirstName && profileName.firstName().isBlank()) {
+            throw new DomainException("FIRST_NAME_REQUIRED", "First name cannot be blank");
+        }
         user.updateProfile(profileName.firstName(), profileName.lastName());
         if (Objects.nonNull(command.phoneNumber())) {
             user.updatePhoneNumber(phoneNumbers.normalizeOptional(command.phoneNumber()));

@@ -99,6 +99,14 @@ interface EmptyStateProps {
   action?: { label: string; onPress: () => void; variant?: "primary" | "outline" };
   /** A lighter second way out, shown under the main action. */
   secondaryAction?: { label: string; onPress: () => void };
+  /** A smaller illustration, for states that share the screen with other actions or a form. */
+  compact?: boolean;
+  /**
+   * A small illustration beside the copy instead of above it, for short screens where even
+   * the compact art would push a form's main action below the fold. Without a description
+   * the art shrinks to the height of the heading row.
+   */
+  inline?: boolean;
   style?: ViewStyle;
 }
 
@@ -109,16 +117,37 @@ export function EmptyState({
   icon,
   action,
   secondaryAction,
+  compact = false,
+  inline = false,
   style,
 }: EmptyStateProps) {
   const illustrationTransition = useImageTransition(180);
+  if (inline && illustration) {
+    return (
+      <View style={[emptyStyles.inlineContainer, style]}>
+        <Image
+          source={illustrations[illustration]}
+          contentFit="contain"
+          style={description ? emptyStyles.inlineIllustration : emptyStyles.inlineHeadingIllustration}
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          transition={illustrationTransition}
+        />
+        <View style={emptyStyles.inlineCopy}>
+          <Text accessibilityRole="header" style={[emptyStyles.title, emptyStyles.inlineText]}>{title}</Text>
+          {description && <Text style={[emptyStyles.description, emptyStyles.inlineText]}>{description}</Text>}
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={[emptyStyles.container, style]}>
       {illustration ? (
         <Image
           source={illustrations[illustration]}
           contentFit="contain"
-          style={emptyStyles.illustration}
+          style={compact ? emptyStyles.compactIllustration : emptyStyles.illustration}
           accessible={false}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
@@ -150,6 +179,9 @@ export function EmptyState({
 const emptyStyles = StyleSheet.create({
   container: {
     flex: 1,
+    // A centering parent would shrink the state to its text, and the full-width
+    // illustration would collapse to nothing; the state always spans its parent.
+    alignSelf: "stretch",
     alignItems: "center",
     justifyContent: "center",
     padding: 32,
@@ -160,6 +192,33 @@ const emptyStyles = StyleSheet.create({
     maxWidth: 320,
     height: 180,
     marginBottom: 4,
+  },
+  compactIllustration: {
+    width: "100%",
+    maxWidth: 240,
+    height: 120,
+    marginBottom: 4,
+  },
+  inlineContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "stretch",
+    gap: 12,
+  },
+  inlineIllustration: {
+    width: 84,
+    height: 64,
+  },
+  inlineHeadingIllustration: {
+    width: 64,
+    height: 48,
+  },
+  inlineCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  inlineText: {
+    textAlign: "left",
   },
   icon: {
     marginBottom: 4,

@@ -236,9 +236,19 @@ export const logout = createAsyncThunk<void, void, { state: Pick<AppState, "auth
   "auth/logout",
   async (_arg, { getState, dispatch }) => {
     const refreshToken = getState().auth.refreshToken ?? undefined;
-    const pushToken = (await pushNotificationsService.tokenForLogout()) ?? undefined;
-    pushNotificationsService.forgetToken();
-    await Promise.all([authService.logout(refreshToken, pushToken), dispatch(clearSession()).unwrap()]);
+    // Ask for the push token before the session ends, but never wait on it: sign-out is local first.
+    const pushToken = pushNotificationsService.tokenForLogout();
+    await dispatch(clearSession()).unwrap();
+    const signedOut = getState().auth.sessionGeneration;
+    // The server revocation needs no access token; it finishes in the background and never fails sign-out.
+    void pushToken
+      .catch(() => null)
+      .then((token) => {
+        // A sign-in that started meanwhile owns this device's push registration again: keep it.
+        if (getState().auth.sessionGeneration !== signedOut) return authService.logout(refreshToken);
+        pushNotificationsService.forgetToken();
+        return authService.logout(refreshToken, token ?? undefined);
+      });
   },
 );
 

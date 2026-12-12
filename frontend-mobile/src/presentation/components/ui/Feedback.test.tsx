@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { AccessibilityInfo, Animated, Text } from "react-native";
+import { AccessibilityInfo, Animated, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { EmptyState, Skeleton } from "./Feedback";
 import { illustrations } from "@/shared/illustrations";
@@ -14,6 +14,31 @@ it("shows a watercolor illustration as decoration above the copy", () => {
   expect(image.props.accessible).toBe(false);
   expect(screen.getByRole("header", { name: "No wines" })).toBeTruthy();
   expect(screen.getByText("Try other filters")).toBeTruthy();
+});
+
+it("draws a smaller illustration in compact mode so the actions stay on screen", () => {
+  const { rerender } = render(<EmptyState illustration="noWines" title="No wines" />);
+  expect(screen.UNSAFE_getByType(Image).props.style).toEqual(expect.objectContaining({ height: 180 }));
+  rerender(<EmptyState compact illustration="noWines" title="No wines" />);
+  expect(screen.UNSAFE_getByType(Image).props.style).toEqual(expect.objectContaining({ height: 120 }));
+});
+
+it("draws an inline art beside the copy, heading-high when there is no description", () => {
+  const { rerender } = render(<EmptyState inline illustration="sessionExpired" title="Expired" description="Sign in again" />);
+  expect(screen.UNSAFE_getByType(Image).props.style).toEqual(expect.objectContaining({ width: 84, height: 64 }));
+  rerender(<EmptyState inline illustration="rateLimit" title="Sign-in paused" />);
+  expect(screen.UNSAFE_getByType(Image).props.style).toEqual(expect.objectContaining({ width: 64, height: 48 }));
+  expect(screen.getByRole("header", { name: "Sign-in paused" })).toBeTruthy();
+});
+
+it("stretches across a centering parent so the full-width illustration keeps its size", () => {
+  render(
+    <View style={{ alignItems: "center" }}>
+      <EmptyState illustration="notFound" title="Wine not found" />
+    </View>,
+  );
+  const [, container] = screen.UNSAFE_getAllByType(View);
+  expect(StyleSheet.flatten(container!.props.style)).toEqual(expect.objectContaining({ alignSelf: "stretch" }));
 });
 
 it("keeps the icon well when there is no illustration and runs its action", () => {

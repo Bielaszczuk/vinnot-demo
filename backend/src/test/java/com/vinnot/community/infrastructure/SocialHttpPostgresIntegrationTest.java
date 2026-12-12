@@ -144,6 +144,29 @@ class SocialHttpPostgresIntegrationTest {
     }
 
     @Test
+    void unfollowingAndFollowingAgainNeverAwardsTheSameFollowerTwiceNorBurnsTheDailyLimit() throws Exception {
+        UUID star = member(true), fickle = member(true);
+        UUID wine = wine("Fickle Malbec", "RED", null);
+        review(fickle, wine, "APPROVED", BASE);
+        for (int round = 0; round < 3; round++) {
+            assertThat(request("PUT", "/community/follows/" + star, fickle).statusCode()).isEqualTo(204);
+            assertThat(request("DELETE", "/community/follows/" + star, fickle).statusCode()).isEqualTo(204);
+        }
+        assertThat(request("PUT", "/community/follows/" + star, fickle).statusCode()).isEqualTo(204);
+        assertThat(follows(fickle, star)).isEqualTo(1);
+        assertThat(points(star)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM user_point_movements WHERE user_id=? AND"
+                + " source='FOLLOWER_GAINED' AND points > 0", Integer.class, star)).isEqualTo(1);
+
+        for (int index = 0; index < 10; index++) {
+            UUID follower = member(true);
+            review(follower, wine, "APPROVED", BASE);
+            assertThat(request("PUT", "/community/follows/" + star, follower).statusCode()).isEqualTo(204);
+        }
+        assertThat(points(star)).isEqualTo(9);
+    }
+
+    @Test
     void blockingRemovesFollowsBothWaysAndRevokesTheirPointsWhileUnblockKeepsWorking() throws Exception {
         UUID ana = member(true), bea = member(true);
         UUID wine = wine("Block Malbec", "RED", null);
@@ -289,7 +312,7 @@ class SocialHttpPostgresIntegrationTest {
         assertThat(profile.get("username").asString()).isEqualTo(bea.toString());
         assertThat(profile.get("fullName").asString()).isEqualTo("Fixture Member");
         assertThat(profile.has("avatarUrl")).isTrue();
-        assertThat(profile.get("roles").toString()).contains("ROLE_USER");
+        assertThat(profile.has("roles")).as("#556 S48: roles are not part of the public profile").isFalse();
         assertThat(profile.has("createdAt")).isTrue();
         assertThat(profile.get("bio").asString()).isEqualTo("Malbec lover");
         assertThat(profile.get("tier").asString()).isEqualTo("BROTE");
@@ -330,6 +353,29 @@ class SocialHttpPostgresIntegrationTest {
         jdbc.update("UPDATE users SET active=false WHERE id=?", gone);
         assertThat(request("GET", "/users/" + gone + "/profile", ana).statusCode()).isEqualTo(404);
         assertThat(request("GET", "/users/" + UUID.randomUUID() + "/profile", ana).statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void quizAnswersAndStaffRolesStayOffWhatOtherMembersSee() throws Exception {
+        UUID owner = member(true), follower = member(true), stranger = member(true), staff = member(true);
+        jdbc.update("INSERT INTO user_roles(user_id,role_id) SELECT ?,id FROM roles WHERE name='ROLE_MODERATOR'", staff);
+        follow(follower, owner, BASE);
+        assertThat(request("PUT", QUIZ, owner, Map.of("answers", richQuiz())).statusCode()).isEqualTo(204);
+
+        JsonNode own = json(request("GET", "/users/" + owner + "/profile", owner)).get("data");
+        assertThat(own.get("tasteTraits").get("fromQuiz").asBoolean()).isTrue();
+        assertThat(own.get("tasteTraits").get("structure").isEmpty()).isFalse();
+        for (UUID viewer : List.of(stranger, follower)) {
+            JsonNode seen = json(request("GET", "/users/" + owner + "/profile", viewer)).get("data");
+            assertThat(seen.get("tasteTraits").isNull()).as("quiz answers never reach another member").isTrue();
+            assertThat(seen.has("roles")).isFalse();
+            assertThat(seen.get("followersCount").asLong()).isEqualTo(1);
+        }
+        JsonNode moderator = json(request("GET", "/users/" + staff + "/profile", stranger)).get("data");
+        assertThat(moderator.has("roles")).as("staff accounts are not listed through profiles").isFalse();
+        assertThat(moderator.toString()).doesNotContain("ROLE_", "MODERATOR");
+        assertThat(json(request("GET", "/users/" + owner + "/profile", follower)).get("data").get("following")
+                .asBoolean()).isTrue();
     }
 
     @Test
@@ -497,6 +543,25 @@ class SocialHttpPostgresIntegrationTest {
     }
 
     @Test
+    void aNewMemberWhoRatedFiveWinesSeesTheWheelAndIsNotPromptedWithoutWaitingForTheNightlyRecompute()
+            throws Exception {
+        UUID newcomer = member(true);
+        for (int index = 0; index < 4; index++) {
+            rated(newcomer, wine("Fresh Malbec " + index, "RED", null), "APPROVED", "4", BASE);
+        }
+        assertThat(json(request("GET", QUIZ, newcomer)).get("data").get("shouldPrompt").asBoolean()).isTrue();
+        assertThat(json(request("GET", "/users/" + newcomer + "/profile", newcomer)).get("data").get("tasteWheel")
+                .isNull()).isTrue();
+
+        rated(newcomer, wine("Fresh Malbec 4", "RED", null), "APPROVED", "4", BASE.plusSeconds(86_400 * 60));
+        assertThat(json(request("GET", QUIZ, newcomer)).get("data").get("shouldPrompt").asBoolean()).isFalse();
+        JsonNode profile = json(request("GET", "/users/" + newcomer + "/profile", newcomer)).get("data");
+        assertSlice(profile.get("tasteWheel").get(0), "TYPE", "RED", "RED", "4.00", "RED", 5);
+        assertThat(jdbc.queryForObject("SELECT rated_wines FROM user_taste_affinities WHERE user_id=? AND kind='TYPE'",
+                Integer.class, newcomer)).isEqualTo(5);
+    }
+
+    @Test
     void invalidQuizAnswersAreRejectedWithInvalidTasteQuizAndStoreNothing() throws Exception {
         UUID ana = member(true);
         Map<String, String> missing = richQuiz();
@@ -561,11 +626,14 @@ class SocialHttpPostgresIntegrationTest {
     }
 
     @Test
-    void aCompletedQuizFillsThePublicTasteTraitsWhereRealDataIsMissingWithoutExposingTheAnswers() throws Exception {
+    void aCompletedQuizFillsTheOwnTasteTraitsWhereRealDataIsMissingWithoutExposingTheAnswers() throws Exception {
         UUID viewer = member(true), newcomer = member(true), taster = member(true);
         assertThat(request("PUT", QUIZ, newcomer, Map.of("answers", richQuiz())).statusCode()).isEqualTo(204);
+        var stranger = request("GET", "/users/" + newcomer + "/profile", viewer);
+        assertThat(json(stranger).get("data").get("tasteTraits").isNull()).isTrue();
+        assertThat(stranger.body()).doesNotContain("answers", "RAINY_DAY", "DARK_CHOCOLATE_COFFEE", "VANILLA_TOAST");
 
-        var seeded = request("GET", "/users/" + newcomer + "/profile", viewer);
+        var seeded = request("GET", "/users/" + newcomer + "/profile", newcomer);
         JsonNode profile = json(seeded).get("data");
         assertThat(profile.get("tasteWheel").isNull()).isTrue();
         assertThat(profile.get("affinityPercent").isNull()).isTrue();
@@ -575,9 +643,8 @@ class SocialHttpPostgresIntegrationTest {
                 trait("BODY", 100, 0, false), trait("TANNIN", 100, 0, false), trait("SWEETNESS", 50, 0, false)));
         assertThat(traits.get("families").toString()).isEqualTo("[{\"family\":\"OAK\",\"percent\":67},"
                 + "{\"family\":\"FRUIT\",\"percent\":17},{\"family\":\"SPICE\",\"percent\":17}]");
-        assertThat(seeded.body()).doesNotContain("answers", "RAINY_DAY", "DARK_CHOCOLATE_COFFEE", "VANILLA_TOAST");
-        assertThat(request("GET", "/users/" + newcomer + "/profile", newcomer).body())
-                .doesNotContain("answers", "RAINY_DAY", "DARK_BERRIES");
+        assertThat(seeded.body()).doesNotContain("answers", "RAINY_DAY", "DARK_CHOCOLATE_COFFEE", "DARK_BERRIES",
+                "VANILLA_TOAST");
 
         tasteProfile(taster, 5);
         for (int index = 0; index < 3; index++) {
@@ -586,11 +653,15 @@ class SocialHttpPostgresIntegrationTest {
             rated(taster, acid, "APPROVED", "4.0", BASE.plusSeconds(index));
         }
         assertThat(request("PUT", QUIZ, taster, Map.of("answers", richQuiz())).statusCode()).isEqualTo(204);
-        JsonNode blended = json(request("GET", "/users/" + taster + "/profile", viewer)).get("data").get("tasteTraits");
+        JsonNode blended = json(request("GET", "/users/" + taster + "/profile", taster)).get("data").get("tasteTraits");
         assertThat(blended.get("fromQuiz").asBoolean()).isTrue();
         assertThat(blended.get("structure").toString()).isEqualTo(structure(trait("ACIDITY", 80, 3, false),
                 trait("BODY", 100, 0, false), trait("TANNIN", 100, 0, false), trait("SWEETNESS", 50, 0, false)));
         assertThat(blended.get("families").get(0).get("family").asString()).isEqualTo("OAK");
+        JsonNode real = json(request("GET", "/users/" + taster + "/profile", viewer)).get("data").get("tasteTraits");
+        assertThat(real.get("fromQuiz").asBoolean()).isFalse();
+        assertThat(real.get("structure").toString()).isEqualTo(structure(trait("ACIDITY", 80, 3, false)));
+        assertThat(real.get("families").isEmpty()).isTrue();
     }
 
     @Test
@@ -663,10 +734,10 @@ class SocialHttpPostgresIntegrationTest {
 
     @Test
     void aManualValueBeatsTheQuizValueOfItsTrait() throws Exception {
-        UUID viewer = member(true), newcomer = member(true);
+        UUID newcomer = member(true);
         request("PUT", QUIZ, newcomer, Map.of("answers", richQuiz()));
         request("PUT", TRAITS, newcomer, "{\"structure\":{\"BODY\":40}}");
-        JsonNode traits = json(request("GET", "/users/" + newcomer + "/profile", viewer)).get("data")
+        JsonNode traits = json(request("GET", "/users/" + newcomer + "/profile", newcomer)).get("data")
                 .get("tasteTraits");
         assertThat(traits.get("structure").toString()).isEqualTo(structure(trait("ACIDITY", 50, 0, false),
                 trait("BODY", 40, 0, true), trait("TANNIN", 100, 0, false), trait("SWEETNESS", 50, 0, false)));
@@ -697,15 +768,17 @@ class SocialHttpPostgresIntegrationTest {
         }
         request("PUT", QUIZ, taster, Map.of("answers", richQuiz()));
         String path = "/users/" + taster + "/profile";
-        assertThat(json(request("GET", path, viewer)).get("data").get("tasteTraits").get("fromQuiz").asBoolean())
+        assertThat(json(request("GET", path, taster)).get("data").get("tasteTraits").get("fromQuiz").asBoolean())
                 .isTrue();
 
         request("PUT", TRAITS, taster, "{\"structure\":{\"BODY\":40,\"TANNIN\":60,\"SWEETNESS\":10}}");
-        JsonNode traits = json(request("GET", path, viewer)).get("data").get("tasteTraits");
+        JsonNode traits = json(request("GET", path, taster)).get("data").get("tasteTraits");
         assertThat(traits.get("fromQuiz").asBoolean()).isFalse();
         assertThat(traits.get("structure").toString()).isEqualTo(structure(trait("ACIDITY", 80, 3, false),
                 trait("BODY", 40, 0, true), trait("TANNIN", 60, 0, true), trait("SWEETNESS", 10, 0, true)));
         assertThat(traits.get("families").toString()).isEqualTo("[{\"family\":\"FRUIT\",\"percent\":100}]");
+        assertThat(json(request("GET", path, viewer)).get("data").get("tasteTraits"))
+                .as("nothing left comes from the quiz, so others see the same traits").isEqualTo(traits);
     }
 
     @Test

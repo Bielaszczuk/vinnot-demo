@@ -2,7 +2,7 @@
  * Field groups of the admin wine sheet. Each one renders inside a FormSection and binds its
  * controls to the sheet's react-hook-form form.
  */
-import { View } from "react-native";
+import { Text, View } from "react-native";
 import { Controller, useWatch, type UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { ADMIN_WINE_LIMITS, type AdminWineDraft } from "@/domain/admin/adminWineDraft";
@@ -13,6 +13,7 @@ import { VintageField } from "@/presentation/components/ui/VintageField";
 import { ALLERGEN_OPTIONS, WINE_TYPES } from "./AdminWineSheet.contracts";
 import { styles } from "./AdminWineSheet.styles";
 import { AdminWineTasteTab } from "./AdminWineSheetTasteTab";
+import { AdminGrapeSharesField } from "./forms/AdminGrapeSharesField";
 import { AdminGrapesPickerField } from "./forms/AdminGrapesPickerField";
 import { AdminWineryPickerField } from "./forms/AdminWineryPickerField";
 
@@ -110,6 +111,7 @@ export function AdminWineGeneralFields({ form, isEdit, disabled }: { form: WineF
 
 export function AdminWineCompositionFields({ form, disabled }: { form: WineForm; disabled?: boolean }) {
   const { t } = useTranslation();
+  const grapes = useWatch({ control: form.control, name: "grapes" });
   return (
     <View style={styles.fields}>
       <Controller
@@ -124,6 +126,42 @@ export function AdminWineCompositionFields({ form, disabled }: { form: WineForm;
           />
         )}
       />
+      <Controller
+        control={form.control}
+        name="grapePercents"
+        render={({ field, fieldState }) => (
+          <AdminGrapeSharesField
+            grapes={grapes}
+            value={field.value}
+            onChange={field.onChange}
+            error={fieldState.error?.message}
+            disabled={disabled}
+          />
+        )}
+      />
+      <View style={styles.twoCols}>
+        <FormTextField
+          control={form.control}
+          name="altitudeMin"
+          label={t("admin.wines.altitudeMin")}
+          keyboardType="number-pad"
+          maxLength={4}
+          placeholder="900"
+          containerStyle={styles.col}
+          editable={!disabled}
+        />
+        <FormTextField
+          control={form.control}
+          name="altitudeMax"
+          label={t("admin.wines.altitudeMax")}
+          keyboardType="number-pad"
+          maxLength={4}
+          placeholder="1300"
+          containerStyle={styles.col}
+          editable={!disabled}
+        />
+      </View>
+      <Text style={styles.hint}>{t("admin.wines.altitudeHint")}</Text>
       <Controller
         control={form.control}
         name="allergens"

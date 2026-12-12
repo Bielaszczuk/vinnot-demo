@@ -135,7 +135,7 @@ Shortcuts to reds, whites, rosés and sparkling wines on the home page.
 
 At the top of the home page; on the web also in the sign-in editorial panel. On
 the web it is `home-hero.webp` and is preloaded in `index.html`; in the app it
-is `common/main.webp`.
+is `common/main.webp`, byte-identical to the web `home-hero.webp`.
 
 ![Sheet: home hero](./img/catalog/home-hero.webp)
 
@@ -211,6 +211,6 @@ These files are not shown in the app. They have no sheet.
 |---|---|
 | `frontend-mobile/assets/images/common/*.png` (19), `winery/*.jpg` (4), `mock/*.jpg` (2) | Masters: `scripts/optimize-static-artwork.py` builds the illustrations, route covers, fallback bottles and email hero from them. |
 | `frontend-react/public/images/icons/`, `frontend-mobile/assets/images/icons/` (79 Reshot SVGs) | Unused in both apps. |
-| `frontend-mobile/assets/images/illustrations/*.svg` (4 vector logos) | Unused. |
+| `frontend-mobile/assets/brand/*.svg` (4 vector logos) | Owner masters; not imported by the app. |
 | `frontend-mobile/assets/brand/splash.svg`, `adaptive-icon-foreground.svg` | Unused. |
 | `frontend-react/public/favicon.svg`, `icons.svg` | Unused (Vite template leftovers). |

@@ -55,6 +55,22 @@ function renderPage() {
     </MemoryRouter>,
   );
 }
+it.each([
+  ["REVIEW", "ana_wines", "Malbec Reserva", "/admin/reviews?search=ana_wines"],
+  ["COMMENT", "lu", "Malbec Reserva", "/admin/reviews?search=Malbec+Reserva"],
+  ["REVIEW", null, null, "/admin/reviews"],
+] as const)("opens the reported %s already searched in review administration", (type, author, wine, href) => {
+  state.reports.data.items = [
+    { ...report, target: { ...report.target, type }, authorUsername: author, targetLabel: wine },
+  ];
+  renderPage();
+  expect(screen.getByRole("link", { name: "community.reviewContent" })).toHaveAttribute("href", href);
+});
+it("keeps the plain administration link for other reported content", () => {
+  state.reports.data.items = [{ ...report, target: { type: "EVENT", id: "e1" }, targetLabel: "Feria" }];
+  renderPage();
+  expect(screen.getByRole("link", { name: "community.reviewContent" })).toHaveAttribute("href", "/admin/events");
+});
 it("shows who wrote the case, what it is about and who reviews it", () => {
   state.reports.data.items = [
     {

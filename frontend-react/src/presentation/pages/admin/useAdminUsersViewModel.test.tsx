@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminUser } from '@domain/admin/admin.types'
 import { useAdminUsersViewModel } from './useAdminUsersViewModel'
@@ -21,7 +22,7 @@ describe('admin user ban reason', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('preselects spam when the ban dialog opens and bans with only the reason code', async () => {
-    const { result } = renderHook(useAdminUsersViewModel)
+    const { result } = renderHook(useAdminUsersViewModel, { wrapper: MemoryRouter })
     act(() => result.current.openConfirmAction('ban', user))
     expect(result.current.banReason).toBe('SPAM')
     expect(result.current.showBanNote).toBe(false)
@@ -30,7 +31,7 @@ describe('admin user ban reason', () => {
   })
 
   it('reveals the detail only for Other and sends it with that reason', async () => {
-    const { result } = renderHook(useAdminUsersViewModel)
+    const { result } = renderHook(useAdminUsersViewModel, { wrapper: MemoryRouter })
     act(() => result.current.openConfirmAction('ban', user))
     act(() => result.current.setBanReason('OTHER'))
     expect(result.current.showBanNote).toBe(true)
@@ -40,7 +41,7 @@ describe('admin user ban reason', () => {
   })
 
   it('drops a detail typed under Other when a preset reason is chosen afterwards', async () => {
-    const { result } = renderHook(useAdminUsersViewModel)
+    const { result } = renderHook(useAdminUsersViewModel, { wrapper: MemoryRouter })
     act(() => result.current.openConfirmAction('ban', user))
     act(() => { result.current.setBanReason('OTHER'); result.current.setBanNote('Private detail') })
     act(() => result.current.setBanReason('FRAUD'))
@@ -49,7 +50,7 @@ describe('admin user ban reason', () => {
   })
 
   it('resets the reason and detail when the dialog closes', () => {
-    const { result } = renderHook(useAdminUsersViewModel)
+    const { result } = renderHook(useAdminUsersViewModel, { wrapper: MemoryRouter })
     act(() => result.current.openConfirmAction('ban', user))
     act(() => { result.current.setBanReason('OTHER'); result.current.setBanNote('Draft') })
     act(() => result.current.clearConfirmAction())
@@ -59,7 +60,7 @@ describe('admin user ban reason', () => {
   })
 
   it('keeps unban and delete unchanged', async () => {
-    const { result } = renderHook(useAdminUsersViewModel)
+    const { result } = renderHook(useAdminUsersViewModel, { wrapper: MemoryRouter })
     act(() => result.current.openConfirmAction('unban', user))
     await act(() => result.current.confirmAndAct())
     expect(mocks.unban).toHaveBeenCalledWith('user-1')
@@ -75,21 +76,21 @@ describe('admin user role change', () => {
   const member = { id: 'user-1', username: 'ana', roles: ['ROLE_USER'] } as AdminUser
 
   it('asks for confirmation before changing a role instead of saving on select', () => {
-    const { result } = renderHook(useAdminUsersViewModel)
+    const { result } = renderHook(useAdminUsersViewModel, { wrapper: MemoryRouter })
     act(() => result.current.handleRoleChange(member, 'ROLE_MODERATOR'))
     expect(mocks.role).not.toHaveBeenCalled()
     expect(result.current.confirmAction).toEqual({ type: 'role', user: member, role: 'ROLE_MODERATOR' })
   })
 
   it('ignores picking the role the person already has', () => {
-    const { result } = renderHook(useAdminUsersViewModel)
+    const { result } = renderHook(useAdminUsersViewModel, { wrapper: MemoryRouter })
     act(() => result.current.handleRoleChange(member, 'ROLE_USER'))
     expect(result.current.confirmAction).toBeNull()
   })
 
   it('keeps the previous role payload once confirmed and closes the dialog', async () => {
     mocks.role.mockResolvedValue(undefined)
-    const { result } = renderHook(useAdminUsersViewModel)
+    const { result } = renderHook(useAdminUsersViewModel, { wrapper: MemoryRouter })
     act(() => result.current.handleRoleChange(member, 'ROLE_MODERATOR'))
     await act(() => result.current.confirmAndAct())
     expect(mocks.role).toHaveBeenCalledWith({ userId: 'user-1', role: 'ROLE_MODERATOR' })
@@ -99,7 +100,7 @@ describe('admin user role change', () => {
 
   it('keeps the dialog open and explains the failure when the role cannot change', async () => {
     mocks.role.mockRejectedValue(new Error('boom'))
-    const { result } = renderHook(useAdminUsersViewModel)
+    const { result } = renderHook(useAdminUsersViewModel, { wrapper: MemoryRouter })
     act(() => result.current.handleRoleChange(member, 'ROLE_ADMIN'))
     await act(() => result.current.confirmAndAct())
     expect(mocks.toast).toHaveBeenCalledWith({ type: 'error', message: 'admin.users.toastRoleUpdateError' })
@@ -113,7 +114,7 @@ describe('admin user account names', () => {
   const names = { firstName: 'Ana María', lastName: 'Pérez' }
 
   it('opens the account dialog for one user and closes it without saving', () => {
-    const { result } = renderHook(useAdminUsersViewModel)
+    const { result } = renderHook(useAdminUsersViewModel, { wrapper: MemoryRouter })
     expect(result.current.accountUser).toBeNull()
     act(() => result.current.openAccountEdit(member))
     expect(result.current.accountUser).toBe(member)
@@ -125,7 +126,7 @@ describe('admin user account names', () => {
 
   it('sends both names, confirms with a toast and closes the dialog', async () => {
     mocks.account.mockResolvedValue(undefined)
-    const { result } = renderHook(useAdminUsersViewModel)
+    const { result } = renderHook(useAdminUsersViewModel, { wrapper: MemoryRouter })
     act(() => result.current.openAccountEdit(member))
     await act(() => result.current.saveAccount(names))
     expect(mocks.account).toHaveBeenCalledWith({ userId: 'user-1', update: names })
@@ -134,7 +135,7 @@ describe('admin user account names', () => {
   })
 
   it('never sends an empty update or a save without an open account', async () => {
-    const { result } = renderHook(useAdminUsersViewModel)
+    const { result } = renderHook(useAdminUsersViewModel, { wrapper: MemoryRouter })
     await act(() => result.current.saveAccount(names))
     act(() => result.current.openAccountEdit(member))
     await act(() => result.current.saveAccount({}))
@@ -144,7 +145,7 @@ describe('admin user account names', () => {
 
   it('keeps the dialog open with the error when saving fails, and clears it on retry', async () => {
     mocks.account.mockRejectedValueOnce(new Error('boom'))
-    const { result } = renderHook(useAdminUsersViewModel)
+    const { result } = renderHook(useAdminUsersViewModel, { wrapper: MemoryRouter })
     act(() => result.current.openAccountEdit(member))
     await act(() => result.current.saveAccount(names))
     expect(result.current.accountUser).toBe(member)

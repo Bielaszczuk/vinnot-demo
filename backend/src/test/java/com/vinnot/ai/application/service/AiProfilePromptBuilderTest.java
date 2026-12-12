@@ -309,11 +309,11 @@ class AiProfilePromptBuilderTest {
     void fingerprintsTheCurrentProfilePromptVersionWithTheCatalogFacts() {
         when(completionService.configurationId()).thenReturn("model-a");
         Wine wine = Wine.create("Reserva", null, WineType.RED, null);
-        String facts = WineCatalogFacts.of(wine, null).stream()
+        String facts = WineCatalogFacts.profileFacts(wine, null).stream()
                 .map(WineCatalogFacts.Fact::render).collect(Collectors.joining(", "));
 
         assertThat(promptBuilder.contextFingerprint(wine)).isEqualTo(
-                AiContentProvenance.fingerprint("profile-v13:wine-description:model-a:" + facts));
+                AiContentProvenance.fingerprint("profile-v14:wine-description:model-a:" + facts));
     }
 
     @Test
@@ -381,6 +381,10 @@ class AiProfilePromptBuilderTest {
      * Re-pinned for #528: the tasting-vocabulary rule is gone and the color line follows the grape and age.
      * Re-pinned for #531 (profile-v12): the color line is built from this wine's color evidence and varies its wording.
      * Re-pinned for profile-v13: the color line names no place, grape, age, oak or reason, only what is seen.
+     * Re-pinned for #563 (profile-v14): the profile never mentions missing or catalog data, nor how it was derived.
+     * Re-pinned for #563 (still profile-v14): the unfamiliar-wine rule no longer asks to explain the profile from the grape.
+     * Unchanged for #568 (still profile-v14): grape shares and the vineyard altitude only change the catalog facts,
+     * which the fingerprint already carries, so only the wines that gain them are regenerated.
      */
     @Test
     void keepsEveryProfilePromptLineOutsideTheMainDescriptionRulesIdentical() {
@@ -486,8 +490,59 @@ class AiProfilePromptBuilderTest {
                 .isEqualTo(AiProfilePromptBuilder.colorOpening(wine));
     }
 
+    /**
+     * A sparse catalog wine ("Gran Reserva" by Famiglia Furfaro: no grapes, region or country) came back with
+     * "Como no se especifican la variedad ni la región más allá de Argentina, su perfil se lee desde esa estructura"
+     * in its summary (#563 S3): the prompt asked to frame the reading when identity was unfamiliar.
+     */
+    @Test
+    void forbidsMentioningMissingCatalogDataOrHowTheProfileWasDerived() {
+        UUID wineryId = UUID.randomUUID();
+        Wine wine = Wine.builder().id(UUID.randomUUID()).name("Gran Reserva").wineryId(wineryId)
+                .wineType(WineType.RED).build();
+        when(wineryRepository.findById(wineryId)).thenReturn(Optional.of(
+                Winery.builder().id(wineryId).name("Famiglia Furfaro").build()));
+        when(completionService.chatCompletion(anyString(), eq(0.2), eq(5200))).thenReturn(providerPayload());
+
+        promptBuilder.generateMultilingual(wine);
+
+        var captured = ArgumentCaptor.forClass(String.class);
+        verify(completionService).chatCompletion(captured.capture(), eq(0.2), eq(5200));
+        assertThat(captured.getValue())
+                .doesNotContain("If identity is unfamiliar", "frame the style-based reading",
+                        "use the grape/style to explain")
+                .contains("Never mention that the grape, region, country or any other information is missing, "
+                                + "unspecified or unknown, never refer to the catalog or to data you were or were not given, "
+                                + "and never explain how the profile was derived.",
+                        "Write from your knowledge of this specific wine: its producer, cuvee and tier.",
+                        "Use natural conditional wording only for a genuinely uncertain claim",
+                        "When you know little about this wine, describe the sensory profile its type, style and tier "
+                                + "make likely as a plain description of the wine, never saying what is unknown or how "
+                                + "you arrived at it;",
+                        "do not invent producer history, origin, exact alcohol percentages, allergens, awards, vineyard age",
+                        "or barrel durations. Never infer a country from the grape or response language.");
+    }
+
+    /** The region's average vineyard altitude reaches both the catalog block and the color cues (#563 S5). */
+    @Test
+    void handsTheProviderTheRegionalAverageAltitudeAsAReference() {
+        Wine wine = Wine.builder().id(UUID.randomUUID()).name("Altura").wineType(WineType.RED)
+                .regionName("Valle de Uco").countryName("Argentina").regionAverageAltitudeMeters(1150).build();
+        when(completionService.chatCompletion(anyString(), eq(0.2), eq(5200))).thenReturn(providerPayload());
+
+        promptBuilder.generateMultilingual(wine);
+
+        var captured = ArgumentCaptor.forClass(String.class);
+        verify(completionService).chatCompletion(captured.capture(), eq(0.2), eq(5200));
+        String prompt = captured.getValue();
+        assertThat(prompt.substring(prompt.indexOf("<catalog>"), prompt.indexOf("</catalog>")))
+                .contains("Typical regional vineyard altitude: about 1150 m (regional average, not this wine's own vineyard)");
+        assertThat(prompt.substring(prompt.indexOf("<color_evidence>")))
+                .contains("- Regional altitude: vineyards in this region average about 1150 m, high:");
+    }
+
     private static final String UNCHANGED_PROFILE_PROMPT_SHA256 =
-            "f3662a2d184722b152163162cc7c92f790058c3bc34f0b082240cb3c375e0843";
+            "c5ec27fc4eab981fa3eb2c7ded141c316031b5feb8b392912a3d9e154b7648d4";
 
     private Wine wine(String name) {
         return Wine.create(name, UUID.randomUUID(), WineType.RED, UUID.randomUUID());

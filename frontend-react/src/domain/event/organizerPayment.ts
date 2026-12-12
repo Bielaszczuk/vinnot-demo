@@ -15,3 +15,7 @@ export function refundIsProcessing(status: RefundStatus): boolean {
 export function refundCanBeRetried(status: RefundStatus): boolean {
   return status === 'REJECTED';
 }
+/** The payment status to show next to a registration: a completed refund wins over the approved charge it reversed. */
+export function displayedPaymentStatus(registrationPaymentStatus: string, payment: Pick<OrganizerPayment, 'refundStatus'> | undefined): string {
+  return payment?.refundStatus === 'SUCCEEDED' ? 'REFUNDED' : registrationPaymentStatus;
+}

@@ -13,6 +13,7 @@ import com.vinnot.wine.application.query.response.WineSubmissionDetailsResponse;
 import com.vinnot.wine.application.query.response.WineSubmissionImageResponse;
 import com.vinnot.wine.application.query.response.WineSubmissionResponse;
 import com.vinnot.wine.domain.model.WineSubmissionStatus;
+import com.vinnot.wine.infrastructure.web.RequestLanguage;
 import com.vinnot.wine.infrastructure.web.request.WineSubmissionDecisionRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,11 +30,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
+import com.vinnot.wine.application.query.model.WineSubmissionSortField;
+import com.vinnot.shared.infrastructure.web.sort.SortParameters;
 
 @RestController
 @RequestMapping("/admin/wine-submissions")
@@ -53,19 +57,24 @@ public class WineSubmissionAdminController {
             @RequestParam(required = false) WineSubmissionStatus status,
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(searchUseCase.execute(
-                new SearchWineSubmissionsQuery(status, search, page, size)));
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(required = false) String sortDirection,
+            @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage) {
+        return ResponseEntity.ok(searchUseCase.execute(new SearchWineSubmissionsQuery(
+                status, search, page, size,
+                SortParameters.parse(sortBy, sortDirection, WineSubmissionSortField.class),
+                RequestLanguage.fromAcceptLanguage(acceptLanguage))));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Get a wine submission")
     public ResponseEntity<WineSubmissionDetailsResponse> get(
             @AuthenticationPrincipal String principal,
-            @PathVariable UUID id) {
-        return ResponseEntity.ok(getUseCase.execute(
-                new GetWineSubmissionQuery(
-                        id, UUID.fromString(principal), true)));
+            @PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage) {
+        return ResponseEntity.ok(getUseCase.execute(new GetWineSubmissionQuery(
+                id, UUID.fromString(principal), true, RequestLanguage.fromAcceptLanguage(acceptLanguage))));
     }
 
     @PatchMapping("/{id}/decision")
@@ -81,7 +90,7 @@ public class WineSubmissionAdminController {
         return ResponseEntity.ok(reviewUseCase.execute(
                 new ReviewWineSubmissionCommand(
                         id, UUID.fromString(principal), request.getDecision(),
-                        request.getReason(), request.getTargetWineId(), catalogData)));
+                        request.toReviewReason(), request.getTargetWineId(), catalogData)));
     }
 
     @GetMapping("/{id}/image")

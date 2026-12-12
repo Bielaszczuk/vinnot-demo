@@ -8,7 +8,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { BottomSheetScrollViewMethods } from "@gorhom/bottom-sheet";
 import type { AdminRoute } from "@/domain/admin/admin.types";
-import { adminFormErrorKey } from "@/domain/admin/adminFormError";
+import { ADMIN_ROUTE_ERROR_KEYS, adminFormErrorKey } from "@/domain/admin/adminFormError";
 import {
   adminRouteSection,
   toAdminRouteDraft,
@@ -69,7 +69,7 @@ export function useAdminRouteForm({
         showSuccess(t(isEdit ? "admin.routes.updated" : "admin.routes.created"));
         onClose();
       } catch (error) {
-        showError(t(adminFormErrorKey(getMutationErrorCode(error), "admin.routes.saveError")));
+        showError(t(adminFormErrorKey(getMutationErrorCode(error), "admin.routes.saveError", ADMIN_ROUTE_ERROR_KEYS)));
       }
     });
 

@@ -27,6 +27,10 @@ export interface PaymentAuthorizationBrowser {
   readCallback(): PaymentAuthorizationCallback | null
   callbackFailed(): boolean
   returnToApp(): void
+  /** Opens the app after a failed or cancelled link, so it can say the account was not linked. */
+  returnToAppFailed(): void
+  /** True in an iOS or Android browser, where the app may have opened this page. */
+  onMobileDevice(): boolean
   clearCallback(): void
   openAuthorization(url: string): void
 }

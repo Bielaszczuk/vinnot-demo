@@ -71,11 +71,16 @@ El handler es read-only y agrupa las bodegas en una consulta de puerto, evitando
 | searchTerm | palabras sobre identidad vino/bodega |
 | wineType | tipo persistido del vino |
 | wineryId | UUID de bodega |
-| country / region | predicados geográficos del adapter |
+| country / region | predicados geográficos del adapter; sin texto, los nombres se resuelven primero a ids para que el índice por país o región y nombre responda la página, y un nombre desconocido devuelve una página vacía |
 | grapeVariety | predicado sobre uvas del vino |
+| vintage | cosecha exacta (de 1800 a 2100) |
+| minPrice / maxPrice | el rango de precio del vino llega a `minPrice` y empieza en `maxPrice` o menos; los vinos sin precio quedan afuera |
+| minRating | promedio de puntuación desde el valor (de 0 a 5) |
+| featured | solo destacados (`true`) o solo no destacados (`false`) |
+| sortBy / sortDirection | orden pedido (nombre, cosecha, precio mínimo o máximo, puntuación, fecha de alta); los empates siguen relevancia, nombre e ID (un orden por fecha de alta sin texto desempata solo por ID) |
 | page / size | página cero-based y tamaño efectivo |
 
-Esta tabla enumera los argumentos que SearchWinesQueryHandler transmite a searchAdvanced. Los rankings destacados, mejor puntuados, recientes, populares y similares tienen endpoints/casos de uso específicos; no son un orden arbitrario de esa consulta.
+Esta tabla enumera los argumentos que SearchWinesQueryHandler transmite a searchAdvanced; los refinamientos viajan juntos en un `WineSearchRefinement` y, sin ninguno, la búsqueda corre exactamente igual que antes. `SearchWinesQuery` rechaza valores fuera de rango con `INVALID_SEARCH_RANGE`. Con texto, el refinamiento se aplica dentro de cada rama acotada de candidatos y el orden pedido ordena solo esos candidatos. Sin texto, los filtros son condiciones sobre `wines` (cosecha, puntuación y destacados usan sus índices); un orden por cosecha, precio o puntuación se lee en dos partes que usan índices: los vinos que tienen el valor, en ese orden, y los que no lo tienen, por nombre (los vinos sin cosecha o sin precio van al final; los no puntuados van primero en orden ascendente de puntuación). Los vinos activos con precio tienen su propio índice parcial (`idx_wines_active_price_range`, V100), así que un filtro u orden por precio sin texto lee solo los vinos con precio. Un orden por fecha de alta sin texto desempata por ID en la dirección opuesta a la fecha (más nuevos primero: ID ascendente; más viejos primero: ID descendente), así que lee `idx_wines_active_created_page` en orden en lugar de ordenar el catálogo; con texto, los empates siguen relevancia, nombre e ID. Los rankings destacados, mejor puntuados, recientes, populares y similares tienen endpoints/casos de uso específicos; no son un orden arbitrario de esa consulta. Sus listas paginadas terminan todo orden con el ID del vino ascendente (`PageMapper` agrega el mismo desempate a toda consulta paginada), así que los vinos empatados mantienen su posición entre páginas. Cada índice de ranking termina con el ID del vino (V100: `idx_wines_active_created_page`, `idx_wines_active_rating_page`, `idx_wines_active_popular_page`, `idx_wines_active_recommended_page`), así que una página lee sus filas en orden aunque casi todos los vinos compartan puntuación y fecha de alta.
 
 La policy rechaza page < 0 (INVALID_PAGE), size <= 0 (INVALID_PAGE_SIZE) y offset >= 500 (PUBLIC_CATALOG_WINDOW_EXCEEDED); limita size a 20, recorta contenido y totalElements a la ventana pública de 500. Similares admite hasta 10 elementos y rechaza límite no positivo. No se impone en el handler una longitud mínima de tres caracteres; el debounce y mínimo de UI pertenecen al cliente.
 
@@ -119,11 +124,11 @@ flowchart TD
 
 PREFIX consulta search_vector con to_tsquery simple y prefijos; CONTAINMENT exige LIKE '%palabra%' para cada palabra en search_text. Sin filtros, ambos usan wine_catalog_search, que combina nombre de vino y bodega. FUZZY usa pg_trgm en ramas de vino y bodega y agrupa por ID. Con filtro de tipo, bodega, país, región o uva, todos los niveles toman candidatos de wine_catalog_filter_search (V86), cuyo GIN multicolumna cruza texto y filtros dentro del índice; un filtro de uva sin texto pagina por nombre con wine_grape_search. El ranking, el orden de los niveles y el contrato de respuesta son los mismos con y sin filtros. Los detalles y las mediciones están en [Rendimiento de consultas](../../backend/data/query-performance.md). Tests PostgreSQL fijan el nivel fuzzy combinado con filtro de bodega, los planes de búsquedas filtradas sobre un catálogo con la forma de producción y la sincronización por triggers de ambos read models. Los parámetros se enlazan, no se concatenan como valores SQL.
 
-Los tiers son alternativas: se devuelve el primero cuya página solicitada tiene contenido, no la unión de todas las coincidencias de prefijo, substring y fuzzy. El orden final del tier textual es relevance DESC, name ASC, id ASC sobre los candidatos seleccionados. Browse ordena por nombre. Estos órdenes no representan un snapshot inmutable entre requests.
+Los tiers son alternativas: se devuelve el primero cuya página solicitada tiene contenido, no la unión de todas las coincidencias de prefijo, substring y fuzzy. El orden final del tier textual es relevance DESC, name ASC, id ASC sobre los candidatos seleccionados; en los tiers de prefijo y substring, un candidato cuyo texto de vino o bodega contiene la búsqueda completa como palabras consecutivas queda antes que los que solo contienen sus palabras. Browse ordena por nombre y luego por ID. Los resultados que empatan en todas las claves de orden se ordenan por ID del vino, y requests idénticos rankean los mismos candidatos, así la paginación por offset es estable: las páginas dentro de la ventana de 500 resultados nunca repiten ni saltean un vino. Estos órdenes no son un snapshot frente a escrituras concurrentes del catálogo.
 
 #### Contrato de paginación
 
-La consulta sin texto/filtros usa reltuples de PostgreSQL como estimación de total y COUNT si esa estimación no está disponible. Consultas filtradas/textuales leen size+1 y construyen un total mínimo para navegación incremental. La policy pública lo recorta. totalElements no debe interpretarse como conteo exacto de todo el catálogo en estas rutas; hasNext/totalPages derivan del PageResult devuelto.
+La consulta sin texto/filtros usa reltuples de PostgreSQL como estimación de total y COUNT si esa estimación no está disponible. Consultas filtradas/textuales leen size+1 y construyen un total mínimo para navegación incremental. La policy pública lo recorta. totalElements no debe interpretarse como conteo exacto de todo el catálogo en estas rutas; hasNext/totalPages derivan del PageResult devuelto. El controller de búsqueda responde `WineSearchPageResponse`, el contrato de página más `totalExact`, que `PublicWineCatalogAccessPolicy.isSearchTotalExact` marca solo cuando se llegó a la última página (el total es igual al offset más los ítems devueltos) y el total está dentro de la ventana de 500 resultados.
 
 #### Composición de detalle
 
@@ -420,7 +425,8 @@ El escaneo combina cuatro señales independientes; cada una vuelve al comportami
 | `app.wine-label.scan-threads` (`WINE_LABEL_SCAN_THREADS`) | `8` | Hilos de `wineLabelScanExecutor` que permiten superponer la búsqueda local y el reconocimiento; sin cola, con el pool lleno corre en el hilo de la request |
 | `app.wine-label.visual-index.search-threads` / `search-queue` | `2` / `4` | Pool que genera los embeddings de las fotos escaneadas |
 | `app.wine-label.verification.enabled` / `min-confidence` | `true` / `0.85` | Confirmación entre candidatas con el modelo de visión |
-| `app.wine-label.search-normalization.enabled` / `batch-size` / `pause` | `true` / `5000` / `200ms` | Reescritura de las filas de búsqueda anteriores a `V90` |
+| `app.wine-label.search-normalization.enabled` / `batch-size` / `pause` | `true` / `5000` / `200ms` | Reescritura de las filas de `wine_catalog_search` y `wine_catalog_filter_search` anteriores a `V90` |
+| `app.wine-label.search-normalization.initial-delay-ms` / `delay-ms` | `60000` / `3600000` | Primera corrida después del arranque y espera entre corridas; el trabajo se detiene mientras viva el proceso cuando una corrida no reescribe nada |
 | `services.google.gemini.api-key` | vacío (`GEMINI_API_KEY`) | Habilita los embeddings de Google |
 | `services.google.gemini.embedding-model` / `embedding-dimensions` | `gemini-embedding-2` / `768` | Modelo de embeddings; un cambio vuelve a procesar las imágenes |
 | `services.google.gemini.connect-timeout` / `timeout` | `3s` / `8s` | Tiempos máximos HTTP de Gemini |
@@ -466,11 +472,19 @@ como localizado. El comportamiento mobile se documenta por separado en
 
 ### Estado de presentación y URL
 
-El ViewModel lee `q` o `search`, `type`, `grape`, `country`, `region` y `page`
-para estado inicial. `updateUrl` serializa `q`, `page`, `country` y `region`
-mediante replace. Cambiar país limpia región y página; quitarlo deja `country=`
-para no volver a imponer la sugerencia. Tipo/uva y cambios de región conservan
-parte de su estado local: no se afirma restauración completa de todos los filtros.
+El ViewModel mantiene `q` (o `search`), `type`, `grape`, `country`, `region` y
+`page` en la URL mediante `useUrlFilters`, así que Atrás, recargar, los enlaces
+compartidos y el paginado conservan todos los filtros; una página mal formada es la
+primera. Cambiar país limpia región y página; quitarlo deja `country=`
+(`keepEmpty`) para no volver a imponer la sugerencia. Los campos de búsqueda se
+cortan en 512 caracteres, el límite de la API detrás de 422 `INVALID_SEARCH`.
+
+El contador lee `totalExact` del servidor mediante `catalogTotal`
+(`@domain/wine/wine.catalogTotal`): un total exacto muestra «N vinos disponibles» y
+uno inexacto (una cota inferior, el tope de 500 resultados o una estimación) «Más de
+N vinos disponibles»; si el servidor no envía la marca, se confía en el total por
+debajo de la ventana de 500 resultados. No se muestra ninguna cifra mientras se
+ubica, carga o después de un error.
 
 Cambiar página solicita veinte resultados y lleva el scroll al inicio.
 Los handlers de filtro reinician página cero. `keepPreviousData` conserva
@@ -530,6 +544,13 @@ selecciona el idioma y completa sólo valores ausentes, preservando descripción
 manual y scores conocidos, incluso cero. El mapper y los formularios de edición
 conservan los campos originales; la proyección de pantalla no se utiliza para
 escribir el catálogo. Leer detalle no genera perfiles ni consume IA.
+
+El `foodPairing` de texto libre del catálogo existe solo en español, así que el
+detalle agrega `foodPairingLanguage` (`"es"` cuando el vino tiene ese texto, si no
+`null`). Un cliente muestra `foodPairing` solo cuando el idioma de quien lee
+coincide y si no usa `profileOverview[idioma].foodPairings`; los perfiles se generan
+en ambos idiomas en una sola llamada, así que los maridajes traducidos aparecen en
+cuanto el vino tiene perfil. No se reescribe ningún texto guardado.
 
 El tipo de vino nunca se muestra como código del enum: `wineTypeLabel` lo traduce
 («Tinto», «Naranja») en el detalle, las tarjetas de bodega y de cava y las tablas de
@@ -692,10 +713,10 @@ El encabezado es el `BrowseScreenHeader` compartido con Eventos y Rutas. Su
 subtítulo sale de
 [`catalogCountLabel.ts`](../../../../frontend-mobile/src/presentation/features/wine/catalogCountLabel.ts):
 la API pública no informa más de 500 resultados (`PUBLIC_RESULT_WINDOW`, igual a
-`PublicWineCatalogAccessPolicy.MAX_RESULT_WINDOW`), así que un total en ese tope
-se lee «Miles de vinos para descubrir» sin filtros, «Más de 500 vinos de {país}»
-con solo país o «Más de 500 vinos coinciden con tu búsqueda»; debajo del tope se
-muestra el número exacto. Mientras carga la primera página dice «Buscando vinos…»,
+`PublicWineCatalogAccessPolicy.MAX_RESULT_WINDOW`), así que un total en ese tope, o
+uno que la API marca con `totalExact: false`, se lee «Miles de vinos para
+descubrir» sin filtros, «Más de N vinos de {país}» con solo país o «Más de N vinos
+coinciden con tu búsqueda»; en otro caso se muestra el número exacto. Mientras carga la primera página dice «Buscando vinos…»,
 nunca «0 vinos».
 
 #### Errores, contratos y pruebas

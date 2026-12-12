@@ -7,7 +7,7 @@ import { useDiscardGuard } from '@hooks/useDiscardGuard'
 import { useGrapeTypes } from '@hooks/queries/wine/useGrapeTypes'
 import type { AdminWine, AdminWinery } from '@domain/admin/admin.types'
 import { toAdminWineFormValues, type AdminWineFormValues } from '@domain/admin/adminWineForm'
-import { adminWineFormSection, createAdminWineFormSchema, type AdminWineFormSection } from './adminWineFormSchema'
+import { adminWineFormSection, createAdminWineFormSchema, toOptionalNumber, type AdminWineFormSection } from './adminWineFormSchema'
 
 /** Winery search state owned by the page view-model and shared with the picker. */
 export interface AdminWineryPickerState {
@@ -60,6 +60,11 @@ export function useAdminWineEditor({ wine, saving, winery, onSave, onClose, onOp
     setNewWineryName(null)
   }, [isSubmitted, setValue, winery])
 
+  /** One grape's percent; an empty field means no percent. Rechecked at once after a failed save. */
+  const setGrapePercent = useCallback((grape: string, value: string) => {
+    setValue('grapePercents', { ...form.getValues('grapePercents'), [grape]: toOptionalNumber(value) }, { ...touch, shouldValidate: isSubmitted })
+  }, [form, isSubmitted, setValue])
+
   const wineryCreated = useCallback((created: AdminWinery) => {
     selectWinery(created)
     addToast({ type: 'success', message: t('admin.wines.form.wineryCreated', { name: created.name }) })
@@ -97,7 +102,7 @@ export function useAdminWineEditor({ wine, saving, winery, onSave, onClose, onOp
 
   return {
     formId, register, setValue, watch, errors, errorMessages, isEditing: !!wine.id, wineId: wine.id,
-    grapeOptions: grapeTypes.map((grape) => grape.name), grapesLoading,
+    grapeOptions: grapeTypes.map((grape) => grape.name), grapesLoading, setGrapePercent,
     winery, selectWinery, newWineryName, startWineryCreation: setNewWineryName,
     cancelWineryCreation: () => setNewWineryName(null), wineryCreated, wineryBusy, setWineryBusy,
     imageBusy, setImageBusy, saving, busy, section, submit, handleClose, touch,

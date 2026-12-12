@@ -1,3 +1,5 @@
+import { Image as ExpoImage } from "expo-image";
+import { illustrations } from "@/shared/illustrations";
 import React from "react";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { ScrollView } from "react-native";
@@ -10,12 +12,16 @@ let mockWineFailure: { status?: number; code?: string } | null = null;
 let mockWineStats: { rating?: number; reviewCount: number } = { reviewCount: 0 };
 let mockWineryId: string | null = null;
 let mockTasteScores: Partial<Record<"bodyScore" | "tanninScore" | "sweetnessScore" | "acidityScore", number>> = {};
+let mockWineFacts: Record<string, unknown> = {};
 let mockAuthenticated = true;
 let mockHasReview = false;
 const mockPush = jest.fn();
 const mockShare = jest.fn();
 const mockWineRefetch = jest.fn();
 const mockBack = jest.fn();
+const mockRefetchReviews = jest.fn();
+const mockAiStatusArgs = jest.fn();
+const mockReviewStatusArgs = jest.fn();
 
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
@@ -27,10 +33,7 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 
 jest.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string, fallback?: unknown) => (typeof fallback === "string" ? fallback : key),
-    i18n: { language: "en" },
-  }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
 }));
 
 jest.mock("@gorhom/bottom-sheet", () => {
@@ -66,11 +69,19 @@ jest.mock("@/presentation/hooks/queries/wine/useWines", () => ({
       grapeVarieties: ["Malbec"],
       ...mockWineStats,
       ...mockTasteScores,
+      ...mockWineFacts,
     },
   }),
-  useAiProfileStatus: () => ({ ...mockIdleQuery, data: { status: "NONE" } }),
+  useAiProfileStatus: (...args: unknown[]) => {
+    mockAiStatusArgs(...args);
+    return { ...mockIdleQuery, data: { status: "NONE" } };
+  },
   useAiWineProfile: () => ({ ...mockIdleQuery, data: undefined }),
-  useMyReviewStatus: (wineId?: string) => ({ data: wineId ? { hasReview: mockHasReview } : undefined }),
+  useMyReviewStatus: (wineId?: string) => {
+    mockReviewStatusArgs(wineId);
+    return { data: wineId ? { hasReview: mockHasReview } : undefined };
+  },
+  useRefetchWineReviews: () => mockRefetchReviews,
 }));
 
 jest.mock("@/presentation/hooks/queries/cellar", () => ({
@@ -131,6 +142,7 @@ describe("wine detail route", () => {
     mockWineStats = { reviewCount: 0 };
     mockWineryId = null;
     mockTasteScores = {};
+    mockWineFacts = {};
     mockAuthenticated = true;
     mockHasReview = false;
     jest.clearAllMocks();
@@ -141,7 +153,7 @@ describe("wine detail route", () => {
     const screen = render(<WineDetailRoute />);
 
     expect(screen.queryByText("wineDetails.notFound")).toBeNull();
-    fireEvent.press(screen.getByText("Reintentar"));
+    fireEvent.press(screen.getByText("common.retry"));
     expect(mockWineRefetch).toHaveBeenCalledTimes(1);
     fireEvent.press(screen.getByText("common.back"));
     expect(mockBack).toHaveBeenCalledTimes(1);
@@ -181,7 +193,24 @@ describe("wine detail route", () => {
     const screen = render(<WineDetailRoute />);
 
     expect(screen.getByText("wineDetails.notFound")).toBeTruthy();
-    expect(screen.queryByText("Reintentar")).toBeNull();
+    expect(screen.UNSAFE_getAllByType(ExpoImage).map((image) => image.props.source)).toContain(illustrations.notFound);
+    expect(screen.queryByText("common.retry")).toBeNull();
+    // Like the event and route not-found screens: a header with its own way back.
+    expect(screen.getByText("wines.title")).toBeTruthy();
+    fireEvent.press(screen.getAllByLabelText("common.back")[0]!);
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it.each([404, 400])("asks nothing else and records no view for a wine answered %s", (status) => {
+    mockWineFailure = { status };
+    const screen = render(<WineDetailRoute />);
+
+    expect(screen.getByText("wineDetails.notFound")).toBeTruthy();
+    expect(screen.queryByText("common.retry")).toBeNull();
+    expect(mockAiStatusArgs).toHaveBeenCalled();
+    expect(mockAiStatusArgs.mock.calls.every(([, enabled]) => enabled === false)).toBe(true);
+    expect(mockReviewStatusArgs.mock.calls.every(([wineId]) => wineId === undefined)).toBe(true);
+    expect(mockTrackView).not.toHaveBeenCalledWith("WINE", "wine-1");
   });
 
   it("opens Add to Cellar in a sheet host of its own when the scanner opened the wine", () => {
@@ -216,6 +245,13 @@ describe("wine detail route", () => {
     expect(screen.UNSAFE_getByType(KeyboardAwareScrollView).props.refreshControl).toBeTruthy();
   });
 
+  it("refreshes the wine, its reviews and the reader's own review on pull to refresh", () => {
+    const screen = render(<WineDetailRoute />);
+    screen.UNSAFE_getByType(KeyboardAwareScrollView).props.refreshControl.props.onRefresh();
+    expect(mockWineRefetch).toHaveBeenCalledTimes(1);
+    expect(mockRefetchReviews).toHaveBeenCalledWith("wine-1");
+  });
+
   it("keeps Share, Compare and Add to Cellar working beside the review shortcut", () => {
     mockAuthenticated = false;
     const screen = render(<WineDetailRoute />);
@@ -240,6 +276,39 @@ describe("wine detail route", () => {
     fireEvent(screen.getByTestId("wine-reviews-section"), "layout", { nativeEvent: { layout: { y: 640 } } });
     expect(scrollTo).toHaveBeenCalledWith({ y: 640, animated: true });
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("keeps today's grape names, and no altitude line, for a wine without composition or altitude", () => {
+    const screen = render(<WineDetailRoute />);
+    expect(screen.getAllByText("Malbec")).toHaveLength(2);
+    expect(screen.getByText("wines.grapeVariety")).toBeTruthy();
+    expect(screen.queryByText("wineDetails.vineyardAltitude")).toBeNull();
+  });
+
+  it("shows each grape with its share and the vineyard altitude range among the wine facts", () => {
+    mockWineFacts = {
+      grapeVarieties: ["Merlot", "Pinot Noir"],
+      grapeComposition: [{ grape: "Merlot", percent: 70 }, { grape: "Pinot Noir", percent: 30 }],
+      vineyardAltitudeMinMeters: 1100,
+      vineyardAltitudeMaxMeters: 1300,
+    };
+    const screen = render(<WineDetailRoute />);
+    expect(screen.getAllByText("70% Merlot · 30% Pinot Noir")).toHaveLength(2);
+    expect(screen.queryByText("Merlot, Pinot Noir")).toBeNull();
+    expect(screen.getByText("wineDetails.vineyardAltitude")).toBeTruthy();
+    expect(screen.getByText("1,100–1,300 m")).toBeTruthy();
+  });
+
+  it("names the grapes of a composition without shares and shows a single altitude", () => {
+    mockWineFacts = {
+      grapeVarieties: ["Merlot", "Pinot Noir"],
+      grapeComposition: [{ grape: "Merlot", percent: null }, { grape: "Pinot Noir", percent: null }],
+      vineyardAltitudeMinMeters: 950,
+      vineyardAltitudeMaxMeters: 950,
+    };
+    const screen = render(<WineDetailRoute />);
+    expect(screen.getAllByText("Merlot · Pinot Noir")).toHaveLength(2);
+    expect(screen.getByText("950 m")).toBeTruthy();
   });
 
   it("hides the taste profile card when the wine has no taste scores", () => {

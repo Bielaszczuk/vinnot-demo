@@ -89,6 +89,27 @@ class LegalAcceptanceHttpPostgresIntegrationTest {
     }
 
     @Test
+    void anUnsupportedLanguageAnswersLegalLocaleInvalidOnAcceptanceAndRegistration() throws Exception {
+        UUID id = account();
+        String access = "Bearer " + json(login(id)).get("accessToken").asText();
+        JsonNode document = json(request("GET", "/legal/terms/current?locale=en", null, null));
+        Map<String, Object> french = Map.of("version", document.get("version").asText(), "locale", "fr",
+                "contentHash", document.get("contentHash").asText(), "accepted", true);
+
+        var accepted = request("POST", "/legal/acceptance", access, french);
+        assertThat(accepted.statusCode()).as(accepted.body()).isEqualTo(422);
+        assertThat(json(accepted).get("code").asText()).isEqualTo("LEGAL_LOCALE_INVALID");
+        assertThat(count("user_legal_acceptances", "user_id", id)).isZero();
+
+        String username = "locale" + UUID.randomUUID().toString().substring(0, 8);
+        var registered = request("POST", "/auth/register", null, Map.of("username", username,
+                "email", username + "@example.invalid", "password", "Vinnot#Locale2026", "termsAcceptance", french));
+        assertThat(registered.statusCode()).as(registered.body()).isEqualTo(422);
+        assertThat(json(registered).get("code").asText()).isEqualTo("LEGAL_LOCALE_INVALID");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE username=?", Integer.class, username)).isZero();
+    }
+
+    @Test
     void permanentDeletionRemainsAvailableWithoutConsentAndRevokesSessions() throws Exception {
         UUID id = account();
         var login = login(id);

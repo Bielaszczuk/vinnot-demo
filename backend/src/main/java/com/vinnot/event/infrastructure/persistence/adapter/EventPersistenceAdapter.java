@@ -12,6 +12,7 @@ import com.vinnot.shared.domain.valueobject.PageQuery;
 import com.vinnot.shared.domain.valueobject.PageResult;
 import com.vinnot.shared.infrastructure.persistence.PageMapper;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
@@ -200,10 +201,20 @@ public class EventPersistenceAdapter implements EventRepositoryPort {
             typeEnum = EventJpaEntity.EventTypeEnum.valueOf(eventType.toUpperCase());
         }
         return PageMapper.toPageResult(
-                jpaRepository.searchAll(searchTerm, typeEnum, city,
-                                PageRequest.of(pageQuery.page(), pageQuery.size(),
-                                        Sort.by(Sort.Direction.DESC, "createdAt")))
+                jpaRepository.searchAll(searchTerm, typeEnum, city, staffListPage(pageQuery))
                         .map(EventPersistenceMapper::toDomain));
+    }
+
+    /**
+     * The staff list's page: soonest start first, then newest, without a requested order; otherwise the requested
+     * order followed by the ID.
+     */
+    private static Pageable staffListPage(PageQuery pageQuery) {
+        if (Objects.isNull(pageQuery.sortBy())) {
+            return PageRequest.of(pageQuery.page(), pageQuery.size(),
+                    Sort.by(Sort.Direction.ASC, "startDate").and(Sort.by(Sort.Direction.DESC, "createdAt")));
+        }
+        return PageMapper.toPageable(pageQuery);
     }
 
     @Override

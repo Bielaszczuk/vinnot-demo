@@ -8,13 +8,19 @@ import com.vinnot.marketing.application.port.out.SocialPostRepository;
 import com.vinnot.marketing.application.port.out.SocialPublicationRepository;
 import com.vinnot.marketing.application.port.out.SocialPublisher;
 import com.vinnot.marketing.application.port.out.SocialPublishingNotices;
+import com.vinnot.marketing.domain.model.MiniChart;
+import com.vinnot.marketing.domain.model.PostCopy;
 import com.vinnot.marketing.domain.model.PostLanguage;
 import com.vinnot.marketing.domain.model.PublicationStatus;
 import com.vinnot.marketing.domain.model.SocialNetwork;
 import com.vinnot.marketing.domain.model.SocialPost;
+import com.vinnot.marketing.domain.model.SlideLayout;
+import com.vinnot.marketing.domain.model.SocialPostMedia;
 import com.vinnot.marketing.domain.model.SocialPostStatus;
+import com.vinnot.marketing.domain.model.SpotKey;
 import com.vinnot.marketing.domain.model.SocialPublication;
 import com.vinnot.marketing.domain.service.NetworkCaptionFormatter;
+import com.vinnot.marketing.domain.service.SlideAltText;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -28,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static com.vinnot.marketing.application.service.MarketingFixtures.NOW;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -82,6 +89,7 @@ class PublishSocialPostServiceTest {
         assertThat(request.network()).isEqualTo(SocialNetwork.INSTAGRAM);
         assertThat(request.imageUrls()).containsExactly(PublishingFixtures.IG_1, PublishingFixtures.IG_2);
         assertThat(request.altText()).isEqualTo(post.copies().es().altText());
+        assertThat(request.imageAltTexts()).as("two images for five carousel cards: the written alt text for every image").isEmpty();
         assertThat(request.caption().text()).isEqualTo(expected.text());
         assertThat(request.caption().hashtags()).isEqualTo(expected.hashtags());
         assertThat(instagram.status()).isEqualTo(PublicationStatus.PUBLISHED);
@@ -346,6 +354,50 @@ class PublishSocialPostServiceTest {
         assertThat(threads.error()).isEqualTo(PublishSocialPostService.PUBLISHING_OFF);
         verify(publishers.get(SocialNetwork.THREADS), never()).publish(any());
         assertThat(post.status()).as("Instagram is still queued").isEqualTo(SocialPostStatus.SCHEDULED);
+    }
+
+    @Test
+    void eachInstagramImageCarriesTheAltTextOfWhatItDraws() {
+        PostCopy designed = PostCopy.of(PostLanguage.ES, "Merlot, el tinto amable", List.of(
+                new PostCopy.Slide("El suelo", "guarda el agua.", SlideLayout.SPOT, SpotKey.SOIL_CLAY, null, null),
+                new PostCopy.Slide("El Merlot", "cuerpo medio.", SlideLayout.CHART, null, null,
+                        new MiniChart(MiniChart.Kind.DOTS, null, null, List.of(new MiniChart.Row("Cuerpo", 3)))),
+                new PostCopy.Slide("Hoy", "Brinda con uno.")), "Hoy es el día del Merlot.", MarketingFixtures.TAGS,
+                "Copa de vino tinto sobre una mesa", "¿Cuál fue tu primer Merlot?");
+        post = designedPost(designed);
+        when(posts.findById(post.id())).thenReturn(Optional.of(post));
+        SocialPublication instagram = claimed(SocialNetwork.INSTAGRAM, 1);
+        when(publishers.get(SocialNetwork.INSTAGRAM).publish(any()))
+                .thenReturn(new PublishResult(PublishResult.Outcome.PUBLISHED, "ig-1", "https://www.instagram.com/p/abc/"));
+
+        service().publish(instagram.id(), LATER);
+
+        PublishRequest request = sent(SocialNetwork.INSTAGRAM);
+        assertThat(request.imageUrls()).hasSize(5);
+        assertThat(request.imageAltTexts()).containsExactly("Copa de vino tinto sobre una mesa",
+                "«El suelo». Ilustración en acuarela: Suelo arcilloso. guarda el agua.",
+                "«El Merlot». Gráfico de puntos: Cuerpo 3 de 5. cuerpo medio.", "Copa de vino tinto sobre una mesa",
+                "Copa de vino tinto sobre una mesa");
+        assertThat(request.imageAltTexts()).isEqualTo(SlideAltText.carousel(designed, PostLanguage.ES));
+        assertThat(request.altText()).isEqualTo("Copa de vino tinto sobre una mesa");
+    }
+
+    /** A scheduled post whose Spanish copy is {@code copy}, rendered as a five-image Instagram carousel. */
+    private static SocialPost designedPost(PostCopy copy) {
+        SocialPost pending = MarketingFixtures.pending(MarketingFixtures.TUESDAY_SLOT, "CURIOUS_FACT", null);
+        pending.edit(PostLanguage.ES, copy, PublishingFixtures.REVIEWER, NOW);
+        List<SocialPostMedia.Image> instagram = IntStream.rangeClosed(1, 5).mapToObj(index -> new SocialPostMedia.Image(
+                "posts/p/es/ig-" + index + ".jpg", "https://media.vinnot.com/posts/p/es/instagram-0" + index + ".jpg")).toList();
+        SocialPostMedia.SlideImages images = new SocialPostMedia.SlideImages(instagram,
+                List.of(new SocialPostMedia.Image("posts/p/es/tt-1.jpg", PublishingFixtures.TT_1)));
+        SocialPostMedia media = pending.media().attempted(NOW).withIllustration(SocialPostMedia.Illustration.fallback(
+                pending.media().illustrationVersion(), "grapes", "AI_IMAGE_DISABLED"), NOW)
+                .rendered(Map.of(PostLanguage.ES, images, PostLanguage.EN, images), NOW);
+        SocialPost restored = SocialPost.restore(pending.id(), SocialPostStatus.PENDING_APPROVAL, pending.scheduledFor(),
+                pending.pillarCode(), null, pending.copies(), pending.generation(), null, media, NOW, NOW);
+        restored.approve(PublishingFixtures.REVIEWER, NOW);
+        restored.startPublishing(NOW);
+        return restored;
     }
 
     private PublishRequest sent(SocialNetwork network) {

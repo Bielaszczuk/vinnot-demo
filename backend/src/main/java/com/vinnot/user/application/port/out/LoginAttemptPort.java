@@ -26,8 +26,12 @@ public interface LoginAttemptPort {
     /** The end of the lock that runs at {@code now}, if any. */
     Optional<Instant> activeLock(UUID userId, Instant now);
 
-    /** Clears the count and an ended lock after a right password; a lock that still runs at {@code now} stays. */
-    void clearFailures(UUID userId, Instant now);
+    /**
+     * After a right password, clears the count and an ended lock, and returns the end of the lock that still runs at
+     * {@code now}, which stays. One statement does both, and it writes nothing when there is nothing to clear, so a
+     * right password with no failures costs a single read.
+     */
+    Optional<Instant> clearFailuresUnlessLocked(UUID userId, Instant now);
 
     /** Clears the count and any lock, running or not: a password reset proves the owner. */
     void reset(UUID userId);

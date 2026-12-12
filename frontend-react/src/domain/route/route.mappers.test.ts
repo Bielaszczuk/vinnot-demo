@@ -39,6 +39,14 @@ describe('route mappers', () => {
     }
   })
 
+  it('leaves an unknown distance unknown instead of zero, in lists and details', () => {
+    for (const map of [mapWineRouteSummaryFromDto, mapWineRouteFromDto]) {
+      expect(map({ id: 'route-1', name: 'Mendoza' }).distance).toBeNull()
+      expect(map({ id: 'route-1', name: 'Mendoza', totalDistance: null }).distance).toBeNull()
+      expect(map({ id: 'route-1', name: 'Mendoza', totalDistance: 42.5 }).distance).toBe(42.5)
+    }
+  })
+
   it('associates winery stops by normalized name', () => {
     const route = mapWineRouteFromDto({
       id: 'route-1', name: 'Route',

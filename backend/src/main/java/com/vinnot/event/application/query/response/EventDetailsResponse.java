@@ -39,6 +39,8 @@ public record EventDetailsResponse(
         String status,
         String imageUrl,
         UUID organizerId,
+        /** Display name of the organizer account: full name, or username when the name is empty. */
+        String organizerName,
         String organizerType,
         String contactEmail,
         String contactPhone,
@@ -50,7 +52,7 @@ public record EventDetailsResponse(
         Instant updatedAt
 ) {
 
-    public static EventDetailsResponse fromDomain(Event event) {
+    public static EventDetailsResponse fromDomain(Event event, String organizerName) {
         String locName = null;
         String locAddr = null;
         String locCity = null;
@@ -105,6 +107,7 @@ public record EventDetailsResponse(
                 event.getStatus().name(),
                 event.getImageUrl(),
                 event.getOrganizerId(),
+                organizerName,
                 event.getOrganizerType(),
                 event.getContactEmail(),
                 event.getContactPhone(),

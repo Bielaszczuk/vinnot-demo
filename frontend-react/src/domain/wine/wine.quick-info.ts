@@ -14,6 +14,13 @@ export function wineQuickInfo(wine: Wine | undefined, language: string): Wine | 
     tanninScore: wine.tanninScore ?? overview?.tanninScore ?? null,
     bodyScore: wine.bodyScore ?? overview?.bodyScore ?? null,
     sweetnessScore: wine.sweetnessScore ?? overview?.sweetnessScore ?? null,
-    foodPairing: wine.foodPairing?.trim() || overview?.foodPairings.join(" · ") || null,
+    // The catalog pairing is written in one language; another UI language reads the profile's own.
+    foodPairing: (catalogPairingFits(wine, locale) ? wine.foodPairing?.trim() : null)
+      || overview?.foodPairings.join(" · ") || null,
   };
+}
+
+function catalogPairingFits(wine: Wine, locale: "es" | "en"): boolean {
+  const language = wine.foodPairingLanguage?.trim().toLowerCase();
+  return !language || language.startsWith(locale);
 }

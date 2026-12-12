@@ -8,6 +8,8 @@ import { useRouter } from "expo-router";
 import MapView, { Marker, type Region } from "react-native-maps";
 import { FlashList } from "@shopify/flash-list";
 import { MapPin } from "lucide-react-native";
+import { ImageWithFallback } from "@/presentation/components/ui/ImageWithFallback";
+import { illustrations } from "@/shared/illustrations";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { EmptyState, Skeleton } from "@/presentation/components/ui/Feedback";
@@ -24,6 +26,8 @@ import {
 } from "@/presentation/hooks/queries/event";
 import { useCountries } from "@/presentation/hooks/queries/wine";
 import { useDebounce, useGeolocation } from "@/presentation/hooks/ui";
+import { useLocationPermissionAction } from "@/presentation/hooks/useLocationPermissionAction";
+import { Button } from "@/presentation/components/ui/Button";
 import { useEventAreaFilter } from "@/presentation/features/event/useEventAreaFilter";
 import {
   filterEventCatalog,
@@ -69,6 +73,7 @@ export default function EventsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const geo = useGeolocation();
+  const locationAction = useLocationPermissionAction(geo);
   const [search, setSearch] = useState("");
   const [selectedType, setSelectedType] = useState<EventType | "ALL">("ALL");
   const [selectedCountry, setSelectedCountry] = useState("");
@@ -238,11 +243,25 @@ export default function EventsScreen() {
         title={t("events.title")}
         subtitle={t("events.subtitle")}
         notice={
-          !!geo.error && !geo.loading && !isAreaMode && !hasCatalogFilters ? (
-            <Text style={styles.geoNotice} testID="events-location-notice">
-              {t(geo.error === "permission_denied" ? "events.locationDenied" : "events.locationError")}.{" "}
-              {t("events.showingAll")}.
-            </Text>
+          (!!geo.error || geo.needsPermission) && !geo.loading && !isAreaMode && !hasCatalogFilters ? (
+            <View style={styles.geoNoticeBlock}>
+              <Text style={[styles.geoNotice, styles.geoNoticeText]} testID="events-location-notice">
+                {t(
+                  geo.needsPermission
+                    ? "events.locationRationale"
+                    : geo.error === "permission_denied"
+                      ? "events.locationDenied"
+                      : "events.locationError",
+                )}
+                .{" "}
+                {t("events.showingAll")}.
+              </Text>
+              {locationAction && (
+                <Button size="sm" variant="outline" onPress={locationAction.onPress}>
+                  {locationAction.label}
+                </Button>
+              )}
+            </View>
           ) : null
         }
         style={styles.browseHeader}
@@ -294,6 +313,11 @@ export default function EventsScreen() {
             style={styles.map}
             initialRegion={mapRegion}
             onMapReady={moveCameraToRegion}
+            // The map sits in the scrolling list: one-finger swipes scroll the list, pinch zooms.
+            scrollEnabled={false}
+            zoomEnabled
+            rotateEnabled={false}
+            pitchEnabled={false}
           >
             {areaFilter.selection ? (
               <Marker
@@ -302,7 +326,7 @@ export default function EventsScreen() {
                   longitude: areaFilter.selection.longitude,
                 }}
                 title={areaFilter.selection.city || areaFilter.selection.label}
-                description={t("events.selectedArea", "Zona seleccionada")}
+                description={t("events.selectedArea")}
                 pinColor={vinnotColors.brand}
               />
             ) : hasLocation && !hasCatalogFilters ? (
@@ -327,10 +351,15 @@ export default function EventsScreen() {
           </MapView>
         ) : (
           <View style={styles.mapEmpty}>
-            <View style={styles.mapEmptyIcon}>
-              <MapPin size={22} color={vinnotColors.brand} />
+            {/* Decorative: the title carries the meaning; sized to fit the fixed map card. */}
+            <View
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <ImageWithFallback fallbackSource={illustrations.mapUnavailable} style={styles.mapEmptyArt} />
             </View>
-            <Text style={styles.mapEmptyTitle}>{t("events.mapUnavailable")}</Text>
+            <Text accessibilityRole="header" style={styles.mapEmptyTitle}>{t("events.mapUnavailable")}</Text>
             <Text style={styles.mapEmptyText}>{t("events.mapListUnavailableDesc")}</Text>
           </View>
         )}
@@ -340,13 +369,10 @@ export default function EventsScreen() {
         <View>
           <Text style={styles.listLabel}>
             {areaFilter.selection
-              ? t("events.nearSelectedArea", {
-                  area:
+              ? t("events.nearSelectedArea", { area:
                     areaFilter.selection.city ||
                     areaFilter.selection.region ||
-                    areaFilter.query,
-                  defaultValue: "Eventos cerca de {{area}}",
-                })
+                    areaFilter.query })
               : !hasCatalogFilters && shouldUseNearby
                 ? t("events.nearby")
                 : t("events.allEvents")}
@@ -407,11 +433,21 @@ export default function EventsScreen() {
           )}
           ListHeaderComponent={<>{header}{activeQuery.isError && <QueryErrorState error={activeQuery.error} onRetry={refreshEvents} />}</>}
           ListEmptyComponent={activeQuery.isError ? null :
-            <EmptyState
-              illustration="event"
-              title={t("events.noEvents")}
-              description={t("events.noEventsDesc")}
-            />
+            hasCatalogFilters || areaFilter.selection ? (
+              // A search or filter with no match is not "come back later": say so and offer to widen it.
+              <EmptyState
+                illustration="event"
+                title={t("events.noResults")}
+                description={t("events.noResultsDesc")}
+                action={{ label: t("events.clearSearchAndFilters"), onPress: () => { setSearch(""); clearFilters(); }, variant: "outline" }}
+              />
+            ) : (
+              <EmptyState
+                illustration="event"
+                title={t("events.noEvents")}
+                description={t("events.noEventsDesc")}
+              />
+            )
           }
           contentContainerStyle={{
             paddingHorizontal: layout.screenHorizontalPadding,
@@ -439,7 +475,7 @@ export default function EventsScreen() {
         }}
       >
         <View style={styles.filterSection}>
-          <Text style={styles.sheetFilterLabel}>{t("events.eventType", "Tipo de evento")}</Text>
+          <Text style={styles.sheetFilterLabel}>{t("events.eventType")}</Text>
           <View style={styles.typeGrid}>
             <HeroPill
               label={t("events.all")}
@@ -467,7 +503,7 @@ export default function EventsScreen() {
           </View>
         </View>
         <EventFilterSelect
-          label={t("wines.country", "País")}
+          label={t("wines.country")}
           value={countryName(selectedCountry)}
           open={openFilter === "country"}
           onPress={() => setOpenFilter((current) => (current === "country" ? null : "country"))}
@@ -477,8 +513,8 @@ export default function EventsScreen() {
             options={countryOptions}
             value={selectedCountry}
             formatOption={countryName}
-            searchPlaceholder={t("events.searchCountry", "Buscar país")}
-            emptyLabel={t("events.noCountries", "No encontramos países")}
+            searchPlaceholder={t("events.searchCountry")}
+            emptyLabel={t("events.noCountries")}
             onChange={(value) => {
               setSelectedCountry(value);
               areaFilter.clearArea();

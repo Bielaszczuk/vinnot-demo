@@ -2,6 +2,7 @@ package com.vinnot.event.application.query.handler;
 
 import com.vinnot.event.application.port.out.EventRegistrationRepositoryPort;
 import com.vinnot.event.application.port.out.EventRepositoryPort;
+import com.vinnot.event.application.port.out.RegistrationPaymentAttemptReader;
 import com.vinnot.event.application.query.model.GetEventRegistrationsQuery;
 import com.vinnot.event.application.query.model.GetMyEventRegistrationQuery;
 import com.vinnot.event.application.query.model.GetNearbyEventsQuery;
@@ -35,11 +36,13 @@ class EventRegistrationAndNearbyQueryHandlersTest {
 
     private EventRepositoryPort events;
     private EventRegistrationRepositoryPort registrations;
+    private RegistrationPaymentAttemptReader paymentAttempts;
 
     @BeforeEach
     void setUp() {
         events = mock(EventRepositoryPort.class);
         registrations = mock(EventRegistrationRepositoryPort.class);
+        paymentAttempts = mock(RegistrationPaymentAttemptReader.class);
     }
 
     @Test
@@ -83,13 +86,43 @@ class EventRegistrationAndNearbyQueryHandlersTest {
         EventRegistration registration = registration(event);
         when(registrations.findByEventIdAndUserId(event.getId(), registration.getUserId()))
                 .thenReturn(Optional.of(registration));
-        var handler = new GetMyEventRegistrationQueryHandler(registrations);
-        assertThat(handler.execute(new GetMyEventRegistrationQuery(
-                event.getId(), registration.getUserId())).id()).isEqualTo(registration.getId());
+        var handler = new GetMyEventRegistrationQueryHandler(registrations, events, paymentAttempts);
+        var own = handler.execute(new GetMyEventRegistrationQuery(event.getId(), registration.getUserId()));
+        assertThat(own.id()).isEqualTo(registration.getId());
+        assertThat(own.contactActionUrl()).as("the event is gone or has no contact").isNull();
+        assertThat(own.lastPaymentAttemptStatus()).as("no payment was observed").isNull();
 
         assertThatThrownBy(() -> handler.execute(new GetMyEventRegistrationQuery(
                 UUID.randomUUID(), UUID.randomUUID())))
                 .isInstanceOf(EntityNotFoundException.class);
+    }
+
+    @Test
+    void ownRegistrationCarriesTheStatusOfItsLatestPaymentAttempt() {
+        Event event = event(0, 0);
+        EventRegistration registration = registration(event);
+        when(registrations.findByEventIdAndUserId(event.getId(), registration.getUserId()))
+                .thenReturn(Optional.of(registration));
+        when(paymentAttempts.lastAttemptStatus(registration.getId())).thenReturn(Optional.of("REJECTED"));
+        var own = new GetMyEventRegistrationQueryHandler(registrations, events, paymentAttempts)
+                .execute(new GetMyEventRegistrationQuery(event.getId(), registration.getUserId()));
+        assertThat(own.lastPaymentAttemptStatus()).isEqualTo("REJECTED");
+        assertThat(own.status()).as("the registration status is untouched").isEqualTo(registration.getStatus().name());
+        assertThat(own.paymentStatus()).isEqualTo(registration.getPaymentStatus().name());
+    }
+
+    @Test
+    void ownRegistrationCarriesTheSameOrganizerContactActionAsTheRegistration() {
+        Event event = event(0, 0);
+        event.updateContactInfo("events@vinnot.com", null, null);
+        EventRegistration registration = EventRegistration.request(event.getId(), UUID.randomUUID(), 1,
+                "Guest", "guest@vinnot.com", null, null, List.of(), "ARS", BigDecimal.ZERO, "en");
+        when(registrations.findByEventIdAndUserId(event.getId(), registration.getUserId()))
+                .thenReturn(Optional.of(registration));
+        when(events.findById(event.getId())).thenReturn(Optional.of(event));
+        var own = new GetMyEventRegistrationQueryHandler(registrations, events, paymentAttempts)
+                .execute(new GetMyEventRegistrationQuery(event.getId(), registration.getUserId()));
+        assertThat(own.contactActionUrl()).isEqualTo("mailto:events@vinnot.com?subject=Registration+for+Tasting");
     }
 
     @Test

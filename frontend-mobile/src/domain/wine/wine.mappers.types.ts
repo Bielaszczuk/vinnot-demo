@@ -29,6 +29,9 @@ export type WineSummaryInput = {
 };
 
 export type WineDetailsInput = WineSummaryInput & {
+  grapeComposition?: Array<{ grape?: string | null; percent?: number | null }> | null;
+  vineyardAltitudeMinMeters?: number | null;
+  vineyardAltitudeMaxMeters?: number | null;
   wineryId?: string | null;
   alcoholContent?: number | null;
   style?: string | null;
@@ -38,6 +41,7 @@ export type WineDetailsInput = WineSummaryInput & {
   profileOverview?: Wine["profileOverview"] | null;
   externalUrl?: string | null;
   foodPairing?: string | null;
+  foodPairingLanguage?: string | null;
   bestVintageYear?: number | null;
   bestVintageRating?: number | string | null;
   regionId?: string | null;
@@ -171,7 +175,8 @@ export type PaginatedInput<T> = {
   hasPrevious?: boolean | null;
 };
 
-export type WinesPageInput = PaginatedInput<WineSummaryInput>;
+/** Wine search pages also say whether `totalItems` is exact or only a floor. */
+export type WinesPageInput = PaginatedInput<WineSummaryInput> & { totalExact?: boolean | null };
 export type ReviewsPageInput = PaginatedInput<WineReviewInput>;
 
 export type ExtractedLabelDataInput = {
@@ -182,7 +187,7 @@ export type ExtractedLabelDataInput = {
   wineType?: string | null;
   region?: string | null;
   country?: string | null;
-  alcoholContent?: string | null;
+  alcoholContent?: number | string | null;
   confidence?: number | null;
   searchKeywords?: string | null;
   visualDescription?: string | null;

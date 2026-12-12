@@ -10,9 +10,14 @@ import com.vinnot.user.application.query.response.PublicUserProfileResponse;
 import com.vinnot.user.domain.model.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** A member's public profile (#541): never for a missing or deactivated account, never private contact data. */
+/**
+ * A member's public profile (#541): never for a missing or deactivated account, never private contact data. Its social
+ * part refreshes taste affinities in a write transaction of its own (#556), so this read runs without a surrounding one
+ * and never holds a pooled connection while the refresh waits for another.
+ */
 @Service
 @RequiredArgsConstructor
 public class GetPublicUserProfileQueryHandler implements GetPublicUserProfileUseCase {
@@ -21,7 +26,7 @@ public class GetPublicUserProfileQueryHandler implements GetPublicUserProfileUse
     private final AvatarUrlResolver avatars;
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public PublicUserProfileResponse execute(GetPublicUserProfileQuery query) {
         User user = users.findById(query.userId()).filter(User::isActive)
                 .orElseThrow(() -> new EntityNotFoundException("User", query.userId()));

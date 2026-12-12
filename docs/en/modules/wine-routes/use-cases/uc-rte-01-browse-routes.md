@@ -28,7 +28,7 @@
 
 ## Alternative flows
 
-- 5a. Filters apply to the routes already loaded: on the web, to the current page; on the app, to the pages accumulated with “Load more”.
+- 5a. Where the filters apply: on the web, the API applies them and the totals are the server's; on the app, they apply to the pages accumulated with “Load more”.
 - 3a. There are no routes: the empty state is shown.
 - 2a. More than 100 per page or a text longer than 512 characters: the API answers 422.
 

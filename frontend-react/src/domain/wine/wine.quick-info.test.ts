@@ -22,6 +22,13 @@ describe("wine quick information projection", () => {
     expect(wineQuickInfo({ ...wine, catalogDescriptions: { es: "Catálogo", en: "Catalog" } }, "en")?.description).toBe("Catalog");
     expect(wineQuickInfo({ ...wine, description: "Catálogo", catalogDescriptions: { es: "Catálogo" } }, "en")?.description).toBe("Red fruit and freshness.");
   });
+  it("shows the catalog pairing only to readers of its language", () => {
+    const spanishText = { ...wine, foodPairing: "Asado y empanadas", foodPairingLanguage: "es" };
+    expect(wineQuickInfo(spanishText, "es-AR")?.foodPairing).toBe("Asado y empanadas");
+    expect(wineQuickInfo(spanishText, "en-US")?.foodPairing).toBe("Lamb");
+    expect(wineQuickInfo({ ...spanishText, profileOverview: { es: overview } }, "en")?.foodPairing).toBeNull();
+    expect(wineQuickInfo({ ...wine, foodPairing: "Grilled fish", foodPairingLanguage: " EN " }, "en")?.foodPairing).toBe("Grilled fish");
+  });
   it("does not invent data or use the wrong profile language", () => {
     expect(wineQuickInfo(undefined, "es")).toBeUndefined();
     expect(wineQuickInfo({ ...wine, profileOverview: undefined }, "es")).toMatchObject({ description: "", bodyScore: null, foodPairing: null });

@@ -11,6 +11,10 @@ type MockGeolocation = {
   longitude: number | null;
   loading: boolean;
   error: string | null;
+  needsPermission?: boolean;
+  canAskAgain?: boolean;
+  requestPermission?: () => Promise<void>;
+  openSettings?: () => void;
 };
 const locatedUser: MockGeolocation = { latitude: -32.8895, longitude: -68.8458, loading: false, error: null };
 let mockGeolocation: MockGeolocation = locatedUser;
@@ -181,8 +185,21 @@ jest.mock("react-native-maps", () => {
 jest.mock("@/presentation/components/ui/Feedback", () => {
   const mockReact = jest.requireActual<typeof import("react")>("react");
   return {
-    EmptyState: () => mockReact.createElement("Text", null, "empty"),
+    EmptyState: ({ title, action }: { title?: string; action?: { label: string; onPress: () => void } }) =>
+      mockReact.createElement(
+        "Text",
+        { testID: title === "events.noResults" ? "empty-no-results" : "empty", onPress: action?.onPress },
+        title === "events.noResults" ? `empty:${action?.label}` : "empty",
+      ),
     Skeleton: () => mockReact.createElement("Text", null, "skeleton"),
+  };
+});
+
+jest.mock("@/presentation/components/ui/SearchFilterBar", () => {
+  const mockReact = jest.requireActual<typeof import("react")>("react");
+  return {
+    SearchFilterBar: ({ onChangeText }: { onChangeText: (value: string) => void }) =>
+      mockReact.createElement("Text", { testID: "search-input", onPress: () => onChangeText("malbec") }, "search"),
   };
 });
 
@@ -255,6 +272,34 @@ describe("events tab route", () => {
     expect(notice).not.toHaveStyle({ color: vinnotColors.danger });
   });
 
+  it("explains the location before asking and asks only on the enable tap", () => {
+    const requestPermission = jest.fn(async () => undefined);
+    mockGeolocation = {
+      latitude: null, longitude: null, loading: false, error: null, needsPermission: true, canAskAgain: true,
+      requestPermission, openSettings: jest.fn(),
+    };
+    const screen = render(<EventsScreen />);
+
+    expect(screen.getByTestId("events-location-notice")).toHaveTextContent(
+      "events.locationRationale. events.showingAll.",
+    );
+    expect(requestPermission).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByText("location.enable"));
+    expect(requestPermission).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers the device settings after a permanent location denial", () => {
+    const openSettings = jest.fn();
+    mockGeolocation = {
+      latitude: null, longitude: null, loading: false, error: "permission_denied", canAskAgain: false,
+      requestPermission: jest.fn(async () => undefined), openSettings,
+    };
+    const screen = render(<EventsScreen />);
+
+    fireEvent.press(screen.getByText("common.openSettings"));
+    expect(openSettings).toHaveBeenCalledTimes(1);
+  });
+
   it("shows no location notice when the location is known", () => {
     const screen = render(<EventsScreen />);
 
@@ -303,6 +348,27 @@ describe("events tab route", () => {
     }
   });
 
+  it("says a search with no match has no results and offers to clear it, instead of 'check back later'", () => {
+    mockGeolocation = { latitude: null, longitude: null, loading: false, error: null };
+    const original = mockUseEvents.getMockImplementation();
+    mockUseEvents.mockImplementation(() => ({
+      data: { events: [], pagination: { totalItems: 0 } },
+      isLoading: false,
+      isFetching: false,
+      refetch: jest.fn(),
+    }));
+    try {
+      const screen = render(<EventsScreen />);
+      expect(screen.getByText("empty")).toBeTruthy();
+      fireEvent.press(screen.getByTestId("search-input"));
+      expect(screen.getByText("empty:events.clearSearchAndFilters")).toBeTruthy();
+      fireEvent.press(screen.getByTestId("empty-no-results"));
+      expect(screen.getByText("empty")).toBeTruthy();
+    } finally {
+      if (original) mockUseEvents.mockImplementation(original);
+    }
+  });
+
   it("explains the empty list map in terms of the list, not a single event", () => {
     mockGeolocation = { latitude: null, longitude: null, loading: false, error: null };
     const original = mockUseEvents.getMockImplementation();
@@ -317,6 +383,9 @@ describe("events tab route", () => {
 
       expect(screen.getByText("events.mapListUnavailableDesc")).toBeTruthy();
       expect(screen.queryByText("events.mapUnavailableDesc")).toBeNull();
+      const { Image } = jest.requireActual<typeof import("expo-image")>("expo-image");
+      const { illustrations } = jest.requireActual<typeof import("@/shared/illustrations")>("@/shared/illustrations");
+      expect(screen.UNSAFE_getAllByType(Image).map((image) => image.props.source)).toContain(illustrations.mapUnavailable);
     } finally {
       if (original) mockUseEvents.mockImplementation(original);
     }

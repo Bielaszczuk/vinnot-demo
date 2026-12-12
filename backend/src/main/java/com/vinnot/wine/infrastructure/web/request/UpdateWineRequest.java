@@ -1,4 +1,5 @@
 package com.vinnot.wine.infrastructure.web.request;
+
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -10,7 +11,7 @@ import java.util.List;
 
 public record UpdateWineRequest(
         @Size(max = 255) String name,
-        @Min(1800) @Max(2100) Integer vintage,
+        @Max(2100) Integer vintage,
         @Size(max = 100) String style,
         @Size(max = 50) List<@Size(max = 100) String> grapes,
         @Size(max = 50) List<@Size(max = 100) String> allergens,

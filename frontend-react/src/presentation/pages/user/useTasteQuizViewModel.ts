@@ -57,6 +57,8 @@ export function useTasteQuizViewModel() {
   }, [])
 
   const returnTo = returnDestination(params.get('returnUrl'))
+  // Completing goes back to where the quiz was offered; without a return path it opens the own profile.
+  const completedTo = params.get('returnUrl') ? returnTo : user ? `/users/${user.id}` : '/'
   const isRetake = quiz.data?.status === 'COMPLETED'
   const question = TASTE_QUIZ_QUESTIONS[step]!
   const { mutateAsync: saveAnswers } = complete
@@ -74,12 +76,12 @@ export function useTasteQuizViewModel() {
     setPhase('saving')
     Promise.all([saveAnswers(answers), wait(TASTE_QUIZ_MIN_ANIMATION_MS)])
       .then(() => {
-        if (mounted.current) navigate(user ? `/users/${user.id}` : '/', { replace: true })
+        if (mounted.current) navigate(completedTo, { replace: true })
       })
       .catch(() => {
         if (mounted.current) setPhase('error')
       })
-  }, [navigate, saveAnswers, user])
+  }, [completedTo, navigate, saveAnswers])
 
   const select = useCallback((option: TasteQuizOptionKey) => {
     const next = { ...draft, [question.key]: option }

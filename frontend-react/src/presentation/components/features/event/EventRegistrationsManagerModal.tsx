@@ -1,10 +1,11 @@
 import { useOrganizerPayments, useRequestPaymentRefund } from '@hooks/queries/event/useOrganizerPayments';
 import { useConfirm } from '@hooks/useConfirm';
 import { allowedRegistrationActions as allowedActions } from '@domain/event/eventRegistrationActions';
-import { refundCanBeRetried } from '@domain/event/organizerPayment';
+import { displayedPaymentStatus, refundCanBeRetried } from '@domain/event/organizerPayment';
 import { useTranslation } from 'react-i18next'
 import { AdminQueryError } from '@components/features/admin/AdminQueryError'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import type { RegistrationReviewDecision } from '@domain/admin/moderationReasons'
 import { Button } from '@components/ui/Button'
 import { Modal } from '@components/ui/Modal'
 import { PageLoader } from '@components/ui/PageLoader'
@@ -18,6 +19,7 @@ import {
 } from '@hooks/queries/event'
 import { useToast } from '@hooks/useToast'
 import { apiErrorMessage } from '@/presentation/feedback/apiErrorMessage'
+import { normalizeError } from '@shared/utils/apiError'
 import { RegistrationReviewDialog } from './RegistrationReviewDialog'
 import type {
   EventRegistration,
@@ -78,6 +80,7 @@ export function EventRegistrationsManagerModal({
     PAGE_SIZE,
   )
   const reviewMutation = useReviewEventRegistration(eventId ?? '')
+  const reviewInFlight = useRef(false)
   const registrations = useMemo(
     () => query.data?.registrations ?? [],
     [query.data?.registrations],
@@ -114,12 +117,13 @@ export function EventRegistrationsManagerModal({
     [registrations],
   )
 
-  /** Runs the action confirmed in the dialog; the note belongs to that attendee only. */
-  async function review(organizerNote: string | undefined) {
-    if (!reviewTarget || reviewMutation.isPending) return
+  /** Runs the action confirmed in the dialog; the note belongs to that attendee only. A second click is ignored. */
+  async function review(decision: RegistrationReviewDecision) {
+    if (!reviewTarget || reviewMutation.isPending || reviewInFlight.current) return
+    reviewInFlight.current = true
     const { registration, action } = reviewTarget
     try {
-      await reviewMutation.mutateAsync({ registrationId: registration.id, action, organizerNote })
+      await reviewMutation.mutateAsync({ registrationId: registration.id, action, ...decision })
       setReviewTarget(null)
       addToast({
         type: 'success',
@@ -129,8 +133,12 @@ export function EventRegistrationsManagerModal({
       // The dialog stays open with the note so the organizer can retry.
       addToast({
         type: 'error',
-        message: apiErrorMessage(error, t, 'events.registrationManager.updateError'),
+        message: normalizeError(error).code === 'INVALID_REGISTRATION_TRANSITION'
+          ? t('events.registrationManager.changedElsewhere')
+          : apiErrorMessage(error, t, 'events.registrationManager.updateError'),
       })
+    } finally {
+      reviewInFlight.current = false
     }
   }
 
@@ -203,8 +211,7 @@ export function EventRegistrationsManagerModal({
                     </div>
                     <div className="text-right text-sm">
                       <p className="font-semibold text-gray-900">
-                        {registration.attendeeCount}{' '}
-                        {t('events.registrationManager.attendeeFallback')}
+                        {t('events.registrationManager.attendeeCount', { count: registration.attendeeCount })}
                       </p>
                       <p className="text-gray-500">
                         {formatAmount(registration, locale, t('events.registrationManager.free'))}
@@ -213,7 +220,7 @@ export function EventRegistrationsManagerModal({
                   </div>
 
                   <div className="mt-3 grid gap-2 text-xs text-gray-600 sm:grid-cols-2">
-                    <p>{t('events.registrationManager.paymentLabel', { status: t(`events.registrationManager.paymentStatuses.${registration.paymentStatus}`) })}</p>
+                    <p>{t('events.registrationManager.paymentLabel', { status: t(`events.registrationManager.paymentStatuses.${displayedPaymentStatus(registration.paymentStatus, payment)}`) })}</p>
                     <p>{t('events.registrationManager.reservationUntil', { date: formatDate(registration.expiresAt, locale) })}</p>
                     {registration.companionNames.length > 0 ? (
                       <p className="sm:col-span-2">
@@ -276,7 +283,7 @@ export function EventRegistrationsManagerModal({
           action={reviewTarget.action}
           pending={reviewMutation.isPending}
           onCancel={() => setReviewTarget(null)}
-          onConfirm={(note) => void review(note)}
+          onConfirm={(decision) => void review(decision)}
         />
       )}
     </Modal>

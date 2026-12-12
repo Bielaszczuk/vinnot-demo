@@ -40,7 +40,7 @@
 - Grapes merge spellings in any script, case or accent (for example, the Greek and Latin spellings of one grape are one slice).
 - Grapes take the colours of their tone: garnet, ruby and violet for reds, pinks for rosés, gold and green for whites; styles use each wine type's colour and regions clearly different hues. The region's country is not shown.
 - Style labels are translated to the interface language.
-- The rated-wine count is the sum of the member's `TYPE` rows in `user_taste_affinities`; the wheel is computed on each request and shows no wines, so a private cellar is not exposed.
+- The rated-wine count is the sum of the member's `TYPE` rows in `user_taste_affinities`, refreshed before the read when the member's reviews or cellar changed after they were computed, so a fifth rating unlocks the wheel right away; the wheel is computed on each request and shows no wines, so a private cellar is not exposed.
 
 ## Diagram
 

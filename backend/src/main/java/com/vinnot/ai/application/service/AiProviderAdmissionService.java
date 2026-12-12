@@ -27,6 +27,9 @@ public class AiProviderAdmissionService implements AiProviderAdmissionPort {
 
     private static final Logger LOG = LoggerFactory.getLogger(AiProviderAdmissionService.class);
     private static final Duration INTERACTIVE_POLL = Duration.ofMillis(200);
+    private static final String SLOT_PREFIX = "provider-capacity:";
+    /** The single lane of optional low-priority work; it never shares a slot with profiles or comparisons. */
+    static final String LOW_PRIORITY_LANE = SLOT_PREFIX + "low-priority";
     private final AiGenerationLeasePort leases;
     private final AiSpendingLedgerPort ledger;
     private final AiProviderAdmissionPolicy policy;
@@ -53,12 +56,23 @@ public class AiProviderAdmissionService implements AiProviderAdmissionPort {
                 .orElseThrow(AiProviderAdmissionService::capacityExceeded);
     }
 
+    /**
+     * Optional work (#563 catalog suggestions) takes one dedicated lane cluster-wide: at most one such call is in
+     * flight at a time, on top of the shared slots, so it can never make a profile or comparison fail for capacity.
+     */
+    @Override
+    public Permit acquireLowPriority(String model, BigDecimal maximumCostUsd) {
+        requirePaidCalls();
+        return tryAcquire(List.of(LOW_PRIORITY_LANE), model, maximumCostUsd)
+                .orElseThrow(AiProviderAdmissionService::capacityExceeded);
+    }
+
     @Override
     public Permit acquireInteractive(String model, BigDecimal maximumCostUsd, Duration wait) {
         requirePaidCalls();
         Duration allowed = wait.compareTo(policy.interactiveWait()) < 0 ? wait : policy.interactiveWait();
         long until = System.nanoTime() + Math.max(0, allowed.toNanos());
-        List<Integer> slots = interactiveSlotOrder();
+        List<String> slots = interactiveSlotOrder();
         while (true) {
             Optional<Permit> permit = tryAcquire(slots, model, maximumCostUsd);
             if (permit.isPresent()) {
@@ -71,10 +85,10 @@ public class AiProviderAdmissionService implements AiProviderAdmissionPort {
         }
     }
 
-    private Optional<Permit> tryAcquire(List<Integer> slots, String model, BigDecimal maximumCostUsd) {
+    private Optional<Permit> tryAcquire(List<String> slots, String model, BigDecimal maximumCostUsd) {
         try {
-            for (int slot : slots) {
-                var lease = leases.tryAcquire("provider-capacity:" + slot, policy.leaseDuration());
+            for (String slot : slots) {
+                var lease = leases.tryAcquire(slot, policy.leaseDuration());
                 if (lease.isPresent()) {
                     return Optional.of(reserve(lease.get(), model, maximumCostUsd));
                 }
@@ -87,14 +101,15 @@ public class AiProviderAdmissionService implements AiProviderAdmissionPort {
         }
     }
 
-    private List<Integer> backgroundSlotOrder() {
-        return IntStream.range(0, policy.backgroundSlots()).boxed().toList();
+    private List<String> backgroundSlotOrder() {
+        return IntStream.range(0, policy.backgroundSlots()).mapToObj(slot -> SLOT_PREFIX + slot).toList();
     }
 
     /** The kept slot first, so a scan leaves the shared slots to background work when it can. */
-    private List<Integer> interactiveSlotOrder() {
-        List<Integer> slots = new ArrayList<>();
-        IntStream.range(policy.backgroundSlots(), policy.maximumConcurrentRequests()).forEach(slots::add);
+    private List<String> interactiveSlotOrder() {
+        List<String> slots = new ArrayList<>();
+        IntStream.range(policy.backgroundSlots(), policy.maximumConcurrentRequests())
+                .forEach(slot -> slots.add(SLOT_PREFIX + slot));
         slots.addAll(backgroundSlotOrder());
         return List.copyOf(slots);
     }

@@ -99,6 +99,7 @@ export function AdminWineryLocationSection({ editor }: { editor: AdminWineryEdit
           value={watch('regionId')}
           onChange={(event) => setValue('regionId', event.target.value, touch)}
           disabled={!countryId}
+          error={errors.regionId?.message}
         >
           <option value="">{t('admin.wineries.selectRegion')}</option>
           {editor.regions.map((region) => <option key={region.id} value={region.id}>{region.name}</option>)}
@@ -211,7 +212,7 @@ export function AdminWineryContactSection({ editor }: { editor: AdminWineryEdito
         label={t('auth.email')}
         type="email"
         autoComplete="off"
-        placeholder="contacto@bodega.com"
+        placeholder={t('common.examples.contactEmail')}
         maxLength={MAX_WINERY_EMAIL_LENGTH}
         error={errors.email?.message}
         {...register('email')}
@@ -230,7 +231,7 @@ export function AdminWineryContactSection({ editor }: { editor: AdminWineryEdito
           id={`${formId}-website`}
           label={t('eventForm.website')}
           type="url"
-          placeholder="https://www.bodega.com"
+          placeholder={t('common.examples.website')}
           maxLength={MAX_WINERY_URL_LENGTH}
           error={errors.website?.message}
           {...register('website')}

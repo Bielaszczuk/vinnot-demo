@@ -31,7 +31,7 @@
 
 - 3a. En la web la persona toca la estrella elegida: el puntaje se borra.
 - 5a. La entrada es de otra persona: la API responde 422 `CELLAR_ENTRY_OWNERSHIP`.
-- 5b. La entrada ya no existe: la API responde 404.
+- 5b. La entrada ya no existe: la API responde 404; el cliente avisa que el vino ya no está en la cava, cierra el editor y actualiza la cava.
 - 4a. Un dato está fuera de rango: la API responde 400.
 
 ## Reglas de negocio

@@ -55,7 +55,9 @@ publicadas. Los borradores no son denunciables por este circuito público.
 La descripción admite hasta 2000 caracteres y es obligatoria para `OTHER`.
 Una denuncia propia se rechaza. Una denuncia abierta del mismo usuario sobre el
 mismo contenido devuelve el comprobante existente, incluso si el contenido ya no
-está disponible. La creación toma un lock por denunciante y limita a diez casos
+está disponible; el nuevo motivo y la nueva descripción reemplazan a los guardados
+(validados como en una denuncia nueva, con lock sobre la fila de la denuncia para que
+ninguna decisión de moderación se intercale) sin registrar una acción de moderación. La creación toma un lock por denunciante y limita a diez casos
 nuevos en 24 horas; el filtro HTTP agrega su propio límite de solicitudes `report`
 (10 por hora), separado de soporte. No se envía correo por cada denuncia.
 
@@ -181,7 +183,7 @@ en su propia transacción y quita sus puntos por seguidor.
 
 Un seguimiento nuevo guarda la fila, otorga al miembro seguido un punto
 `FOLLOWER_GAINED` cuando el seguidor tiene el email verificado y al menos una
-reseña aprobada (clave: el ID del seguidor, límite de 10 por día dentro del tope
+reseña aprobada (clave: el ID del seguidor, una sola vez por seguidor, límite de 10 por día dentro del tope
 global de 40) y encola el push `NEW_FOLLOWER` (clave: seguidor, miembro seguido y
 día UTC). Dejar de seguir revoca el punto. Todo participa de la transacción del
 seguimiento.
@@ -200,10 +202,37 @@ displayName, avatarUrl, tier}, wine {id, name, imageUrl, type, wineryName}}`;
 |---|---|
 | Cava | `PUBLIC` para todos los miembros, `FOLLOWERS` para los seguidores, `PRIVATE` para nadie; el dueño siempre la ve. El listado público nunca incluye notas ni precios de compra |
 | Rueda de gusto | Hasta ocho porciones `GRAPE`, ocho `TYPE` y ocho `REGION` (`{kind, value, label, score, tone, ratedWines}`), cada tipo con el mejor puntaje primero (empates: más vinos valorados, luego etiqueta), calculadas en cada pedido con las valoraciones del miembro por `TasteWheel`; `null` con menos de cinco vinos valorados. Los clientes muestran un tipo por vez |
-| Vinos valorados | Suma de las filas `TYPE` del miembro en `user_taste_affinities`: cada vino valorado tiene exactamente un tipo |
+| Vinos valorados | Suma de las filas `TYPE` del miembro en `user_taste_affinities`: cada vino valorado tiene exactamente un tipo. El aviso del cuestionario, el perfil y las sugerencias actualizan antes esas filas cuando quedaron viejas (ver abajo) |
 | Afinidad | Similitud coseno de ambos vectores de puntaje sobre `(kind, value)`, redondeada a 0–100; `null` para uno mismo o cuando alguno valoró menos de cinco vinos |
 | Sugerencias | Miembros activos con al menos cinco vinos valorados, que no sean uno mismo, no seguidos y sin bloqueo en ningún sentido; ordenados por afinidad (cuando quien consulta valoró cinco vinos) y luego por reseñas aprobadas |
-| Rasgos de gusto | La estructura y las familias aromáticas de los vinos que le gustan al miembro (ver abajo), completadas por un test de gustos terminado donde ese dato falta y reemplazadas rasgo por rasgo por los valores manuales del miembro; `null` con menos de cinco vinos valorados, sin test completado y sin valores manuales |
+| Rasgos de gusto | La estructura y las familias aromáticas de los vinos que le gustan al miembro (ver abajo), completadas por un test de gustos terminado donde ese dato falta (solo en el perfil propio) y reemplazadas rasgo por rasgo por los valores manuales del miembro; `null` con menos de cinco vinos valorados, sin test completado y sin valores manuales |
+
+Esas filas se recalculan cada noche y también a pedido (#556): antes del estado
+del propio cuestionario (`GET /users/me/taste-quiz`, cuando no hay cuestionario
+guardado), de un perfil (el miembro y, en el perfil de otra persona, quien
+consulta) y de las sugerencias (quien consulta),
+`TasteAffinityRefreshPort.refreshIfStale` recalcula las filas de un miembro cuando
+una de sus reseñas o entradas de cava cambió después de calcularlas, o cuando todavía
+no tiene filas y tiene una entrada que genera alguna (una reseña no rechazada o una
+entrada de cava con puntuación; las entradas sin puntuación solas nunca provocan
+una escritura). `JdbcTasteAffinityRefresher` (en los adaptadores
+de recomendaciones de Vinos) calcula solo las filas de ese miembro con la misma
+definición del proceso nocturno, en una transacción propia y corta. Las lecturas
+que la piden (`GetTasteQuizQueryHandler`, el perfil y las sugerencias de
+`GetSocialQueryHandler`, y `GetPublicUserProfileQueryHandler` del módulo de
+usuarios, que arma el perfil) corren sin transacción propia, así que una lectura nunca
+retiene una conexión del pool mientras la actualización espera otra; si nada cambió,
+la lectura cuesta una consulta a los índices `(user_id, updated_at)` de reseñas y
+entradas de cava (V97) y no escribe. Se saltea, dejando las filas
+guardadas, mientras el proceso nocturno tiene el lock de escritura o corre otra
+actualización del mismo miembro, y un fallo, incluida una transacción que no puede
+empezar, nunca hace fallar la lectura. Dos casos esperan al proceso nocturno: borrar una
+reseña o una entrada de cava no mueve ninguna fecha, y una reseña confirmada con un
+`updated_at` anterior al `computed_at` de la actualización pero posterior a la
+lectura de sus valoraciones deja las filas desactualizadas hasta esa corrida. Así, a un
+miembro nuevo se le ofrece el cuestionario solo mientras valoró menos de cinco vinos
+(RF-WEB-COM-19, RF-APK-COM-19) y la rueda se desbloquea apenas guarda la quinta
+valoración.
 
 La rueda de gusto (#541 S15) no tiene tabla propia. El umbral de cinco
 vinos sigue leyendo `user_taste_affinities`, igual que la afinidad. Cuando se
@@ -326,8 +355,8 @@ ordena de mayor a menor (empates: por clave).
 | `ROSES_VIOLETS` | — | `FLORAL` (peso 2) |
 | `CUT_GRASS` | acidez +10 | `HERBAL` (peso 2) |
 
-El perfil combina la semilla con `tasteTraits` mediante `TasteTraits.blend`; la
-rueda y la afinidad siguen leyendo solo valoraciones reales.
+El perfil propio combina la semilla con `tasteTraits` mediante
+`TasteTraits.blend`; la rueda y la afinidad siguen leyendo solo valoraciones reales.
 
 | Caso | `tasteTraits` |
 |---|---|
@@ -335,7 +364,10 @@ rueda y la afinidad siguen leyendo solo valoraciones reales.
 | Test completado, menos de cinco vinos valorados | La semilla; `fromQuiz: true` |
 | Test completado, cinco o más vinos valorados | Cada rasgo de estructura conserva su puntaje real y toma el de la semilla cuando no lo tiene; las familias conservan la lista real salvo que esté vacía. `fromQuiz` es verdadero cuando algún valor vino de la semilla |
 
-El perfil público lleva los rasgos combinados y nunca las respuestas.
+Solo la persona dueña ve la combinación (#556, UC-COM-12): para cualquier otra,
+sin sesión incluida, `GetSocialQueryHandler` combina sin la semilla, así que recibe
+solo los rasgos reales y manuales, `null` si no hay, y `fromQuiz` falso. Las
+respuestas nunca forman parte de ningún perfil.
 
 El módulo de usuarios compone el perfil público: `GetPublicUserProfileQueryHandler`
 lee la cuenta y consulta `SocialProfilePort`, que implementa

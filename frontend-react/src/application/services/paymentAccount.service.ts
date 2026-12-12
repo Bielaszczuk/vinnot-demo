@@ -6,6 +6,8 @@ export function createPaymentAccountService(client: PaymentAccountClient, browse
     readCallback: () => browser.readCallback(),
     callbackFailed: () => browser.callbackFailed(),
     returnToApp: () => browser.returnToApp(),
+    returnToAppFailed: () => browser.returnToAppFailed(),
+    onMobileDevice: () => browser.onMobileDevice(),
     clearCallback: () => browser.clearCallback(),
     async status(): Promise<PaymentAccountStatus> {
       const status = await client.status()

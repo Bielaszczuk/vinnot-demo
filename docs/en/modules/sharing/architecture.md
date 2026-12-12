@@ -40,7 +40,8 @@ All accept `HEAD` and answer HTML. Spanish is the default language; `?lang=en` a
 selects English. An unknown kind or a non-UUID ID returns 404 without querying the
 database. Active wines, `PUBLISHED` routes and events published at least once that are
 not `DRAFT` are shown, even if they were cancelled later; anything else returns 404
-with a neutral page.
+with a neutral page that says the link is no longer available, next to the 404
+watercolor the apps use (`/share-assets/404.webp`, decorative with an empty `alt`).
 
 ### Page content
 
@@ -61,7 +62,7 @@ Google Play one is active since the public Android launch (`app.sharing.android-
 ### Security
 
 Only `GET` and `HEAD` on these paths are anonymous (`SecurityConfig`); they use the
-public catalog limit (180 per minute). Every response carries `Cache-Control:
+public catalog limit (180 per minute) and its [daily catalog quota](../../backend/architecture/security-and-authorization.md#daily-catalog-quota) of 1500 per day per address. Every response carries `Cache-Control:
 no-store`, a strict CSP, `nosniff`, `Referrer-Policy: no-referrer` and `X-Robots-Tag:
 noindex, nofollow`. In production the CDN sends `/share` to the API without query
 strings, cookies or session; the [public links activation](../../infra/guides/public-sharing.md)
@@ -69,7 +70,7 @@ guide details the CDN, the association files and the builds.
 
 ### Tests
 
-- `SharedLinkControllerTest` and `SharedLinkHtmlRendererTest`: metadata, links, escaping, images, headers and general page.
+- `SharedLinkControllerTest` and `SharedLinkHtmlRendererTest`: metadata, links, escaping, images, headers, general page and the illustrated unavailable-link page.
 - `GetSharedContentQueryHandlerTest`: delegates only the public projection and keeps missing content missing.
 - `SharedContentHttpPostgresIntegrationTest`: visibility with migrated PostgreSQL, `HEAD`, no private data and `POST` rejected.
 
@@ -90,8 +91,9 @@ routes, `isPublished`.
 ### Preview page
 
 The SPA has no `/share` route: the API serves the page. The web provides the static
-assets in `public/share-assets/` (styles, language choice from the device and download
-button by iOS or Android) and generates `/.well-known/apple-app-site-association` and
+assets in `public/share-assets/` (styles, language choice from the device, download
+button by iOS or Android, and `404.webp`, a byte-identical copy of the shared 404
+illustration) and generates `/.well-known/apple-app-site-association` and
 `/.well-known/assetlinks.json` per environment from `config/link-associations.mjs`.
 “Continue on the web” opens the details, which require a session: `ProtectedRoute` goes
 to `/login?returnUrl=…` and then returns to the content.

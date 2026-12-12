@@ -97,12 +97,12 @@ public interface EventJpaRepository extends JpaRepository<EventJpaEntity, UUID> 
     );
 
     /**
-     * Searches all events with filters (no status filter, for admin use).
+     * Searches all events with filters (no status filter, for admin use), in the order of {@code pageable}.
      *
      * @param searchTerm the search term
      * @param eventType  the event type
      * @param city       the city
-     * @param pageable   pagination info
+     * @param pageable   pagination and order
      * @return page of matching events
      */
     @Query("SELECT e FROM EventJpaEntity e "
@@ -110,8 +110,7 @@ public interface EventJpaRepository extends JpaRepository<EventJpaEntity, UUID> 
             + "LOWER(CONCAT('%', CAST(:searchTerm AS string), '%'))) "
             + "AND (:eventType IS NULL OR e.eventType = :eventType) "
             + "AND (:city IS NULL OR LOWER(TRIM(COALESCE(e.locationCity, ''))) "
-            + "= LOWER(TRIM(CAST(:city AS string)))) "
-            + "ORDER BY e.startDate ASC")
+            + "= LOWER(TRIM(CAST(:city AS string))))")
     Page<EventJpaEntity> searchAll(
             @Param("searchTerm") String searchTerm,
             @Param("eventType") EventJpaEntity.EventTypeEnum eventType,

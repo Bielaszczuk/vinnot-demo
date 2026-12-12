@@ -1,6 +1,7 @@
 package com.vinnot.shared.infrastructure.web.controller;
 
 import com.vinnot.shared.application.media.CoverImageUseCase;
+import com.vinnot.shared.domain.exception.EntityNotFoundException;
 import com.vinnot.shared.infrastructure.security.AuthorizationUtils;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.CacheControl;
@@ -35,12 +36,21 @@ public class CoverImageController {
         }
     }
 
+    /** A name that is not an image ID can never be a stored cover, so it answers 404 like a missing one. */
     @GetMapping("/{id}.webp")
-    public ResponseEntity<InputStreamResource> read(@PathVariable UUID id, Authentication authentication) {
-        var file = images.read(id, AuthorizationUtils.resourceReader(authentication));
+    public ResponseEntity<InputStreamResource> read(@PathVariable String id, Authentication authentication) {
+        var file = images.read(coverId(id), AuthorizationUtils.resourceReader(authentication));
         // Authorization is re-evaluated per request; private drafts never enter public/disk caches.
         return ResponseEntity.ok().contentType(MediaType.valueOf(file.contentType())).contentLength(file.size())
                 .cacheControl(CacheControl.noStore()).header("X-Content-Type-Options", "nosniff")
                 .body(new InputStreamResource(file.content()));
+    }
+
+    private static UUID coverId(String id) {
+        try {
+            return UUID.fromString(id);
+        } catch (IllegalArgumentException notAnId) {
+            throw new EntityNotFoundException("Image not found");
+        }
     }
 }

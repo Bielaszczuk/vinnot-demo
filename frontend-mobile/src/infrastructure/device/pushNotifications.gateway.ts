@@ -2,6 +2,7 @@ import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { Linking, Platform } from "react-native";
+import { featureFlags } from "@/shared/config/featureFlags";
 export type PushPermission = "granted" | "undetermined" | "denied";
 
 /** An Android notification channel to create, as the native module needs it. */
@@ -27,8 +28,9 @@ function dataOf(response: Notifications.NotificationResponse | null): unknown {
 
 /** expo-notifications behind one adapter; nothing else in the app imports the native module. */
 export const pushNotificationsGateway = {
+  /** Real devices only, unless a development bundle opts simulators in (`EXPO_PUBLIC_PUSH_ON_SIMULATOR`). */
   isSupported(): boolean {
-    return Device.isDevice;
+    return Device.isDevice || featureFlags.pushOnSimulator;
   },
 
   /**

@@ -59,3 +59,13 @@ describe('route card hover motion', () => {
     expect(cover).toHaveClass('transition-transform', 'duration-500', 'group-hover:scale-105', 'motion-reduce:transition-none', 'motion-reduce:group-hover:scale-100')
   })
 })
+
+describe('route card distance', () => {
+  it('hides the distance when the route has none instead of showing 0 m', async () => {
+    await mount({ duration: 60, days: null, difficulty: null, distance: null })
+    expect(screen.queryByText('0 m')).toBeNull()
+    cleanup()
+    await mount({ duration: 60, days: null, difficulty: null, distance: 12 })
+    expect(screen.getByText('12.0 km')).toBeInTheDocument()
+  })
+})

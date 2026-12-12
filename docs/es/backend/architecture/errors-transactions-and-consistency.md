@@ -14,21 +14,26 @@ Mapeos declarados en GlobalExceptionHandler (MVC):
 | EntityNotFoundException | 404 | código de excepción |
 | BusinessRuleViolationException: FORBIDDEN / REAUTHENTICATION_REQUIRED | 403 | mismo código |
 | BusinessRuleViolationException: AUTH_FAILED | 401 | AUTH_FAILED |
+| BusinessRuleViolationException: ACCOUNT_TEMPORARILY_LOCKED | 423 | ACCOUNT_TEMPORARILY_LOCKED |
 | BusinessRuleViolationException: otros | 422 | código de excepción |
-| DomainException: EMAIL_ALREADY_EXISTS / USERNAME_ALREADY_EXISTS / INVALID_SUBMISSION_TRANSITION / CONCURRENT_UPDATE | 409 | mismo código |
-| DomainException: otros | 400 | código de excepción |
+| DomainException: EMAIL_ALREADY_EXISTS / USERNAME_ALREADY_EXISTS / INVALID_SUBMISSION_TRANSITION / INVALID_POST_TRANSITION / INVALID_PUBLICATION_TRANSITION / SOCIAL_PUBLISHING_OFF / SOCIAL_POST_DATE_TAKEN / SOCIAL_POST_MEDIA_NOT_READY / LAST_ROTATING_PILLAR / CONCURRENT_UPDATE | 409 | mismo código |
+| DomainException: otros (incluido `INVALID_DATE` de `DateTimeUtils` para una fecha que no está en ninguno de los formatos aceptados) | 400 | código de excepción |
 | MethodArgumentNotValidException | 400 | E1001 |
-| HttpMessageNotReadableException / MethodArgumentTypeMismatchException / MissingServletRequestParameterException / MissingServletRequestPartException / IllegalArgumentException | 400 | INVALID_REQUEST |
+| HttpMessageNotReadableException / MethodArgumentTypeMismatchException / MissingServletRequestParameterException / MissingServletRequestPartException / IllegalArgumentException | 400 | INVALID_REQUEST; si un campo JSON o un parámetro trae un valor de tipo incorrecto, `details` lo nombra (`[{field, message}]`, los campos anidados como `stops[0].type`) y, para un enum, lista los nombres aceptados (`Must be one of: SHORT, MEDIUM, LONG`); un JSON mal formado deja `details` vacío |
 | AccessDeniedException | 403 | FORBIDDEN |
 | NoResourceFoundException | 404 | NOT_FOUND |
 | HttpRequestMethodNotSupportedException | 405 | METHOD_NOT_ALLOWED |
 | HttpMediaTypeNotSupportedException | 415 | UNSUPPORTED_MEDIA_TYPE |
-| DataIntegrityViolationException | 409 | DUPLICATE_ENTRY |
+| DataIntegrityViolationException con estado SQL `23505` (violación de unicidad) | 409 | DUPLICATE_ENTRY |
+| DataIntegrityViolationException con otro estado SQL (clave foránea, check, not null) | 409 | DATA_INTEGRITY_VIOLATION |
+| MaxUploadSizeExceededException (un archivo de más de `spring.servlet.multipart.max-file-size`, 10 MB, o un request de más de `max-request-size`, 15 MB) | 413 | REQUEST_BODY_TOO_LARGE |
 | OptimisticLockingFailureException | 409 | CONCURRENT_UPDATE |
 | ExternalServiceUnavailableException | 503 | código de excepción |
 | Exception sin mapper específico | 500 | INTERNAL_ERROR |
 
-Los filtros de autenticación, autorización de request y cuota operan antes de MVC y pueden escribir 401/403/429 por su propio mecanismo. La clasificación del advice depende de la clase y código, no de una descripción genérica como conflicto o input inválido. Por ejemplo, EVENT_OWNERSHIP como BusinessRuleViolationException se devuelve con 422.
+`DateTimeUtils` lee como UTC una fecha sin offset (`2026-03-07T23:26:00` o `2026-03-07T23:26`); la web y la app envían instantes con `Z`.
+
+Los filtros de autenticación, autorización de request y cuota operan antes de MVC y pueden escribir 401/403/429 por su propio mecanismo. La cadena de seguridad escribe la misma forma de ErrorResponse: 401 `AUTHENTICATION_REQUIRED` sin sesión válida y 403 `FORBIDDEN` cuando un usuario autenticado no tiene el rol que exige la ruta (por ejemplo, un usuario común en `/admin/**`). La clasificación del advice depende de la clase y código, no de una descripción genérica como conflicto o input inválido. Por ejemplo, EVENT_OWNERSHIP como BusinessRuleViolationException se devuelve con 422.
 
 ErrorResponse incluye timestamp, path, status, code, message y details opcional. Los clientes deciden por status/code; el texto es descriptivo. X-Request-ID se devuelve como header y se utiliza en MDC/logs.
 

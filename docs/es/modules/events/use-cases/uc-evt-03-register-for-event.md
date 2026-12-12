@@ -30,7 +30,7 @@
 
 ## Flujos alternativos
 
-- 5a. La inscripción cerró o el evento no está disponible: la API responde 400 `REGISTRATION_CLOSED` o `EVENT_NOT_AVAILABLE`.
+- 5a. La inscripción cerró o el evento no está disponible: la API responde 400 `REGISTRATION_CLOSED` o `NOT_AVAILABLE`.
 - 5b. La persona ya tiene una inscripción activa: la API responde 422 `EVENT_ALREADY_REGISTERED`.
 - 5c. La cantidad supera el máximo por solicitud: la API responde `REGISTRATION_LIMIT_EXCEEDED`.
 - 5d. No hay cupo: la inscripción queda `WAITLISTED`.

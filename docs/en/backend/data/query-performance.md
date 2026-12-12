@@ -52,6 +52,12 @@ Builds `to_tsquery('simple', 'token:* & ...')` against
 weight B. Exact full-name matches receive a relevance bonus. The vector GIN
 index selects candidates before wide rows are loaded.
 
+Both this tier and the containment tier add 10 to the relevance of a candidate whose
+wine or winery text holds the whole search as consecutive words
+(`phraseto_tsquery`), more than any name rank, so "val de flores" lists the Val de
+Flores wines before "Campo de Flores" or "Quinta de Valflores" (#556). The check runs
+only on the candidates the tier already read.
+
 ### Containment tier
 
 Uses `search_text LIKE '%token%'` for every word. This preserves short-fragment
@@ -238,9 +244,32 @@ inside transactional adapters or handlers.
 
 The wine-controller policy validates page/size and limits the public window; `PageQuery` carries parameters and `PageMapper` builds Pageable. Using these types does not imply universal validation across modules.
 
-Browse and filtered no-text queries order by name. Text tiers order output by relevance, name and ID. PREFIX/CONTAINMENT limit candidates before the outer order; FUZZY also orders its branches. The first tier with content on the requested page determines the response. These queries neither maintain a cross-request snapshot nor union all tiers.
+`PageMapper` appends `id ASC` to every paginated JPA query (requested sort and any `ORDER BY` of the repository query), so rows that tie on the order columns keep one order across offset pages. The audit of its 28 callers (#556) found no query that needs a new index:
+
+| Table (rows in the catalog copy) | Pages ordered by | Index that serves the page |
+|---|---|---|
+| `wines` (1.72M) | ranking columns, `id` | V100 ranking indexes end in `id` |
+| `wines` | `name`, `id` (browse, staff list) | `idx_wines_active_name_page` and the filter name indexes include `id` |
+| `wineries` (195K) | `name`, `id` (directory, country/region filter) | `idx_wineries_active_name_order`, then an incremental sort of the rows that share a name |
+| `reviews` | `created_at`/`rating`/`likes_count` per wine, `created_at` in admin | `idx_reviews_wine_*`, `idx_reviews_created_at`, incremental sort |
+| `cellar_wines` | `id` per user | one user's rows, then a sort |
+| `users`, `events`, `event_registrations`, `wine_routes` | a unique order column or a small table | unique or primary key index, or a top-N sort |
+| `wines`, staff list (#556) | `name`, `wine_type`+`name`, `rating_average`, `is_active`+`name`, then `id` | the first `pageWindow` active wines through `idx_wines_active_name_page`, `idx_wines_active_type_name_page` or `idx_wines_active_rating_page` (read backwards for ascending rating), merged with the first `pageWindow` inactive wines |
+| `wineries`, staff list (#556) | `established_year` with empty years last, `id` | `idx_wineries_active_established_asc` / `_desc` (V102, one per direction: a descending `NULLS LAST` order is not the backward reading of an ascending index) |
+| `users`, `reviews`, `events`, `wine_routes`, `wine_submissions`, staff list orders (#556) | the requested column, `id` | small tables: a top-N sort; `username` and `email` have their own indexes |
+
+When the leading order column is indexed, PostgreSQL reads the index in order and only sorts each group of equal values by `id` (`Incremental Sort` with `Presorted Key`), so a page still stops after its rows. `WinePageOrderPlanPostgresIntegrationTest` and `WineryDirectoryPagePlanPostgresIntegrationTest` pin those plans with `ExecutedPlanCapture`.
+
+Browse and filtered no-text queries order by name, then ID. Text tiers order output by relevance, name and ID. PREFIX/CONTAINMENT take the first matches in table order before the outer order; before each of them the transaction turns off synchronized scans (`synchronize_seqscans`, which lets a scan of a table larger than a quarter of `shared_buffers` start where the previous one stopped) and parallel workers, so identical requests rank the same candidates. Every page within the first 500 results ranks the same candidates (`max(500, offset + size) + 1`, the extra row being the next-page probe), so those pages never repeat or skip a wine. FUZZY also orders its branches and keeps the configured parallelism. The first tier with content on the requested page determines the response. These queries neither maintain a snapshot against concurrent writes nor union all tiers.
 
 Reading size+1 produces a lower-bound navigation total; browse uses reltuples estimates with COUNT fallback. Public API clips the total to 500. Interpret it as an estimate/window, not an exact global count. See [search contract](../../modules/wines/architecture.md).
+
+The top-rated, recent, popular and recommended lists read a `Slice` (size+1 rows) and
+estimate their total the same way, without counting every active wine: on the 2 GB
+development host the count took about 4 s per request while the page is an index read
+(#556). Similar wines read one page of the type ordered by rating and rating count,
+the order of `idx_wines_active_type_rating` (V15); the query had no limit and loaded
+every active wine of the type.
 
 ## Timeouts and degradation
 
@@ -350,7 +379,7 @@ optimizations, indexes, ranking changes or count changes.
 | frontend sorting | Web maps price/rating to backend names; mobile omits `createdAt`. The handler does not apply those orders |
 | exclusively non-Latin text or punctuation | `parseSearchWords` discards tokens without ASCII characters accepted by `\p{Alnum}`; no tokens means browse with filters retained |
 | accents | Prefix strips characters outside that pattern; containment retains the original token. `Éxito` matches through fallback without guaranteeing uniform Unicode normalization |
-| candidates and pages | PREFIX/CONTAINMENT limit before ordering; browse ties only by name. Neither cross-request stability nor exhaustive candidate selection follows from outer tie-breaking |
+| candidates and pages | PREFIX/CONTAINMENT take the first matches in table order, so candidate selection is not exhaustive; identical requests rank the same candidates and every order ends with the wine ID, so pages within the first 500 results are stable while the catalog does not change |
 | totals | size+1 is a navigation lower bound; reltuples estimates the entire table and may include inactive rows. The controller window remains capped at 500 |
 
 **Authorized bug fix:** PREFIX joined its last predicate directly to `LIMIT`,
@@ -359,7 +388,13 @@ producing, for example, `:wineryIdLIMIT`. Only the separating space was added.
 pages, distinct IDs and the fixture total; it also characterizes accents,
 punctuation and non-Latin text against real local PostgreSQL.
 
-Accepted but ignored fields are a backend contract mismatch, rather than proof
+Since #556 the vintage, price, rating, featured and sorting rows no longer hold: `SearchWinesQueryHandler`
+forwards vintage, price range, minimum rating, featured and the requested order
+(`name`, `vintage`, `price`/`priceMin`, `priceMax`, `rating`, `createdAt`) to the
+port through `WineSearchRefinement`, and V100 indexes the price filters and the
+ranking pages (see [Pagination and deterministic order](#pagination-and-deterministic-order)).
+
+Accepted but ignored fields were a backend contract mismatch, rather than proof
 of a broken visible control in current browse UIs. Parser, ordering, totals and
 partial URL state are verified limitations requiring a separate decision before
 behavior changes. Local index/EXPLAIN tests do not certify production-volume

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { ArrowLeft, RotateCcw } from 'lucide-react'
 import { quizArtUrl } from '@shared/profileArt'
+import { illustrationAspectRatio, illustrations } from '@shared/illustrations'
 import { Button } from '@components/ui/Button'
 import { Icon } from '@components/ui/Icon'
 import { TasteQuizLoadingSteps } from '@components/features/tasteQuiz/TasteQuizLoadingSteps'
@@ -104,6 +105,13 @@ function SaveError({ vm }: { vm: TasteQuizViewModel }) {
   const { t } = vm
   return (
     <section role="alert" className="mx-auto mt-10 max-w-md rounded-3xl bg-gradient-to-b from-surface-cream to-white px-6 py-10 text-center ring-1 ring-wine-100/70 sm:mt-16">
+      <img
+        src={illustrations.server}
+        alt=""
+        width={Math.round(112 * illustrationAspectRatio('server'))}
+        height={112}
+        className="mx-auto mb-5 h-28 w-auto object-contain"
+      />
       <h1 className="text-2xl font-semibold tracking-tight text-ink">{t('tasteQuiz.error.title')}</h1>
       <p className="mt-3 text-sm leading-relaxed text-gray-600">{t('tasteQuiz.error.description')}</p>
       <div className="mt-7 flex flex-col items-center gap-3">

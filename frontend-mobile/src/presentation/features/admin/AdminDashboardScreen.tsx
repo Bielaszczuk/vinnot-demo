@@ -17,6 +17,7 @@ import {
   MessageSquare,
   Share2,
   ShieldAlert,
+  Sparkles,
   Users,
   Wine,
 } from "lucide-react-native";
@@ -31,6 +32,8 @@ import { textStyles } from "@/shared/theme/typography";
 import { useAuth } from "@/presentation/hooks/useAuth";
 import { ROLES } from "@/shared/config/roles";
 import type { AdminStats } from "@/domain/admin/admin.types";
+import { BrandRefreshControl } from "@/presentation/components/ui/BrandRefreshControl";
+import { useAdminPullRefresh } from "./useAdminPullRefresh";
 
 const STAT_CARDS = [
   {
@@ -95,6 +98,12 @@ const QUICK_ACTIONS = [
     descKey: "admin.submissions.subtitle",
     route: "/(app)/admin/submissions",
     icon: Wine,
+  },
+  {
+    labelKey: "admin.catalogSuggestions.title",
+    descKey: "admin.catalogSuggestions.subtitle",
+    route: "/(app)/admin/catalog-suggestions",
+    icon: Sparkles,
   },
   {
     labelKey: "admin.actions.manageWines",
@@ -164,7 +173,8 @@ export function AdminDashboardScreen() {
   const isAdmin = hasRole(ROLES.ADMIN);
   const insets = useSafeAreaInsets();
   const { t, i18n } = useTranslation();
-  const { data: stats, isLoading, isError, refetch } = useAdminStats();
+  const { data: stats, isLoading, isError, error, refetch } = useAdminStats();
+  const pull = useAdminPullRefresh(refetch);
 
   const extendedStats = [
     { labelKey: "admin.stats.activeUsers", value: stats?.activeUsers, color: adminSectionAccent.users },
@@ -177,6 +187,7 @@ export function AdminDashboardScreen() {
       <AppHeader title={t("admin.shortTitle")} showBack onBack={() => goBackOr(router, PROFILE_ROUTE)} />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+        refreshControl={<BrandRefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
         showsVerticalScrollIndicator={false}
       >
         <AdminPageHero
@@ -188,7 +199,7 @@ export function AdminDashboardScreen() {
         <Text style={styles.sectionTitle}>{t("admin.platformOverview")}</Text>
         {/* Stats Grid */}
         {isError ? (
-          <AdminQueryError retry={refetch} />
+          <AdminQueryError error={error} retry={refetch} />
         ) : isLoading ? (
           <View style={styles.statsGrid}>
             {Array.from({ length: 6 }).map((_, i) => (
@@ -197,7 +208,7 @@ export function AdminDashboardScreen() {
           </View>
         ) : (
           <View style={styles.statsGrid}>
-            {STAT_CARDS.filter((card) => isAdmin || card.key !== "users").map((card) => (
+            {STAT_CARDS.filter((card) => (isAdmin || card.key !== "users") && stats?.[card.key] !== null).map((card) => (
               <AdminStatCard
                 key={card.key}
                 label={t(card.labelKey)}

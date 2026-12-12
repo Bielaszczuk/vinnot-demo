@@ -23,6 +23,11 @@ import type {
   ReportStatus,
 } from "@domain/community/community.types";
 
+/** Review administration searched by the review author (review) or the wine (comment), so the reported item is at hand. */
+function reviewSearchLink(term: string | null): string {
+  return term ? `/admin/reviews?${new URLSearchParams({ search: term }).toString()}` : "/admin/reviews";
+}
+
 function ReportCard({
   report,
   reviewer,
@@ -49,8 +54,8 @@ function ReportCard({
   // Catalog quality reports are filed by Vinnot itself and compare two wines.
   const catalog = report.reason === "CATALOG_QUALITY";
   const destination = {
-    REVIEW: "/admin/reviews",
-    COMMENT: "/admin/reviews",
+    REVIEW: reviewSearchLink(report.authorUsername),
+    COMMENT: reviewSearchLink(report.targetLabel),
     USER: "/admin/users",
     EVENT: "/admin/events",
     WINE_ROUTE: "/admin/routes",

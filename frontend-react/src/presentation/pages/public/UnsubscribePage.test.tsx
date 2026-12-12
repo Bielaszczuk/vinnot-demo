@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { UnsubscribePage } from './UnsubscribePage'
+import { illustrations } from '@shared/illustrations'
 import { notificationsService } from '@services/notifications.service'
 
 vi.mock('react-i18next', () => ({
@@ -71,4 +72,19 @@ it('links to the notifications tab of the profile', () => {
   setup('/unsubscribe?token=token-1')
 
   expect(screen.getByRole('link', { name: 'unsubscribe.managePreferences' })).toHaveAttribute('href', '/profile?tab=notifications')
+})
+
+it('sends one request when the confirm button is clicked twice in a row', async () => {
+  vi.mocked(notificationsService.unsubscribe).mockReturnValue(new Promise(() => {}))
+  setup('/unsubscribe?token=token-1')
+  const button = screen.getByRole('button', { name: 'unsubscribe.confirm' })
+  fireEvent.click(button)
+  fireEvent.click(button)
+  await Promise.resolve()
+  expect(notificationsService.unsubscribe).toHaveBeenCalledTimes(1)
+})
+
+it('shows the letter illustration of email actions', () => {
+  setup('/unsubscribe')
+  expect(document.querySelector('main img')).toHaveAttribute('src', illustrations.emailLetter)
 })

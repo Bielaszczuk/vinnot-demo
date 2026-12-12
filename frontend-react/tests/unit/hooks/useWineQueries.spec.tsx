@@ -1,7 +1,7 @@
 /**
  * Wine query hooks — unit tests
  *
- * Tests useWines and useWineSearch hook integration with TanStack Query.
+ * Tests useWineSearch hook integration with TanStack Query.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
@@ -83,7 +83,6 @@ vi.mock('@services/wines.service', () => ({
   default: {},
 }))
 
-import { useWines } from '@hooks/queries/wine/useWines'
 import { useWineSearch } from '@hooks/queries/wine/useWineSearch'
 
 function createTestQueryClient() {
@@ -105,33 +104,6 @@ function createWrapper() {
     )
   }
 }
-
-describe('useWines', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
-
-  it('fetches wines successfully', async () => {
-    const { result } = renderHook(() => useWines(), { wrapper: createWrapper() })
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-
-    expect(result.current.data?.wines).toHaveLength(1)
-    expect(result.current.data?.wines[0]?.name).toBe('Malbec Reserva')
-    expect(result.current.data?.pagination.totalItems).toBe(1)
-  })
-
-  it('passes filter and pagination params', async () => {
-    const { winesService } = await import('@services/wines.service')
-    const filter = { type: 'red' as const, region: 'Mendoza' }
-
-    const { result } = renderHook(() => useWines(filter, 1, 10), { wrapper: createWrapper() })
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-
-    expect(winesService.getWines).toHaveBeenCalledWith(filter, 1, 10)
-  })
-})
 
 describe('useWineSearch', () => {
   beforeEach(() => {

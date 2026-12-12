@@ -37,6 +37,36 @@ describe('session concurrency and persistence', () => {
     expect(useAuthStore.getState().accessToken).toBeNull()
   })
 
+  it('remembers the page the person chose to sign out from until a new session starts', async () => {
+    window.history.replaceState(null, '', '/profile?tab=account')
+    vi.mocked(authService.logout).mockResolvedValue(undefined)
+    await useAuthStore.getState().logout()
+    expect(useAuthStore.getState().signedOutFrom).toBe('/profile')
+    useAuthStore.getState().forgetSignOut()
+    expect(useAuthStore.getState().signedOutFrom).toBeNull()
+    useAuthStore.getState().clearSession({ byUser: true })
+    expect(useAuthStore.getState().signedOutFrom).toBe('/profile')
+    useAuthStore.getState().clearSession()
+    expect(useAuthStore.getState().signedOutFrom).toBeNull()
+    useAuthStore.getState().clearSession({ byUser: true })
+    vi.mocked(authService.login).mockResolvedValue(result)
+    await useAuthStore.getState().login('one', 'password')
+    expect(useAuthStore.getState().signedOutFrom).toBeNull()
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('ends the browser session when the person deletes or deactivates the account, so no expiry notice follows', () => {
+    vi.mocked(authService.logout).mockRejectedValue(new AuthApiError('gone', 422, false))
+    useAuthStore.getState().clearSession({ byUser: true })
+    expect(authService.logout).toHaveBeenCalledTimes(1)
+    expect(useAuthStore.getState().isSessionExpired).toBe(false)
+  })
+
+  it('keeps a session cleared by the app local, without a server sign-out', () => {
+    useAuthStore.getState().clearSession()
+    expect(authService.logout).not.toHaveBeenCalled()
+  })
+
   it('does not let an old logout response clear a newly authenticated session', async () => {
     const response = deferred<void>()
     vi.mocked(authService.logout).mockReturnValue(response.promise)

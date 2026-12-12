@@ -93,8 +93,10 @@ Spring Security authorities:
 
 A missing or invalid bearer does not create an authentication. If the route
 requires one, `RestAuthenticationEntryPoint` returns `401` with the standard
-contract and `AUTHENTICATION_REQUIRED`. An authenticated user without authority
-receives `403`; these states are not conflated.
+contract and `AUTHENTICATION_REQUIRED`. An authenticated user without the role
+a route requires receives `403` with the same contract and `FORBIDDEN` (the same
+class acts as the chain's access-denied handler, and the MVC advice returns the
+same body for a denied method rule); these states are not conflated.
 
 Before accepting a valid JWT, the filter checks `AccountAccessPort`: the
 account must exist, be active and unlocked, and its current roles must match
@@ -116,15 +118,15 @@ Cryptography and rotation details are documented in
 |---|---|
 | login, registration, refresh, recovery, verification | public |
 | `/health`, `/version`, actuator health | public |
-| OpenAPI (`/api-docs`, `/api-docs.yaml`, `/api-docs/**`) and Swagger UI (`/swagger-ui/**`, `/swagger-ui.html`, `/webjars/swagger-ui/**`) | browser username and password of an active, verified, unlocked ADMIN account (own chain, `ApiDocumentationSecurityConfig`) |
+| OpenAPI (`/api-docs`, `/api-docs.yaml`, `/api-docs/**`) and Swagger UI (`/swagger-ui/**`, `/swagger-ui.html`, `/webjars/swagger-ui/**`) | browser username and password of an active, verified, unlocked ADMIN account (own chain, `ApiDocumentationSecurityConfig`); wrong passwords count toward the temporary sign-in lockout and are recorded as `LOGIN_FAILED`/`LOGIN_LOCKED`, and a locked account gets 401 whatever the password |
 | `/actuator/**` except basic health | `ROLE_ADMIN` only; health details also require ADMIN |
 | GET current/versioned terms; POST support | public |
 | GET `/app-versions/minimum` | public, the mobile app update policy |
 | GET/HEAD `/share`, `/share/en`, `/share/*/*` and `/share/*/*/en` | public, HTML link previews |
 | POST `/payments/mercadopago/webhooks[/*]` | public, Mercado Pago signature verified |
 | POST `/payments/mercadopago/connection/callback`; GET `/payments/receipt` | public, single-use state or receipt token |
-| GET avatar/label under `/uploads/**` | public, validated filename |
-| POST `/uploads/covers` | kind-specific create/update method permission |
+| GET avatar/label under `/uploads/**` | public, validated filename; only `GET` and `HEAD` are public under `/uploads/**` (crawlers and CDNs probe with `HEAD`) |
+| POST `/uploads/covers` | authenticated, plus the kind-specific create/update method permission |
 | GET `/uploads/covers/{id}.webp` | use-case visibility/ownership, no cache |
 | GET grape types, regions, and reference data | authenticated |
 | GET wine, winery, event, and route catalogs | authenticated |
@@ -306,6 +308,14 @@ These environment-overridable defaults are operational limits, not commercial
 plans or contractual product quotas. For example, `report` uses
 `RATE_LIMIT_REPORT_CAPACITY` (10), `RATE_LIMIT_REPORT_REFILL_TOKENS` (10) and
 `RATE_LIMIT_REPORT_REFILL_PERIOD` (`1h`).
+
+The policy is chosen from the decoded path within the application, the same path
+Spring MVC routes on (`UrlPathHelper` with URL decoding and `;` path parameters
+removed). Escapes are always decoded as UTF-8, as Spring MVC does, whatever
+character encoding the request declares for its body. A percent-encoded letter, such as `/wines/%73can` or `/auth/%6Cogin`,
+therefore spends the same bucket as `/wines/scan` or `/auth/login` instead of the
+`general` policy. A malformed escape that cannot be decoded keeps the raw path and
+falls into `general`; MVC never routes it. The 429 body keeps the path the client sent.
 
 A limited response returns HTTP 429, `X-RateLimit-Limit`,
 `X-RateLimit-Remaining`, `Retry-After`, and a body with

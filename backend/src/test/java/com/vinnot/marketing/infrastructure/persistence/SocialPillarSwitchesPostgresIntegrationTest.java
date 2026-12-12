@@ -64,6 +64,8 @@ class SocialPillarSwitchesPostgresIntegrationTest {
         jdbc = new JdbcTemplate(dataSource);
         jdbc.update("UPDATE content_pillars SET auto_approve = TRUE WHERE code = 'EDUCATION'");
         Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").target("83").load().migrate();
+        // The repository writes the rejection detail column V99 adds (#556); the pillars stay as V83 left them.
+        jdbc.execute("ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS review_reason_detail TEXT");
         posts = new JdbcSocialPostRepository(jdbc, new ObjectMapper());
         pillars = new JdbcContentPillarCatalog(jdbc);
     }

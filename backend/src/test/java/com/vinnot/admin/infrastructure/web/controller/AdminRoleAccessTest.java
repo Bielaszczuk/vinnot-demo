@@ -3,6 +3,7 @@ package com.vinnot.admin.infrastructure.web.controller;
 import com.vinnot.admin.application.port.in.GetAdminReviewByIdUseCase;
 import com.vinnot.admin.application.port.in.GetAdminStatsUseCase;
 import com.vinnot.admin.application.port.in.SearchAdminEventsUseCase;
+import com.vinnot.admin.application.query.model.GetAdminStatsQuery;
 import com.vinnot.admin.application.port.in.SearchAdminReviewsUseCase;
 import com.vinnot.event.application.command.model.CancelEventCommand;
 import com.vinnot.event.application.port.in.CancelEventUseCase;
@@ -67,6 +68,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({WineAdminController.class, WineryAdminController.class, WineRouteAdminController.class, EventAdminController.class, ReviewAdminController.class, AdminDashboardController.class, WineSubmissionAdminController.class})
@@ -86,6 +88,7 @@ class AdminRoleAccessTest {
     @Autowired private DeleteReviewUseCase deleteReview;
     @Autowired private ReviewWineSubmissionUseCase reviewSubmission;
     @Autowired private CancelEventUseCase cancelEvent;
+    @Autowired private GetAdminStatsUseCase stats;
     @MockitoBean private JwtAuthenticationFilter jwt;
     @MockitoBean private RateLimitingFilter limiter;
 
@@ -112,6 +115,14 @@ class AdminRoleAccessTest {
             mvc.perform(get("/admin/" + section).with(as(role))).andExpect(status().isForbidden());
         }
         mvc.perform(get("/admin/" + section)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void onlyAnAdministratorAsksTheDashboardForTheMemberCounts() throws Exception {
+        mvc.perform(get("/admin/stats").with(as("MODERATOR"))).andExpect(status().isOk());
+        verify(stats).execute(new GetAdminStatsQuery(false));
+        mvc.perform(get("/admin/stats").with(as("ADMIN"))).andExpect(status().isOk());
+        verify(stats).execute(new GetAdminStatsQuery(true));
     }
 
     @ParameterizedTest
@@ -177,6 +188,36 @@ class AdminRoleAccessTest {
         mvc.perform(patch("/admin/events/{id}/cancel", id).with(as("ADMIN"))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"" + "x".repeat(EventCancellation.MAXIMUM_NOTE_LENGTH + 1) + "\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void adminCancellationTakesTheReasonCodeLikeEveryOtherCancellation() throws Exception {
+        UUID id = UUID.randomUUID();
+        mvc.perform(delete("/admin/events/{id}", id).with(as("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reasonCode\":\" weather \"}"))
+                .andExpect(status().isOk());
+        verify(cancelEvent).execute(new CancelEventCommand(id, null, true,
+                new EventCancellation(EventCancellationReason.WEATHER, null)));
+        mvc.perform(patch("/admin/events/{id}/cancel", id).with(as("MODERATOR"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reasonCode\":\"VENUE_UNAVAILABLE\"}"))
+                .andExpect(status().isOk());
+        verify(cancelEvent).execute(new CancelEventCommand(id, null, true,
+                new EventCancellation(EventCancellationReason.VENUE_UNAVAILABLE, null)));
+    }
+
+    @Test
+    void anUnknownAdminCancellationCodeNamesItsField() throws Exception {
+        mvc.perform(delete("/admin/events/{id}", UUID.randomUUID()).with(as("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reasonCode\":\"BORED\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("E1001"))
+                .andExpect(jsonPath("$.details[0].field").value("reasonCode"));
+        mvc.perform(patch("/admin/events/{id}/cancel", UUID.randomUUID()).with(as("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"BORED\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("E1001"))
+                .andExpect(jsonPath("$.details[0].field").value("reason"));
+        verifyNoInteractions(cancelEvent);
     }
 
     private RequestPostProcessor as(String role) {

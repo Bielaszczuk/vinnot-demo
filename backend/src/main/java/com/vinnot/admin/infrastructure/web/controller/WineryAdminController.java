@@ -34,6 +34,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 import com.vinnot.shared.infrastructure.web.dto.MutationResponse;
 import lombok.RequiredArgsConstructor;
+import com.vinnot.winery.application.query.model.WinerySortField;
+import com.vinnot.shared.infrastructure.web.sort.SortParameters;
 
 @RestController
 @RequestMapping("/admin/wineries")
@@ -55,9 +57,12 @@ public class WineryAdminController {
             @RequestParam(required = false) String country,
             @RequestParam(required = false) String region,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(required = false) String sortDirection) {
         PageResult<WinerySummaryResponse> response = searchHandler.execute(
-                new SearchWineriesQuery(search, country, region, page, size));
+                new SearchWineriesQuery(search, country, region, page, size,
+                        SortParameters.parse(sortBy, sortDirection, WinerySortField.class)));
         return ResponseEntity.ok(response);
     }
 

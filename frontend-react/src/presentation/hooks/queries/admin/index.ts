@@ -27,6 +27,7 @@ export {
   useSendAnnouncement,
 } from './useAdminNotifications'
 export { useAppVersionSettings, useSetMinimumAppVersion } from './useAdminAppVersions'
+export { useAdminCatalogSuggestions, useDecideAdminCatalogSuggestion } from './useAdminCatalogSuggestions'
 export {
   useAdminWinerySearch,
   useAdminWineDetailMutation,

@@ -9,6 +9,8 @@ import { PublicHeader } from "./PublicHeader";
 import { TextField } from "@/presentation/components/ui/TextField";
 import { KeyboardAwareScrollView } from "@/presentation/components/ui/KeyboardAwareScrollView";
 import { Button } from "@/presentation/components/ui/Button";
+import { EmptyState } from "@/presentation/components/ui/Feedback";
+import { illustrationForState, resolveIllustratedState } from "@/presentation/feedback/illustratedState";
 import { lightTokens, editorial, radii } from "@/shared/theme/tokens";
 import { textStyles } from "@/shared/theme/typography";
 import { publicContact } from "@/domain/public/public-content";
@@ -23,66 +25,63 @@ export function ContactScreen() {
   );
 }
 function ContactForm({ identity }: { identity?: { email: string; name: string } }) {
-  const { i18n } = useTranslation();
-  const en = i18n.language.startsWith("en");
-  const { form, setForm, sending, receipt, error, retryBlocked, submit } = useSupportForm(identity, en ? "en" : "es");
+  const { t, i18n } = useTranslation();
+  const { form, setForm, sending, receipt, error, failure, fieldErrors, retryBlocked, submit } = useSupportForm(
+    identity,
+    i18n.language.startsWith("en") ? "en" : "es",
+  );
   const { reference, copy, copyState } = useSupportReference(receipt);
-  const topics = ["support", "privacy", "report", "appeal", "partnership", "general"];
-  const labels = en
-    ? ["Support", "Privacy", "Report", "Review a decision", "Partnership", "General"]
-    : ["Soporte", "Privacidad", "Reportar", "Revisar una decisión", "Colaboración", "General"];
+  const topics = ["support", "privacy", "report", "appeal", "partnership", "general"] as const;
   return (
     <View style={styles.screen}>
-      <PublicHeader title={en ? "Contact" : "Contacto"} />
+      <PublicHeader title={t("publicScreens.contact.title")} />
       <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <PublicHero
           image="winery"
-          eyebrow={en ? "A direct line to Vinnot" : "Tu espacio en Vinnot"}
-          title={en ? "Let's talk" : "Hablemos"}
+          eyebrow={t("publicScreens.contact.eyebrow")}
+          title={t("publicScreens.contact.heroTitle")}
           summary={
-            en
-              ? "A question, an idea or something we can do better. We're here to listen."
-              : "Una consulta, una idea o algo que podemos hacer mejor. Queremos escucharte."
+            t("publicScreens.contact.summary")
           }
         />
         <Text style={styles.body}>
-          {en
-            ? "Tell us how we can help. Never include passwords, payment details or verification codes."
-            : "Contanos cómo podemos ayudarte. No incluyas contraseñas, datos de pagos ni códigos de verificación."}
+          {t("publicScreens.contact.intro")}
         </Text>
         <Link href="/help" style={styles.link}>
-          {en ? "Frequently asked questions" : "Preguntas frecuentes"}
+          {t("publicScreens.contact.faq")}
         </Link>
         <Link href={`mailto:${publicContact.email}`} style={styles.link}>
           {publicContact.email}
         </Link>
         <TextField
-          label={en ? "Name" : "Nombre"}
+          label={t("publicScreens.contact.name")}
           value={form.name}
           maxLength={100}
           editable={!sending}
+          error={fieldErrors.includes("name") ? t("publicScreens.contact.errors.name") : undefined}
           onChangeText={(name) => setForm((current) => ({ ...current, name }))}
         />
         <TextField
-          label={en ? "Email" : "Correo"}
+          label={t("publicScreens.contact.email")}
           value={form.email}
           maxLength={254}
           autoCapitalize="none"
           keyboardType="email-address"
+          autoCorrect={false}
+          spellCheck={false}
           editable={!sending && !identity}
+          error={fieldErrors.includes("email") ? t("publicScreens.contact.errors.email") : undefined}
           onChangeText={(email) => setForm((current) => ({ ...current, email }))}
         />
         {identity && (
           <Text style={styles.body}>
-            {en
-              ? "We'll reply to the email linked to your account."
-              : "Te responderemos al correo asociado a tu cuenta."}
+            {t("publicScreens.contact.accountEmail")}
           </Text>
         )}
         <View style={styles.rule} />
-        <Text style={styles.label}>{en ? "Topic" : "Tema"}</Text>
+        <Text style={styles.label}>{t("publicScreens.contact.topic")}</Text>
         <View style={styles.topics}>
-          {topics.map((subject, index) => (
+          {topics.map((subject) => (
             <Pressable
               key={subject}
               accessibilityRole="radio"
@@ -91,80 +90,76 @@ function ContactForm({ identity }: { identity?: { email: string; name: string } 
               onPress={() => setForm((current) => ({ ...current, subject }))}
               style={[styles.topic, form.subject === subject && styles.selected]}
             >
-              <Text style={styles.link}>{labels[index]}</Text>
+              <Text style={styles.link}>{t(`publicScreens.contact.topics.${subject}`)}</Text>
             </Pressable>
           ))}
         </View>
         <TextField
-          label={en ? "Message" : "Mensaje"}
+          label={t("publicScreens.contact.message")}
           multiline
           numberOfLines={6}
           style={{ minHeight: 144, textAlignVertical: "top" }}
           maxLength={4000}
           value={form.message}
           editable={!sending}
+          error={fieldErrors.includes("message") ? t("publicScreens.contact.errors.message") : undefined}
           onChangeText={(message) => setForm((current) => ({ ...current, message }))}
         />
         <Text style={styles.body}>
-          {en
-            ? "Your contact details and message are used to handle this request."
-            : "Tus datos de contacto y mensaje se utilizan para atender esta consulta."}
+          {t("publicScreens.contact.dataUse")}
         </Text>
         <Link href="/privacy" style={styles.link}>
-          {en ? "Privacy policy" : "Política de privacidad"}
+          {t("publicScreens.contact.privacyPolicy")}
         </Link>
+        {error === "failed" && (
+          <EmptyState
+            compact
+            illustration={illustrationForState(resolveIllustratedState(failure))}
+            title={t("publicScreens.contact.failedTitle")}
+            style={styles.state}
+          />
+        )}
         {error && (
           <Text accessibilityRole="alert" style={styles.notice}>
             {error === "invalid"
-              ? en
-                ? "Check the required fields and email."
-                : "Revisá los campos obligatorios y el correo."
-              : en
-                ? "We couldn't confirm receipt. Your message is still here; you can retry."
-                : "No pudimos confirmar la recepción. Conservamos tu mensaje para que puedas reintentar."}
+              ? t("publicScreens.contact.invalid")
+              : t("publicScreens.contact.failed")}
           </Text>
         )}
         {retryBlocked && (
           <Text accessibilityLiveRegion="polite" style={styles.notice}>
-            {en
-              ? "Please wait before retrying, as requested by the service."
-              : "Esperá antes de reintentar, según el plazo indicado por el servicio."}
+            {t("publicScreens.contact.retryBlocked")}
           </Text>
         )}
         {receipt && (
           <View style={styles.notice}>
             <Text accessibilityLiveRegion="polite" style={styles.body}>
-              {en ? "Request received. Reference:" : "Consulta recibida. Referencia:"}
+              {t("publicScreens.contact.received")}
             </Text>
             <Text selectable style={styles.reference}>
               {reference}
             </Text>
             <Button variant="ghost" onPress={() => void copy()}>
               {copyState === "copied"
-                ? en
-                  ? "Copied"
-                  : "Copiado"
-                : en
-                  ? "Copy reference"
-                  : "Copiar referencia"}
+                ? t("publicScreens.contact.copied")
+                : t("publicScreens.contact.copyReference")}
             </Button>
             {copyState === "failed" && (
               <Text accessibilityRole="alert" style={styles.body}>
-                {en
-                  ? "Couldn't copy. Select the reference to copy it manually."
-                  : "No pudimos copiar. Seleccioná la referencia para copiarla manualmente."}
+                {t("publicScreens.contact.copyFailed")}
               </Text>
             )}
           </View>
         )}
         <Button disabled={retryBlocked} loading={sending} onPress={() => void submit()}>
-          {en ? "Send enquiry" : "Enviar consulta"}
+          {t("publicScreens.contact.send")}
         </Button>
       </KeyboardAwareScrollView>
     </View>
   );
 }
 const styles = StyleSheet.create({
+  state: { flex: 0, padding: 0 },
   rule: { height: 1, backgroundColor: lightTokens.borderDefault, marginVertical: 6 },
   screen: { flex: 1, backgroundColor: lightTokens.bgBase },
   content: {

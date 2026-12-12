@@ -16,7 +16,7 @@ public record CreateWineAdminRequest(
         @NotBlank @Size(max = 255) String name,
         @NotNull UUID wineryId,
         @NotBlank @Size(max = 50) String wineType,
-        @Min(1800) @Max(2100) Integer vintage,
+        @Max(2100) Integer vintage,
         @Size(max = 100) String style,
         @Size(max = 50) List<@Size(max = 100) String> grapes,
         @Size(max = 50) List<@Size(max = 100) String> allergens,
@@ -34,6 +34,9 @@ public record CreateWineAdminRequest(
         @Min(0) @Max(100) Integer acidityScore,
         @Min(0) @Max(100) Integer tanninScore,
         @Min(0) @Max(100) Integer bodyScore,
-        @Min(0) @Max(100) Integer sweetnessScore
+        @Min(0) @Max(100) Integer sweetnessScore,
+        List<GrapeShareRequest> grapeComposition,
+        Integer vineyardAltitudeMinMeters,
+        Integer vineyardAltitudeMaxMeters
 ) {
 }

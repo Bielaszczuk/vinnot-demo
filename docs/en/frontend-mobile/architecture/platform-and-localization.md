@@ -46,6 +46,13 @@ i18next. Profile allows persisting a new selection.
 For AI, `resolveAiContentLanguage` maps to `es`/`en` and includes language in
 RTK arguments.
 
+Every user-facing text lives in both locale files. Screens pass only the key to
+`t()`: code carries no translated fallback text and no inline language branches.
+The legal and public screens (about, contact, legal centre, terms gate and terms
+review) read their copy from `publicScreens.*`; the contact topics are codes
+translated on display (`publicScreens.contact.topics.<code>`). A dynamic code
+key may still fall back to the raw code when a new value has no translation yet.
+
 ### Account language and time zone
 
 `AccountLocaleSync` (inside `LanguagePreferenceProvider`) runs
@@ -125,6 +132,13 @@ by the picker on older Android versions is not blocked. Inspect the AAB manifest
 and test camera/gallery/maps on a physical device before distribution. This
 change requires a new native build.
 
+iOS permission prompts follow the device language: `app.config.ts` declares
+`locales` (`frontend-mobile/locales/en.json` and `es.json`, under `ios`), which
+Expo writes as `InfoPlist.strings` per language for camera, photos, location,
+microphone, motion, Face ID and the development local network. The `infoPlist`
+strings stay the fallback for other languages. This is native configuration: it
+ships in the app 0.2.3 binaries, and an OTA update does not change it.
+
 | Capability | Integration |
 |---|---|
 | Social identity | Social service and native Google/Apple/Facebook adapter |
@@ -165,7 +179,8 @@ workflow; package EAS scripts are manual entry points.
 ## Notices and status messages
 
 The `ToastProvider` retains the `showToast/showSuccess/showError/showInfo` API and
-renders `FeedbackNotice`, also reused by login and registration errors.
+renders `FeedbackNotice`, also reused by login and registration errors. The API
+value is memoized, so a new notice does not re-render the screens that use it.
 The surface uses Poppins and Vinnot tokens: white background, soft rose border,
 burgundy accent and vector line icons, without emojis. Icon and message distinguish
 the type, not color alone. Long text wraps across lines.
@@ -230,7 +245,7 @@ version or source, so an upgrade is reviewed instead of shipping unpatched.
 
 ## Brand and capability feedback
 
-The owner's SVGs remain in `assets/images/illustrations`. Lightweight transparent
+The owner's SVG masters remain in `assets/brand`. Lightweight transparent
 `assets/brand/mark.png` and `wordmark.png` derivatives are byte-identical to web
 and tinted with tokens in `VinnotBrand` and the loading mark. `assets/icon.png`,
 adaptive icon, splash and favicon derive from the same design. Icon/splash
@@ -239,9 +254,73 @@ changes only the brand inside the UI.
 
 UI images are WebP; PNG stays only for icons, the adaptive icon, splash,
 favicon and the masters that `scripts/optimize-static-artwork.py` reads. Metro
-bundles only the files the code imports, and `assetBundlePatterns` filters
-that list: a file without an import adds nothing to the binary or the OTA.
-#483 deleted 21 unused files from `assets/` (40.6 MB of the repository).
+bundles only the files the code imports (`assetBundlePatterns` is deprecated
+and `expo export` does not read it): a file without an import adds nothing to
+the binary or the OTA. #483 deleted 21 unused files from `assets/` (40.6 MB of
+the repository). The home cover `common/main.webp` is byte-identical to the web
+hero (about 300 kB).
+
+`src/shared/illustrations.ts` registers the 30 state and section illustrations
+of `assets/images/illustrations`, with the same keys and files as web (the web
+suite verifies both registries). The 2026-11 audit added `updateRequired`,
+`paymentNotCompleted`, `cameraPermission`, `sessionExpired`, `paymentConfirmed`,
+`refund`, `emailLetter`, `privateCellar`, `aiProfileEmpty`, `mapUnavailable` and
+`eventCancelled` (about 2.5 MB of bundle, shipped by OTA). `IllustratedState`
+shows `sessionExpired` for the `session` state and hides the illustration from
+VoiceOver and TalkBack, like `EmptyState`: the heading carries the meaning.
+
+Error states draw their art from the same registry. A screen that keeps its own
+copy picks the art with `illustrationForState(resolveIllustratedState(error))`
+(`presentation/feedback/illustratedState.ts`), so a timeout, an offline request,
+an unavailable service or a server error look the same everywhere. `EmptyState`
+takes `compact` (a 120-point illustration instead of 180) when the state shares
+the screen with a form or other actions, so the main action stays visible on
+small iPhones. The forced update screen shows `updateRequired`; the label scanner
+shows `cameraPermission` on its permission gate, `noWines` for an uncertain scan
+and an empty manual search, and the failure art for a failed manual search or
+submission history; ticket load errors and the comparison error show the failure
+art; every "not found" (wine, winery, event, route, ticket) shows `notFound`
+under the screen header with its own Back, and a missing route also offers
+"Explore routes". A 404 or 400 answer is a missing item, not a failure to retry
+(`retryableLoadError`). `EmptyState` always stretches across its parent, so a
+centering parent cannot shrink it and collapse the full-width illustration. Sign-in shows `sessionExpired` with
+"Your session expired" when the session could not be renewed, `forbidden` for a
+suspended account and `rateLimit` for a sign-in paused after failed attempts,
+always next to a short heading and above the existing alert. The expired-session
+state replaces the "Sign in to continue where you were headed" notice, so the
+reason is said once. On short screens (`useShortScreen`, windows up to 740 points
+such as the 667-point iPhone SE) these sign-in states pass `inline` to
+`EmptyState`: an 84 by 64 point illustration beside the heading, or 64 by 48 when
+the state has no description. A suspended or paused account also tightens the form
+spacing and passes `compact` to its `FeedbackNotice` alert, so on a 667-point window
+every field and Sign in stay above the fold. A contact message
+whose receipt was not confirmed shows the failure art above its alert.
+
+States other than errors use the same registry. The payment return draws each
+receipt with its own art: `paymentConfirmed`, `timeout` while pending or under
+review, `paymentNotCompleted`, `refund` for a pending or completed refund,
+`server` when the link cannot verify and `notFound` for an unknown payment. The
+AI profile shows `aiProfileEmpty` when a wine has none and the failure art when
+it cannot load; a failed taste quiz save shows the failure art with Retry and
+Later. Forgot password, email verification and the reset page once the password
+is updated (or the link is gone) show `emailLetter`, never over the reset form. A
+profile with no reviews shows `noReviews`, an empty cellar `emptyCellar` and a
+private cellar `privateCellar`. The notifications prompt shows a small
+`notifications` art that keeps both buttons inside the half-height sheet. Route
+and events maps without coordinates show `mapUnavailable`, sized to the fixed
+events map card. A cancelled event shows `eventCancelled` above its alert. A help
+search without answers shows `notFound`. A sent report is confirmed inside the
+report sheet with the `community` art, "Report received", the receipt note and
+Close, instead of a toast; the inline report links on route and event detail
+keep their text line. Small inline states (the blocked users list, sold out and
+ended events) keep text only.
+
+Admin screens follow the same rules. `AdminQueryError` takes the failed query's
+`error` and shows its failure art (the server art when a section only knows that
+it failed), compact inside sheets and stacked sections. An empty admin list or
+search shows a compact illustration next to "No results": `event` for events,
+`noReviews` for reviews, `route` for routes, `community` for users, `winery` for
+wineries and `noWines` for wines and submissions.
 
 Sharing crosses a native service/gateway and distinguishes cancellation, success
 and failure. `useCurrentTime` updates every thirty seconds and on foreground

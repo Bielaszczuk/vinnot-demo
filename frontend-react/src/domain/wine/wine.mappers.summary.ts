@@ -1,4 +1,5 @@
 import { pickDescription } from "./wine.mappers.locale";
+import { mapGrapeCompositionFromRaw } from "./wine.grapeComposition";
 import type { Wine, WineInput, WineSummary, WineSummaryInput } from "./wine.mappers.types";
 
 export function mapWineFromDto(dto: WineInput): Wine {
@@ -13,6 +14,9 @@ export function mapWineFromDto(dto: WineInput): Wine {
     region: dto.region ?? dto.winery?.regionName ?? dto.winery?.region ?? "",
     country: dto.country ?? dto.winery?.countryName ?? dto.winery?.country ?? "",
     grapeVarieties: dto.grapes ?? [],
+    grapeComposition: mapGrapeCompositionFromRaw(dto.grapeComposition),
+    vineyardAltitudeMinMeters: dto.vineyardAltitudeMinMeters ?? null,
+    vineyardAltitudeMaxMeters: dto.vineyardAltitudeMaxMeters ?? null,
     vintage: dto.vintage ?? null,
     alcoholContent: dto.alcoholContent ?? null,
     style: dto.style ?? null,
@@ -31,6 +35,7 @@ export function mapWineFromDto(dto: WineInput): Wine {
     bottleImageUrl: dto.bottleImageUrl ?? null,
     externalUrl: dto.externalUrl ?? null,
     foodPairing: dto.foodPairing ?? null,
+    foodPairingLanguage: dto.foodPairingLanguage ?? null,
     seoName: dto.seoName ?? null,
     bestVintageYear: dto.bestVintageYear ?? null,
     bestVintageRating: dto.bestVintageRating ? Number(dto.bestVintageRating) : null,

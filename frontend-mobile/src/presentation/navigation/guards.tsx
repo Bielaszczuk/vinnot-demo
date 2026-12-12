@@ -10,6 +10,7 @@ import { useAuthStore, selectIsAuthenticated, selectIsInitializing } from "@/pre
 import { hasAnyRole } from "@/shared/config/roles";
 import type { Role } from "@/shared/config/roles";
 import { Spinner } from "@/presentation/components/ui/Feedback";
+import { ServiceStateScreen } from "@/presentation/features/public/ServiceStateScreen";
 import { lightTokens } from "@/shared/theme/tokens";
 
 interface AuthGuardProps {
@@ -44,7 +45,11 @@ interface RoleGuardProps {
   requiredRoles: Role[];
 }
 
-/** Redirects users without required roles to /403 */
+/**
+ * Shows the forbidden state in place for users without the required roles. It does not
+ * navigate to the root `403` route, so the app stack stays intact and a later deep link
+ * opens on top of it as usual.
+ */
 export function RoleGuard({ children, requiredRoles }: RoleGuardProps) {
   const isAuthenticated = useAuthStore(selectIsAuthenticated);
   const isInitializing = useAuthStore(selectIsInitializing);
@@ -63,7 +68,7 @@ export function RoleGuard({ children, requiredRoles }: RoleGuardProps) {
   }
 
   if (!user || !hasAnyRole(user.roles, requiredRoles)) {
-    return <Redirect href="/403" />;
+    return <ServiceStateScreen kind="forbidden" />;
   }
 
   return <>{children}</>;

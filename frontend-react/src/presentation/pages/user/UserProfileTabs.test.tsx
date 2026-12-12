@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { User } from '@domain/user/user.types'
 import { UserProfileProfileTab } from './UserProfileProfileTab'
 import { UserProfileSecurityTab } from './UserProfileSecurityTab'
+import { UserProfileAccountTab } from './UserProfileAccountTab'
 import type { UserProfileViewModel } from './useUserProfileViewModel'
 
 const t = (key: string) => key
@@ -60,5 +61,17 @@ describe('security tab password', () => {
     render(<UserProfileSecurityTab vm={vm({ hasSocialIdentity: false, hasPassword: true })} />)
     expect(screen.getByRole('button', { name: /profile.changePassword/ })).toBeInTheDocument()
     expect(screen.queryByText('profile.sendPasswordSetupLink')).toBeNull()
+  })
+})
+
+describe('account tab', () => {
+  it('names the roles in the interface language instead of the raw codes', () => {
+    render(<UserProfileAccountTab vm={vm({ username: 'ana', roles: ['ROLE_USER', 'ROLE_PARTNER'] }, {
+      deactivateAccountMutation: mutation, deleteAccountMutation: mutation, requestEmailChangeMutation: mutation,
+      newEmail: '', setNewEmail: vi.fn(),
+    })} />)
+    expect(screen.getByText('admin.users.roles.user')).toBeInTheDocument()
+    expect(screen.getByText('admin.users.roles.partner')).toBeInTheDocument()
+    expect(screen.queryByText('USER')).toBeNull()
   })
 })

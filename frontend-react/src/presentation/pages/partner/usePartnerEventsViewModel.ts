@@ -212,10 +212,10 @@ export function usePartnerEventsViewModel() {
         await deleteMutation.mutateAsync({ id: cancelTarget.id, cancellation })
         setCancelTarget(null)
         addToast({ type: 'success', message: t('partner.deleteSuccess') })
-      } catch {
+      } catch (error) {
         addToast({
           type: 'error',
-          message: t('partner.events.toastDeleteError'),
+          message: t(eventBookingErrorKey(normalizeError(error).code, 'partner.events.toastDeleteError')),
         })
       } finally {
         cancellationInFlight.current = false

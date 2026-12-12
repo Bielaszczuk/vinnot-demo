@@ -6,10 +6,12 @@ import com.vinnot.wine.application.port.out.WineRepositoryPort;
 import com.vinnot.wine.domain.model.Wine;
 import com.vinnot.wine.domain.valueobject.PriceRange;
 import com.vinnot.wine.domain.valueobject.ServingTemperature;
+import com.vinnot.wine.domain.valueobject.VineyardAltitude;
 import com.vinnot.wine.domain.valueobject.WineType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import com.vinnot.wine.application.service.RecommendWineService;
@@ -29,6 +31,7 @@ public class CreateWineCommandHandler implements CreateWineUseCase {
     @Override
     @Transactional
     public UUID execute(CreateWineCommand command) {
+        Wine.requireCatalogVintage(command.vintage());
         WineType wineType = WineType.valueOf(command.wineType().toUpperCase());
 
         Wine wine = Wine.create(
@@ -57,6 +60,11 @@ public class CreateWineCommandHandler implements CreateWineUseCase {
 
         wine.updateServingInfo(command.alcoholContent(), servingTemp, priceRange);
         wine.updateGrapes(command.grapes());
+        if (Objects.nonNull(command.grapeComposition())) {
+            wine.updateGrapeShares(command.grapeComposition());
+        }
+        wine.updateVineyardAltitude(VineyardAltitude.ofNullable(command.vineyardAltitudeMinMeters(),
+                command.vineyardAltitudeMaxMeters()));
         wine.updateAllergens(command.allergens());
         wine.updateImageUrl(command.imageUrl());
         wine.replaceDescriptions(command.descriptionEs(), command.descriptionEn());

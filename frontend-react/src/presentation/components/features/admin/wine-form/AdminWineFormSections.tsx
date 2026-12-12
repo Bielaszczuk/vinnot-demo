@@ -5,11 +5,13 @@ import { Select, type SelectOption } from '@components/ui/Select'
 import { Textarea } from '@components/ui/Textarea'
 import { VintageSelect } from '@components/ui/VintageSelect'
 import { EntityPicker } from '@components/ui/EntityPicker'
-import { fieldLabelClassName } from '@components/ui/fieldStyles'
+import { fieldErrorClassName, fieldHintClassName, fieldLabelClassName } from '@components/ui/fieldStyles'
 import { GrapeMultiSelect } from '@components/features/wine/GrapeMultiSelect'
 import { CatalogImagePicker } from '@components/features/admin/CatalogImagePicker'
 import { InlineWineryCreator } from '@components/features/admin/InlineWineryCreator'
 import type { AdminWinery } from '@domain/admin/admin.types'
+import { MAX_ALTITUDE_METERS, MIN_ALTITUDE_METERS } from '@domain/wine/wine.altitude'
+import { MAX_GRAPE_PERCENT, MIN_GRAPE_PERCENT } from '@domain/wine/wine.grapeComposition'
 import {
   ADMIN_WINE_TASTE_SCORES,
   MAX_WINE_IMAGE_URL_LENGTH,
@@ -92,6 +94,12 @@ export function AdminWineCompositionSection({ editor }: { editor: AdminWineEdito
   const { t } = useTranslation()
   const { formId, register, errors, watch, setValue, touch } = editor
   const allergens = watch('allergens')
+  const grapes = watch('grapes')
+  const percents = watch('grapePercents')
+  // The record field reports its own rule (range or total) as one message for every percent.
+  const percentMessage = errors.grapePercents?.message
+  const percentError = typeof percentMessage === 'string' ? percentMessage : undefined
+  const percentErrorId = `${formId}-grape-percents-error`
   const toggleAllergen = (code: string) => setValue(
     'allergens',
     allergens.includes(code) ? allergens.filter((item) => item !== code) : [...allergens, code],
@@ -107,6 +115,32 @@ export function AdminWineCompositionSection({ editor }: { editor: AdminWineEdito
         options={editor.grapeOptions}
         loading={editor.grapesLoading}
       />
+      {grapes.length > 0 && (
+        <fieldset className="space-y-2">
+          <legend className={fieldLabelClassName}>{t('admin.wines.form.grapePercentsTitle')}</legend>
+          <p className={fieldHintClassName}>{t('admin.wines.form.grapePercentsHint')}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {grapes.map((grape, index) => (
+              <Input
+                key={grape}
+                id={`${formId}-grape-percent-${index}`}
+                label={t('admin.wines.form.grapePercent', { grape })}
+                type="number"
+                inputMode="numeric"
+                step={1}
+                min={MIN_GRAPE_PERCENT}
+                max={MAX_GRAPE_PERCENT}
+                placeholder="%"
+                value={percents[grape] ?? ''}
+                onChange={(event) => editor.setGrapePercent(grape, event.target.value)}
+                aria-invalid={!!percentError}
+                aria-describedby={percentError ? percentErrorId : undefined}
+              />
+            ))}
+          </div>
+          {percentError && <p id={percentErrorId} className={fieldErrorClassName}>{percentError}</p>}
+        </fieldset>
+      )}
       <fieldset className="space-y-2">
         <legend className={fieldLabelClassName}>{t('wines.allergens')}</legend>
         <div className="flex flex-wrap gap-2">
@@ -140,6 +174,33 @@ export function AdminWineCompositionSection({ editor }: { editor: AdminWineEdito
           placeholder="13.5"
           error={errors.alcoholContent?.message}
           {...register('alcoholContent', numberField)}
+        />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Input
+          id={`${formId}-altitude-min`}
+          label={t('admin.wines.form.altitudeMin')}
+          hint={t('admin.wines.form.altitudeHint')}
+          type="number"
+          inputMode="numeric"
+          step={1}
+          min={MIN_ALTITUDE_METERS}
+          max={MAX_ALTITUDE_METERS}
+          placeholder="1100"
+          error={errors.vineyardAltitudeMinMeters?.message}
+          {...register('vineyardAltitudeMinMeters', numberField)}
+        />
+        <Input
+          id={`${formId}-altitude-max`}
+          label={t('admin.wines.form.altitudeMax')}
+          type="number"
+          inputMode="numeric"
+          step={1}
+          min={MIN_ALTITUDE_METERS}
+          max={MAX_ALTITUDE_METERS}
+          placeholder="1300"
+          error={errors.vineyardAltitudeMaxMeters?.message}
+          {...register('vineyardAltitudeMaxMeters', numberField)}
         />
       </div>
     </>

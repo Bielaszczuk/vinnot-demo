@@ -11,6 +11,7 @@ import com.vinnot.shared.domain.exception.DomainException;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -392,6 +393,9 @@ public class Event extends AggregateRoot<UUID> {
         if (this.status == EventStatus.CANCELLED) {
             throw new DomainException("CANNOT_PUBLISH", "Cannot publish a cancelled event");
         }
+        if (this.status == EventStatus.COMPLETED) {
+            throw new DomainException("CANNOT_PUBLISH", "Cannot publish a completed event");
+        }
         this.status = EventStatus.PUBLISHED;
         this.publishedOnce = true;
         this.updatedAt = Instant.now();
@@ -410,12 +414,16 @@ public class Event extends AggregateRoot<UUID> {
     }
 
     /**
-     * Marks the event as completed. A cancelled event is terminal: completing it
-     * would otherwise reopen the path back to PUBLISHED.
+     * Marks the event as completed. Only an event that was offered can be completed: published, sold out or
+     * postponed. Cancelled and completed events are both final: no managed transition leaves them, so a cancelled
+     * event cannot be completed and a completed one cannot be published, drafted, postponed, cancelled or completed
+     * again. A draft cannot be completed either, because completing is final and a draft was never offered.
      */
     public void complete() {
-        if (this.status == EventStatus.CANCELLED) {
-            throw new DomainException("CANNOT_COMPLETE", "Cannot complete a cancelled event");
+        if (this.status != EventStatus.PUBLISHED && this.status != EventStatus.SOLD_OUT
+                && this.status != EventStatus.POSTPONED) {
+            throw new DomainException("CANNOT_COMPLETE", "Cannot complete a " + this.status.name().toLowerCase(Locale.ROOT)
+                    .replace('_', ' ') + " event");
         }
         this.status = EventStatus.COMPLETED;
         this.updatedAt = Instant.now();
@@ -445,8 +453,8 @@ public class Event extends AggregateRoot<UUID> {
     }
 
     private void moveToDraft() {
-        if (this.status == EventStatus.CANCELLED) {
-            throw new DomainException("CANNOT_DRAFT", "Cannot move a cancelled event back to draft");
+        if (this.status == EventStatus.CANCELLED || this.status == EventStatus.COMPLETED) {
+            throw new DomainException("CANNOT_DRAFT", "Cannot move a cancelled or completed event back to draft");
         }
         this.status = EventStatus.DRAFT;
         this.updatedAt = Instant.now();
@@ -487,6 +495,21 @@ public class Event extends AggregateRoot<UUID> {
             throw new DomainException("NOT_AVAILABLE", "Event is not available for confirmation");
         }
         capacity = capacity.confirmHold(attendeeCount);
+        updateAvailabilityStatus();
+    }
+
+    /**
+     * Takes free spots again for a paid admission whose hold lapsed although the payment was approved in time. The
+     * registration window is not rechecked: the buyer paid while it was open.
+     */
+    public void readmitAttendees(int attendeeCount) {
+        if (status != EventStatus.PUBLISHED && status != EventStatus.SOLD_OUT) {
+            throw new DomainException("NOT_AVAILABLE", "Event is not available for confirmation");
+        }
+        if (!hasAvailableCapacity(attendeeCount)) {
+            throw new DomainException("EVENT_SOLD_OUT", "There are not enough available spots");
+        }
+        capacity = capacity.confirm(attendeeCount);
         updateAvailabilityStatus();
     }
 

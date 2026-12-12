@@ -8,7 +8,7 @@
 | Actores | Usuario autenticado |
 | IDs en Lucidchart | [WEB UC-ACC-02](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [APK UC-ACC-02](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit) |
 | Requisitos | [`RF-WEB-USR-19`](../requirements.md), [`RF-APK-USR-21`](../requirements.md) |
-| Casos de prueba | [`CP-USR-38`](../testing.md), [`CP-USR-39`](../testing.md), [`CP-USR-40`](../testing.md), [`CP-USR-41`](../testing.md) |
+| Casos de prueba | [`CP-USR-38`](../testing.md), [`CP-USR-39`](../testing.md), [`CP-USR-40`](../testing.md), [`CP-USR-41`](../testing.md), [`CP-USR-71`](../testing.md) |
 
 ## Precondiciones
 
@@ -30,6 +30,7 @@
 - 3a. Usuario ocupado o inválido: no se guarda.
 - 3b. Teléfono sin `+` y código de país, o inválido: no se guarda.
 - 3c. Otra escritura guardó antes: `409 CONCURRENT_UPDATE`, sin pisar el cambio ajeno.
+- 3d. Un nombre en blanco (vacío o solo espacios) cuando la cuenta ya tiene uno: `400 FIRST_NAME_REQUIRED` y no se guarda nada. Una cuenta que nunca tuvo nombre, como un ingreso social sin él, puede dejarlo vacío.
 
 ## Reglas de negocio
 

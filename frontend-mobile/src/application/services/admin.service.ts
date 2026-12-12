@@ -3,7 +3,7 @@
  * @architecture: Capa 3 — Aplicación
  */
 import { adminApiClient } from "@/infrastructure/api/clients/admin.client";
-import type { EventCancellationRequest } from "@/domain/event/eventCancellation";
+import { toCancellationBody, type EventCancellationRequest } from "@/domain/event/eventCancellation";
 import { toSuspensionRequest, type SuspensionReason } from "@/domain/admin/suspensionReason";
 import type { AdminUserUpdate } from "@/domain/admin/adminUserDraft";
 import { mapAiWineProfile } from "@/domain/wine/wine.mappers";
@@ -66,6 +66,7 @@ function mapWineSubmission(submission: AdminWineSubmissionDto): AdminWineSubmiss
     status: submission.status,
     reviewReason: submission.reviewReason ?? null,
     reasonCode: submission.reasonCode ?? null,
+    decisionReasonCode: submission.decisionReasonCode ?? null,
     reviewConfidence: submission.reviewConfidence ?? null,
     matchedWineId: submission.matchedWineId ?? null,
     createdWineId: submission.createdWineId ?? null,
@@ -179,7 +180,9 @@ export const adminService = {
     return mapAdminEventFromRaw(event as unknown as Record<string, unknown>);
   },
   deleteEvent: (id: string, cancellation?: EventCancellationRequest): Promise<void> =>
-    cancellation ? adminApiClient.deleteEvent(id, cancellation) : adminApiClient.deleteEvent(id),
+    cancellation
+      ? adminApiClient.deleteEvent(id, toCancellationBody(cancellation))
+      : adminApiClient.deleteEvent(id),
 
   async getRoutes(
     page: number,

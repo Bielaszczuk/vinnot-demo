@@ -12,7 +12,8 @@ import type {
   PartnerPaginatedResult,
 } from '@domain/partner/partner.types'
 import { mapPartnerEventFromRaw } from '@domain/partner/partner.mappers'
-import { toCancellationRequest, type EventCancellation } from '@domain/event/eventCancellation'
+import type { EventCancellation } from '@domain/event/eventCancellation'
+import { mapEventCancellationToRequest } from '@domain/event/event.mappers'
 
 export const partnerService = {
   /**
@@ -54,7 +55,7 @@ export const partnerService = {
    * Cancel a partner event; without a cancellation the backend applies its default reason
    */
   async deleteEvent(id: string, cancellation?: EventCancellation): Promise<void> {
-    return partnerClient.deleteEvent(id, cancellation && toCancellationRequest(cancellation.reason, cancellation.note))
+    return partnerClient.deleteEvent(id, cancellation && mapEventCancellationToRequest(cancellation))
   },
 }
 

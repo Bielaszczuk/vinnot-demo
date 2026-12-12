@@ -9,7 +9,6 @@ import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
-import { Users } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { AppHeader } from "@/presentation/components/layout";
 import { EmptyState, Skeleton } from "@/presentation/components/ui/Feedback";
@@ -24,8 +23,10 @@ import { useAdminUsers } from "@/presentation/hooks/queries/admin";
 import { useDebounce } from "@/presentation/hooks/ui";
 import { ROLES } from "@/shared/config/roles";
 import { RoleGuard } from "@/presentation/navigation/guards";
-import { editorial, lightTokens, layout, radii } from "@/shared/theme/tokens";
+import { lightTokens, layout, radii } from "@/shared/theme/tokens";
 import type { AdminUser } from "@/domain/admin/admin.types";
+import { BrandRefreshControl } from "@/presentation/components/ui/BrandRefreshControl";
+import { useAdminPullRefresh } from "./useAdminPullRefresh";
 
 const PAGE_SIZE = 20;
 
@@ -39,11 +40,12 @@ function AdminUsersScreenContent() {
   const [sheetVisible, setSheetVisible] = useState(false);
   const debouncedSearch = useDebounce(search, 350);
 
-  const { data, isLoading, isError, refetch } = useAdminUsers(
+  const { data, isLoading, isError, error, refetch } = useAdminUsers(
     page,
     PAGE_SIZE,
     debouncedSearch || undefined,
   );
+  const pull = useAdminPullRefresh(refetch);
   const items: AdminUser[] = data?.items ?? [];
   const totalPages = Math.ceil((data?.totalItems ?? 0) / PAGE_SIZE);
 
@@ -100,12 +102,13 @@ function AdminUsersScreenContent() {
           }
           ListEmptyComponent={
             isError ? (
-              <AdminQueryError retry={refetch} />
+              <AdminQueryError error={error} retry={refetch} />
             ) : !isLoading ? (
               <EmptyState
                 title={t("common.noResults")}
                 description={t("admin.users.noUsers")}
-                icon={<Users size={34} color={editorial.brand} />}
+                compact
+                illustration="community"
               />
             ) : null
           }
@@ -114,6 +117,7 @@ function AdminUsersScreenContent() {
             paddingBottom: insets.bottom + 24,
           }}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
+          refreshControl={<BrandRefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
           showsVerticalScrollIndicator={false}
         />
 

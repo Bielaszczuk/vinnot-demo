@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { ScrollView } from "react-native";
 import { AdminUserActionSheet } from "./AdminUserActionSheet";
 import type { AdminUser } from "@/domain/admin/admin.types";
 const mockMutations = {
@@ -139,7 +140,8 @@ it("retains independent role, unban and deletion confirmations", () => {
   fireEvent.press(screen.getByText("common.cancel"));
   fireEvent.press(screen.getByText("admin.users.delete"));
   expect(mockMutations.remove.mutate).not.toHaveBeenCalled();
-  expect(screen.getByText("admin.users.notifiedByEmail")).toBeTruthy();
+  expect(screen.getByText("admin.users.deletePermanent")).toBeTruthy();
+  expect(screen.queryByText("admin.users.notifiedByEmail")).toBeNull();
   fireEvent.press(screen.getByText("common.confirm"));
   expect(mockMutations.remove.mutate).toHaveBeenCalledWith("user", expect.any(Object));
 });
@@ -181,4 +183,56 @@ it("explains a name that is too long and does not save it", () => {
   fireEvent.press(screen.getByRole("button", { name: "admin.users.saveAccount" }));
   expect(screen.getByText("admin.users.nameTooLong")).toBeTruthy();
   expect(mockMutations.update.mutate).not.toHaveBeenCalled();
+});
+
+it("shows the account status, the email verification and the suspension reason with its detail", () => {
+  const { rerender } = render(
+    <AdminUserActionSheet
+      visible
+      user={{ ...user, locked: true, lockReason: "FRAUD: Repeated chargebacks" }}
+      onClose={close}
+    />,
+  );
+  expect(screen.getByText("admin.users.accountStatus")).toBeTruthy();
+  expect(screen.getByText("admin.users.statusLabels.locked")).toBeTruthy();
+  expect(screen.getByText("admin.users.emailVerifiedYes")).toBeTruthy();
+  expect(screen.getByText("admin.users.suspensionReason")).toBeTruthy();
+  expect(screen.getByText("admin.users.banReasons.FRAUD")).toBeTruthy();
+  expect(screen.getByText("Repeated chargebacks")).toBeTruthy();
+  rerender(<AdminUserActionSheet visible user={{ ...user, emailVerified: false }} onClose={close} />);
+  expect(screen.getByText("admin.users.statusLabels.unverified")).toBeTruthy();
+  expect(screen.getByText("admin.users.emailVerifiedNo")).toBeTruthy();
+  expect(screen.queryByText("admin.users.suspensionReason")).toBeNull();
+});
+
+it("treats a cancelled identity confirmation as no change, not as a failure", () => {
+  render(<AdminUserActionSheet visible user={user} onClose={close} />);
+  fireEvent.press(screen.getByText("admin.users.delete"));
+  fireEvent.press(screen.getByText("common.confirm"));
+  act(() => mockMutations.remove.mutate.mock.calls[0]![1].onError(new Error("Identity confirmation cancelled")));
+  expect(mockShowError).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  act(() => mockMutations.remove.mutate.mock.calls[0]![1].onError({ code: "FORBIDDEN", message: "x" }));
+  expect(mockShowError).toHaveBeenCalledWith("admin.users.actionError");
+});
+
+it.each([
+  ["delete", "admin.users.delete", "admin.users.confirmDelete"],
+  ["ban", "admin.users.ban", "admin.users.confirmBan"],
+])("scrolls the %s confirmation into view, since it opens below the fold", (_action, trigger, title) => {
+  render(<AdminUserActionSheet visible user={user} onClose={close} />);
+  const scroll = screen.UNSAFE_getByType(ScrollView);
+  const scrollToEnd = jest.spyOn(scroll.instance, "scrollToEnd").mockImplementation(() => undefined);
+  fireEvent.press(screen.getByText(trigger));
+  expect(screen.getByText(title)).toBeTruthy();
+  act(() => {
+    fireEvent(scroll, "contentSizeChange", 375, 1400);
+  });
+  expect(scrollToEnd).toHaveBeenCalledWith({ animated: true });
+  scrollToEnd.mockClear();
+  // Later size changes (typing a note) do not pull the sheet down again.
+  act(() => {
+    fireEvent(scroll, "contentSizeChange", 375, 1450);
+  });
+  expect(scrollToEnd).not.toHaveBeenCalled();
 });

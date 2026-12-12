@@ -57,8 +57,15 @@ La versión `0.2.2` incorpora los parches nativos siguientes de Expo SDK 58 (`ex
 binarios `0.2.1` nunca reciben bundles de `0.2.2`, así que cualquier OTA pendiente
 sólo de JS para `0.2.1` se publica desde un commit anterior al cambio de versión.
 
+La versión `0.2.3` incorpora React Native 0.88.1, los parches de Expo SDK 58 que
+espera `expo-doctor` (`expo` 58.0.25 y todos los módulos del SDK 58) y la entrada
+`locales` de `app.config.ts`, que escribe los avisos de permisos de iOS en español
+y en inglés. Requiere binarios nuevos para iOS/Android; los binarios `0.2.2` nunca
+reciben bundles de `0.2.3`, así que cualquier OTA pendiente sólo de JS para
+`0.2.2` se publica desde un commit anterior al cambio de versión.
+
 Las OTA productivas usan el canal `production` y el runtime `appVersion`
-(`0.2.2`): sólo cambios de JS/assets, publicados con
+(`0.2.3`): sólo cambios de JS/assets, publicados con
 `npm run eas:update:production` (que ejecuta
 `eas update --channel production --environment production`) después de que el
 backend productivo esté desplegado. Ver [OTA de producción](development.md#actualizaciones-ota-de-producción).
@@ -123,7 +130,7 @@ Al publicar un build nativo nuevo:
 - Las actualizaciones OTA no cambian la versión de la app, así que no hace falta tocar
   la mínima al publicarlas.
 - La comprobación es código JavaScript: llega por OTA a las apps ya instaladas con
-  el mismo runtime (`0.2.2`) sin un build nativo nuevo.
+  el mismo runtime (`0.2.3`) sin un build nativo nuevo.
 
 ## Verificación y conservación
 

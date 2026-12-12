@@ -12,6 +12,7 @@ export type {
   EventApprovalMode,
   EventRegistrationStatus,
   EventPaymentStatus,
+  EventPaymentAttemptStatus,
   EventPaymentMethod,
   EventRegistrationAction,
   EventRegistrationSettings,
@@ -21,25 +22,11 @@ export type {
 } from './event.types'
 
 export {
-  eventTypeSchema,
-  eventStatusSchema,
-  eventLocationSchema,
-  eventOrganizerSchema,
-  eventSchema,
-  createEventSchema,
-  eventFilterSchema,
-} from './event.validators'
-
-export type {
-  EventInput,
-  EventFilterInput,
-} from './event.validators'
-
-export {
   mapEventSummaryFromDto,
   mapEventFromDto,
   mapEventRegistrationFromDto,
   mapEventToDto,
+  toPaymentAttemptStatus,
 } from './event.mappers'
 
 export { hasOrganizerDetails } from './eventOrganizer'

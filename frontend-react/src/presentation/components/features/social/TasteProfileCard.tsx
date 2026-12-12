@@ -9,7 +9,7 @@
  * On the own profile an editor can be passed: «Ajustar» turns the four structure bars into sliders the member
  * fills or empties to taste, a trait set by hand shows «Ajustado», and «Volver a lo calculado» clears them.
  */
-import { useId, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { ClipboardList, Lock, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { TASTE_TRAITS, type TasteFamily, type TasteTrait, type TasteTraitKey, type TasteTraits, type TasteWheelEntry } from '@domain/social/social.types'
@@ -117,6 +117,14 @@ function StructureSection({ structure, editor }: { structure: TasteTrait[]; edit
   const titleId = useId()
   const editing = Boolean(editor?.editing)
   const adjusted = new Set(structure.filter((entry) => entry.adjusted).map((entry) => entry.trait))
+  const adjustRef = useRef<HTMLButtonElement>(null)
+  const wasEditing = useRef(editing)
+  useEffect(() => {
+    // Cancel and Save leave with the sliders: keep the keyboard on «Ajustar» instead of losing it to the page.
+    const lostFocus = document.activeElement === document.body || document.activeElement === null
+    if (wasEditing.current && !editing && lostFocus) adjustRef.current?.focus()
+    wasEditing.current = editing
+  }, [editing])
   return (
     <section
       aria-labelledby={titleId}
@@ -125,7 +133,7 @@ function StructureSection({ structure, editor }: { structure: TasteTrait[]; edit
       <div className="mb-4 flex min-h-6 items-center justify-between gap-3">
         <h3 id={titleId} className={SECTION_LABEL}>{t('social.tasteProfile.structureTitle')}</h3>
         {editor && !editing && (
-          <Button variant="ghost" size="sm" onClick={editor.start} leftIcon={<Icon icon={SlidersHorizontal} size="sm" />} className="-my-2 text-wine-800">
+          <Button ref={adjustRef} variant="ghost" size="sm" onClick={editor.start} leftIcon={<Icon icon={SlidersHorizontal} size="sm" />} className="-my-2 text-wine-800">
             {t('social.tasteProfile.adjust.start')}
           </Button>
         )}

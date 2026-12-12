@@ -5,7 +5,7 @@ import { queryKeys } from '@hooks/queries/queryKeys';
 export function useOrganizerPayments(eventId: string, registrationIds: string[]) {
   const ids = [...registrationIds].sort();
   return useQuery({
-    queryKey: ['events', eventId, 'organizerPayments', ids],
+    queryKey: queryKeys.events.organizerPayments(eventId, ids),
     queryFn: () => organizerPaymentsService.list(eventId, ids),
     enabled: !!eventId && ids.length > 0,
     refetchInterval: (query) => query.state.data?.some(p => refundIsProcessing(p.refundStatus)) ? 10000 : false,
@@ -19,7 +19,7 @@ export function useRequestPaymentRefund(eventId: string) {
     retry: false,
     onSuccess: async () => {
       await Promise.all([
-        client.invalidateQueries({ predicate: q => q.queryKey[0] === 'events' && q.queryKey.includes(eventId) }),
+        client.invalidateQueries({ predicate: q => q.queryKey[0] === queryKeys.events.all[0] && q.queryKey.includes(eventId) }),
         client.invalidateQueries({ queryKey: queryKeys.partner.events.all() }),
       ]);
     },

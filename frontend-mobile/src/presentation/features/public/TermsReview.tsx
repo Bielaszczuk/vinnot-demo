@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Link } from "expo-router";
 import { Check } from "lucide-react-native";
@@ -11,18 +12,18 @@ export function TermsReview({ agreement, expanded = false }: {
   agreement: ReturnType<typeof useLegalAgreement>; expanded?: boolean;
 }) {
   const [open, setOpen] = useState(expanded);
-  const { document, locale, checked, setChecked, error, loading, retry, sending } = agreement;
-  const en = locale === "en";
+  const { t } = useTranslation();
+  const { document, checked, setChecked, error, loading, retry, sending } = agreement;
   return <View style={styles.card}>
-    {loading && <Text accessibilityLiveRegion="polite" style={styles.body}>{en ? "Loading the current terms…" : "Cargando los términos vigentes…"}</Text>}
+    {loading && <Text accessibilityLiveRegion="polite" style={styles.body}>{t("publicScreens.terms.loading")}</Text>}
     {error && <View style={styles.group}>
-      <Text accessibilityRole="alert" style={styles.body}>{en ? "We couldn't confirm the agreement. Reload it before accepting. Your other information is preserved." : "No pudimos confirmar el acuerdo. Volvé a cargarlo antes de aceptar. El resto de tus datos se conserva."}</Text>
-      <Button onPress={retry}>{en ? "Reload terms" : "Volver a cargar términos"}</Button>
+      <Text accessibilityRole="alert" style={styles.body}>{t("publicScreens.terms.loadFailed")}</Text>
+      <Button onPress={retry}>{t("publicScreens.terms.reload")}</Button>
     </View>}
     {document && <>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={styles.disclosure}>
         <Text style={styles.title}>{document.title} · {document.version}</Text>
-        <Text style={styles.link}>{open ? (en ? "Hide text" : "Ocultar texto") : (en ? "Read the full text" : "Leer el texto completo")}</Text>
+        <Text style={styles.link}>{open ? (t("publicScreens.terms.hideText")) : (t("publicScreens.terms.readFullText"))}</Text>
       </Pressable>
       {open && <View style={styles.group}>
         <Text style={styles.body}>{document.summary}</Text>
@@ -34,11 +35,11 @@ export function TermsReview({ agreement, expanded = false }: {
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked, disabled: sending || error }} disabled={sending || error}
         onPress={() => setChecked(!checked)} style={styles.choice}>
         <View style={[styles.box, checked && styles.checked]}>{checked && <Check size={16} color={lightTokens.textInverted} strokeWidth={iconStrokes.heavy} />}</View>
-        <Text style={[styles.body, { flex: 1 }]}>{en ? "I accept the Vinnot Terms of Use, version " : "Acepto los Términos de Uso de Vinnot, versión "}{document.version}.</Text>
+        <Text style={[styles.body, { flex: 1 }]}>{t("publicScreens.terms.acceptVersion", { version: document.version })}</Text>
       </Pressable>
     </>}
-    <Text style={styles.note}>{en ? "Consult our Privacy Policy to learn how we handle your data. Accepting terms does not enable optional cookies or marketing." : "Consultá la Política de Privacidad para conocer el tratamiento de tus datos. Aceptar los términos no activa cookies opcionales ni comunicaciones promocionales."}</Text>
-    <Link href="/privacy" style={styles.link}>{en ? "Privacy policy" : "Política de privacidad"}</Link>
+    <Text style={styles.note}>{t("publicScreens.terms.privacyNote")}</Text>
+    <Link href="/privacy" style={styles.link}>{t("publicScreens.terms.privacyPolicy")}</Link>
   </View>;
 }
 const styles = StyleSheet.create({

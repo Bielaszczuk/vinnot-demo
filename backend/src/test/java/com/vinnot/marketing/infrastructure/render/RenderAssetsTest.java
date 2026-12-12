@@ -1,5 +1,6 @@
 package com.vinnot.marketing.infrastructure.render;
 
+import com.vinnot.marketing.domain.model.SpotKey;
 import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
@@ -88,6 +89,20 @@ class RenderAssetsTest {
         }
         assertThat(RenderAssets.class.getClassLoader().getResource("marketing/render/vignettes/PAIRING-1.png"))
                 .as("the street-food pairing vignette is gone").isNull();
+    }
+
+    @Test
+    void aSpotIsReadFromItsCodeAndAMissingOrAbsentSpotIsEmpty() {
+        List<String> requested = new ArrayList<>();
+        RenderAssets assets = new RenderAssets(path -> {
+            requested.add(path);
+            return null;
+        });
+
+        assertThat(SyntheticAssets.complete().spot(SpotKey.GRAPE_MALBEC)).isPresent();
+        assertThat(assets.spot(SpotKey.GRAPE_MALBEC)).isEmpty();
+        assertThat(assets.spot(null)).isEmpty();
+        assertThat(requested).containsExactly("marketing/render/spots/grape-malbec.webp");
     }
 
     @Test

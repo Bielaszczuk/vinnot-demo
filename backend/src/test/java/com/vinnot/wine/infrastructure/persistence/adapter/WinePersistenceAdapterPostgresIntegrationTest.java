@@ -2,9 +2,11 @@ package com.vinnot.wine.infrastructure.persistence.adapter;
 
 import com.vinnot.wine.application.port.out.WineRepositoryPort;
 import com.vinnot.wine.application.port.out.WineLabelSearchCriteria;
+import com.vinnot.wine.application.port.out.WineSearchRefinement;
 import com.vinnot.wine.infrastructure.persistence.search.CatalogSearchAccentNormalizer;
 import com.vinnot.wine.infrastructure.persistence.search.WineSearchNativeRepository;
 import com.vinnot.shared.domain.valueobject.PageQuery;
+import com.vinnot.shared.domain.valueobject.PageResult;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,12 +30,15 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import com.vinnot.wine.application.service.WineLabelImagePublicationService;
 import com.vinnot.wine.domain.model.Wine;
+import com.vinnot.wine.domain.valueobject.WineType;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -118,6 +123,168 @@ class WinePersistenceAdapterPostgresIntegrationTest {
         } finally {
             ids.forEach(id -> jdbcTemplate.update("DELETE FROM wines WHERE id=?", id));
         }
+    }
+
+    @Test
+    void similarWinesAreTheBestRatedOfTheTypeUpToTheLimitInOneStatement() {
+        List<UUID> ids = IntStream.rangeClosed(1, 5)
+                .mapToObj(i -> UUID.fromString("00000000-0000-0000-0000-0000000000c" + i)).toList();
+        try {
+            int[][] ratings = {{3, 9}, {5, 1}, {4, 7}, {5, 4}, {2, 2}};
+            for (int i = 0; i < ids.size(); i++) {
+                jdbcTemplate.update("""
+                        INSERT INTO wines (id, name, wine_type, country_id, region_id, rating_average, rating_count)
+                        VALUES (?, 'Similar fixture', 'ORANGE', ?, ?, ?, ?)
+                        """, ids.get(i), ARGENTINA_ID, MENDOZA_ID, ratings[i][0], ratings[i][1]);
+            }
+            var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+            statistics.clear();
+
+            assertThat(wineRepository.findSimilar(WineType.ORANGE, ids.get(4), 3)).extracting(Wine::getId)
+                    .as("rating, then rating count, without the source wine, cut at the limit")
+                    .containsExactly(ids.get(3), ids.get(1), ids.get(2));
+            assertThat(statistics.getQueryExecutionCount()).isEqualTo(1);
+            assertThat(wineRepository.findSimilar(WineType.ORANGE, ids.get(3), 10)).extracting(Wine::getId)
+                    .containsExactly(ids.get(1), ids.get(2), ids.get(0), ids.get(4));
+        } finally {
+            ids.forEach(id -> jdbcTemplate.update("DELETE FROM wines WHERE id=?", id));
+        }
+    }
+
+    @Test
+    void catalogListsReadOnePageWithoutCountingTheCatalog() {
+        List<UUID> ids = IntStream.rangeClosed(1, 3)
+                .mapToObj(i -> UUID.fromString("00000000-0000-0000-0000-0000000000d" + i)).toList();
+        try {
+            for (UUID id : ids) {
+                jdbcTemplate.update("""
+                        INSERT INTO wines (id, name, wine_type, country_id, region_id, rating_average, rating_count)
+                        VALUES (?, 'Count fixture', 'RED', ?, ?, 4, 50)
+                        """, id, ARGENTINA_ID, MENDOZA_ID);
+            }
+            List<Function<PageQuery, PageResult<Wine>>> lists = List.of(
+                    wineRepository::findTopRated,
+                    wineRepository::findRecent,
+                    wineRepository::findPopular,
+                    wineRepository::findRecommended);
+            var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+            for (var list : lists) {
+                statistics.clear();
+                PageResult<Wine> first = list.apply(PageQuery.of(0, 2));
+                // One query, no count query; country and region still load lazily as before.
+                assertThat(statistics.getQueryExecutionCount()).as("no count query").isEqualTo(1);
+                assertThat(first.content()).hasSize(2);
+                assertThat(first.totalElements()).as("another page follows").isEqualTo(3);
+
+                PageResult<Wine> beyond = list.apply(PageQuery.of(50, 2));
+                assertThat(beyond.content()).isEmpty();
+            }
+        } finally {
+            ids.forEach(id -> jdbcTemplate.update("DELETE FROM wines WHERE id=?", id));
+        }
+    }
+
+    @Test
+    void catalogListsBreakTiesByIdSoOffsetPagesNeitherRepeatNorSkipWines() {
+        // Inserted in descending id order so the physical order differs from the tie-breaker.
+        List<UUID> ids = IntStream.rangeClosed(1, 5)
+                .mapToObj(i -> UUID.fromString("00000000-0000-0000-0000-0000000000a" + i)).toList();
+        try {
+            for (UUID id : ids.reversed()) {
+                jdbcTemplate.update("""
+                        INSERT INTO wines (id, name, wine_type, country_id, region_id, is_featured,
+                                           rating_average, rating_count, created_at)
+                        VALUES (?, 'Tie fixture', 'RED', ?, ?, true, 5, 500, TIMESTAMPTZ '2100-01-01 00:00:00+00')
+                        """, id, ARGENTINA_ID, MENDOZA_ID);
+            }
+            List<Function<PageQuery, PageResult<Wine>>> lists = List.of(
+                    wineRepository::findFeatured,
+                    wineRepository::findTopRated,
+                    wineRepository::findRecent,
+                    wineRepository::findPopular,
+                    wineRepository::findRecommended,
+                    query -> wineRepository.findTopRated(
+                            PageQuery.of(query.page(), query.size(), "ratingAverage", PageQuery.SortDirection.DESC)));
+            for (var list : lists) {
+                List<UUID> paged = new ArrayList<>();
+                for (int page = 0; page < 3; page++) {
+                    list.apply(PageQuery.of(page, 2)).content().forEach(wine -> paged.add(wine.getId()));
+                }
+                assertThat(paged.subList(0, 5)).containsExactlyElementsOf(ids);
+            }
+        } finally {
+            ids.forEach(id -> jdbcTemplate.update("DELETE FROM wines WHERE id=?", id));
+        }
+    }
+
+    @Test
+    void searchHonorsVintagePriceRatingFeaturedAndTheRequestedOrder() {
+        UUID alfa = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
+        UUID beta = UUID.fromString("00000000-0000-0000-0000-0000000000b2");
+        UUID gamma = UUID.fromString("00000000-0000-0000-0000-0000000000b3");
+        try {
+            insertRefinableWine(alfa, "Zorzalito Alfa", "RED", 2019, "10", "20", "4.5", true);
+            insertRefinableWine(beta, "Zorzalito Beta", "RED", 2021, "30", "40", "3.0", false);
+            insertRefinableWine(gamma, "Zorzalito Gamma", "WHITE", 2019, null, null, "4.0", false);
+            BiFunction<String, WineSearchRefinement, List<UUID>> search = (text, refinement) ->
+                    wineRepository.searchAdvanced(text, null, null, null, null, null,
+                            PageQuery.of(0, 20), false, refinement).content().stream().map(Wine::getId).toList();
+
+            assertThat(search.apply(null, refine(2019, null, null, null, null, null, false)))
+                    .containsExactly(alfa, gamma);
+            assertThat(search.apply(null, refine(null, "15", "35", null, null, null, false)))
+                    .containsExactly(alfa, beta);
+            assertThat(search.apply(null, refine(null, "25", null, null, null, null, false)))
+                    .containsExactly(beta);
+            assertThat(search.apply(null, refine(null, null, "15", null, null, null, false)))
+                    .containsExactly(alfa);
+            assertThat(search.apply(null, refine(null, null, null, "4", null, null, false)))
+                    .containsExactly(alfa, gamma);
+            assertThat(search.apply(null, refine(null, null, null, null, true, null, false)))
+                    .containsExactly(alfa);
+            assertThat(search.apply("zorzalito",
+                    refine(null, null, null, null, null, WineSearchRefinement.SortField.PRICE_MIN, false)))
+                    .as("ascending price, wines without a price last").containsExactly(alfa, beta, gamma);
+            assertThat(search.apply("zorzalito",
+                    refine(null, null, null, null, null, WineSearchRefinement.SortField.RATING, true)))
+                    .containsExactly(alfa, gamma, beta);
+            assertThat(search.apply("zorzalito",
+                    refine(null, null, null, null, false, WineSearchRefinement.SortField.NAME, true)))
+                    .containsExactly(gamma, beta);
+            assertThat(wineRepository.searchAdvanced("zorzalito", null, null, "Argentina", null, null,
+                    PageQuery.of(0, 20), false, refine(null, null, null, "4", null, null, false))
+                    .content()).extracting(Wine::getId).containsExactlyInAnyOrder(alfa, gamma);
+            assertThat(wineRepository.searchAdvanced(null, null, null, "Argentina", null, null,
+                    PageQuery.of(0, 20), false, refine(2021, null, null, null, null, null, false))
+                    .content()).extracting(Wine::getId).containsExactly(beta);
+            assertThat(wineRepository.searchAdvanced(null, null, null, null, null, null,
+                    PageQuery.of(1, 1), false, refine(2019, null, null, null, null, null, false))
+                    .content()).extracting(Wine::getId).containsExactly(gamma);
+            assertThat(search.apply("zorzalito", WineSearchRefinement.none()))
+                    .containsExactlyInAnyOrder(alfa, beta, gamma);
+        } finally {
+            List.of(alfa, beta, gamma).forEach(id -> jdbcTemplate.update("DELETE FROM wines WHERE id=?", id));
+        }
+    }
+
+    private void insertRefinableWine(UUID id, String name, String type, int vintage, String minPrice,
+                                     String maxPrice, String rating, boolean featured) {
+        jdbcTemplate.update("""
+                INSERT INTO wines (id, name, wine_type, country_id, region_id, vintage, price_min, price_max,
+                                   rating_average, rating_count, is_featured)
+                VALUES (?, ?, ?, ?, ?, ?, CAST(? AS NUMERIC), CAST(? AS NUMERIC), CAST(? AS NUMERIC), 3, ?)
+                """, id, name, type, ARGENTINA_ID, MENDOZA_ID, vintage, minPrice, maxPrice, rating, featured);
+    }
+
+    private static WineSearchRefinement refine(Integer vintage, String minPrice, String maxPrice, String minRating,
+                                               Boolean featured, WineSearchRefinement.SortField sortBy,
+                                               boolean descending) {
+        return new WineSearchRefinement(vintage, decimal(minPrice), decimal(maxPrice), decimal(minRating),
+                featured, sortBy, descending);
+    }
+
+    private static BigDecimal decimal(String value) {
+        return Objects.isNull(value) ? null : new BigDecimal(value);
     }
 
     @MockitoSpyBean

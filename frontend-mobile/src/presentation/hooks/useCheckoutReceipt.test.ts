@@ -63,7 +63,8 @@ it("never treats errors or absent tokens as a successful payment", async () => {
   const { result, rerender, unmount } = renderHook(({ token }) => useCheckoutReceipt(token), {
     initialProps: { token: null as string | null },
   });
-  expect(result.current.status).toBe("UNAVAILABLE");
+  // A link without a receipt can never be checked, so it reads as invalid rather than temporarily unavailable.
+  expect(result.current.status).toBe("INVALID");
   expect(api).not.toHaveBeenCalled();
   await act(async () => rerender({ token: "opaque" }));
   expect(result.current.status).toBe("UNAVAILABLE");
@@ -82,4 +83,17 @@ it("reports a manual refresh as running until its answer arrives", async () => {
   expect(result.current.refreshing).toBe(false);
   expect(result.current.status).toBe("CONFIRMED");
   unmount();
+});
+
+it("treats a receipt the server does not know as invalid, and a failed read as unavailable", async () => {
+  api.mockRejectedValueOnce({ status: 404, code: "NOT_FOUND", message: "Receipt not found" });
+  const unknown = renderHook(() => useCheckoutReceipt("unknown"));
+  await act(async () => undefined);
+  expect(unknown.result.current.status).toBe("INVALID");
+  unknown.unmount();
+  api.mockRejectedValueOnce({ status: 503, code: "UNAVAILABLE", message: "down" });
+  const failed = renderHook(() => useCheckoutReceipt("opaque"));
+  await act(async () => undefined);
+  expect(failed.result.current.status).toBe("UNAVAILABLE");
+  failed.unmount();
 });

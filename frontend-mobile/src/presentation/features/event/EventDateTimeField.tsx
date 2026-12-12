@@ -22,6 +22,8 @@ interface EventDateTimeFieldProps {
   value: string;
   onChange: (value: string) => void;
   optional?: boolean;
+  /** Where an empty optional field starts when the user sets it, such as the event start. */
+  defaultValue?: string;
 }
 
 function pickerValue(value: string) {
@@ -40,6 +42,7 @@ export function EventDateTimeField({
   value,
   onChange,
   optional = false,
+  defaultValue,
 }: EventDateTimeFieldProps) {
   const { t, i18n } = useTranslation();
   const [androidMode, setAndroidMode] = useState<PickerMode | null>(null);
@@ -74,7 +77,19 @@ export function EventDateTimeField({
         ) : null}
       </View>
 
-      {Platform.OS === "ios" ? (
+      {optional && !value ? (
+        // An empty optional date shows as unset: a picker would display a date that is not saved.
+        <MotionPressable
+          style={styles.unsetRow}
+          onPress={() => onChange(parseLocalDateTime(defaultValue ?? "") ? defaultValue! : toLocalDateTimeInput(selected.toISOString()))}
+          accessibilityRole="button"
+          accessibilityLabel={t("eventDateTime.setLabel", { label })}
+        >
+          <CalendarDays size={18} color={vinnotColors.brand} />
+          <Text style={styles.unsetText}>{t("eventDateTime.set")}</Text>
+          <Text style={styles.unsetHint}>{t("eventDateTime.notSet")}</Text>
+        </MotionPressable>
+      ) : Platform.OS === "ios" ? (
         <View style={styles.iosRow}>
           <View style={styles.pickerGroup}>
             <CalendarDays size={17} color={vinnotColors.brand} />
@@ -189,6 +204,29 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+  },
+  unsetRow: {
+    minHeight: 52,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: vinnotColors.border,
+    borderRadius: radii.md,
+    backgroundColor: vinnotColors.surface,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  unsetText: {
+    flex: 1,
+    color: vinnotColors.brand,
+    fontSize: fontSizes.ui,
+    fontFamily: vinnotFonts.medium,
+  },
+  unsetHint: {
+    color: vinnotColors.muted,
+    fontSize: fontSizes.sm,
+    fontFamily: vinnotFonts.regular,
   },
   valueText: {
     color: vinnotColors.ink,

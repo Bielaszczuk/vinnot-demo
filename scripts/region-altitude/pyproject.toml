@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "region-altitude"
+version = "0.1.0"
+description = "Grounded vineyard altitude research for wine regions, with fetched source verification and a review CSV"
+requires-python = ">=3.14"
+# Standard library only at runtime.
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=9,<10"]
+
+[project.scripts]
+region-altitude = "region_altitude.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

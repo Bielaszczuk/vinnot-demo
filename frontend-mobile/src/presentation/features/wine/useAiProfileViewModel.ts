@@ -105,7 +105,8 @@ export function useAiProfileViewModel() {
     generateProfile,
     retryLoad,
     goBack: () => goBackOr(router, id ? createWineDetailRoute(id) : "/(app)/(tabs)/wines"),
-    openEditor: () => router.push({ pathname: "/(app)/admin/wines/[id]/ai-profile", params: { id } }),
+    // Same stack as this screen, so the editor also shows when the profile was opened from the scanner's modal.
+    openEditor: () => router.push({ pathname: "/(app)/(tabs)/wines/[id]/ai-profile-editor", params: { id } }),
     openCompare: () => {
       if (!id) return;
       router.push({ pathname: "/(app)/(tabs)/wines/compare", params: { wineAId: id } });

@@ -42,6 +42,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Objects;
 import java.util.UUID;
 import java.time.Instant;
+import com.vinnot.admin.application.query.model.AdminEventSortField;
+import com.vinnot.shared.infrastructure.web.sort.SortParameters;
 
 @RestController
 @RequestMapping("/admin/events")
@@ -64,10 +66,13 @@ public class EventAdminController {
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String city,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(required = false) String sortDirection) {
 
         PageResult<AdminEventSummaryResponse> response = searchUseCase.execute(
-                new SearchAdminEventsQuery(search, type, city, page, size));
+                new SearchAdminEventsQuery(search, type, city, page, size,
+                        SortParameters.parse(sortBy, sortDirection, AdminEventSortField.class)));
         return ResponseEntity.ok(response);
     }
 

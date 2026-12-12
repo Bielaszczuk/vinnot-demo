@@ -12,7 +12,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
-import { ClipboardList, Edit3, Star, Trash2, Wine } from "lucide-react-native";
+import { ClipboardList, Edit3, Star, Trash2 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { AppHeader } from "@/presentation/components/layout";
 import { EmptyState, Skeleton } from "@/presentation/components/ui/Feedback";
@@ -30,6 +30,8 @@ import { ROLES } from "@/shared/config/roles";
 import { editorial, lightTokens, layout, radii, systemColors, wine, wineTypeColor } from "@/shared/theme/tokens";
 import { fontFamilies, textStyles } from "@/shared/theme/typography";
 import type { AdminWine } from "@/domain/admin/admin.types";
+import { BrandRefreshControl } from "@/presentation/components/ui/BrandRefreshControl";
+import { useAdminPullRefresh } from "./useAdminPullRefresh";
 
 const PAGE_SIZE = 20;
 
@@ -211,11 +213,12 @@ export function AdminWinesScreen() {
   const deletion = useSingleAction();
   const debouncedSearch = useDebounce(search, 350);
 
-  const { data, isLoading, isError, refetch } = useAdminWines(
+  const { data, isLoading, isError, error, refetch } = useAdminWines(
     page,
     PAGE_SIZE,
     debouncedSearch || undefined,
   );
+  const pull = useAdminPullRefresh(refetch);
   const { remove } = useAdminWineMutations();
   const canDelete = hasRole(ROLES.ADMIN);
 
@@ -299,12 +302,13 @@ export function AdminWinesScreen() {
           }
           ListEmptyComponent={
             isError ? (
-              <AdminQueryError retry={refetch} />
+              <AdminQueryError error={error} retry={refetch} />
             ) : !isLoading ? (
               <EmptyState
                 title={t("common.noResults")}
                 description={t("admin.wines.noWines")}
-                icon={<Wine size={34} color={wine[700]} />}
+                compact
+                illustration="noWines"
               />
             ) : null
           }
@@ -313,6 +317,7 @@ export function AdminWinesScreen() {
             paddingBottom: insets.bottom + 24,
           }}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
+          refreshControl={<BrandRefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
           showsVerticalScrollIndicator={false}
         />
 

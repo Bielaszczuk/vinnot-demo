@@ -41,7 +41,7 @@ their author is notified of the activity. Reports and blocks are in
 | Blocks | A block hides reviews and comments and stops likes and comments both ways | [Community](../community/README.md) |
 | Cellar | Publishing a review adds the wine to the cellar with its rating; the comment replaces the notes only when there is one, so a review without a comment keeps the private notes; a review vintage is copied to the cellar, and a review without one keeps the cellar vintage; deleting it leaves the cellar alone | [`CellarCommandAdapter.java`](../../../../backend/src/main/java/com/vinnot/review/infrastructure/persistence/adapter/CellarCommandAdapter.java) |
 | Notices | A notice for each comment; a like summary by push at 19:00 and by email on Sundays at 10:00 (Argentina time) | [`ReviewLikeSummaryScheduler.java`](../../../../backend/src/main/java/com/vinnot/review/infrastructure/scheduling/ReviewLikeSummaryScheduler.java) |
-| Usage limits | 60 reads per minute and 300 writes per minute | [`RateLimitPolicyResolver.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/security/RateLimitPolicyResolver.java) |
+| Usage limits | 60 reads per minute and 1500 per day ([daily catalog quota](../../backend/architecture/security-and-authorization.md#daily-catalog-quota): beyond it, 429 and a signed-in account is locked), and 300 writes per minute | [`RateLimitPolicyResolver.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/security/RateLimitPolicyResolver.java) |
 
 ## Publication states
 
@@ -71,8 +71,9 @@ publication; the decision queue is in [Administration](../admin/README.md).
 ## Data
 
 Tables created in `V1__baseline_schema.sql` and extended by the publication
-states (`V26`), the decision reasons (`V53`) and the like-summary cursor
-(`V55`).
+states (`V26`), the decision reasons (`V53`), the like-summary cursor
+(`V55`) and the optional tasted vintage (`V64`, `reviews.vintage` between 1800 and
+2100; the domain also rejects years after next year).
 
 ```mermaid
 erDiagram
@@ -133,4 +134,6 @@ erDiagram
 
 `reviews` is unique per wine and person, and `review_likes` per review and person.
 The average and number of approved reviews are stored in
-`wines.rating_average` and `wines.rating_count`.
+`wines.rating_average` and `wines.rating_count`. Every review mutation locks the
+wine and recomputes both; migrations V96 and V103 realigned the rows that had drifted
+before.

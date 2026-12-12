@@ -14,10 +14,14 @@ import { Button } from '@components/ui/Button'
 import { Modal } from '@components/ui/Modal'
 import { PourRating } from '@components/ui/rating/PourRating'
 import { Textarea } from '@components/ui/Textarea'
-import { fieldClassName, fieldLabelClassName } from '@components/ui/fieldStyles'
+import { fieldClassName, fieldErrorClassName, fieldLabelClassName } from '@components/ui/fieldStyles'
 import { VintageSelect } from '@components/ui/VintageSelect'
 import { resolveVintageUpdate } from '@domain/wine/wine.vintage'
 import type { CellarWine } from '@domain/cellar/cellar.types'
+import { CELLAR_NOTES_MAX_LENGTH, CELLAR_PRICE_MAX, validateCellarNotes, validateCellarPrice } from '@domain/cellar/cellar.validators'
+import { isNotFoundError } from '@presentation/feedback/illustratedState'
+import { apiErrorMessage } from '@presentation/feedback/apiErrorMessage'
+import { normalizeError } from '@shared/utils/apiError'
 
 /* ── props ──────────────────────────────────────────────────────────── */
 
@@ -39,6 +43,8 @@ export function CellarEditModal({ entry, onClose }: CellarEditModalProps) {
   )
   const [notes, setNotes] = useState(entry?.notes ?? '')
   const [vintage, setVintage] = useState<number | null>(entry?.vintage ?? null)
+  const [priceError, setPriceError] = useState<string | null>(null)
+  const [notesError, setNotesError] = useState<string | null>(null)
   const titleId = useId()
   const priceId = useId()
   const initialPrice = entry?.purchasePrice != null ? String(entry.purchasePrice) : ''
@@ -50,6 +56,11 @@ export function CellarEditModal({ entry, onClose }: CellarEditModalProps) {
 
   const handleSave = useCallback(() => {
     if (!entry) return
+    const invalidPrice = validateCellarPrice(purchasePrice)
+    const invalidNotes = validateCellarNotes(notes)
+    setPriceError(invalidPrice)
+    setNotesError(invalidNotes)
+    if (invalidPrice || invalidNotes) return
 
     updateMutation.mutate(
       {
@@ -66,8 +77,17 @@ export function CellarEditModal({ entry, onClose }: CellarEditModalProps) {
           addToast({ type: 'success', message: t('cellar.updateSuccess') })
           onClose()
         },
-        onError: () => {
-          addToast({ type: 'error', message: t('errors.generic', 'Error') })
+        onError: (error) => {
+          // Removed elsewhere: the mutation refreshes the cellar; close instead of failing again on retry.
+          if (isNotFoundError(error)) {
+            addToast({ type: 'info', message: t('cellar.alreadyRemoved') })
+            onClose()
+            return
+          }
+          const fields = normalizeError(error).details ?? {}
+          if (fields.purchasePrice) setPriceError('cellar.errors.priceInvalid')
+          if (fields.notes) setNotesError('cellar.errors.notesTooLong')
+          if (!fields.purchasePrice && !fields.notes) addToast({ type: 'error', message: apiErrorMessage(error, t, 'errors.generic') })
         },
       },
     )
@@ -124,7 +144,9 @@ export function CellarEditModal({ entry, onClose }: CellarEditModalProps) {
         <Textarea
           label={t('cellar.notes')}
           value={notes}
-          onChange={(e) => setNotes(e.target.value)}
+          onChange={(e) => { setNotes(e.target.value); setNotesError(null) }}
+          maxLength={CELLAR_NOTES_MAX_LENGTH}
+          error={notesError ? t(notesError, { count: CELLAR_NOTES_MAX_LENGTH }) : undefined}
           rows={3}
           placeholder={t('cellar.notesPlaceholder')}
           className="resize-none"
@@ -141,12 +163,19 @@ export function CellarEditModal({ entry, onClose }: CellarEditModalProps) {
               id={priceId}
               type="number"
               step="0.01"
+              min={0}
+              max={CELLAR_PRICE_MAX}
               inputMode="decimal"
               value={purchasePrice}
-              onChange={(e) => setPurchasePrice(e.target.value)}
-              className={fieldClassName({ className: 'pl-8' })}
+              onChange={(e) => { setPurchasePrice(e.target.value); setPriceError(null) }}
+              aria-invalid={priceError ? true : undefined}
+              aria-describedby={priceError ? `${priceId}-error` : undefined}
+              className={fieldClassName({ invalid: !!priceError, className: 'pl-8' })}
             />
           </div>
+          {priceError && (
+            <p id={`${priceId}-error`} className={fieldErrorClassName}>{t(priceError)}</p>
+          )}
         </div>
 
         {/* Actions */}

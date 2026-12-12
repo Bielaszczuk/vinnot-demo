@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import { useTranslation } from "react-i18next";
 import { hasCoordinates } from "@/domain/location/coordinates";
@@ -14,10 +14,15 @@ type Props = {
   onChange: (latitude: number, longitude: number) => void;
 };
 const overview = { latitude: -34.6, longitude: -64, latitudeDelta: 35, longitudeDelta: 35 };
-/** The viewport is free to pan; only a deliberate press or marker drag selects a location. */
+/**
+ * Only a deliberate press or marker drag selects a location. The map sits inside a scrolling
+ * form, so one-finger swipes scroll the form until the person chooses to move the map; pinch
+ * zoom always works.
+ */
 export function LocationPickerMap({ latitude, longitude, title, onChange }: Props) {
   const { t } = useTranslation();
   const map = useRef<MapView>(null);
+  const [panning, setPanning] = useState(false);
   const point = { latitude, longitude };
   const selected = hasCoordinates(point);
   useEffect(() => {
@@ -32,7 +37,18 @@ export function LocationPickerMap({ latitude, longitude, title, onChange }: Prop
   }) => onChange(event.nativeEvent.coordinate.latitude, event.nativeEvent.coordinate.longitude);
   return (
     <View style={styles.wrapper}>
-      <Text style={styles.hint}>{t("eventEditor.mapHelp")}</Text>
+      <View style={styles.hintRow}>
+        <Text style={[styles.hint, styles.hintText]}>{t("eventEditor.mapHelp")}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: panning }}
+          hitSlop={8}
+          onPress={() => setPanning((current) => !current)}
+          style={styles.toggle}
+        >
+          <Text style={styles.toggleText}>{t(panning ? "eventEditor.lockMap" : "eventEditor.moveMap")}</Text>
+        </Pressable>
+      </View>
       <MapView
         ref={map}
         style={styles.map}
@@ -46,7 +62,7 @@ export function LocationPickerMap({ latitude, longitude, title, onChange }: Prop
               }
             : overview
         }
-        scrollEnabled
+        scrollEnabled={panning}
         zoomEnabled
         rotateEnabled={false}
         pitchEnabled={false}
@@ -84,4 +100,15 @@ const styles = StyleSheet.create({
   wrapper: { gap: 8 },
   map: { height: 260, borderRadius: radii.xl },
   hint: { fontFamily: fonts.regular, fontSize: fontSizes.xs, lineHeight: 18, color: colors.muted },
+  hintRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  hintText: { flex: 1 },
+  toggle: {
+    minHeight: 32,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.full,
+  },
+  toggleText: { fontFamily: fonts.medium, fontSize: fontSizes.xs, color: colors.brand },
 });

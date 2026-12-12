@@ -8,7 +8,7 @@
 | Actores | Administrador, Sistema |
 | IDs en Lucidchart | Ninguno |
 | Requisitos | [`RF-WEB-MKT-27`](../requirements.md), [`RF-WEB-MKT-28`](../requirements.md), [`RF-APK-MKT-02`](../requirements.md) |
-| Casos de prueba | [`CP-MKT-56`](../testing.md), [`CP-MKT-57`](../testing.md), [`CP-MKT-58`](../testing.md), [`CP-MKT-59`](../testing.md), [`CP-MKT-60`](../testing.md) |
+| Casos de prueba | [`CP-MKT-56`](../testing.md), [`CP-MKT-57`](../testing.md), [`CP-MKT-58`](../testing.md), [`CP-MKT-59`](../testing.md), [`CP-MKT-60`](../testing.md), [`CP-MKT-87`](../testing.md) |
 
 ## Precondiciones
 
@@ -25,7 +25,7 @@
 1. La persona abre `/admin/social-posts` y, en el panel «Pilares de contenido», enciende «Aprobación automática» de un pilar.
 2. El cliente envía `PUT /admin/social-posts/pillars/{code}/auto-approve` con `{"enabled": true}`.
 3. La API guarda el interruptor y responde 200 con el pilar (`active`, `autoApprove` y `performance`).
-4. Cada 15 minutos (`app.marketing.auto-approve.delay-ms`) el sistema lee hasta 200 publicaciones `PENDING_APPROVAL`, la más próxima primero.
+4. Cada 15 minutos (`app.marketing.auto-approve.delay-ms`) el sistema lee todas las publicaciones con turno entre ahora y 24 h después (`app.marketing.auto-approve.lead`), la más próxima primero, sin límite de filas.
 5. Una publicación es elegible si su pilar tiene la aprobación automática encendida, su turno todavía no llegó y está a 24 h o menos (`app.marketing.auto-approve.lead`), sus placas en español están listas y su verificación de datos es `PASSED`.
 6. El sistema la aprueba con un compare-and-set contra la versión que leyó: `APPROVED`, `review.reviewedBy` nulo, `review.reason = AUTO_APPROVED` y `review.automatic = true`.
 7. La página muestra «Aprobado automáticamente el <fecha>» en la revisión; la publicación sigue a [`UC-MKT-06`](uc-mkt-06-publish-post.md).
@@ -35,6 +35,7 @@
 - 1a. La persona apaga «Activo» de un pilar: `PUT /admin/social-posts/pillars/{code}/active` con `{"enabled": false}`; el planificador deja de planificarlo. Si es el pilar `WINE_DAY`, no se planifican días del vino.
 - 1b. Es el último pilar activo que rota (sin contar `APP_FEATURE`): 409 `LAST_ROTATING_PILLAR`; la página muestra «No se puede desactivar: es el último pilar activo que rota en el planificador.».
 - 2a. El código del pilar no existe: 404. El cuerpo no trae `enabled`: 400.
+- 1c. La aprobación automática está apagada para toda la app (`autoApproveGloballyEnabled` es `false`): el pilar conserva su interruptor, no se aprueba nada y el panel puede mostrar que el interruptor espera a `MARKETING_AUTO_APPROVE_ENABLED`.
 - 5a. La verificación quedó `FLAGGED` o `SKIPPED`, las placas no están listas, el turno está a más de 24 h o ya pasó: la publicación sigue pendiente para revisión humana.
 - 6a. Un administrador editó, rechazó o aprobó la publicación entre la lectura y la aprobación: el compare-and-set no escribe y la publicación queda como la dejó la persona.
 
@@ -57,12 +58,12 @@ sequenceDiagram
     C->>API: PUT /admin/social-posts/pillars/{code}/auto-approve
     API->>DB: content_pillars.auto_approve = true
     API-->>C: 200 ContentPillarResponse
-    J->>DB: publicaciones PENDING_APPROVAL (hasta 200)
+    J->>DB: publicaciones con turno en las próximas 24 h
     J->>J: pilar con aprobación automática, turno futuro a 24 h o menos, placas listas, PASSED
     J->>DB: APPROVED si no cambió (compare-and-set)
 ```
 
-[Ver diagrama de «UC-MKT-09 · Aprobar automáticamente por pilar» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-marketing-use-cases-uc-mkt-09-auto-approve-by-pillar-536a326529d5.svg)
+[Ver diagrama de «UC-MKT-09 · Aprobar automáticamente por pilar» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-marketing-use-cases-uc-mkt-09-auto-approve-by-pillar-7a3ad1bcb6b2.svg)
 
 ## Código
 
@@ -75,5 +76,5 @@ sequenceDiagram
 ## Tests automáticos
 
 - Backend: [`AutoApproveSocialPostsServiceTest.java`](../../../../../backend/src/test/java/com/vinnot/marketing/application/service/AutoApproveSocialPostsServiceTest.java), [`ContentPillarAdminServiceTest.java`](../../../../../backend/src/test/java/com/vinnot/marketing/application/service/ContentPillarAdminServiceTest.java), [`ContentPillarTest.java`](../../../../../backend/src/test/java/com/vinnot/marketing/domain/model/ContentPillarTest.java), [`SocialPostPublishingTest.java`](../../../../../backend/src/test/java/com/vinnot/marketing/domain/model/SocialPostPublishingTest.java), [`WeeklyPlannerTest.java`](../../../../../backend/src/test/java/com/vinnot/marketing/domain/service/WeeklyPlannerTest.java), [`SocialPillarAdminControllerTest.java`](../../../../../backend/src/test/java/com/vinnot/marketing/infrastructure/web/controller/SocialPillarAdminControllerTest.java), [`SocialPillarSwitchesPostgresIntegrationTest.java`](../../../../../backend/src/test/java/com/vinnot/marketing/infrastructure/persistence/SocialPillarSwitchesPostgresIntegrationTest.java), [`SocialContentRefinementMigrationPostgresIntegrationTest.java`](../../../../../backend/src/test/java/com/vinnot/marketing/infrastructure/persistence/SocialContentRefinementMigrationPostgresIntegrationTest.java), [`SocialPostPresenterTest.java`](../../../../../backend/src/test/java/com/vinnot/marketing/application/service/SocialPostPresenterTest.java), [`SocialPublishingSchedulersTest.java`](../../../../../backend/src/test/java/com/vinnot/marketing/infrastructure/scheduling/SocialPublishingSchedulersTest.java)
-- Web: tests de `ContentPillarsPanel`, `useContentPillarsPanel`, `SocialPostDetail`, el servicio y el cliente
-- App: tests de `AdminSocialPostsScreen`, `useAdminSocialPostsViewModel`, el servicio y el cliente
+- Web: [`ContentPillarsPanel.test.tsx`](../../../../../frontend-react/src/presentation/components/features/admin/social-posts/ContentPillarsPanel.test.tsx), [`useContentPillarsPanel.test.tsx`](../../../../../frontend-react/src/presentation/components/features/admin/social-posts/useContentPillarsPanel.test.tsx), [`SocialPostDetail.test.tsx`](../../../../../frontend-react/src/presentation/components/features/admin/social-posts/SocialPostDetail.test.tsx), [`adminSocialPosts.service.test.ts`](../../../../../frontend-react/src/application/services/adminSocialPosts.service.test.ts), [`adminSocialPosts.client.test.ts`](../../../../../frontend-react/src/infrastructure/api/clients/adminSocialPosts.client.test.ts)
+- App: [`AdminSocialPostsScreen.test.tsx`](../../../../../frontend-mobile/src/presentation/features/admin/AdminSocialPostsScreen.test.tsx), [`SocialPillarList.test.tsx`](../../../../../frontend-mobile/src/presentation/features/admin/social-posts/SocialPillarList.test.tsx), [`useSocialPostSettingsViewModel.test.ts`](../../../../../frontend-mobile/src/presentation/features/admin/social-posts/useSocialPostSettingsViewModel.test.ts), [`adminSocialPosts.service.test.ts`](../../../../../frontend-mobile/src/application/services/adminSocialPosts.service.test.ts), [`adminSocialPosts.client.test.ts`](../../../../../frontend-mobile/src/infrastructure/api/clients/adminSocialPosts.client.test.ts), [`socialPost.test.ts`](../../../../../frontend-mobile/src/domain/admin/socialPost.test.ts)

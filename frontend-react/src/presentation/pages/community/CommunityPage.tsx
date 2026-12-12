@@ -136,9 +136,7 @@ export function CommunityPage() {
         ) : (
           <>
             {blocks.data.items.length === 0 && (
-              <p className="rounded-xl bg-surface-cream p-4 text-sm text-gray-600">
-                {t("community.noBlocks")}
-              </p>
+              <EmptyState compact illustration="community" title={t("community.noBlocks")} className="rounded-xl bg-surface-cream" />
             )}
             {blocks.data.items.map((item) => (
               <div
@@ -150,6 +148,7 @@ export function CommunityPage() {
                   variant="outline"
                   disabled={unblock.isPending}
                   onClick={() => unblock.mutate(item.userId)}
+                  aria-label={t("community.unblockUser", { username: item.username })}
                 >
                   {t("community.unblock")}
                 </Button>

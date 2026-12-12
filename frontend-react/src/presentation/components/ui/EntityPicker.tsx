@@ -14,6 +14,8 @@ import { fieldClassName, fieldErrorClassName, fieldHintClassName, fieldLabelClas
 
 export interface EntityPickerProps<T> {
   label: string
+  /** Keeps the label for assistive technology only, when a heading next to the field already names it. */
+  hideLabel?: boolean
   query: string
   onQueryChange: (query: string) => void
   /** Results for the current query. */
@@ -46,6 +48,7 @@ type Row<T> = { kind: 'option'; option: T } | { kind: 'create' }
 
 export function EntityPicker<T>({
   label,
+  hideLabel = false,
   query,
   onQueryChange,
   options,
@@ -131,7 +134,7 @@ export function EntityPicker<T>({
 
   return (
     <div className="relative flex flex-col gap-1">
-      <label htmlFor={inputId} className={fieldLabelClassName}>
+      <label htmlFor={inputId} className={hideLabel ? 'sr-only' : fieldLabelClassName}>
         {label}
         {required && <span className="text-danger" aria-hidden="true"> *</span>}
       </label>

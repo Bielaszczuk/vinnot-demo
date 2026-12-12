@@ -162,9 +162,9 @@ jest.mock("@/presentation/components/ui/BottomSheet", () => {
 const spanish: SocialPostCopy = {
   hook: "Día del Malbec",
   slides: [
-    { title: "Uno", body: "Cuerpo uno" },
-    { title: "Dos", body: "Cuerpo dos" },
-    { title: "Tres", body: "Cuerpo tres" },
+    { title: "Uno", body: "Cuerpo uno", layout: null, spot: null, versusSpot: null, chart: null },
+    { title: "Dos", body: "Cuerpo dos", layout: null, spot: null, versusSpot: null, chart: null },
+    { title: "Tres", body: "Cuerpo tres", layout: null, spot: null, versusSpot: null, chart: null },
   ],
   caption: `Brindemos.\n\n${LEGAL_LINES.es}`,
   hashtags: ["#vinnot", "#malbec", "#vino", "#argentina", "#wine"],
@@ -195,6 +195,7 @@ function makePost(overrides: Partial<SocialPost> = {}): SocialPost {
       reviewedBy: "admin@vinnot.app",
       reviewedAt: "2026-11-02T00:00:00Z",
       reason: "Tono",
+      reasonDetail: null,
       editedBy: null,
       automatic: false,
     },
@@ -339,17 +340,69 @@ it("shows the rendering and failed states of the slides and asks for a new illus
   expect(screen.getByText("admin.socialPosts.media.pending")).toBeTruthy();
 });
 
-it("rejects with a one-tap reason", async () => {
+it("rejects with a one-tap reason code", async () => {
   render(<AdminSocialPostsScreen />);
   fireEvent.press(screen.getByTestId("social-post-row-p1"));
 
   fireEvent.press(screen.getByRole("button", { name: "admin.socialPosts.actions.reject" }));
-  fireEvent.press(screen.getByRole("radio", { name: "admin.socialPosts.rejectReasons.WEAK_HOOK" }));
+  fireEvent.press(screen.getByRole("radio", { name: "admin.socialPosts.rejectReasons.CONFUSING" }));
   await act(async () => {
     fireEvent.press(screen.getByRole("button", { name: "admin.socialPosts.actions.confirmReject" }));
   });
 
-  expect(mockReject.mutateAsync).toHaveBeenCalledWith({ id: "p1", reason: "admin.socialPosts.rejectReasons.WEAK_HOOK" });
+  expect(mockReject.mutateAsync).toHaveBeenCalledWith({ id: "p1", rejection: { reason: "CONFUSING" } });
+});
+
+it("shows a rejection's translated reason and its detail", () => {
+  mockState.detail = makePost({
+    status: "REJECTED",
+    review: { reviewedBy: "owner@vinnot.com", reviewedAt: "2026-11-02T00:00:00Z", reason: "OTHER",
+      reasonDetail: "Muy técnico", editedBy: null, automatic: false },
+  });
+  render(<AdminSocialPostsScreen />);
+  fireEvent.press(screen.getByTestId("social-post-row-p1"));
+  expect(screen.getByText("admin.socialPosts.review.reason:admin.socialPosts.rejectReasons.OTHER")).toBeTruthy();
+  expect(screen.getByText("admin.socialPosts.review.reasonDetail:Muy técnico")).toBeTruthy();
+});
+
+it("previews a slide's spot illustration and chart before the slides are rendered", () => {
+  const base = makePost();
+  const spanishCopy = base.copies.es!;
+  mockState.detail = makePost({
+    media: null,
+    copies: {
+      ...base.copies,
+      es: {
+        ...spanishCopy,
+        slides: [
+          { ...spanishCopy.slides[0]!, layout: "VERSUS", spot: "glass-red", versusSpot: "glass-white",
+            chart: { kind: "DOTS", from: null, to: null, rows: [{ label: "Cuerpo", value: 4, versus: 2 }] } },
+          ...spanishCopy.slides.slice(1),
+        ],
+      },
+    },
+  });
+  render(<AdminSocialPostsScreen />);
+  fireEvent.press(screen.getByTestId("social-post-row-p1"));
+  const preview = screen.getByTestId("social-slide-preview-2");
+  expect(within(preview).getByTestId("social-spot-glass-red")).toBeTruthy();
+  expect(within(preview).getByTestId("social-spot-glass-white")).toBeTruthy();
+  expect(within(preview).getByText("Cuerpo")).toBeTruthy();
+});
+
+it("edits a slide's design in the sheet and sends it with the copy", async () => {
+  render(<AdminSocialPostsScreen />);
+  fireEvent.press(screen.getByTestId("social-post-row-p1"));
+  fireEvent.press(screen.getByRole("button", { name: "admin.socialPosts.actions.edit" }));
+  fireEvent.press(screen.getAllByLabelText("admin.socialPosts.layouts.CHART")[0]!);
+  // The row's stepper shares the row name until the row has a label; the text field comes first.
+  fireEvent.changeText(screen.getAllByLabelText("admin.socialPosts.editor.chartRow:1")[0]!, "Taninos");
+  fireEvent.press(screen.getByLabelText("admin.socialPosts.chart.increase:Taninos"));
+  await act(async () => {
+    fireEvent.press(screen.getByText("admin.socialPosts.editor.save"));
+  });
+  const sent = mockUpdate.mutateAsync.mock.calls.at(-1)![0].draft.slides[0];
+  expect(sent).toMatchObject({ layout: "CHART", chart: { kind: "DOTS", rows: [{ label: "Taninos", value: 4, versus: null }] } });
 });
 
 it("edits the copy of the selected language in a sheet", async () => {
@@ -452,6 +505,7 @@ it("shows an automatic approval instead of a reviewer", () => {
       reviewedBy: null,
       reviewedAt: "2026-11-06T12:00:00Z",
       reason: "AUTO_APPROVED",
+      reasonDetail: null,
       editedBy: null,
       automatic: true,
     },
@@ -473,6 +527,7 @@ it("lists the content pillars with their switches and the network connections re
       weight: 3,
       active: true,
       autoApprove: false,
+      autoApproveGloballyEnabled: true,
       performance: { measuredPosts: 4, views: 1200, interactions: 85, factor: 1.25 },
     },
   ];

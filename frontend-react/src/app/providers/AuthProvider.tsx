@@ -3,13 +3,13 @@
  *
  * - Initialises the session on mount (restore through the HttpOnly refresh cookie).
  * - Wires auth handlers into http.ts (token getter, refresh, session clear).
- * - Shows a full-screen spinner while the initial check runs.
+ * - Renders the app while the initial check runs: public pages show at once,
+ *   and route guards and session-aware controls wait for the restore themselves.
  */
 
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useAuthStore } from '@stores/auth.store'
 import { configureHttpAuth } from '@infrastructure/http/http'
-import { PageLoader } from '@components/ui/PageLoader'
 import { queryClient } from './queryClient'
 import { subscribeSession } from '@infrastructure/http/browserSession'
 import { reauthenticationService } from '@services/reauthentication.service'
@@ -22,7 +22,6 @@ interface AuthProviderProps {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const initSession = useAuthStore((s) => s.initSession)
-  const isInitializing = useAuthStore((s) => s.isInitializing)
   const userId = useAuthStore((s) => s.user?.id ?? null)
   const accessToken = useAuthStore((s) => s.accessToken)
   const previousIdentity = useRef(userId)
@@ -63,14 +62,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
     previousIdentity.current = userId
   }, [accessToken, userId])
-
-  if (isInitializing) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-canvas">
-        <PageLoader />
-      </div>
-    )
-  }
 
   return <><ReauthenticationDialog />{children}</>
 }

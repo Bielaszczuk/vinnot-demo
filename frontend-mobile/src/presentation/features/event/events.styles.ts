@@ -14,6 +14,8 @@ export const styles = StyleSheet.create({
     fontSize: fontSizes.xs,
     lineHeight: 18,
   },
+  geoNoticeBlock: { flexDirection: "row", alignItems: "center", gap: spacing[3] },
+  geoNoticeText: { flex: 1 },
   activeSummary: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -279,14 +281,7 @@ export const styles = StyleSheet.create({
     gap: spacing[2],
     padding: spacing[6],
   },
-  mapEmptyIcon: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radii.full,
-    backgroundColor: vinnotColors.brandSoft,
-  },
+  mapEmptyArt: { width: 120, height: 88 },
   mapEmptyTitle: {
     color: vinnotColors.ink,
     fontFamily: vinnotFonts.semibold,

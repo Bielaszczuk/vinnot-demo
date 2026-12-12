@@ -103,7 +103,8 @@ describe('adminService wine submissions', () => {
     expect(detail.submittedByUsername).toBe('contributor')
     await adminService.decideWineSubmission('submission-1', {
       decision: 'MERGE_EXISTING',
-      reason: 'Existing catalog identity',
+      reasonCode: 'OTHER',
+      note: 'Existing catalog identity',
       targetWineId: 'wine-1',
     })
     const loadedImage = await adminService.getWineSubmissionImage('submission-1')
@@ -111,7 +112,8 @@ describe('adminService wine submissions', () => {
     expect(detail.id).toBe('submission-1')
     expect(decideWineSubmission).toHaveBeenCalledWith('submission-1', {
       decision: 'MERGE_EXISTING',
-      reason: 'Existing catalog identity',
+      reasonCode: 'OTHER',
+      note: 'Existing catalog identity',
       targetWineId: 'wine-1',
     })
     expect(loadedImage).toBe(image)
@@ -190,9 +192,9 @@ describe('adminService wine submissions', () => {
 
   it('sends the cancellation reason and keeps the note only for the other reason', async () => {
     await adminService.deleteEvent('event-1', { reason: 'OTHER', note: '  Private booking ' })
-    expect(adminClient.deleteEvent).toHaveBeenLastCalledWith('event-1', { reason: 'OTHER', note: 'Private booking' })
+    expect(adminClient.deleteEvent).toHaveBeenLastCalledWith('event-1', { reasonCode: 'OTHER', reason: 'OTHER', note: 'Private booking' })
     await adminService.deleteEvent('event-1', { reason: 'WEATHER', note: 'Storm' })
-    expect(adminClient.deleteEvent).toHaveBeenLastCalledWith('event-1', { reason: 'WEATHER' })
+    expect(adminClient.deleteEvent).toHaveBeenLastCalledWith('event-1', { reasonCode: 'WEATHER', reason: 'WEATHER' })
   })
 
   it('sends both names of an account and skips the request when nothing changed', async () => {
@@ -209,5 +211,47 @@ describe('adminService wine submissions', () => {
     expect(adminClient.banUser).toHaveBeenLastCalledWith('user-1', 'FRAUD', undefined)
     await adminService.banUser('user-1', 'OTHER', '   ')
     expect(adminClient.banUser).toHaveBeenLastCalledWith('user-1', 'OTHER', undefined)
+  })
+})
+
+describe('staff list order', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    const page = { items: [], totalItems: 0 }
+    for (const list of ['getWines', 'getWineries', 'getEvents', 'getRoutes', 'getUsers', 'getReviews', 'getWineSubmissions'] as const) {
+      vi.mocked(adminClient[list]).mockResolvedValue(page as never)
+    }
+  })
+
+  it('sends no sort params by default, so the backend keeps its order', async () => {
+    await adminService.getWines(0, 20)
+    await adminService.getWineries(0, 20)
+    await adminService.getEvents(0, 20)
+    await adminService.getRoutes(0, 20)
+    await adminService.getUsers(0, 20)
+    await adminService.getReviews(0, 20)
+    await adminService.getWineSubmissions(0, 20, 'NEEDS_REVIEW')
+    for (const list of ['getWines', 'getWineries', 'getEvents', 'getRoutes', 'getUsers', 'getReviews', 'getWineSubmissions'] as const) {
+      const params = vi.mocked(adminClient[list]).mock.calls[0]?.[0] as Record<string, unknown>
+      expect(params).not.toHaveProperty('sortBy')
+      expect(params).not.toHaveProperty('sortDirection')
+    }
+  })
+
+  it('sends the chosen column and direction to every list', async () => {
+    await adminService.getWines(0, 20, 'malbec', { sortBy: 'ratingAverage', sortDirection: 'desc' })
+    expect(adminClient.getWines).toHaveBeenCalledWith({ page: 0, size: 20, search: 'malbec', sortBy: 'ratingAverage', sortDirection: 'desc' })
+    await adminService.getWineries(1, 20, undefined, 'Argentina', undefined, { sortBy: 'establishedYear', sortDirection: 'asc' })
+    expect(adminClient.getWineries).toHaveBeenCalledWith({ page: 1, size: 20, search: undefined, country: 'Argentina', region: undefined, sortBy: 'establishedYear', sortDirection: 'asc' })
+    await adminService.getEvents(0, 20, undefined, { sortBy: 'startDate', sortDirection: 'desc' })
+    expect(adminClient.getEvents).toHaveBeenCalledWith({ page: 0, size: 20, search: undefined, sortBy: 'startDate', sortDirection: 'desc' })
+    await adminService.getRoutes(0, 20, undefined, { sortBy: 'estimatedDuration', sortDirection: 'asc' })
+    expect(adminClient.getRoutes).toHaveBeenCalledWith({ page: 0, size: 20, search: undefined, sortBy: 'estimatedDuration', sortDirection: 'asc' })
+    await adminService.getUsers(0, 20, undefined, { sortBy: 'lastLoginAt', sortDirection: 'desc' })
+    expect(adminClient.getUsers).toHaveBeenCalledWith({ page: 0, size: 20, search: undefined, sortBy: 'lastLoginAt', sortDirection: 'desc' })
+    await adminService.getReviews(0, 20, undefined, { sortBy: 'likesCount', sortDirection: 'asc' })
+    expect(adminClient.getReviews).toHaveBeenCalledWith({ page: 0, size: 20, search: undefined, sortBy: 'likesCount', sortDirection: 'asc' })
+    await adminService.getWineSubmissions(0, 20, 'APPROVED', undefined, { sortBy: 'wineName', sortDirection: 'asc' })
+    expect(adminClient.getWineSubmissions).toHaveBeenCalledWith({ page: 0, size: 20, status: 'APPROVED', search: undefined, sortBy: 'wineName', sortDirection: 'asc' })
   })
 })

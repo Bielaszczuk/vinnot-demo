@@ -11,31 +11,92 @@ Los diagramas de clases del dominio están en el
 [Modelo de dominio UML](../backend/diagrams/domain-class-model.md), y las tablas, en el
 [DER detallado por contexto](../backend/diagrams/relational-model.md).
 
-## Diagrama de arquitectura
+## Arquitectura hexagonal
 
-![Captura: diagrama de arquitectura hexagonal de Vinnot](./img/architecture-overview.webp)
+```mermaid
+flowchart LR
+    subgraph INBOUND["Adaptadores de entrada"]
+        WEB["Web (React)"]
+        APP["App iOS y Android (Expo)"]
+        SPRING["Spring Boot bajo /api"]
+        JWT["JwtAuthenticationFilter"]
+        CTRL["Controllers REST"]
+        JOBS["Tareas programadas y workers de efectos durables"]
+    end
 
-[Abrir el diagrama en tamaño completo](./img/architecture-overview.webp)
+    subgraph CORE["Núcleo de la aplicación"]
+        PIN["Puertos de entrada: casos de uso"]
+        HANDLERS["Handlers CQRS de comandos y consultas"]
+        DOMAIN["Dominio: modelos, reglas y value objects"]
+        POUT["Puertos de salida"]
+    end
+
+    subgraph OUTBOUND["Adaptadores de salida"]
+        PERSIST["Persistencia JPA y JDBC"]
+        STORAGE["R2FileStorageService"]
+        AI["OpenAiClient y OpenAiImageClient"]
+        MAPSAD["GoogleMapsDistanceService"]
+        PAYAD["Gateway de Mercado Pago"]
+        MAIL["SesNotificationDeliveryAdapter"]
+        PUSH["Envío de push con Expo"]
+        SOCIAL["Publicadores de Instagram, Facebook, Threads y TikTok"]
+    end
+
+    PG[("PostgreSQL")]
+    R2[("Cloudflare R2")]
+    EXT["OpenAI, Google Maps, Mercado Pago, AWS SES, Expo Push, Meta y TikTok"]
+
+    WEB -->|"HTTPS JSON"| SPRING
+    APP -->|"HTTPS JSON"| SPRING
+    SPRING --> JWT --> CTRL --> PIN
+    JOBS --> PIN
+    PIN --> HANDLERS --> DOMAIN
+    HANDLERS --> POUT
+    POUT --> PERSIST --> PG
+    POUT --> STORAGE --> R2
+    POUT --> AI --> EXT
+    POUT --> MAPSAD --> EXT
+    POUT --> PAYAD --> EXT
+    POUT --> MAIL --> EXT
+    POUT --> PUSH --> EXT
+    POUT --> SOCIAL --> EXT
+```
+
+[Ver diagrama de «Arquitectura hexagonal» completo](https://images.vinnot.com/docs/diagrams/v1/es/architecture-readme-14173b2312f9.svg)
 
 A la izquierda están los adaptadores de entrada: la web y la app llaman a la API
-por HTTP, Spring Boot recibe la petición, `JwtAuthenticationFilter` valida el
-token y los controllers REST invocan los puertos de entrada. En el centro está el
-núcleo: casos de uso, handlers CQRS y el dominio. A la derecha están los
-adaptadores de salida: persistencia en PostgreSQL, OpenAI, Google Maps y
-almacenamiento de archivos.
+por HTTPS, Spring Boot recibe la petición, `JwtAuthenticationFilter` valida el
+token y los controllers REST invocan los puertos de entrada. Las tareas
+programadas y los workers de efectos durables (outbox) entran por los mismos
+puertos. En el centro está el núcleo: casos de uso, handlers CQRS y el dominio,
+que sólo dependen de sus puertos de salida. A la derecha están los adaptadores de
+salida que implementan esos puertos.
 
-Es una vista simplificada con los módulos principales. En el código:
+Cada módulo del backend sigue esta forma dentro de su propio paquete:
+
+| Área | Módulos |
+|---|---|
+| Catálogo y turismo | `wine`, `winery`, `region`, `wineroute`, `ai` |
+| Actividad de los miembros | `review`, `cellar`, `activity`, `sharing` |
+| Capa social | `community` (seguimientos, perfiles públicos, sugerencias, feed de seguidos, cuestionario y rasgos de gusto, denuncias y bloqueos), `gamification` (puntos y sellos) |
+| Eventos y pagos | `event`, `payment`, `partner` |
+| Cuentas y administración | `user`, `legal`, `support`, `admin` |
+| Comunicación | `notification`, `engagement` (planificación de push personalizados), `marketing` (agente de redes sociales) |
+
+Notas sobre el código:
 
 - El almacenamiento de imágenes es Cloudflare R2, al que se accede con la API
   compatible con S3 ([`R2FileStorageService`](../../../backend/src/main/java/com/vinnot/shared/infrastructure/storage/R2FileStorageService.java)).
 - La administración no es una aplicación aparte: vive dentro de la web y de la app.
-- También hay adaptadores de salida para Mercado Pago (pagos), AWS SES (correos) y
-  Expo (notificaciones push).
-- Hay más módulos que los dibujados: legal, comunidad, notificaciones, pagos,
-  compartir, soporte, partner, actividad (`activity`, vistas de detalle y
-  aperturas de la app) y engagement (`engagement`, planificación de push
-  personalizados). Partner sólo expone HTTP sobre los casos de uso de eventos;
-  los demás tienen sus adaptadores de persistencia. La lista completa está en
+- `partner` sólo expone HTTP sobre los casos de uso de eventos; los demás módulos
+  tienen sus propios adaptadores de persistencia.
+- `gamification` recibe las acciones que informan reseñas, cava, vinos, eventos,
+  usuarios y comunidad, y avisa por push cada sello nuevo.
+- `marketing` planifica, redacta y dibuja las publicaciones sociales con los
+  puertos compartidos de IA y almacenamiento; sus publicadores llegan a Instagram,
+  Facebook, Threads y TikTok sólo cuando la publicación está activada
+  ([configuración de redes sociales](../infra/guides/social-networks-setup.md)).
+- La lista completa, con los agregados y dependencias de cada módulo, está en
   [límites modulares](../backend/architecture/module-boundaries.md).
 
 ## Mapa del sistema
@@ -70,6 +131,7 @@ flowchart LR
     MAPS["Google Maps"]
     MP["Mercado Pago"]
     EXPO["Expo Push"]
+    SOCIALNET["Instagram, Facebook, Threads y TikTok"]
 
     DNS -.->|resuelve| CDN
     DNS -.->|resuelve| CADDY
@@ -91,9 +153,10 @@ flowchart LR
     API --> SES
     API --> EXPO
     EXPO -.->|push| APP
+    API -->|"publicación, si está activa"| SOCIALNET
 ```
 
-[Ver diagrama de «Mapa del sistema» completo](https://images.vinnot.com/docs/diagrams/v1/es/architecture-readme-ae71e18717ef.svg)
+[Ver diagrama de «Mapa del sistema» completo](https://images.vinnot.com/docs/diagrams/v1/es/architecture-readme-8dc433e2d4c0.svg)
 
 La web y la app no comparten servidor: la web es un bundle estático que sirve
 CloudFront, y ambas llaman a la misma API por HTTPS. Las imágenes no se leen a
@@ -109,7 +172,7 @@ través de la API: el navegador y la app las piden a `images.vinnot.com`.
 | Spring Boot API | Backend modular hexagonal/CQRS bajo el context path `/api` | [Arquitectura backend](../backend/architecture/overview.md) |
 | PostgreSQL | Contenedor en el mismo host con volumen persistente; esquema gestionado por Flyway | [Modelo de datos](../backend/data/database-model.md) |
 | Worker y R2 | `images.vinnot.com` entrega el catálogo compartido y las imágenes públicas de usuarios; el backend escribe los uploads con la API compatible con S3 | [Imágenes de catálogo](../infra/operations/catalog-images-r2.md) e [imágenes de usuarios](../infra/operations/user-images-r2.md) |
-| Servicios externos | OpenAI (perfiles IA, escaneo de etiquetas, moderación), Google Maps (distancias de rutas), Mercado Pago (checkout y webhooks), AWS SES (correo) y Expo Push (notificaciones) | [Mapas del sistema backend](../backend/diagrams/system-map.md) |
+| Servicios externos | OpenAI (perfiles IA, escaneo de etiquetas, moderación), Google Maps (distancias de rutas), Mercado Pago (checkout y webhooks), AWS SES (correo), Expo Push (notificaciones) y las API de Meta y TikTok (publicaciones sociales, si la publicación está activa) | [Mapas del sistema backend](../backend/diagrams/system-map.md) |
 
 ## Recorrido de una petición
 

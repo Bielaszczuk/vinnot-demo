@@ -6,6 +6,8 @@ export const AUTH_ERROR_MESSAGES = {
   invalidCredentials: "authErrors.invalidCredentials",
   emailNotVerified: "authErrors.emailNotVerified",
   temporarilyLocked: "authErrors.temporarilyLocked",
+  accountLocked: "authErrors.accountLocked",
+  legalLocaleInvalid: "authErrors.legalLocaleInvalid",
   offline: "authErrors.offline",
   refreshFailed: "authErrors.refreshFailed",
   sessionExpired: "authErrors.sessionExpired",

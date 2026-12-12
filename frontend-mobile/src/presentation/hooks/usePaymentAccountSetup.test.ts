@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { usePaymentAccountSetup } from './usePaymentAccountSetup';
 import { paymentAccountSetupService as service } from '@/application/services/paymentAccountSetup.service';
+import { paymentReturnNavigation } from '@/application/services/paymentReturnNavigation';
 const mockShowError = jest.fn();
 let mockUser = { id: 'owner', roles: ['ROLE_PARTNER'] };
 const mockT = (key: string) => key;
@@ -78,4 +79,15 @@ it('formats the commission the API reports for the app language and offers none 
   const unknown = renderHook(() => usePaymentAccountSetup(true));
   await waitFor(() => expect(unknown.result.current.connected).toBe(true));
   expect(unknown.result.current.commissionRate).toBeNull();
+});
+
+it('says the Mercado Pago account could not be linked when the link returns with an error', async () => {
+  const { unmount } = renderHook(() => usePaymentAccountSetup(true));
+  await waitFor(() => expect(api.status).toHaveBeenCalledTimes(1));
+  act(() => paymentReturnNavigation.linkFailed());
+  expect(mockShowError).toHaveBeenCalledWith('eventEditor.paymentsLinkFailed');
+  unmount();
+  paymentReturnNavigation.linkFailed();
+  expect(mockShowError).toHaveBeenCalledTimes(1);
+  paymentReturnNavigation.remember('/partner/events');
 });

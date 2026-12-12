@@ -137,10 +137,12 @@ export function WineRouteDetailsPage() {
                     <Icon icon={Clock} className="text-gray-400" />
                     <span>{routeLengthLabel(t, totalDurationMinutes, wineRoute.days)}</span>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <Icon icon={TrendingUp} className="text-gray-400" />
-                    <span>{formatDistance(totalDistanceKm)}</span>
-                  </div>
+                  {totalDistanceKm != null && (
+                    <div className="flex items-center gap-1.5">
+                      <Icon icon={TrendingUp} className="text-gray-400" />
+                      <span>{formatDistance(totalDistanceKm)}</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Tags */}
@@ -218,6 +220,7 @@ export function WineRouteDetailsPage() {
               route={wineRoute}
               totalDurationMinutes={totalDurationMinutes}
               totalDistanceKm={totalDistanceKm}
+              onStartNavigation={startNavigation}
             />
           </div>
         </>
@@ -226,7 +229,7 @@ export function WineRouteDetailsPage() {
       {/* Not found (no data, no loading, no error) */}
       {!wineRoute && !isLoading && !isError && (
         <EmptyState
-          illustration="route"
+          illustration="notFound"
           title={t('routes.notFound', 'Route not found')}
           action={<LinkButton to="/wine-routes" variant="secondary">{t('routes.explore')}</LinkButton>}
         />

@@ -1,6 +1,7 @@
 import { useAuthReturnPath } from '@hooks/useAuthReturnPath'
+import { useLocalizedMessage } from '@hooks/useLocalizedMessage'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { AuthActionLayout, AuthActionMessage } from '@components/auth/AuthActionLayout'
 import { Button } from '@components/ui/Button'
@@ -17,7 +18,7 @@ export function CompleteProfilePage() {
   const { user } = useAuth()
   const mutation = useCompleteOnboarding()
   const [username, setUsername] = useState('')
-  const [validationError, setValidationError] = useState<string | null>(null)
+  const [validationError, setValidationError] = useLocalizedMessage()
 
   const finish = async (selectedUsername?: string) => {
     setValidationError(null)
@@ -25,21 +26,26 @@ export function CompleteProfilePage() {
       await mutation.mutateAsync(selectedUsername)
       navigate(from, { replace: true })
     } catch (error) {
-      setValidationError(apiErrorMessage(error, t, 'socialOnboarding.error'))
+      setValidationError((translate) => apiErrorMessage(error, translate, 'socialOnboarding.error'))
     }
   }
 
   const handleContinue = () => {
     const result = usernameSchema.safeParse(username)
     if (!result.success) {
-      setValidationError(t('socialOnboarding.invalidUsername'))
+      // The rule that failed (length or allowed characters), not always the length.
+      setValidationError((translate) => translate(result.error.issues[0]!.message))
       return
     }
     void finish(result.data)
   }
 
+  // Onboarding happens once: a finished account goes on to its destination.
+  if (user?.onboardingCompleted && !mutation.isPending) return <Navigate to={from} replace />
+
   return (
     <AuthActionLayout
+      illustration="winery"
       title={t('socialOnboarding.title')}
       description={t('socialOnboarding.description')}
     >

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COUNTRY_NAMES, localizeCountryName } from './countryNames'
+import { COUNTRY_NAMES, localizeCountryName, resolveStoredCountryName } from './countryNames'
 
 describe('localizeCountryName', () => {
   it('shows a known country in the interface language', () => {
@@ -46,5 +46,21 @@ describe('localizeCountryName', () => {
       expect(names.es.trim()).not.toBe('')
       expect(names.en.trim()).not.toBe('')
     }
+  })
+})
+
+describe('resolveStoredCountryName', () => {
+  const stored = ['Bután', 'Argentina', 'MG']
+
+  it('maps an English, Spanish or ISO spelling to the stored catalog name', () => {
+    expect(resolveStoredCountryName('Bhutan', stored)).toBe('Bután')
+    expect(resolveStoredCountryName('butan', stored)).toBe('Bután')
+    expect(resolveStoredCountryName('Madagascar', stored)).toBe('MG')
+    expect(resolveStoredCountryName('AR', stored)).toBe('Argentina')
+  })
+
+  it('keeps the input when no stored country matches or it is empty', () => {
+    expect(resolveStoredCountryName('Atlantis', stored)).toBe('Atlantis')
+    expect(resolveStoredCountryName('', stored)).toBe('')
   })
 })

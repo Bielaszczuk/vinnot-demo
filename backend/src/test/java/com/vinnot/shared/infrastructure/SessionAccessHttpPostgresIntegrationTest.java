@@ -233,8 +233,29 @@ class SessionAccessHttpPostgresIntegrationTest {
         var logout = request("POST", "/auth/web/logout", null, null, "Cookie", rotatedCookie);
         assertThat(logout.statusCode()).isEqualTo(204);
         assertThat(logout.headers().firstValue("Set-Cookie").orElseThrow()).contains("Max-Age=0");
-        assertThat(request("POST", "/auth/web/refresh", null, null, "Cookie", rotatedCookie)
-                .statusCode()).isEqualTo(422);
+        var afterLogout = request("POST", "/auth/web/refresh", null, null, "Cookie", rotatedCookie);
+        assertThat(afterLogout.statusCode()).isEqualTo(422);
+        assertThat(afterLogout.headers().firstValue("Set-Cookie").orElseThrow())
+                .as("a token ended by sign-out can never refresh, so its cookie is expired")
+                .startsWith("__Host-vinnot-refresh=;").contains("Max-Age=0");
+    }
+
+    @Test
+    void aRefreshCookieEndedByANewSessionVersionIsExpiredOnTheFailedRefresh() throws Exception {
+        Account member = account("USER");
+        var login = request("POST", "/auth/web/login", null,
+                Map.of("usernameOrEmail", member.email(), "password", PASSWORD));
+        assertThat(login.statusCode()).isEqualTo(200);
+        String cookie = login.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
+        // A password change elsewhere bumps the session version, which ends every earlier session.
+        jdbc.update("UPDATE users SET session_version = session_version + 1 WHERE id = ?", member.id());
+
+        var refresh = request("POST", "/auth/web/refresh", null, null, "Cookie", cookie);
+
+        assertThat(refresh.statusCode()).isEqualTo(422);
+        assertThat(json(refresh).get("code").asText()).isEqualTo("INVALID_TOKEN");
+        assertThat(refresh.headers().firstValue("Set-Cookie").orElseThrow())
+                .startsWith("__Host-vinnot-refresh=;").contains("Max-Age=0");
     }
 
     @Test
@@ -290,7 +311,7 @@ class SessionAccessHttpPostgresIntegrationTest {
         multipart.write(image.toByteArray());
         multipart.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
         byte[] body = multipart.toByteArray();
-        assertThat(uploadCover(null, boundary, body).statusCode()).isEqualTo(403);
+        assertThat(uploadCover(null, boundary, body).statusCode()).isEqualTo(401);
         assertThat(uploadCover(bearer(ordinary), boundary, body).statusCode()).isEqualTo(403);
         var uploaded = uploadCover(bearer(owner), boundary, body);
         assertThat(uploaded.statusCode()).as(uploaded.body()).isEqualTo(200);

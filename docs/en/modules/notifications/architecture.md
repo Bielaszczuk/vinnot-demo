@@ -106,7 +106,7 @@ types. Nothing outside the module imports its infrastructure.
 | `ANNOUNCEMENT_TEST` | `ACCOUNT` | the sending administrator only, email and push; data `kind` plus the tested kind's data | each written version | `announcement-test:<testId>:<lang>` | `AnnouncementService.sendTest` (#310) |
 | `EVENT_CANCELLED_ORGANIZER_SUMMARY` | `TICKETS` | event organizer (user id), only when someone else cancelled the event and at least one registration was cancelled | organizer's `preferred_language` | `event-cancelled-summary:<eventId>` | `EventCancellationService` |
 | `EVENT_CANCELLED_ATTENDEE` | `TICKETS` | each registration active when the event was cancelled | registration language | `event-cancelled:<eventId>:<registrationId>` | `EventCancellationService` |
-| `EVENT_CHANGED_ATTENDEE` | `TICKETS` | each confirmed registration when a published or sold-out event changes its start, end or venue | registration language | `event-changed:<eventId>:<scheduleVersion>:<registrationId>` | `EventScheduleChangeService` from `UpdateEventCommandHandler` |
+| `EVENT_CHANGED_ATTENDEE` | `TICKETS` | each registration holding a spot (confirmed, awaiting payment or awaiting attendee confirmation) when a published or sold-out event changes its start, end or venue | registration language | `event-changed:<eventId>:<scheduleVersion>:<registrationId>` | `EventScheduleChangeService` from `UpdateEventCommandHandler` |
 | `EVENT_REMINDER` | `TICKETS` | each confirmed registration of a published or sold-out event starting in 1–24 hours, once (`event_registrations.reminded_at`); a second, push-only reminder follows 15 minutes to 2 hours before (`reminded_soon_at`) | registration language | `reminder:<registrationId>:24h:<startEpoch>` | `SendEventRemindersService` from `EventReminderScheduler` |
 | `PAYMENT_RECEIPT` | `TICKETS` | buyer (user id) | buyer's `preferred_language` at delivery | `payment-receipt:<paymentId>` | `PaymentNoticeService` from `ApplyProviderPaymentService` |
 | `PAYMENT_REFUND_REQUESTED` | `TICKETS` | buyer and organizer (user ids, `audience`) | recipient's `preferred_language` | `payment-refund-requested:<paymentId>:<BUYER\|ORGANIZER>` | `PaymentNoticeService` from `ApplyProviderPaymentService` and `RequestPaymentRefundService` |
@@ -497,7 +497,7 @@ Each pushed type has a `PushTemplate` bean in `notification.infrastructure.push`
 | Buyer's bank reversed a payment (`PaymentNoticeService.chargeback`) | `PAYMENT_CHARGEBACK` | organizer | `/partner/events` | deferrable |
 | Mercado Pago must be connected again (`PaymentAccountNoticeService.reconnectRequired`, same key as the email) | `PAYMENT_ACCOUNT_RECONNECT_REQUIRED` | organizer | `/partner/events` | deferrable |
 | Event cancelled (`EventCancellationService`) | `EVENT_CANCELLED_ATTENDEE` | every active attendee | `/my-tickets` | immediate |
-| Date, time or venue changed (`EventScheduleChangeService`; `change` = DATE, VENUE or BOTH) | `EVENT_CHANGED_ATTENDEE` | every confirmed attendee | `/events/<eventId>` | immediate |
+| Date, time or venue changed (`EventScheduleChangeService`; `change` = DATE, VENUE or BOTH) | `EVENT_CHANGED_ATTENDEE` | every attendee holding a spot (confirmed, awaiting payment or awaiting attendee confirmation) | `/events/<eventId>` | immediate |
 | About a day before (`window` = DAY_BEFORE, with the email; only for events more than 2 h away) | `EVENT_REMINDER` | confirmed attendee | `/my-tickets/<registrationId>` | deferrable, expires 2 h before the start |
 | About two hours before (`window` = SOON, push only) | `EVENT_REMINDER` | confirmed attendee | `/my-tickets/<registrationId>` | immediate, expires at the start |
 | Registration activity on an organizer's event, aggregated | `EVENT_REGISTRATION_ORGANIZER` | organizer | `/partner/events` | deferrable |
@@ -561,7 +561,10 @@ one transaction. Each user's rating of a wine is their review rating, or the
 cellar rating of a wine they did not review; rejected reviews do not count. One
 row per user and grape (trimmed, lower-case name; the label is the most common
 spelling) and per user and wine type, with the average rating and how many rated
-wines it comes from. The free-text `style` column is not used.
+wines it comes from. The free-text `style` column is not used. The recompute takes a
+per-run advisory lock (one instance at a time) and then the write lock that the
+on-demand member refresh of [Community](../community/architecture.md) shares,
+so the two never interleave.
 
 Creating a wine (`CreateWineCommandHandler`), publishing a submission
 (`WineSubmissionCatalogPublisher`) and featuring a wine
@@ -901,7 +904,12 @@ batches and receipt checks never overwrite a count. Send and failure counts run 
 their own transaction and are kept even if the job later fails; counting is
 best-effort and never fails a delivery. Like the per-type metrics, a retried job
 may count a message twice: the numbers are close, not exact. Announcements sent
-before V79 have no row and read as zero.
+before V79 have no row and read as zero. The counts grow while delivery runs:
+`AnnouncementDeliveryScheduler` queues each batch (every 30 seconds by default)
+and each message is counted when the outbox delivers it, so right after a send
+they can still read zero. The local `log` providers count like the real ones:
+each logged email counts as sent, and each logged push gets an accepted ticket
+and a delivered receipt.
 
 **Push controls.** `GET /admin/notifications/push` returns the server provider
 (`PUSH_PROVIDER`, read-only: it stays the global last-resort switch), every pushed

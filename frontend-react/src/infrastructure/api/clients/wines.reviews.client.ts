@@ -4,6 +4,7 @@ import { resolveApiAssetUrl, withReviewerAvatar } from '@infrastructure/http/res
 import type {
   CreateWineReviewRequestDto,
   ReviewCommentDto,
+  ReviewLikeResponseDto,
   UpdateWineReviewRequestDto,
   ReviewsPageResponseDto,
   WineReviewDto,
@@ -56,13 +57,14 @@ export const winesReviewsClient = {
     await http.delete(`${API_ENDPOINTS.WINES}/${wineId}/reviews/${reviewId}`)
   },
 
-  async markReviewHelpful(wineId: string, reviewId: string): Promise<boolean> {
-    const response = await http.post<boolean>(`${API_ENDPOINTS.WINES}/${wineId}/reviews/${reviewId}/like`)
+  async markReviewHelpful(wineId: string, reviewId: string): Promise<ReviewLikeResponseDto> {
+    const response = await http.post<ReviewLikeResponseDto>(`${API_ENDPOINTS.WINES}/${wineId}/reviews/${reviewId}/like`)
     return response.data
   },
 
-  async unmarkReviewHelpful(wineId: string, reviewId: string): Promise<void> {
-    await http.delete(`${API_ENDPOINTS.WINES}/${wineId}/reviews/${reviewId}/like`)
+  async unmarkReviewHelpful(wineId: string, reviewId: string): Promise<ReviewLikeResponseDto> {
+    const response = await http.delete<ReviewLikeResponseDto>(`${API_ENDPOINTS.WINES}/${wineId}/reviews/${reviewId}/like`)
+    return response.data
   },
 
   async getMyReviewStatus(wineId: string): Promise<{ hasReview: boolean }> {

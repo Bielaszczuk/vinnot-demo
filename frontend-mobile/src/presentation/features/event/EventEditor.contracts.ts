@@ -22,7 +22,8 @@ export const EVENT_TYPES = [
 /**
  * Statuses an editor may choose. CANCELLED is left out on purpose: cancelling
  * goes through the cancel sheet, which asks for the reason and warns about refunds.
- * SOLD_OUT is set by the server only.
+ * SOLD_OUT is set by the server only. COMPLETED is offered only for a published, sold-out
+ * or postponed event (see `editorStatusOptions`).
  */
 export const EVENT_STATUSES = ["DRAFT", "PUBLISHED", "COMPLETED"];
 export const APPROVAL_MODES = ["MANUAL", "AUTOMATIC"];

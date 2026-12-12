@@ -61,6 +61,8 @@ export interface WineDetailsDto {
   bottleImageUrl?: string | null
   externalUrl?: string | null
   foodPairing?: string | null
+  /** Language of the free-text `foodPairing` (`"es"`), or null when the wine has none. */
+  foodPairingLanguage?: string | null
   seoName?: string | null
   bestVintageYear?: number | null
   bestVintageRating?: number | null
@@ -80,6 +82,16 @@ export interface WineDetailsDto {
   tanninScore?: number | null
   bodyScore?: number | null
   sweetnessScore?: number | null
+  /** Each grape with its share of the blend (#568); `grapes` stays the names. */
+  grapeComposition?: GrapeShareDto[] | null
+  /** Altitude of the wine's own vineyards in meters (#568); a single value has min = max. */
+  vineyardAltitudeMinMeters?: number | null
+  vineyardAltitudeMaxMeters?: number | null
+}
+
+export interface GrapeShareDto {
+  grape: string
+  percent: number | null
 }
 
 export interface WineryInfoDto {
@@ -138,4 +150,6 @@ export interface WinesPageResponseDto {
   last: boolean
   hasNext: boolean
   hasPrevious: boolean
+  /** False when `totalItems` is a lower bound, cap or estimate ("more than N"); absent on older servers. */
+  totalExact?: boolean
 }

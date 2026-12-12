@@ -12,7 +12,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
-import { Edit3, MapPin, Trash2 } from "lucide-react-native";
+import { Edit3, Trash2 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { AppHeader } from "@/presentation/components/layout";
 import { EmptyState, Skeleton } from "@/presentation/components/ui/Feedback";
@@ -30,6 +30,8 @@ import { ROLES } from "@/shared/config/roles";
 import { editorial, lightTokens, layout, radii, systemColors, wine } from "@/shared/theme/tokens";
 import { textStyles, fontFamilies } from "@/shared/theme/typography";
 import type { AdminRoute } from "@/domain/admin/admin.types";
+import { BrandRefreshControl } from "@/presentation/components/ui/BrandRefreshControl";
+import { useAdminPullRefresh } from "./useAdminPullRefresh";
 
 const PAGE_SIZE = 20;
 
@@ -185,11 +187,12 @@ export function AdminRoutesScreen() {
   const deletion = useSingleAction();
   const debouncedSearch = useDebounce(search, 350);
 
-  const { data, isLoading, isError, refetch } = useAdminRoutes(
+  const { data, isLoading, isError, error, refetch } = useAdminRoutes(
     page,
     PAGE_SIZE,
     debouncedSearch || undefined,
   );
+  const pull = useAdminPullRefresh(refetch);
   const { remove } = useAdminRouteMutations();
   const canDelete = hasRole(ROLES.ADMIN);
   const items: AdminRoute[] = data?.items ?? [];
@@ -267,12 +270,13 @@ export function AdminRoutesScreen() {
           }
           ListEmptyComponent={
             isError ? (
-              <AdminQueryError retry={refetch} />
+              <AdminQueryError error={error} retry={refetch} />
             ) : !isLoading ? (
               <EmptyState
                 title={t("common.noResults")}
                 description={t("admin.routes.noRoutes")}
-                icon={<MapPin size={34} color={editorial.brand} />}
+                compact
+                illustration="route"
               />
             ) : null
           }
@@ -281,6 +285,7 @@ export function AdminRoutesScreen() {
             paddingBottom: insets.bottom + 24,
           }}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
+          refreshControl={<BrandRefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
           showsVerticalScrollIndicator={false}
         />
 

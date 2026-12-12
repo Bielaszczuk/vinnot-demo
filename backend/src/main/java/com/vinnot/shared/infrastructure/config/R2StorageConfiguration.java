@@ -19,6 +19,7 @@ import software.amazon.awssdk.core.checksums.RequestChecksumCalculation;
 import software.amazon.awssdk.core.checksums.ResponseChecksumValidation;
 import java.net.URI;
 import java.time.Duration;
+import java.util.Objects;
 
 @Configuration
 @ConditionalOnProperty(name = "app.storage.provider", havingValue = "r2")
@@ -31,7 +32,12 @@ public class R2StorageConfiguration {
     public S3Client r2Client(@Value("${app.storage.r2.account-id}") String account,
             @Value("${app.storage.r2.access-key-id}") String access,
             @Value("${app.storage.r2.secret-access-key}") String secret) {
-        if (!account.matches("[a-f0-9]{32}") || access.isBlank() || secret.isBlank()) {
+        return client(account, access, secret);
+    }
+
+    /** An R2 S3 client for one account and key: no retries, bounded connections and timeouts. */
+    public static S3Client client(String account, String access, String secret) {
+        if (!hasCredentials(account, access, secret)) {
             throw new IllegalArgumentException("R2 credentials/account are required");
         }
         return S3Client.builder().region(Region.of("auto"))
@@ -45,6 +51,11 @@ public class R2StorageConfiguration {
                 .overrideConfiguration(ClientOverrideConfiguration.builder().apiCallTimeout(Duration.ofSeconds(CALL_SECONDS))
                         .apiCallAttemptTimeout(Duration.ofSeconds(ATTEMPT_SECONDS))
                         .retryStrategy(StandardRetryStrategy.builder().maxAttempts(1).build()).build()).build();
+    }
+
+    public static boolean hasCredentials(String account, String access, String secret) {
+        return Objects.nonNull(account) && account.matches("[a-f0-9]{32}") && Objects.nonNull(access) && !access.isBlank()
+                && Objects.nonNull(secret) && !secret.isBlank();
     }
 
     @Bean("legacyFileStorage")

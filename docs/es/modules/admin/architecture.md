@@ -134,6 +134,11 @@ read-only. El handler compone seis puertos de salida específicos y devuelve:
 - eventos publicados;
 - rutas publicadas.
 
+El total de usuarios y los usuarios activos se cuentan solo para un administrador:
+para un moderador `totalUsers`, `activeUsers` y su alias `users` son `null` y los
+conteos de miembros no se consultan (`GetAdminStatsQuery.includeMembers`, que el
+controlador fija según la autoridad `ROLE_ADMIN`).
+
 La consulta es un fan-in de contadores y no carga agregados completos. Cada
 adapter mantiene el conocimiento de cómo contar su propio módulo. La respuesta
 reúne los conteos de esos puertos dentro de una transacción read-only.
@@ -257,6 +262,11 @@ presentado como delete. Ese último endpoint cancela el agregado en lugar de
 borrar la fila: cancela las inscripciones activas, avisa a quienes asisten y al
 organizador, y conserva las filas para la trazabilidad.
 
+La web y la app publican enviando el nuevo `status` en `PATCH /admin/events/{id}`
+y cancelan con `DELETE /admin/events/{id}`. `PATCH /admin/events/{id}/publish` y
+`PATCH /admin/events/{id}/cancel` son solo de API: ningún cliente los llama, y mantienen
+la misma autorización y las mismas transiciones de dominio para Swagger y scripts.
+
 Al crear, el organizador se resuelve así:
 
 1. usar `organizerId` explícito de la request si existe;
@@ -320,6 +330,12 @@ en `PATCH /admin/routes/{id}`: cada parada se recrea y se recalculan duración y
 distancia. Igual que en otros módulos, el controller delega en
 input ports de `wineroute`; no escribe colecciones de stops directamente.
 
+La web y la app publican y archivan enviando el nuevo `status` en
+`PATCH /admin/routes/{id}`. `POST /admin/routes/{routeId}/stops` (agrega una parada y
+responde 201 con su ID), `PATCH /admin/routes/{id}/publish` y
+`PATCH /admin/routes/{id}/archive` son solo de API: ningún cliente los llama, y mantienen
+la misma autorización y las mismas transiciones de dominio para Swagger y scripts.
+
 Las transiciones y el orden de las paradas se documentan en
 [Rutas enoturísticas](../wine-routes/architecture.md).
 
@@ -355,6 +371,20 @@ Flujo de dependencias:
 `Clock` inyectado. La política pública se lee de la base en cada pedido, así que un
 cambio aplica sin desplegar. Las tablas se describen en el
 [modelo de datos](../../backend/data/database-model.md).
+
+### Orden de las listas
+
+Las listas paginadas del panel (vinos, bodegas, eventos, rutas, usuarios, reseñas, propuestas de vinos) aceptan
+los parámetros opcionales `sortBy` y `sortDirection` (#556; claves en la
+[referencia de API](../../backend/architecture/api.md)). El adaptador web `SortParameters` los traduce a un
+`ListSort` del enum `SortableField` de la lista (un valor de aplicación: la clave de columna y el campo del
+modelo) y rechaza cualquier otro valor con 400 `E1001` (`SortParameterExceptionHandler`). El handler convierte el
+`ListSort` en un `PageQuery`; sin él conserva el orden por defecto de la lista. Los adaptadores de persistencia
+ordenan con `PageMapper`, que termina todo orden en el ID y deja los vacíos al final en los campos que admiten
+nulos. Eventos, rutas y bodegas pasaron su orden por defecto del `ORDER BY` del JPQL al adaptador, con las mismas
+columnas, así un orden pedido lo reemplaza. La lista de vinos pasa el orden a la búsqueda del catálogo como opción
+exclusiva del panel (`type`, `active`, además de los públicos `name` y `rating`); el `GET /wines` público sigue
+rechazando las opciones exclusivas del panel.
 
 ### Consistencia y transacciones
 
@@ -472,7 +502,7 @@ UpdateWineCommandHandler carga por UUID o lanza EntityNotFoundException. Aplica 
 
 | Grupo | Tratamiento del handler |
 |---|---|
-| name, vintage, style, descriptionEs, descriptionEn | `updateBasicInfo` y `replaceDescriptions`, conservando valores omitidos |
+| name, vintage, style, descriptionEs, descriptionEn | `updateBasicInfo` y `replaceDescriptions`, conservando valores omitidos; una añada cambiada anterior a 1900 responde 400 `INVALID_VINTAGE`, una guardada sin cambios se conserva |
 | alcohol, serving temperature, price range | `updateServingInfo` con value objects que combinan cambios y valores actuales |
 | grapes, allergens, imageUrl | actualiza campos presentes; arrays vacíos vacían la colección |
 | wineryId, wineType | aplica sólo si no es null |
@@ -539,6 +569,16 @@ Los ViewModels `useAdmin*ViewModel` coordinan listados, modal/draft y mutations.
 Los hooks usan claves administrativas y públicas separadas; las mutaciones
 invalidan ambas familias según la entidad modificada, además de estadísticas
 en altas y eliminaciones.
+
+Las tablas de vinos, bodegas, eventos, rutas, usuarios, reseñas y vinos enviados
+se ordenan por columna: `SortableHeader` convierte en botón cada columna que el
+backend puede ordenar, `useUrlSort` mantiene `sortBy` y `sortDirection` en la URL
+(solo las claves que acepta la lista) y los view models los envían solo cuando se
+eligió una columna; sin ellos cada lista conserva el orden por defecto del backend
+([Orden de las listas](#orden-de-las-listas)). Un `400` que nombra `sortBy` o
+`sortDirection` limpia el orden con un aviso. El historial de anuncios y las tablas
+de resultados y de interacción de push cargan todas las filas, así que
+`useClientSort` las ordena en el navegador.
 
 ### Edición segura y actualización de vistas
 

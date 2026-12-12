@@ -3,6 +3,7 @@ package com.vinnot.user.infrastructure.persistence.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
+import org.hibernate.annotations.BatchSize;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
@@ -39,6 +40,7 @@ public class RoleJpaEntity {
     private Instant updatedAt;
 
     @ManyToMany(fetch = FetchType.EAGER)
+    @BatchSize(size = UserJpaEntity.ROLE_BATCH_SIZE)
     @JoinTable(
             name = "role_permissions",
             joinColumns = @JoinColumn(name = "role_id"),

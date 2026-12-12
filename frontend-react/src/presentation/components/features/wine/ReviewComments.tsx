@@ -1,3 +1,4 @@
+import { EmptyState } from '@components/ui/EmptyState'
 import { PublicationStatus } from "../community/PublicationStatus";
 import { CommunityActions } from '../community/CommunityActions'
 /**
@@ -43,6 +44,9 @@ export function ReviewComments({ wineId, reviewId, onCommentsCountChanged }: Rev
   const createComment = useCreateReviewComment()
   const deleteComment = useDeleteReviewComment()
   const lastReportedCountRef = useRef<number | null>(null)
+  // Two quick Enter presses fire before the pending state re-renders, so the guard is synchronous.
+  const submittingRef = useRef(false)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!onCommentsCountChanged) return
@@ -57,8 +61,9 @@ export function ReviewComments({ wineId, reviewId, onCommentsCountChanged }: Rev
 
   const submitComment = async () => {
     const content = newComment.trim()
-    if (!isAuthenticated || !content) return
+    if (!isAuthenticated || !content || submittingRef.current) return
 
+    submittingRef.current = true
     try {
       await createComment.mutateAsync({ wineId, reviewId, content })
       setNewComment('')
@@ -66,6 +71,8 @@ export function ReviewComments({ wineId, reviewId, onCommentsCountChanged }: Rev
     } catch (error) {
       console.error('Error submitting comment:', error)
       addToast({ type: 'error', message: t('reviews.comments.errorPost') })
+    } finally {
+      submittingRef.current = false
     }
   }
 
@@ -81,6 +88,9 @@ export function ReviewComments({ wineId, reviewId, onCommentsCountChanged }: Rev
 
     try {
       await deleteComment.mutateAsync({ wineId, reviewId, commentId })
+      addToast({ type: 'success', message: t('reviews.comments.deleted') })
+      // The deleted comment took the focused button with it; keep keyboard users in the thread.
+      inputRef.current?.focus()
     } catch (error) {
       console.error('Error deleting comment:', error)
       addToast({ type: 'error', message: t('reviews.comments.errorDelete') })
@@ -158,7 +168,7 @@ export function ReviewComments({ wineId, reviewId, onCommentsCountChanged }: Rev
       )}
 
       {!isLoading && comments.length === 0 && (
-        <p className="py-1 text-xs text-gray-500">{t('reviews.comments.empty')}</p>
+        <EmptyState compact illustration="noReviews" title={t('reviews.comments.empty')} />
       )}
       {isAuthenticated ? (
         <div className="flex items-start gap-2">
@@ -173,6 +183,7 @@ export function ReviewComments({ wineId, reviewId, onCommentsCountChanged }: Rev
 
           <div className="flex flex-1 gap-2">
             <input
+              ref={inputRef}
               type="text"
               maxLength={2000}
               value={newComment}

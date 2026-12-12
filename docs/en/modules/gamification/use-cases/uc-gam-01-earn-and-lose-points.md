@@ -21,7 +21,7 @@
 ## Main flow
 
 1. The person does something that earns points, such as publishing an approved review.
-2. The owning module's use case (reviews, cellar, wines, events or users) calls its points port; its `Gamification*PointsAdapter` turns it into an `AwardPointsCommand` with the source and source key.
+2. The owning module's use case (reviews, cellar, wines, events, users or community) calls its points port; its `Gamification*PointsAdapter` turns it into an `AwardPointsCommand` with the source and source key.
 3. `AwardPointsCommandHandler` locks the person's points account.
 4. If an active award with the same person, source and key already exists, it ends without changes.
 5. `PointSource.grant` computes the points: first the source's daily limit, then the global cap of 40, with the day in the person's time zone.
@@ -31,7 +31,7 @@
 ## Alternative flows
 
 - 4a. The same action arrives again with the same key: nothing is added.
-- 5a. The source's daily limit was reached (5 likes, 3 comments, 3 scans or 3 cellar entries): it grants 0 and leaves no trace, so the action can earn another day.
+- 5a. The source's daily limit was reached (5 likes, 3 comments, 3 scans, 3 cellar entries or 10 followers): it grants 0 and leaves no trace, so the action can earn another day.
 - 5b. The global cap of 40 was reached: the last award is clamped to what is left; an approved wine still earns because it is outside the cap.
 - 1a. The content is deleted or removed by moderation: `revoke` takes back exactly what was granted; deleting a review also revokes its received likes; creating it again awards again.
 - 1b. A review goes back to `PENDING`: the review, its note and its likes are revoked; approval awards them again under the same keys, within that day's caps.
@@ -69,7 +69,7 @@ sequenceDiagram
 | Layer | Location |
 |---|---|
 | Backend | [`AwardPointsCommandHandler.java`](../../../../../backend/src/main/java/com/vinnot/gamification/application/command/handler/AwardPointsCommandHandler.java), [`PointSource.java`](../../../../../backend/src/main/java/com/vinnot/gamification/domain/model/PointSource.java), [`PointsAccount.java`](../../../../../backend/src/main/java/com/vinnot/gamification/domain/model/PointsAccount.java), [`JdbcPointsLedger.java`](../../../../../backend/src/main/java/com/vinnot/gamification/infrastructure/persistence/JdbcPointsLedger.java) |
-| Other modules' adapters | [`GamificationReviewPointsAdapter.java`](../../../../../backend/src/main/java/com/vinnot/review/infrastructure/gamification/GamificationReviewPointsAdapter.java), [`GamificationCellarPointsAdapter.java`](../../../../../backend/src/main/java/com/vinnot/cellar/infrastructure/gamification/GamificationCellarPointsAdapter.java), [`GamificationWineContributionPointsAdapter.java`](../../../../../backend/src/main/java/com/vinnot/wine/infrastructure/gamification/GamificationWineContributionPointsAdapter.java), [`GamificationEventRegistrationPointsAdapter.java`](../../../../../backend/src/main/java/com/vinnot/event/infrastructure/gamification/GamificationEventRegistrationPointsAdapter.java), [`GamificationProfilePointsAdapter.java`](../../../../../backend/src/main/java/com/vinnot/user/infrastructure/gamification/GamificationProfilePointsAdapter.java) |
+| Other modules' adapters | [`GamificationReviewPointsAdapter.java`](../../../../../backend/src/main/java/com/vinnot/review/infrastructure/gamification/GamificationReviewPointsAdapter.java), [`GamificationCellarPointsAdapter.java`](../../../../../backend/src/main/java/com/vinnot/cellar/infrastructure/gamification/GamificationCellarPointsAdapter.java), [`GamificationWineContributionPointsAdapter.java`](../../../../../backend/src/main/java/com/vinnot/wine/infrastructure/gamification/GamificationWineContributionPointsAdapter.java), [`GamificationEventRegistrationPointsAdapter.java`](../../../../../backend/src/main/java/com/vinnot/event/infrastructure/gamification/GamificationEventRegistrationPointsAdapter.java), [`GamificationProfilePointsAdapter.java`](../../../../../backend/src/main/java/com/vinnot/user/infrastructure/gamification/GamificationProfilePointsAdapter.java), [`GamificationFollowerPointsAdapter.java`](../../../../../backend/src/main/java/com/vinnot/community/infrastructure/gamification/GamificationFollowerPointsAdapter.java) |
 | Data | [`V70__points_and_wax_seal_emblems.sql`](../../../../../backend/src/main/resources/db/migration/V70__points_and_wax_seal_emblems.sql) |
 
 ## Automated tests

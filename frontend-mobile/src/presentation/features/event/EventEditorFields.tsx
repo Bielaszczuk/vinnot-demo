@@ -14,7 +14,9 @@ import { Button } from "@/presentation/components/ui/Button";
 import { CoverImagePicker } from "@/presentation/components/features/media/CoverImagePicker";
 import { LocationPickerMap } from "@/presentation/components/features/location/LocationPickerMap";
 import { EventDateTimeField } from "./EventDateTimeField";
-import { EVENT_TYPES, EVENT_STATUSES, type EventSheetFormValues } from "./EventEditor.contracts";
+import { EVENT_TYPES, type EventSheetFormValues } from "./EventEditor.contracts";
+import { editorStatusOptions, isEventFinal } from "@/domain/event/eventEditor";
+import { formatHoldDuration } from "./holdDuration";
 import { vinnotColors as colors, vinnotFonts as fonts } from "@/shared/theme/vinnotTheme";
 import { ToggleRow } from "@/presentation/components/ui/Switch";
 import { fontSizes } from "@/shared/theme/typography";
@@ -54,6 +56,8 @@ type Props = {
   runGeocode: () => Promise<void>;
   isGeocoding: boolean;
   onLocationChange: (latitude: number, longitude: number) => void;
+  /** Saved status of the event being edited; absent while creating one. */
+  currentStatus?: string | null;
 };
 export function EventEditorFields({
   form,
@@ -65,6 +69,7 @@ export function EventEditorFields({
   runGeocode,
   isGeocoding,
   onLocationChange,
+  currentStatus,
 }: Props) {
   const paymentSetup = usePaymentAccountSetup(active);
   const { t } = useTranslation();
@@ -90,6 +95,13 @@ export function EventEditorFields({
   });
   const options = (items: string[], prefix: string) =>
     items.map((value) => ({ value, label: t(`${prefix}.${value}`) }));
+  const holdMinutes = Number(values.registrationHoldMinutes);
+  const holdHint = [
+    t("eventEditor.holdHelp"),
+    values.registrationHoldMinutes.trim() && Number.isSafeInteger(holdMinutes) && holdMinutes > 0
+      ? t("eventEditor.holdEquals", { duration: formatHoldDuration(holdMinutes, t) })
+      : "",
+  ].filter(Boolean).join(" ");
   const typeOptions = EVENT_TYPES.map((value) => ({ id: value, label: t(`events.types.${value}`) }));
   return (
     <>
@@ -141,13 +153,14 @@ export function EventEditorFields({
         />
         <ChoiceChips
           label={t("partner.fields.status")}
-          options={[...new Set([...EVENT_STATUSES, values.status])].map((value) => ({
+          options={editorStatusOptions(currentStatus).map((value) => ({
             value,
             label: t(`events.statusLabels.${value.toLowerCase()}`),
           }))}
           value={values.status}
           onChange={(value) => setValue("status", value, { shouldDirty: true })}
         />
+        {isEventFinal(currentStatus) && <Text style={styles.hint}>{t("eventEditor.statusFinal")}</Text>}
         {(["startDate", "endDate"] as const).map((name) => (
           <Controller
             key={name}
@@ -226,6 +239,9 @@ export function EventEditorFields({
           label={t("partner.fields.contactEmail")}
           keyboardType="email-address"
           autoCapitalize="none"
+          autoCorrect={false}
+          spellCheck={false}
+          autoComplete="email"
           maxLength={255}
         />
         <Field
@@ -242,6 +258,8 @@ export function EventEditorFields({
           label={t("partner.fields.websiteUrl")}
           keyboardType="url"
           autoCapitalize="none"
+          autoCorrect={false}
+          spellCheck={false}
           maxLength={500}
         />
       </FormSection>
@@ -345,6 +363,7 @@ export function EventEditorFields({
                 value={field.value}
                 onChange={field.onChange}
                 optional
+                defaultValue={values.startDate}
               />
               {fieldState.error && <Text style={styles.error}>{fieldState.error.message}</Text>}
             </View>
@@ -377,7 +396,7 @@ export function EventEditorFields({
           control={control}
           name="registrationHoldMinutes"
           label={t("partner.registration.holdMinutes")}
-          hint={t("eventEditor.holdHelp")}
+          hint={holdHint}
           keyboardType="number-pad"
         />
       </FormSection>

@@ -146,3 +146,19 @@ it("honours the server retry deadline without losing the draft", async () => {
     vi.useRealTimers();
   }
 });
+
+it("sends the message, name and email without surrounding spaces", async () => {
+  vi.mocked(supportService.submit).mockResolvedValue("one");
+  const { result } = renderHook(() => useSupportForm(undefined, "es"));
+  act(() => { result.current.setForm({ ...valid, name: "  Ana ", email: " ana@example.org ", message: "   Hola, una consulta  " }); });
+  await act(async () => { await result.current.submit(); });
+  expect(supportService.submit).toHaveBeenCalledWith(expect.objectContaining({ name: "Ana", email: "ana@example.org", message: "Hola, una consulta" }));
+});
+
+it("asks to complete a message that only has spaces instead of sending it", async () => {
+  const { result } = renderHook(() => useSupportForm(undefined, "es"));
+  act(() => { result.current.setForm({ ...valid, message: "    " }); });
+  await act(async () => { await result.current.submit(); });
+  expect(result.current.error).toBe("invalid");
+  expect(supportService.submit).not.toHaveBeenCalled();
+});

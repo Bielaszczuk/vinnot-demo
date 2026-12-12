@@ -139,12 +139,14 @@ export function useReviewEventRegistration() {
       action,
       paymentMethod,
       organizerNote,
+      organizerNoteCode,
     }: {
       eventId: string;
       registrationId: string;
       action: EventRegistrationAction;
       paymentMethod?: EventPaymentMethod;
       organizerNote?: string;
+      organizerNoteCode?: string;
     }) =>
       trigger({
         key: "event.reviewRegistration",
@@ -154,6 +156,7 @@ export function useReviewEventRegistration() {
           action,
           paymentMethod,
           organizerNote,
+          organizerNoteCode,
         },
       }),
     state,

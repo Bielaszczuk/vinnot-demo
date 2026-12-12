@@ -29,7 +29,7 @@
 ## Flujos alternativos
 
 - 2a. No hay sesión guardada: el cliente queda anónimo.
-- 3a. Renovación rechazada (vencida, revocada o cuenta bloqueada): se limpia la sesión.
+- 3a. Renovación rechazada (vencida, revocada o cuenta bloqueada): se limpia la sesión. En la web, cuando el token ya no puede renovar nunca (por ejemplo, después de cambiar la contraseña), la respuesta 422 además expira la cookie de refresh, así las cargas anónimas siguientes no repiten la renovación.
 - 3b. Error de red, 429 o 5xx en la app: se conserva la identidad guardada y se reintenta después.
 
 ## Reglas de negocio

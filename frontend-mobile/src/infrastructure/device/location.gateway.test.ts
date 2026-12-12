@@ -78,3 +78,15 @@ it("maps country codes and handles missing geocoding data", async () => {
   await expect(locationGateway.reverseGeocode(coordinates)).resolves.toEqual({ country: null, isoCountryCode: null });
   await expect(locationGateway.reverseGeocode(coordinates)).resolves.toBeNull();
 });
+
+it.each([
+  ["granted", true, { status: "granted", canAskAgain: true }],
+  ["undetermined", true, { status: "undetermined", canAskAgain: true }],
+  ["denied", false, { status: "denied", canAskAgain: false }],
+] as const)("reads a %s permission without prompting", async (status, canAskAgain, expected) => {
+  jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue({
+    granted: status === "granted", canAskAgain, status, expires: "never",
+  } as Location.LocationPermissionResponse);
+  await expect(locationGateway.getForegroundPermission()).resolves.toEqual(expected);
+  expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+});

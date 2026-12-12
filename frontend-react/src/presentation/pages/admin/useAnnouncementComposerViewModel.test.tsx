@@ -82,6 +82,18 @@ describe('announcement composer', () => {
     expect(result.current.draft.versions.es).toEqual({ title: '', body: '' })
   })
 
+  it('sends once and confirms once when Send is pressed twice before the first answer', async () => {
+    mocks.send.mockResolvedValue({ recipients: 4 })
+    const { result } = renderHook(useAnnouncementComposerViewModel)
+    write(result)
+    act(() => result.current.openConfirm())
+
+    await act(() => Promise.all([result.current.send(), result.current.send()]))
+
+    expect(mocks.send).toHaveBeenCalledTimes(1)
+    expect(mocks.toast).toHaveBeenCalledTimes(1)
+  })
+
   it('retries the same draft with the same request id and an edited draft with a new one', async () => {
     mocks.send.mockRejectedValue(new Error('offline'))
     mocks.errorCode.mockReturnValue(null)

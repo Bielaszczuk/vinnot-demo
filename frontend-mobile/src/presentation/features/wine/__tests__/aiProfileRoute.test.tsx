@@ -42,9 +42,7 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 
 jest.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string, fallback?: string) => fallback ?? key,
-  }),
+  useTranslation: () => ({ t: (key: string) => key }),
 }));
 
 jest.mock("@/presentation/navigation/guards", () => ({
@@ -112,9 +110,10 @@ jest.mock("@/presentation/components/ui/Card", () => {
 jest.mock("@/presentation/components/ui/Feedback", () => {
   const mockReact = jest.requireActual<typeof import("react")>("react");
   return {
-    EmptyState: ({ title, description, action }: {
-      title: string; description?: string; action?: { label: string; onPress: () => void };
+    EmptyState: ({ title, description, action, illustration }: {
+      title: string; description?: string; action?: { label: string; onPress: () => void }; illustration?: string;
     }) => mockReact.createElement("View", null,
+      illustration ? mockReact.createElement("Text", { testID: `illustration-${illustration}` }, illustration) : null,
       mockReact.createElement("Text", null, title),
       description ? mockReact.createElement("Text", null, description) : null,
       action ? mockReact.createElement("Text", { onPress: action.onPress }, action.label) : null),
@@ -141,7 +140,8 @@ describe("AI profile route", () => {
     const screen = render(<AiProfileRoute />);
 
     expect(screen.getByText("wines.aiProfileLoadError")).toBeTruthy();
-    expect(screen.queryByText("Generar perfil")).toBeNull();
+    expect(screen.getByTestId("illustration-server")).toBeTruthy();
+    expect(screen.queryByText("wineDetails.generateProfile")).toBeNull();
     fireEvent.press(screen.getByText("common.retry"));
     expect(mockRefetchProfile).toHaveBeenCalledTimes(1);
     expect(mockGenerateInitial).not.toHaveBeenCalled();
@@ -167,7 +167,7 @@ describe("AI profile route", () => {
       (args[1] as { onError: (e: unknown) => void }).onError(error);
     });
     const screen = render(<AiProfileRoute />);
-    fireEvent.press(screen.getByText("Generar perfil"));
+    fireEvent.press(screen.getByText("wineDetails.generateProfile"));
 
     expect(mockJourneyCancel).toHaveBeenCalledTimes(1);
     expect(mockShowError).toHaveBeenCalledWith(key);
@@ -201,8 +201,9 @@ describe("AI profile route", () => {
 
     expect(screen.getByText("wines.aiProfileUnavailable")).toBeTruthy();
     expect(screen.getByText("wines.aiProfileUnavailableDescription")).toBeTruthy();
+    expect(screen.getByTestId("illustration-aiProfileEmpty")).toBeTruthy();
     expect(screen.queryByText("Not found")).toBeNull();
-    fireEvent.press(screen.getByText("Generar perfil"));
+    fireEvent.press(screen.getByText("wineDetails.generateProfile"));
     expect(mockGenerateInitial).toHaveBeenCalledTimes(1);
   });
 
@@ -230,8 +231,22 @@ describe("AI profile route", () => {
     mockProfileStatus = "GENERATED";
     const screen = render(<AiProfileRoute />);
     fireEvent.press(screen.getByText("admin.aiProfile.editFullProfile"));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: "/(app)/admin/wines/[id]/ai-profile", params: { id: "wine-1" } });
+    // The editor stays in the wines stack: pushed into the admin stack it opened beneath the scanner's
+    // full-screen modal, where the profile of a scanned wine lives, and the button seemed to do nothing.
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: "/(app)/(tabs)/wines/[id]/ai-profile-editor",
+      params: { id: "wine-1" },
+    });
     expect(mockGenerateInitial).not.toHaveBeenCalled();
+  });
+  it("serves the role-guarded admin profile editor on the wines stack route", () => {
+    const { AdminWineAiProfileRoute } = jest.requireActual<
+      typeof import("@/presentation/features/admin/AdminWineAiProfileScreen")
+    >("@/presentation/features/admin/AdminWineAiProfileScreen");
+    const editorRoute = jest.requireActual<{ default: unknown }>(
+      "../../../../../app/(app)/(tabs)/wines/[id]/ai-profile-editor",
+    );
+    expect(editorRoute.default).toBe(AdminWineAiProfileRoute);
   });
   it.each([ROLES.USER, ROLES.PARTNER])("does not expose profile editing to %s", role => {
     mockRoles = [role];

@@ -113,11 +113,13 @@ describe("admin.service", () => {
     expect(detail.reasonCode).toBe("LOW_CONFIDENCE");
     await adminService.decideWineSubmission("submission-1", {
       decision: "REJECT",
-      reason: "Unreadable label",
+      reasonCode: "OTHER",
+      note: "Unreadable label",
     });
     expect(adminApiClientMock.decideWineSubmission).toHaveBeenCalledWith("submission-1", {
       decision: "REJECT",
-      reason: "Unreadable label",
+      reasonCode: "OTHER",
+      note: "Unreadable label",
     });
     await expect(adminService.getWineSubmissionImage("submission-1")).resolves.toContain(
       "data:image/jpeg",
@@ -218,7 +220,7 @@ describe("admin.service", () => {
     expect(mapAdminWineFromRawMock).toHaveBeenCalledTimes(4);
     expect(mapAdminEventFromRawMock).toHaveBeenCalledTimes(3);
     expect(adminApiClientMock.deleteEvent).toHaveBeenCalledWith("event-1");
-    expect(adminApiClientMock.deleteEvent).toHaveBeenCalledWith("event-2", { reason: "WEATHER" });
+    expect(adminApiClientMock.deleteEvent).toHaveBeenCalledWith("event-2", { reasonCode: "WEATHER" });
   });
 
   it("delegates winery, route, review, catalog and user administration", async () => {

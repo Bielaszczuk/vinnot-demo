@@ -22,7 +22,7 @@ export function useUpdateEvent() {
     onSuccess: (_, { id }) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.events.detail(id) })
       void queryClient.invalidateQueries({ queryKey: queryKeys.events.lists() })
-      void queryClient.invalidateQueries({ queryKey: [...queryKeys.events.all, 'nearby'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.events.allNearby() })
     },
   })
 }

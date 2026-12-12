@@ -7,7 +7,7 @@
 | Plataformas | Web, APK |
 | Actores | Usuario autenticado |
 | IDs en Lucidchart | [WEB UC-EVT-07](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [APK UC-EVT-07](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit) |
-| Requisitos | [`RF-WEB-EVT-15`](../requirements.md) |
+| Requisitos | [`RF-WEB-EVT-15`](../requirements.md), [`RF-APK-EVT-16`](../requirements.md) |
 | Casos de prueba | [`CP-EVT-29`](../testing.md), [`CP-EVT-30`](../testing.md), [`CP-EVT-31`](../testing.md), [`CP-EVT-32`](../testing.md) |
 
 ## Precondiciones
@@ -37,6 +37,7 @@
 - Cada persona ve solo sus inscripciones, en cualquier estado.
 - Páginas de hasta 50; las respuestas no se guardan en caché.
 - No hay código QR ni control de ingreso: la referencia identifica la entrada.
+- Cada entrada trae `lastPaymentAttemptStatus`, el estado de Mercado Pago de su último pago observado (`REJECTED` después de una tarjeta rechazada, `null` si no se observó ningún pago), leído en la misma consulta que la página. Mientras la inscripción sigue esperando el pago, un intento `REJECTED` o `CANCELLED` se muestra como «Pago rechazado» o «Pago cancelado» en vez de «Pendiente», junto a «Pagar con Mercado Pago».
 
 ## Diagrama
 
@@ -62,12 +63,12 @@ Diagrama de componentes en Lucidchart: [WEB UC-EVT-07](https://lucid.app/lucidch
 | Capa | Ubicación |
 |---|---|
 | Endpoints | `GET /me/tickets`, `GET /me/tickets/{registrationId}` |
-| Backend | [`MyTicketsController.java`](../../../../../backend/src/main/java/com/vinnot/event/infrastructure/web/controller/MyTicketsController.java), [`GetMyTicketsQueryHandler.java`](../../../../../backend/src/main/java/com/vinnot/event/application/query/handler/GetMyTicketsQueryHandler.java), [`PostgresEventTicketReader.java`](../../../../../backend/src/main/java/com/vinnot/event/infrastructure/persistence/adapter/PostgresEventTicketReader.java) |
+| Backend | [`MyTicketsController.java`](../../../../../backend/src/main/java/com/vinnot/event/infrastructure/web/controller/MyTicketsController.java), [`GetMyTicketsQueryHandler.java`](../../../../../backend/src/main/java/com/vinnot/event/application/query/handler/GetMyTicketsQueryHandler.java), [`PostgresEventTicketReader.java`](../../../../../backend/src/main/java/com/vinnot/event/infrastructure/persistence/adapter/PostgresEventTicketReader.java), [`PostgresRegistrationPaymentAttemptReader.java`](../../../../../backend/src/main/java/com/vinnot/event/infrastructure/persistence/adapter/PostgresRegistrationPaymentAttemptReader.java) |
 | Web | [`MyTicketsPage.tsx`](../../../../../frontend-react/src/presentation/pages/events/MyTicketsPage.tsx), [`useMyTicketDetailsViewModel.ts`](../../../../../frontend-react/src/presentation/pages/events/useMyTicketDetailsViewModel.ts), [`eventTickets.service.ts`](../../../../../frontend-react/src/application/services/eventTickets.service.ts), [`eventTickets.client.ts`](../../../../../frontend-react/src/infrastructure/api/clients/eventTickets.client.ts) |
 | App | [`MyTicketsScreen.tsx`](../../../../../frontend-mobile/src/presentation/features/event/MyTicketsScreen.tsx), [`useMyTickets.ts`](../../../../../frontend-mobile/src/presentation/hooks/queries/event/useMyTickets.ts), [`eventTickets.service.ts`](../../../../../frontend-mobile/src/application/services/eventTickets.service.ts), [`eventTickets.client.ts`](../../../../../frontend-mobile/src/infrastructure/api/clients/eventTickets.client.ts) |
 
 ## Tests automáticos
 
-- Backend: [`GetMyTicketsQueryHandlerTest.java`](../../../../../backend/src/test/java/com/vinnot/event/application/query/handler/GetMyTicketsQueryHandlerTest.java)
+- Backend: [`GetMyTicketsQueryHandlerTest.java`](../../../../../backend/src/test/java/com/vinnot/event/application/query/handler/GetMyTicketsQueryHandlerTest.java), [`PaymentSettlementPostgresIntegrationTest.java`](../../../../../backend/src/test/java/com/vinnot/payment/infrastructure/persistence/PaymentSettlementPostgresIntegrationTest.java)
 - Web: [`MyTicketsPage.test.tsx`](../../../../../frontend-react/src/presentation/pages/events/MyTicketsPage.test.tsx), [`eventTickets.service.test.ts`](../../../../../frontend-react/src/application/services/eventTickets.service.test.ts)
 - App: [`MyTicketsScreen.test.tsx`](../../../../../frontend-mobile/src/presentation/features/event/MyTicketsScreen.test.tsx), [`MyTicketsNavigation.test.tsx`](../../../../../frontend-mobile/src/presentation/features/event/MyTicketsNavigation.test.tsx)

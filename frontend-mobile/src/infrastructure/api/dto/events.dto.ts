@@ -35,7 +35,7 @@ export type EventCancellationReasonDto =
 
 /** Optional body of DELETE /partner/events/{id} and DELETE /admin/events/{id}. */
 export interface CancelEventRequestDto {
-  reason: EventCancellationReasonDto;
+  reasonCode: EventCancellationReasonDto;
   note?: string;
 }
 
@@ -57,6 +57,14 @@ export type EventPaymentStatusDto =
   | "REJECTED"
   | "PAY_AT_VENUE"
   | "REFUNDED";
+export type EventPaymentAttemptStatusDto =
+  | "PENDING"
+  | "APPROVED"
+  | "REJECTED"
+  | "CANCELLED"
+  | "REFUNDED"
+  | "CHARGED_BACK"
+  | "IN_MEDIATION";
 export type EventPaymentMethodDto = "FREE" | "TRANSFER" | "QR" | "CASH" | "MERCADO_PAGO";
 export type EventRegistrationActionDto =
   | "APPROVE"
@@ -87,6 +95,8 @@ export interface EventSummaryDto {
   organizerName?: string | null;
   organizerId?: string | null;
   distanceKm?: number | null;
+  /** Spots held by pending registrations; `availableSpots` already subtracts them. */
+  heldAttendees?: number;
 }
 
 export interface EventDetailsDto extends EventSummaryDto {
@@ -96,7 +106,6 @@ export interface EventDetailsDto extends EventSummaryDto {
   contactEmail?: string | null;
   contactPhone?: string | null;
   websiteUrl?: string | null;
-  heldAttendees: number;
   currency: string;
   registrationDeadline?: string | null;
   maxTicketsPerRegistration: number;
@@ -132,6 +141,8 @@ export interface EventRegistrationDto {
   totalAmount?: number | null;
   currency: string;
   organizerNote?: string | null;
+  /** Preset reason the organizer picked (reject/waitlist), translated by status on display. */
+  organizerNoteCode?: string | null;
   expiresAt?: string | null;
   approvedAt?: string | null;
   confirmedAt?: string | null;
@@ -141,6 +152,8 @@ export interface EventRegistrationDto {
   updatedAt: string;
   externallyManagedPayment?: boolean;
   contactActionUrl?: string | null;
+  /** Mercado Pago status of the latest observed payment; null when none was observed. */
+  lastPaymentAttemptStatus?: EventPaymentAttemptStatusDto | null;
 }
 
 export interface CreateEventRequestDto {
@@ -193,6 +206,8 @@ export interface ReviewEventRegistrationRequestDto {
   action: EventRegistrationActionDto;
   paymentMethod?: EventPaymentMethodDto;
   organizerNote?: string;
+  /** Preset reason of a rejection or waitlist; the attendee reads it in their own language. */
+  organizerNoteCode?: string;
 }
 
 export interface ReportEventPaymentRequestDto {

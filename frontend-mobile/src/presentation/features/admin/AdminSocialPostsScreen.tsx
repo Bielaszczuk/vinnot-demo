@@ -27,12 +27,15 @@ import { socialPostStyles } from "./social-posts/socialPostStyles";
 import { useAdminSocialPostsViewModel } from "./social-posts/useAdminSocialPostsViewModel";
 import { useSocialPostSettingsViewModel } from "./social-posts/useSocialPostSettingsViewModel";
 import { Share2 } from "lucide-react-native";
+import { BrandRefreshControl } from "@/presentation/components/ui/BrandRefreshControl";
+import { useAdminPullRefresh } from "./useAdminPullRefresh";
 
 function AdminSocialPostsScreenContent() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const vm = useAdminSocialPostsViewModel();
   const settings = useSocialPostSettingsViewModel();
+  const pull = useAdminPullRefresh(vm.refetch, settings.refetchPillars, settings.refetchAccounts);
   const { t } = vm;
   return (
     <View style={styles.screen}>
@@ -40,6 +43,7 @@ function AdminSocialPostsScreenContent() {
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
         keyboardShouldPersistTaps="handled"
+        refreshControl={<BrandRefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
         showsVerticalScrollIndicator={false}
       >
         <AdminPageHero title={t("admin.socialPosts.title")} subtitle={t("admin.socialPosts.subtitle")} icon={Share2} />

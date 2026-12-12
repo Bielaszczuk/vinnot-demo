@@ -12,6 +12,7 @@ import { mapWineSummaryFromDto } from '@domain/wine/wine.mappers'
 import type { Winery, WinerySummary, WineryFilter } from '@domain/winery/winery.types'
 import type { WineSummary } from '@domain/wine/wine.types'
 import type { PageMeta } from '@api/api.types'
+import { mapPageMeta } from './pageMeta'
 
 export interface WineriesResult {
   wineries: WinerySummary[]
@@ -81,14 +82,7 @@ export const wineriesService = {
 
     return {
       wines: items.map(mapWineSummaryFromDto),
-      pagination: {
-        pageNumber: response.pageNumber ?? page,
-        pageSize: response.pageSize ?? pageSize,
-        totalItems: Number(response.totalItems ?? 0),
-        totalPages: response.totalPages ?? 0,
-        hasNext: response.hasNext ?? false,
-        hasPrevious: response.hasPrevious ?? false,
-      },
+      pagination: mapPageMeta(response, page, pageSize),
     }
   },
 }

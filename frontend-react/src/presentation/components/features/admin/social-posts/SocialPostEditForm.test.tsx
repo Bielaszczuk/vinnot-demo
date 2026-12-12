@@ -9,7 +9,7 @@ vi.mock('react-i18next', () => ({
 afterEach(cleanup)
 
 const handlers = {
-  onChange: vi.fn(), onSlideChange: vi.fn(), onAddSlide: vi.fn(), onRemoveSlide: vi.fn(), onSave: vi.fn(), onCancel: vi.fn(),
+  onChange: vi.fn(), onSlideChange: vi.fn(), onSlideDesignChange: vi.fn(), onAddSlide: vi.fn(), onRemoveSlide: vi.fn(), onSave: vi.fn(), onCancel: vi.fn(),
 }
 const draft = {
   hook: 'Gancho', slides: [{ title: 'Uno', body: 'Primero.' }, { title: 'Dos', body: 'Segundo.' }, { title: 'Tres', body: 'Tercero.' }],
@@ -34,6 +34,9 @@ describe('social post edit form', () => {
     fireEvent.change(screen.getAllByLabelText('admin.socialPosts.editor.slideBody')[2]!, { target: { value: 'Tercero bis.' } })
     expect(handlers.onSlideChange).toHaveBeenNthCalledWith(1, 1, 'title', 'Dos bis')
     expect(handlers.onSlideChange).toHaveBeenNthCalledWith(2, 2, 'body', 'Tercero bis.')
+
+    fireEvent.change(screen.getAllByLabelText('admin.socialPosts.design.layout')[0]!, { target: { value: 'SPOT' } })
+    expect(handlers.onSlideDesignChange).toHaveBeenCalledWith(0, { layout: 'SPOT', spot: null, versusSpot: null, chart: null })
 
     fireEvent.click(screen.getByText('admin.socialPosts.editor.addSlide'))
     expect(handlers.onAddSlide).toHaveBeenCalledTimes(1)

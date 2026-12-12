@@ -17,7 +17,7 @@ where wineries and organizers publish their activities and sell their tickets.
 |---|---|---|---|---|
 | O1 | Publish a wine catalog with search and filters on the web and in the app | Search by type, region, country, winery, grape and rating on both platforms | Implemented | [Wines](../modules/wines/README.md) |
 | O2 | Identify a wine from a photo of its label | On-device OCR scanning and catalog matching | Implemented in the app | [Label scanning](../modules/wines/README.md) |
-| O3 | Cover the product with traceable requirements | 117 use cases, 169 web and 193 app requirements, each with test cases | Verified | [Global traceability matrix](../modules/traceability.md) |
+| O3 | Cover the product with traceable requirements | 145 use cases, 233 web and 239 app requirements, each with test cases | Verified | [Global traceability matrix](../modules/traceability.md) |
 | O4 | Sell event tickets | Mercado Pago checkout, ticket on the phone, refunds and a 3% commission | Implemented | [Payments](../modules/payments/README.md) |
 | O5 | Publish the app in both stores | Version 0.2.2 available on the App Store and Google Play | Implemented | [Product access](deliverables-and-access.md) |
 | O6 | Run at a low monthly cost | One host per environment and development switched off at night | Implemented | [Low-cost development operations](../infra/operations/low-cost-dev.md) and [Costs](../business/README.md) |
@@ -123,6 +123,7 @@ timeline
 | Documentation site published | 21 October 2026 | Verified |
 | App 0.2.0 on Expo SDK 58 sent to the stores | 25 October 2026 | Verified |
 | App 0.2.2 with the Expo SDK 58.0.21 native patches | Version set on 28 October 2026 | Implemented |
+| App 0.2.3 with React Native 0.88.1, the Expo SDK 58.0.25 patches and localized iOS permission prompts | Version set on 14 November 2026 | Implemented |
 | Ticket commission at 8% | With more users, no fixed date | Planned |
 | Ticket commission at 12% | Within a year, around October 2027 | Planned |
 | Winery subscription | Target launch on 2027-03-01, per the [business roadmap](../gantt/README.md) | Planned |

@@ -1,3 +1,5 @@
+import { Image as ExpoImage } from "expo-image";
+import { illustrations } from "@/shared/illustrations";
 import React from "react";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render } from "@testing-library/react-native";
@@ -50,6 +52,11 @@ jest.mock("@/presentation/hooks/queries/winery", () => ({
   useUpdateWineryCoordinates: () => ({ mutateAsync: jest.fn(async () => undefined) }),
 }));
 
+const mockOpenExternalLink = jest.fn(async (_url: unknown) => false);
+jest.mock("@/presentation/hooks/useExternalLink", () => ({
+  useExternalLink: () => mockOpenExternalLink,
+}));
+
 const mockTrackView = jest.fn();
 jest.mock("@/presentation/hooks/useDetailViewTracking", () => ({
   useDetailViewTracking: (...args: unknown[]) => mockTrackView(...args),
@@ -84,7 +91,10 @@ describe("winery detail route", () => {
     const screen = render(<WineryDetailRoute />);
 
     expect(screen.getByText("wineries.notFound")).toBeTruthy();
+    expect(screen.UNSAFE_getAllByType(ExpoImage).map((image) => image.props.source)).toContain(illustrations.notFound);
     expect(screen.queryByText("common.retry")).toBeNull();
+    // Like the event and route not-found screens: a header with its own way back.
+    expect(screen.getByText("wineries.title")).toBeTruthy();
   });
 
   it("keeps showing a loaded winery and goes back to the list without history", () => {
@@ -95,5 +105,28 @@ describe("winery detail route", () => {
     fireEvent.press(screen.getByText("common.back"));
     expect(mockBack).not.toHaveBeenCalled();
     expect(mockReplace).toHaveBeenCalledWith("/(app)/wineries");
+  });
+
+  it("opens email, phone and maps through the guarded link opener", () => {
+    mockWinery = {
+      id: "winery-1",
+      name: "Bodega Norte",
+      latitude: -32.9,
+      longitude: -68.8,
+      email: "hola@bodega.example",
+      phone: "+54 261 555 1234",
+      address: "Ruta 40, Mendoza",
+    };
+    const screen = render(<WineryDetailRoute />);
+
+    fireEvent.press(screen.getByText("hola@bodega.example"));
+    fireEvent.press(screen.getByText("+54 261 555 1234"));
+    fireEvent.press(screen.getByText("events.openMaps"));
+
+    expect(mockOpenExternalLink.mock.calls).toEqual([
+      ["mailto:hola@bodega.example"],
+      ["tel:+542615551234"],
+      [`https://maps.apple.com/?q=${encodeURIComponent("-32.9,-68.8")}`],
+    ]);
   });
 });

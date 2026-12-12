@@ -10,6 +10,7 @@ import type {
   AdminWineSubmissionDecision,
   AdminWineSubmissionDecisionInput,
 } from '@domain/admin/admin.types'
+import { MAX_SUBMISSION_REASON_LENGTH, OTHER_REASON } from '@domain/admin/moderationReasons'
 import { normalizeError } from '@shared/utils/apiError'
 import { apiErrorKey } from '@/presentation/feedback/apiErrorMessage'
 
@@ -37,7 +38,9 @@ export type SubmissionDecisionErrors = Partial<Record<'reason' | 'targetWine' | 
 
 interface DecisionDraft {
   decision: AdminWineSubmissionDecision
-  reason: string
+  reasonCode: string
+  /** Typed under `OTHER`; ignored for every other preset. */
+  note: string
   targetWineId: string | null
   overrides: SubmissionCatalogOverrides
 }
@@ -48,11 +51,11 @@ function parseDecimal(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null
 }
 
-export function validateSubmissionDecision({ decision, reason, targetWineId, overrides }: DecisionDraft): SubmissionDecisionErrors {
+/** Validates the draft; typed corrections are only checked for an approval, the only decision that sends them. */
+export function validateSubmissionDecision({ decision, targetWineId, overrides }: DecisionDraft): SubmissionDecisionErrors {
   const errors: SubmissionDecisionErrors = {}
-  if (!reason.trim()) errors.reason = 'admin.submissions.errors.reasonRequired'
   if (decision === 'MERGE_EXISTING' && !targetWineId) errors.targetWine = 'admin.submissions.errors.targetWineRequired'
-  if (overrides.alcoholContent.trim()) {
+  if (decision === 'APPROVE_NEW' && overrides.alcoholContent.trim()) {
     const alcohol = parseDecimal(overrides.alcoholContent)
     if (alcohol === null || alcohol < 0 || alcohol > 100) errors.alcoholContent = 'admin.submissions.errors.alcoholRange'
   }
@@ -65,11 +68,15 @@ function numberOrUndefined(value: string): number | undefined {
   return value.trim() ? parseDecimal(value) ?? undefined : undefined
 }
 
-export function toSubmissionDecisionInput({ decision, reason, targetWineId, overrides }: DecisionDraft): AdminWineSubmissionDecisionInput {
+/** Corrections only travel with an approval; other decisions never send (or validate) them. */
+export function toSubmissionDecisionInput({ decision, reasonCode, note, targetWineId, overrides: typed }: DecisionDraft): AdminWineSubmissionDecisionInput {
+  const overrides = decision === 'APPROVE_NEW' ? typed : EMPTY_SUBMISSION_OVERRIDES
   const grapes = overrides.grapes.map((grape) => grape.trim()).filter(Boolean)
   return {
     decision,
-    reason: reason.trim(),
+    reasonCode,
+    // The note travels only with Other, trimmed and capped; Other without a note is allowed.
+    note: reasonCode === OTHER_REASON ? textOrUndefined(note.slice(0, MAX_SUBMISSION_REASON_LENGTH)) : undefined,
     targetWineId: decision === 'MERGE_EXISTING' && targetWineId ? targetWineId : undefined,
     wineName: textOrUndefined(overrides.wineName),
     wineryName: textOrUndefined(overrides.wineryName),
@@ -89,8 +96,16 @@ const DECISION_ERROR_KEYS: Record<string, string> = {
   NOT_FOUND: 'admin.submissions.errors.notFound',
 }
 
+/** True when the backend refused the reason code (400 `E1001` on field `reasonCode`). */
+export function isReasonCodeRefusal(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const { code, details } = normalizeError(error)
+  return code === 'E1001' && Object.keys(details ?? {}).includes('reasonCode')
+}
+
 /** Translation key for a failed decision: submission codes first, then the shared API copy. */
 export function submissionDecisionErrorKey(error: unknown): string {
+  if (isReasonCodeRefusal(error)) return 'admin.submissions.errors.reasonInvalid'
   const code = typeof error === 'object' && error !== null ? normalizeError(error).code : undefined
   return (code && DECISION_ERROR_KEYS[code]) || apiErrorKey(error) || 'admin.submissions.decisionError'
 }

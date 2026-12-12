@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Alert, Linking } from "react-native";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { AvatarPickerSheet } from "./AvatarPickerSheet";
 
@@ -83,11 +84,22 @@ it("takes a photo with the camera and uploads nothing when the adjust step is ca
   expect(onUploaded).not.toHaveBeenCalled();
 });
 
-it("explains a denied permission without opening the adjust step", async () => {
+it("explains a denied permission and offers the device settings without opening the adjust step", async () => {
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+  const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
   pickImage.mockResolvedValue({ status: "permission_denied" });
   renderSheet();
   fireEvent.press(screen.getByText("profile.takePhoto"));
-  await waitFor(() => expect(mockShowError).toHaveBeenCalledWith("profile.avatarPermissionDenied"));
+  await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+  const [title, message, buttons] = alert.mock.calls[0]!;
+  expect(title).toBe("profile.avatarPermissionTitle");
+  expect(message).toBe("profile.avatarPermissionDenied");
+  expect(buttons?.map((button) => button.text)).toEqual(["common.cancel", "common.openSettings"]);
+  buttons?.[1]?.onPress?.();
+  expect(openSettings).toHaveBeenCalledTimes(1);
+  expect(mockShowError).not.toHaveBeenCalled();
   expect(screen.queryByText("media.crop.title")).toBeNull();
   expect(mockUpload.mutate).not.toHaveBeenCalled();
+  alert.mockRestore();
+  openSettings.mockRestore();
 });

@@ -69,6 +69,22 @@ public class PublicWineCatalogAccessPolicy {
         );
     }
 
+    /**
+     * Whether the total of a catalog search page is exact. The search counts matches only up to the page it reads:
+     * while more wines follow, its total is a lower bound (offset, page and one more), and the unfiltered catalog
+     * total is a statistics estimate. A total is therefore exact only once the last page is reached, and never when
+     * it exceeds the public result window (it is then capped).
+     *
+     * @param result the repository-backed page, before {@link #constrain(PageResult)}
+     * @return whether its total is the exact number of matching wines
+     */
+    public boolean isSearchTotalExact(PageResult<?> result) {
+        long offset = (long) result.page() * result.size();
+        int items = result.content().size();
+        boolean lastPageReached = (items > 0 || offset == 0) && result.totalElements() == offset + items;
+        return lastPageReached && result.totalElements() <= MAX_RESULT_WINDOW;
+    }
+
     public int resolveSimilarLimit(int requestedLimit) {
         if (requestedLimit <= 0) {
             throw new DomainException(

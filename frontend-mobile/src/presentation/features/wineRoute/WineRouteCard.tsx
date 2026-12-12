@@ -81,7 +81,7 @@ export function WineRouteCard({ route, onPress }: { route: WineRoute; onPress: (
           />
           <Stat
             icon={<MapPin size={15} color={vinnotColors.brand} />}
-            value={`${route.stopCount ?? route.stops.length} ${t("wineRoutes.stops")}`}
+            value={t("wineRoutes.stopCount", { count: route.stopCount ?? route.stops.length })}
           />
         </View>
         {route.tags.length > 0 && (

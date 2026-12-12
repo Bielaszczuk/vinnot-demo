@@ -130,7 +130,7 @@ class EventScheduleChangeServiceTest {
     private void attendees() {
         when(notices.findOrganizer(event.getId())).thenReturn(Optional.of(
                 new EventOrganizerNotice(event.getOrganizerId(), "es", "America/Argentina/Buenos_Aires")));
-        when(notices.findConfirmedAttendees(event.getId())).thenReturn(List.of(
+        when(notices.findAttendeesHoldingSpots(event.getId())).thenReturn(List.of(
                 new EventAttendeeNotice(first, ana, "ana@example.test", "en", "APPROVED", true),
                 new EventAttendeeNotice(second, bruno, "bruno@example.test", "es", "NOT_REQUIRED", false)));
     }

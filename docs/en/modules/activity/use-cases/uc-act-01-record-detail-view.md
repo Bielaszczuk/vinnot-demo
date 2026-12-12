@@ -8,7 +8,7 @@
 | Actors | Signed-in user |
 | Lucidchart IDs | None |
 | Requirements | [`RF-APK-ACT-01`](../requirements.md), [`RF-APK-ACT-02`](../requirements.md) |
-| Test cases | [`CP-ACT-01`](../testing.md), [`CP-ACT-02`](../testing.md), [`CP-ACT-03`](../testing.md), [`CP-ACT-04`](../testing.md), [`CP-ACT-05`](../testing.md), [`CP-ACT-06`](../testing.md) |
+| Test cases | [`CP-ACT-01`](../testing.md), [`CP-ACT-02`](../testing.md), [`CP-ACT-03`](../testing.md), [`CP-ACT-04`](../testing.md), [`CP-ACT-05`](../testing.md), [`CP-ACT-06`](../testing.md), [`CP-ACT-16`](../testing.md) |
 
 ## Preconditions
 
@@ -33,11 +33,12 @@
 - 4a. The kind is not `WINE`, `ROUTE`, `EVENT` or `WINERY`, or the id is not a UUID: the API answers 400 without reaching the use case.
 - 4b. The request arrives without a session: the API answers 401 and stores nothing.
 - 4c. The account no longer exists: the signal is ignored without an error.
+- 4d. No wine, route, event or winery has that id: the API answers 404 and stores nothing.
 
 ## Business rules
 
 - One row per user, content and UTC day; repeated views add to `views`, so growth stays bounded.
-- The content is not looked up on each view: an id that does not exist is stored and never matches real content.
+- Each view checks that the content exists by primary key in the table of its kind; a view of missing content is not stored.
 - The web sends no signals.
 - Signals are never shown to other people or shared with third parties.
 

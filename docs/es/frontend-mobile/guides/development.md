@@ -59,6 +59,18 @@ antes de abrir un cliente sólo indica que todavía no hay una app conectada.
 Cambiar Node o limpiar la caché por sí solos no corrige el contrato incompatible;
 el fallo y la corrección se verificaron con Node 22.23.3.
 
+### Notificaciones push en el simulador
+
+Los simuladores se tratan como incapaces de recibir pushes, así que la hoja de
+permiso, el registro del dispositivo y la navegación al tocar se saltean ahí. Para
+probarlos con `xcrun simctl push`, iniciá Metro con
+`EXPO_PUBLIC_PUSH_ON_SIMULATOR=true` sobre un build de desarrollo
+(`EXPO_ENV=development`). El flag (`featureFlags.pushOnSimulator`) solo actúa en un
+bundle de desarrollo de Metro (`__DEV__`) y nunca en un bundle de release u OTA. El
+registro igual depende de que el simulador devuelva un token push de Expo; la
+navegación al tocar funciona con un payload cuyo `data.url` sea una ruta push
+aceptada.
+
 ### Estilos de `Pressable` en el dispositivo
 
 NativeWind envuelve `Pressable` con `react-native-css-interop`. En el dispositivo
@@ -218,7 +230,7 @@ descargar la actualización; puede requerir cerrar y volver a abrir para aplicar
 
 El perfil `production` usa el canal `production` y `app.config.ts` declara
 `runtimeVersion` con la política `appVersion`, de modo que el runtime coincide con
-`version` (actualmente `0.2.2`). Sólo los cambios de JavaScript y assets son
+`version` (actualmente `0.2.3`). Sólo los cambios de JavaScript y assets son
 compatibles con los builds instalados de esa versión; un cambio nativo exige un
 build nuevo. Con el backend productivo ya desplegado, se publica desde un checkout
 limpio de `main`:

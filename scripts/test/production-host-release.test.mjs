@@ -140,7 +140,8 @@ if (args[0] === 'compose') {
   state.migrated = true; save(); console.log('Successfully applied 1 migration'); process.exit(0);
 }
 if (args[0] !== 'exec') process.exit(0);
-if (sql.includes('WHERE NOT success')) console.log(scenario === 'failed-row' ? '1' : '0');
+if (sql.includes('pg_stat_activity')) { if (scenario === 'long-xact') console.log('3484101 | 07:56:12 | COPY (SELECT r.id, c.code'); }
+else if (sql.includes('WHERE NOT success')) console.log(scenario === 'failed-row' ? '1' : '0');
 else if (sql.includes('json_agg')) console.log(JSON.stringify([{ version: '1', script: 'V1__base.sql', checksum: 1 },
   ...(state.migrated ? [{ version: '2', script: 'V2__add.sql', checksum: 2 }] : [])]));
 else if (sql.includes('NOLOGIN')) { state.login = false; save(); }
@@ -173,6 +174,10 @@ test('migration window: backup, registry login, one-time login, migrate, relock,
   assert.equal(result.migrationEnv, '');
   assert.ok(result.copies.some(name => name.startsWith('before-schema-hash-')));
   assert.match(result.stdout, /Step 1\/6[\s\S]*Step 4\/6[\s\S]*Successfully applied 1 migration[\s\S]*Step 6\/6/);
+  const longCheck = callIndex(result.calls, call => call.some(arg => arg.includes('pg_stat_activity')));
+  const lockTimeout = callIndex(result.calls, call => call.some(arg => arg.includes("vinnot_prod_migrator SET lock_timeout = '30s'")));
+  assert.ok(longCheck >= 0 && longCheck < order[0], 'long transactions are checked before the backup');
+  assert.ok(lockTimeout >= 0 && lockTimeout < order[3], 'the migrator gets its lock timeout before Flyway runs');
 });
 
 test('a failed migrate shows the compose error, relocks the migrator and leaves the journal untouched', () => {
@@ -192,6 +197,7 @@ for (const [scenario, message, lastAllowed] of [
   ['failed-row', /failed rows/, 'docker'],
   ['stale-backup', /did not advance/, 'systemctl'],
   ['backup-failed', /backup service did not succeed/, 'systemctl'],
+  ['long-xact', /open for more than 5 minutes[\s\S]*3484101/, null],
 ]) test(`migration window refuses before touching the database: ${scenario}`, () => {
   const result = migrationWindow(scenario);
   assert.notEqual(result.status, 0);

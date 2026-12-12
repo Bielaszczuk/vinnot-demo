@@ -1,5 +1,6 @@
 package com.vinnot.marketing.infrastructure.persistence;
 
+import com.vinnot.marketing.application.port.out.ReviewerDirectory;
 import com.vinnot.marketing.domain.model.ContentPillar;
 import com.vinnot.marketing.domain.model.FactCheck;
 import com.vinnot.marketing.domain.model.GenerationInfo;
@@ -171,15 +172,15 @@ class JdbcSocialPostRepositoryPostgresIntegrationTest {
     }
 
     @Test
-    void theStaffDirectoryNamesReviewersByEmailAndSkipsUnknownIds() {
+    void theStaffDirectoryNamesReviewersByEmailAndUsernameAndSkipsUnknownIds() {
         UUID ana = user("ana");
         UUID leo = user("leo");
 
-        var emails = staff.emailsOf(List.of(ana, leo, UUID.randomUUID()));
+        var reviewers = staff.reviewersOf(List.of(ana, leo, UUID.randomUUID()));
 
-        assertThat(emails).containsOnlyKeys(ana, leo);
-        assertThat(emails.get(ana)).isEqualTo("ana-" + ana + "@vinnot.test");
-        assertThat(staff.emailsOf(List.of())).isEmpty();
+        assertThat(reviewers).containsOnlyKeys(ana, leo);
+        assertThat(reviewers.get(ana)).isEqualTo(new ReviewerDirectory.Reviewer("ana-" + ana + "@vinnot.test", "ana-" + ana));
+        assertThat(staff.reviewersOf(List.of())).isEmpty();
     }
 
     private static UUID user(String name) {

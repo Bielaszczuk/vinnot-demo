@@ -31,6 +31,7 @@
 - 2b. When cancelling, the event is not deleted: active registrations are cancelled, attendees and the organizer are notified, and online payments are refunded.
 - 4a. The transition is not allowed: the API answers 400.
 - 4b. The request asks to move the event to cancelled: the API answers 400 `USE_CANCEL_ENDPOINT`.
+- 4c. The request asks to complete a draft: the API answers 400 `CANNOT_COMPLETE`; only a published, sold-out or postponed event can be completed.
 
 ## Business rules
 
@@ -73,6 +74,6 @@ Component diagram in Lucidchart: [WEB UC-ADM-04](https://lucid.app/lucidchart/9f
 
 ## Automated tests
 
-- Backend: [`UpdateEventCommandHandlerTest.java`](../../../../../backend/src/test/java/com/vinnot/event/application/command/handler/UpdateEventCommandHandlerTest.java), [`EventStatusTransitionTest.java`](../../../../../backend/src/test/java/com/vinnot/event/domain/model/EventStatusTransitionTest.java), [`CancelEventRequestTest.java`](../../../../../backend/src/test/java/com/vinnot/event/infrastructure/web/request/CancelEventRequestTest.java)
+- Backend: [`UpdateEventCommandHandlerTest.java`](../../../../../backend/src/test/java/com/vinnot/event/application/command/handler/UpdateEventCommandHandlerTest.java), [`EventStatusTransitionTest.java`](../../../../../backend/src/test/java/com/vinnot/event/domain/model/EventStatusTransitionTest.java), [`CancelEventRequestTest.java`](../../../../../backend/src/test/java/com/vinnot/event/infrastructure/web/request/CancelEventRequestTest.java), [`CancelEventAdminRequestTest.java`](../../../../../backend/src/test/java/com/vinnot/admin/infrastructure/web/request/CancelEventAdminRequestTest.java)
 - Web: [`useAdminEventsViewModel.test.tsx`](../../../../../frontend-react/src/presentation/pages/admin/useAdminEventsViewModel.test.tsx), [`eventEditor.test.ts`](../../../../../frontend-react/src/domain/event/eventEditor.test.ts), [`useAdminEventMutations.test.tsx`](../../../../../frontend-react/src/presentation/hooks/queries/admin/useAdminEventMutations.test.tsx)
 - App: [`CancelEventSheet.test.tsx`](../../../../../frontend-mobile/src/presentation/features/event/CancelEventSheet.test.tsx), [`useEventEditor.test.ts`](../../../../../frontend-mobile/src/presentation/features/event/useEventEditor.test.ts)

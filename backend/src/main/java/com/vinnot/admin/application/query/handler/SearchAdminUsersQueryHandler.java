@@ -28,7 +28,9 @@ public class SearchAdminUsersQueryHandler implements SearchAdminUsersUseCase {
     @Override
     @Transactional(readOnly = true)
     public PageResult<UserAdminResponse> execute(SearchAdminUsersQuery query) {
-        PageQuery pageQuery = PageQuery.of(query.page(), query.size(), "username", PageQuery.SortDirection.ASC);
+        PageQuery pageQuery = Objects.isNull(query.sort())
+                ? PageQuery.of(query.page(), query.size(), "username", PageQuery.SortDirection.ASC)
+                : query.sort().toPageQuery(query.page(), query.size());
 
         PageResult<UserQueryPort.UserAdminData> users = Objects.nonNull(query.search()) && !query.search().isBlank()
                 ? userQueryPort.searchByKeyword(query.search(), pageQuery)

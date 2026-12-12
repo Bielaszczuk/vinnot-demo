@@ -29,7 +29,7 @@ This repository contains the backend API, the React web app, the Expo mobile app
 | --- | --- |
 | Wine catalog | Search, filter and inspect wines by type, region, country, winery, grapes and rating. |
 | Reviews | Publish new reviews and comments immediately; moderation acts afterwards through reports, blocks and removal. Like, report and delete authorized content. |
-| Community | Report content, block accounts and review publication/report queues. |
+| Community | Follow members, public profiles with taste wheel, taste match and cellar visibility, people to follow and a following feed, a taste quiz and an adjustable palate; report content, block accounts and review publication/report queues. |
 | Personal cellar | Manage a user's saved wines and personal notes/ratings. |
 | Wineries | Browse wineries, details, coordinates and winery wines. |
 | Wine routes | Explore curated wine routes, stops and regional hierarchy. |
@@ -37,7 +37,7 @@ This repository contains the backend API, the React web app, the Expo mobile app
 | Payments | Paid event registration through Mercado Pago: organizer account connection, checkout, reconciliation, refunds, public receipts and attendee tickets. Vinnot keeps a configurable commission on each ticket (3% by default), versioned on every checkout attempt. |
 | AI | Generate bilingual wine profiles and comparisons focused on each wine's style and structure, with caching and spending controls. |
 | Administration | Manage users, wines (including AI profiles), wineries, events, routes, reviews, wine submissions, announcements and push notifications, minimum app versions, social media posts and dashboard stats, on web and mobile. |
-| Social media marketing | Weekly AI planner (wine-day calendar, content pillars and posting slots), copy written in Spanish and English with fact checking, watercolor illustrations and Instagram/TikTok slides per language, and an approval queue on web and mobile with an ES/EN switch. It does not publish to the networks yet. |
+| Social media marketing | Weekly AI planner (wine-day calendar, content pillars and posting slots), copy written in Spanish and English with fact checking, watercolor illustrations and Instagram/TikTok slides per language, and an approval queue on web and mobile with an ES/EN switch. When `MARKETING_PUBLISHING_ENABLED` and each network's switch are on, approved posts publish themselves at their slot on Instagram, Facebook and Threads (TikTok stays a draft until its audit) and their metrics come back daily. |
 | Notifications | Email and push notifications, announcements, per-category preferences and unsubscribe links. |
 | Points and emblems | Points for real activity and a wax-seal emblem that changes with them. |
 | Sharing, legal and support | Public share links, versioned terms with acceptance and announcements, and support requests. |
@@ -142,7 +142,11 @@ Flyway uses a consolidated development baseline:
 | `V56`–`V65` | Legal terms announcements, suspension reasons, payment reconnect notice, push switches and channels, announcements, staff wine listing index, password-set flag, refund rejections, review and cellar vintage. |
 | `V66`–`V71` | Engagement signals and engine, push device retention, app minimum versions, points and wax-seal emblems, cellar rating with one decimal. |
 | `V72`–`V77` | Login lockout, security events, configurable commission policy, terms 2026-10-29, unused roles removed and payment history kept on account deletion. |
-| `V78`–`V81` | Social media agent, announcement delivery stats, social post media, and Spanish and English social post content. |
+| `V78`–`V81` | Social media agent (V78, V80–V81), announcement delivery stats (V79), social post media, and Spanish and English social post content. |
+| `V82`–`V84` | Per-network social publishing, metrics and connected accounts, switchable pillars, refined pillars. |
+| `V85`–`V89` | Staff fuzzy and filtered wine search indexes, follows, bio and cellar visibility, taste quiz and palate adjustments. |
+| `V90`–`V93` | Accent-insensitive catalog search, label image embeddings, scan feedback and barcodes, catalog quality reports. |
+| `V94`–`V103` | Plain social pillar briefs, Madagascar country name, wine rating recompute, member review and cellar freshness indexes, organizer note codes, social post rejection detail, wine price and ranking page indexes, wine submission decision reason codes, staff winery founding-year order indexes, recompute of the wine ratings V96 missed. |
 
 V26 introduced publication states; current application code publishes new
 reviews and comments as `APPROVED`. Editing a legacy pending or rejected review

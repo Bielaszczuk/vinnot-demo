@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Link } from "expo-router";
 import { useAuth } from "@/presentation/hooks/useAuth";
+import { useSignOut } from "@/presentation/hooks/useSignOut";
 import { useLegalAgreement } from "@/presentation/hooks/useLegalAgreement";
 import { TermsReview } from "./TermsReview";
 import { PublicHeader } from "./PublicHeader";
@@ -11,41 +13,43 @@ import { lightTokens, editorial } from "@/shared/theme/tokens";
 import { textStyles } from "@/shared/theme/typography";
 
 export function TermsGate({ children }: { children: ReactNode }) {
-  const { user, isAuthenticated, isInitializing, logout } = useAuth();
+  const { t } = useTranslation();
+  const { user, isAuthenticated, isInitializing } = useAuth();
+  const { signOut: leave, signingOut } = useSignOut();
   const agreement = useLegalAgreement("account", user?.id, isAuthenticated && !isInitializing);
   const [exitFailed, setExitFailed] = useState(false);
   if (!isAuthenticated || isInitializing) return <>{children}</>;
-  const en = agreement.locale === "en";
   if (agreement.loading) return <View style={styles.waiting} accessibilityState={{ busy: true }}>
-    <Text accessibilityLiveRegion="polite" style={styles.body}>{en ? "Checking your account…" : "Verificando tu cuenta…"}</Text>
+    <Text accessibilityLiveRegion="polite" style={styles.body}>{t("publicScreens.terms.checking")}</Text>
   </View>;
   if (!agreement.required && !agreement.error) return <>{children}</>;
   const requiresConsent = agreement.required && !!agreement.document;
-  const signOut = <Button variant="ghost" disabled={agreement.sending} onPress={() => { void logout().catch(() => setExitFailed(true)); }}>{en ? "Not now · sign out" : "Ahora no · cerrar sesión"}</Button>;
-  const exitError = exitFailed && <Text accessibilityRole="alert" style={styles.body}>{en ? "Please try signing out again." : "Volvé a intentar cerrar sesión."}</Text>;
+  const signOut = <Button variant="ghost" disabled={agreement.sending} loading={signingOut} onPress={() => { void leave().catch(() => setExitFailed(true)); }}>{t("publicScreens.terms.signOut")}</Button>;
+  const exitError = exitFailed && <Text accessibilityRole="alert" style={styles.body}>{t("publicScreens.terms.signOutFailed")}</Text>;
   // Without a connection the agreement cannot be checked; say so plainly instead of blaming the agreement.
   if (agreement.offline) return <View style={styles.screen}>
     <ScrollView contentContainerStyle={[styles.content, styles.centered]}>
       <IllustratedState kind="offline">
-        <Button onPress={agreement.retry}>{en ? "Try again" : "Reintentar"}</Button>
+        <Button onPress={agreement.retry}>{t("publicScreens.terms.retry")}</Button>
         {signOut}
         {exitError}
       </IllustratedState>
     </ScrollView>
   </View>;
   return <View style={styles.screen}>
-    <PublicHeader title={en ? "Your agreement" : "Tu acuerdo"} />
+    {/* Back would only reopen this gate: accepting or signing out are the ways out. */}
+    <PublicHeader title={t("publicScreens.terms.title")} showBack={false} />
     <ScrollView contentContainerStyle={styles.content}>
       <Text accessibilityRole="header" style={styles.title}>{requiresConsent
-        ? (en ? "Before we continue" : "Antes de continuar")
-        : (en ? "We couldn't verify your agreement" : "No pudimos verificar tu acuerdo")}</Text>
-      {requiresConsent && <Text style={styles.body}>{en ? "Review the current terms. Your choice is saved to your account, across devices." : "Revisá los términos vigentes. Tu decisión se guarda en tu cuenta, para todos tus dispositivos."}</Text>}
+        ? (t("publicScreens.terms.beforeContinuing"))
+        : (t("publicScreens.terms.verifyFailed"))}</Text>
+      {requiresConsent && <Text style={styles.body}>{t("publicScreens.terms.reviewIntro")}</Text>}
       <TermsReview agreement={requiresConsent ? agreement : { ...agreement, document: undefined }} />
-      {requiresConsent && <Button disabled={!agreement.selection || agreement.error} loading={agreement.sending} onPress={() => void agreement.accept()}>{en ? "Accept and continue" : "Aceptar y continuar"}</Button>}
+      {requiresConsent && <Button disabled={!agreement.selection || agreement.error} loading={agreement.sending} onPress={() => void agreement.accept()}>{t("publicScreens.terms.accept")}</Button>}
       {signOut}
       {exitError}
-      <Link href="/legal" style={styles.link}>{en ? "Legal information" : "Información legal"}</Link>
-      <Link href="/contact" style={styles.link}>{en ? "Contact and privacy requests" : "Contacto y solicitudes de privacidad"}</Link>
+      <Link href="/legal" style={styles.link}>{t("publicScreens.terms.legalInformation")}</Link>
+      <Link href="/contact" style={styles.link}>{t("publicScreens.terms.contactPrivacy")}</Link>
     </ScrollView>
   </View>;
 }

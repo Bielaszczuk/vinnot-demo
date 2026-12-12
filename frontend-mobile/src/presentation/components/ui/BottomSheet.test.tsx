@@ -1,7 +1,7 @@
 import React, { useRef } from "react";
 import { BackHandler, Keyboard, Platform, StyleSheet, Text, type TextInputInstance } from "react-native";
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { BottomSheetModal, BottomSheetScrollView, BottomSheetStickyFooter, BottomSheetView } from "./BottomSheet";
+import { BottomSheetBackdrop, BottomSheetModal, BottomSheetScrollView, BottomSheetStickyFooter, BottomSheetView } from "./BottomSheet";
 import { TextField } from "./TextField";
 
 import { SheetFieldFocusContext, SheetFooterContext } from "./SheetInputContext";
@@ -13,6 +13,7 @@ let mockProps: React.PropsWithChildren<{
   onChange: (index: number) => void;
   onDismiss?: () => void;
   handleComponent: () => React.ReactNode;
+  backgroundComponent?: (props: { style?: unknown }) => React.ReactNode;
   footerComponent?: (props: never) => React.ReactNode;
   topInset?: number;
   bottomInset?: number;
@@ -43,7 +44,10 @@ jest.mock("@gorhom/bottom-sheet", () => {
       return React.createElement(View, props, props.children);
     }),
     BottomSheetView: (props: React.ComponentProps<typeof View>) => React.createElement(View, props, props.children),
-    BottomSheetHandle: () => null,
+    BottomSheetHandle: (props: { accessibilityLabel?: string; accessibilityHint?: string }) =>
+      React.createElement(View, { testID: "sheet-handle", accessibilityLabel: props.accessibilityLabel, accessibilityHint: props.accessibilityHint }),
+    BottomSheetBackdrop: (props: { accessibilityLabel?: string }) =>
+      React.createElement(View, { testID: "sheet-backdrop", accessibilityLabel: props.accessibilityLabel }),
     BottomSheetFooter: (props: React.ComponentProps<typeof View>) => React.createElement(View, null, props.children),
     BottomSheetTextInput: React.forwardRef<React.ElementRef<typeof TextInput>, React.ComponentProps<typeof TextInput>>((props, ref) =>
       React.createElement(TextInput, { ...props, ref, testID: "sheet-input" }),
@@ -95,6 +99,18 @@ describe("shared native sheet contract", () => {
     fireEvent.press(screen.getByLabelText("common.back"));
     expect(mockDismiss).toHaveBeenCalledTimes(1);
   });
+  it("labels the handle, backdrop and background in the app language, never Gorhom's English default", () => {
+    const screen = render(<Form />);
+    expect(screen.getByTestId("sheet-handle").props.accessibilityLabel).toBe("common.sheetHandle");
+    expect(screen.getByTestId("sheet-handle").props.accessibilityHint).toBe("common.sheetHandleHint");
+    const Background = mockProps.backgroundComponent!;
+    const background = render(<>{Background({ style: { backgroundColor: "red" } })}</>);
+    expect(background.toJSON()).toMatchObject({ props: { accessible: false } });
+    const backdrop = render(<BottomSheetBackdrop animatedIndex={{ value: 0 } as never} animatedPosition={{ value: 0 } as never} />);
+    expect(backdrop.getByTestId("sheet-backdrop").props.accessibilityLabel).toBe("common.close");
+    screen.unmount();
+  });
+
   it("lets a short prompt hide the back button and reach the bottom edge", () => {
     const screen = render(
       <BottomSheetModal showBackButton={false}>

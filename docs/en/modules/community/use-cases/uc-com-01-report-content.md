@@ -30,7 +30,7 @@
 ## Alternative flows
 
 - 3a. The reason is “Other” and the description is missing: it cannot be sent and the API answers 422 `INVALID_REPORT_DESCRIPTION`.
-- 5a. The person already has an open report on that content: the API returns that same receipt without creating another.
+- 5a. The person already has an open report on that content (`OPEN` or `IN_REVIEW`): the new reason and description replace the earlier ones, under the same rules as in steps 2 and 3, and the API returns that same receipt without creating another; the status and the moderation history do not change.
 - 5b. The person exceeded 10 reports in 24 hours: the API answers 422 `REPORT_LIMIT` and the client explains that the daily limit was reached and that they can report again later.
 - 5c. The content is their own: the API answers 422 `SELF_REPORT` and the client says that one's own content cannot be reported.
 - 5d. The content is no longer public: the API answers 404 and the client says that the content is no longer available.

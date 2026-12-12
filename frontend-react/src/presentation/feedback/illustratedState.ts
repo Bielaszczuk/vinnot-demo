@@ -1,3 +1,5 @@
+import type { IllustrationKey } from "@shared/illustrations";
+
 export const stateCopy = {
   es: {
     forbidden: [
@@ -29,7 +31,7 @@ export const stateCopy = {
       "La solicitud superó el tiempo de espera. Podés volver a consultar su estado.",
     ],
     emptyCellar: [
-      "Tu cava empieza con una botella",
+      "Tu bodega empieza con una botella",
       "Explorá el catálogo y guardá los vinos que quieras tener a mano.",
     ],
     session: [
@@ -78,6 +80,19 @@ export const stateCopy = {
 } as const;
 export type IllustratedStateKind = keyof typeof stateCopy.es;
 
+/** The watercolor scene of each state; blocks with their own copy reuse it through EmptyState. */
+export const stateIllustration: Record<IllustratedStateKind, IllustrationKey> = {
+  forbidden: "forbidden",
+  notFound: "notFound",
+  server: "server",
+  unavailable: "unavailable",
+  rateLimit: "rateLimit",
+  offline: "offline",
+  timeout: "timeout",
+  emptyCellar: "emptyCellar",
+  session: "sessionExpired",
+};
+
 /** Presentation classification, independent of transport classes and frameworks. */
 export function resolveIllustratedState(error: unknown): IllustratedStateKind {
   if (!error || typeof error !== "object") return "server";
@@ -95,4 +110,13 @@ export function resolveIllustratedState(error: unknown): IllustratedStateKind {
 /** A read failed because the resource does not exist, so a retry cannot help. */
 export function isNotFoundError(error: unknown): boolean {
   return resolveIllustratedState(error) === "notFound";
+}
+
+/**
+ * A read of one resource by its URL id failed because no such resource can exist: unknown (404) or refused as
+ * malformed (400, e.g. `/wines/abc`). Only for GETs whose sole input is the id.
+ */
+export function isMissingByIdError(error: unknown): boolean {
+  if (isNotFoundError(error)) return true;
+  return !!error && typeof error === "object" && (error as { status?: unknown }).status === 400;
 }

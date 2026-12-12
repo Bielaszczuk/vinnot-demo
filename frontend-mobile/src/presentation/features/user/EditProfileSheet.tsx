@@ -1,4 +1,4 @@
-import { getMutationErrorCode } from "@/presentation/store/mutationAdapter";
+import { getMutationErrorCode, getMutationFieldErrors } from "@/presentation/store/mutationAdapter";
 import { isInternationalPhoneInput } from "@/domain/user/contactPhone";
 /**
  * EditProfileSheet — bottom sheet profile editor.
@@ -32,6 +32,7 @@ import {
   type UpdateUserProfileInput,
 } from "@/domain/user/user.validators";
 import { useAuth } from "@/presentation/hooks/useAuth";
+import { characterCount, limitCharacters } from "@/domain/validation/characters";
 
 interface EditProfileSheetProps {
   visible: boolean;
@@ -48,7 +49,26 @@ type FormValues = Pick<
 const ERROR_KEYS: Record<string, string> = {
   INVALID_PHONE_NUMBER: "contactPhone.invalid",
   BIO_TOO_LONG: "social.bioTooLong",
+  USERNAME_ALREADY_EXISTS: "authErrors.usernameAlreadyExists",
+  FIRST_NAME_REQUIRED: "validation.user.firstNameRequired",
+  E1001: "forms.errors.invalid",
+  INVALID_REQUEST: "forms.errors.invalid",
 };
+
+/** Field that a backend code is about, so the sheet marks it besides the toast. */
+const FIELD_BY_CODE: Record<string, keyof FormValues> = {
+  USERNAME_ALREADY_EXISTS: "username",
+  FIRST_NAME_REQUIRED: "firstName",
+};
+
+const FORM_FIELDS: readonly (keyof FormValues)[] = [
+  "username",
+  "firstName",
+  "lastName",
+  "phoneNumber",
+  "bio",
+  "cellarVisibility",
+];
 
 export function EditProfileSheet({ visible, user, onClose, onUpdated }: EditProfileSheetProps) {
   const { t } = useTranslation();
@@ -57,7 +77,7 @@ export function EditProfileSheet({ visible, user, onClose, onUpdated }: EditProf
   const { showSuccess, showError } = useToast();
   const updateProfile = useUpdateProfile();
   const { syncUser } = useAuth();
-  const { control, handleSubmit, reset } = useForm<FormValues>({
+  const { control, handleSubmit, reset, setError } = useForm<FormValues>({
     resolver: zodResolver(updateUserProfileSchema),
     defaultValues: {
       username: "",
@@ -106,8 +126,18 @@ export function EditProfileSheet({ visible, user, onClose, onUpdated }: EditProf
           onUpdated();
           onClose();
         },
-        onError: (error) =>
-          showError(t(ERROR_KEYS[getMutationErrorCode(error) ?? ""] ?? "profile.updateError")),
+        onError: (error) => {
+          const code = getMutationErrorCode(error) ?? "";
+          const message = ERROR_KEYS[code] ?? "profile.updateError";
+          const codeField = FIELD_BY_CODE[code];
+          if (codeField) setError(codeField, { type: "server", message });
+          const fieldErrors = getMutationFieldErrors(error);
+          for (const field of FORM_FIELDS) {
+            const fieldMessage = fieldErrors[field]?.[0];
+            if (fieldMessage) setError(field, { type: "server", message: fieldMessage });
+          }
+          showError(t(message));
+        },
       },
     );
   };
@@ -206,11 +236,11 @@ export function EditProfileSheet({ visible, user, onClose, onUpdated }: EditProf
             <TextField
               label={t("social.bio")}
               placeholder={t("social.bioPlaceholder")}
-              hint={t("social.bioCounter", { count: (value ?? "").length, max: BIO_MAX_LENGTH })}
+              // Counted and capped in characters, as the API counts them (an emoji is one).
+              hint={t("social.bioCounter", { count: characterCount(value ?? ""), max: BIO_MAX_LENGTH })}
               error={localizeMessage(t, error?.message)}
               value={value ?? ""}
-              onChangeText={onChange}
-              maxLength={BIO_MAX_LENGTH}
+              onChangeText={(text) => onChange(limitCharacters(text, BIO_MAX_LENGTH))}
               multiline
               numberOfLines={3}
               style={styles.bio}

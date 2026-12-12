@@ -9,6 +9,7 @@
  */
 
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useLocalizedMessage } from '@hooks/useLocalizedMessage'
 import { useTranslation } from 'react-i18next'
 import { useCountryName } from '@hooks/useCountryName'
 import { Input } from '@components/ui/Input'
@@ -43,7 +44,7 @@ export function InlineWineryCreator({ initialName, onCreated, onCancel, onBusyCh
   const [countryId, setCountryId] = useState('')
   const [regionId, setRegionId] = useState('')
   const [errors, setErrors] = useState<InlineWineryError[]>([])
-  const [failure, setFailure] = useState<string | null>(null)
+  const [failure, setFailure] = useLocalizedMessage()
   const inFlight = useRef(false)
   const { data: countries = [], isLoading: loadingCountries } = useAdminCountries()
   const { data: regions = [] } = useAdminRegions(countryId || null)
@@ -68,7 +69,7 @@ export function InlineWineryCreator({ initialName, onCreated, onCancel, onBusyCh
       const winery = await createWinery.mutateAsync(toInlineWineryPayload(draft))
       onCreated(winery)
     } catch (error) {
-      setFailure(adminSaveErrorMessage(error, t, 'wineries'))
+      setFailure((translate) => adminSaveErrorMessage(error, translate, 'wineries'))
     } finally {
       inFlight.current = false
       onBusyChange?.(false)

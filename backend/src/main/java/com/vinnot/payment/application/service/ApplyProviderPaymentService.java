@@ -84,8 +84,12 @@ public class ApplyProviderPaymentService implements ApplyProviderPaymentUseCase 
                     refundRequested(snapshot, payment);
                 }
             } else if (!review && winner.isEmpty() && eligible(snapshot, payment)) {
-                event.confirmHeldAttendees(registration.getAttendeeCount());
-                registration.confirmVerifiedPayment(clock.instant());
+                if (registration.isExpired()) {
+                    event.readmitAttendees(registration.getAttendeeCount());
+                } else {
+                    event.confirmHeldAttendees(registration.getAttendeeCount());
+                }
+                registration.confirmVerifiedPayment(payment.approvedAt(), clock.instant());
                 credited = true;
                 notices.receipt(snapshot, payment);
             } else {
@@ -168,12 +172,17 @@ public class ApplyProviderPaymentService implements ApplyProviderPaymentUseCase 
         }
     }
 
+    /**
+     * Judged at the provider's approval, not at processing time: a payment approved before the checkout deadline is
+     * credited even when its notice or reconciliation arrives after the hold ended. A hold the expiry job already
+     * released is taken again only while its spots are free; otherwise the payment goes back like any late payment.
+     */
     private boolean eligible(CheckoutSnapshot snapshot, ProviderPayment payment) {
         if (Objects.isNull(payment.approvedAt()) || !payment.approvedAt().isBefore(snapshot.expiresAt())) {
             return false;
         }
         try {
-            eligibility.verify(snapshot);
+            eligibility.verifyApproval(snapshot, payment.approvedAt());
             return true;
         } catch (DomainException unavailable) {
             return false;

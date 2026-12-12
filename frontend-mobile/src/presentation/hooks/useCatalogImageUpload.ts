@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { catalogImagesService } from "@/application/services/catalogImages.service";
+import { getMutationErrorCode } from "@/presentation/store/mutationAdapter";
 import type { ImageFrameKind } from "@/domain/media/imageAspect";
 import { useImageCropRequest } from "./useImageCropRequest";
 
@@ -54,8 +55,10 @@ export function useCatalogImageUpload(
       if (request !== revision.current) return;
       if (result.status === "uploaded") callbacks.current.onChange(result.imageUrl);
       else if (result.status !== "cancelled") setError(t(ERROR_KEYS[result.status]));
-    } catch {
-      if (request === revision.current) setError(t("media.failed"));
+    } catch (failure) {
+      // 413 REQUEST_BODY_TOO_LARGE: the server limit, told like the local size check.
+      const tooLarge = getMutationErrorCode(failure) === "REQUEST_BODY_TOO_LARGE";
+      if (request === revision.current) setError(t(tooLarge ? ERROR_KEYS.file_too_large : "media.failed"));
     } finally {
       if (request === revision.current) settle(false);
       // A dropped upload only clears the spinner when no newer upload took over.

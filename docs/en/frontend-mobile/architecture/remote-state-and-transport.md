@@ -31,11 +31,22 @@ uses it only while a send is still being delivered.
 Hook types do not validate payloads at runtime; normalization belongs to services
 and mappers.
 
+`wine.list` keeps the search contract of the backend: a plain text search sends
+only `search` (plus the type, grape, country or region the person picked) and
+never a default `sortBy`, vintage, price, rating or featured flag, because any of
+them moves the backend off its relevance path. Its page keeps `totalExact`: when
+false the count reads «More than N wines…», whatever N is. Every search field
+stops at 512 characters, the most the API accepts (`SEARCH_MAX_LENGTH`).
+
 ## Implemented invalidation
 
 `queryTags` and `mutationTags` are pure application policies using operation keys
 and parameters. The RTK adapter invalidates only after a mutation succeeds,
-including `null`/204 results. Failure or cancellation does not imply changed data.
+including `null`/204 results. Failure or cancellation does not imply changed data,
+with one exception: a 404 from `social.follow`, `wine.review.toggleLike`,
+`cellar.update` or `cellar.remove` means the profile, review or cellar entry on
+screen is gone, so it invalidates the same tags as a success and the lists that
+still show it refresh.
 
 | Queried resource | Tag scope |
 |---|---|
@@ -66,7 +77,13 @@ use the affected resource family, not an application-wide invalidation.
 RTK Query refetches invalidated subscribed entries; unsubscribed entries are
 discarded for a later read. This policy does not replace domain objects directly.
 Scanning and comparing do not invalidate catalog data. Comparisons also opt out
-of focus refetching: requests are driven by user selection/retry.
+of focus and reconnect refetching: requests are driven by user selection/retry.
+
+A query whose last attempt failed provides no tags, so later writes do not run it
+again (a failing catalog search no longer repeats after every review). It runs
+again from its retry action, on focus, on reconnect, on pull to refresh or with
+new arguments. The wine detail pull to refresh also refetches that wine's review
+pages and own-review status (`useRefetchWineReviews`), failed ones included.
 
 ## Read and write sequence
 
@@ -102,6 +119,28 @@ sequenceDiagram
 `toApiError` retains available `message`, `status`, `code` and `details`.
 Transport normalizes Axios failures; the scanner additionally classifies errors
 to select messages. Recovery belongs to each workflow, not a uniform retry promise.
+A detail read answered 404 or 400 (a malformed id such as `/wines/abc`) shows the
+screen's not-found state without a retry (`retryableLoadError`); the wine detail
+asks for its AI profile status and own-review status, and records the view, only
+after the wine itself loaded. Review likes are idempotent (`{liked, likesCount}`);
+a like on a review deleted meanwhile says «This review is no longer available.»
+An edit of a cellar entry removed on another device says «This wine is no longer
+in your cellar.» and closes the sheet; removing it again counts as removed.
+
+Validation details (`details: [{field, message}]` of 400 `E1001` and 400
+`INVALID_REQUEST`, or the legacy map) become per-field errors through
+`serverFieldErrors`: each named field shows the translated «Check this field.»
+and the server's English text never reaches the UI. The auth service uses it for
+register and sign-in, and `getMutationFieldErrors` for mutations such as profile
+edit and password change. Sign-up also marks a taken email or username
+(`EMAIL_ALREADY_EXISTS`, `USERNAME_ALREADY_EXISTS`) on its field and scrolls back
+to the error banner. Codes with their own copy include `ACCOUNT_LOCKED`,
+`LEGAL_LOCALE_INVALID` (the terms are reloaded), `FIRST_NAME_REQUIRED`,
+`USERNAME_ALREADY_EXISTS` on profile edit, `E2001` (wrong current password, marked
+on that field) and `WEAK_PASSWORD` (marked on the new password); catalog forms add
+`DATA_INTEGRITY_VIOLATION`, `INVALID_DATE` and `REQUEST_BODY_TOO_LARGE`, which image
+uploads also show as «too large». A refresh answered with `ACCOUNT_DEACTIVATED`
+ends the stored session like `ACCOUNT_LOCKED`.
 
 `useOperationMutation` exposes RTK-promise cancellation. The dispatcher passes
 `AbortSignal` to handlers and scanning propagates it through service/client.
@@ -116,9 +155,12 @@ Login and social-login thunks reset `appApi` when establishing a session.
 when that operation starts. `AuthProvider` injects token and refresh callbacks
 into Axios so infrastructure does not depend on the store.
 
-`refetchOnFocus` is configured in `appApi`. Store listeners and native
-lifecycle wiring determine delivery of focus events; this configuration is not
-offline persistence or background synchronization.
+`refetchOnFocus` and `refetchOnReconnect` are configured in `appApi`. Store
+listeners and native lifecycle wiring deliver focus events. The app has no native
+network monitor, so the transport is the reconnect signal: a `NETWORK_ERROR`
+marks the API offline and the next request that succeeds marks it online, which
+refetches the mounted queries once. This configuration is not offline persistence
+or background synchronization.
 
 `GET /app-versions/minimum` goes through the shared `http` instance without
 requiring a session: an expired token on that public path reaches the backend as

@@ -18,13 +18,16 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
 import {
+  BottomSheetBackdrop as NativeBottomSheetBackdrop,
   BottomSheetFooter,
   BottomSheetModal as NativeBottomSheetModal,
   BottomSheetScrollView as NativeBottomSheetScrollView,
   BottomSheetView as NativeBottomSheetView,
   BottomSheetHandle,
   BottomSheetModalProvider,
+  type BottomSheetBackgroundProps,
   type BottomSheetFooterProps,
   type BottomSheetScrollViewMethods,
 } from "@gorhom/bottom-sheet";
@@ -34,7 +37,16 @@ import { BackButton } from "./BackButton";
 import { SheetInputContext, SheetFieldFocusContext, SheetFooterContext, type SheetMeasurable } from "./SheetInputContext";
 import { useAndroidKeyboardSpace, useFocusedFieldReveal } from "./useFocusedFieldReveal";
 
-export { BottomSheetBackdrop } from "@gorhom/bottom-sheet";
+/** Gorhom's backdrop, labelled in the app language instead of its built-in "Bottom Sheet". */
+export function BottomSheetBackdrop(props: ComponentProps<typeof NativeBottomSheetBackdrop>) {
+  const { t } = useTranslation();
+  return <NativeBottomSheetBackdrop accessibilityLabel={t("common.close")} {...props} />;
+}
+
+/** Same look as Gorhom's background, without its English "Bottom Sheet" label (the handle carries the label). */
+function SheetBackground({ pointerEvents, style }: BottomSheetBackgroundProps) {
+  return <View pointerEvents={pointerEvents} accessible={false} style={[styles.background, style]} />;
+}
 export type BottomSheetModal = NativeBottomSheetModal;
 
 /** Smallest gap kept between a sheet's last content and the home indicator. */
@@ -176,6 +188,7 @@ export const BottomSheetModal = forwardRef<
   forwardedRef,
 ) {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   // Gorhom renders the footer outside the children, so both get the same slot explicitly.
   const footerSlot = useRef<SheetMeasurable | null>(null);
   const inner = useRef<NativeBottomSheetModal | null>(null);
@@ -220,6 +233,7 @@ export const BottomSheetModal = forwardRef<
   return (
     <NativeBottomSheetModal
       accessible={false}
+      backgroundComponent={SheetBackground}
       {...props}
       ref={inner}
       onDismiss={() => {
@@ -253,7 +267,12 @@ export const BottomSheetModal = forwardRef<
       }}
       handleComponent={(handleProps) => (
         <View style={styles.header}>
-          <BottomSheetHandle {...handleProps} indicatorStyle={props.handleIndicatorStyle} />
+          <BottomSheetHandle
+            {...handleProps}
+            accessibilityLabel={t("common.sheetHandle")}
+            accessibilityHint={t("common.sheetHandleHint")}
+            indicatorStyle={props.handleIndicatorStyle}
+          />
           {showBackButton && <BackButton onPress={close} disabled={!enablePanDownToClose} style={styles.back} />}
         </View>
       )}
@@ -266,6 +285,7 @@ export const BottomSheetModal = forwardRef<
 });
 
 const styles = StyleSheet.create({
+  background: { backgroundColor: "white", borderRadius: 15 },
   header: {
     backgroundColor: lightTokens.surfaceDefault,
     borderTopLeftRadius: 24,

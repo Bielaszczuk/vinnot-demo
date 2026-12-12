@@ -75,7 +75,9 @@ export function toAdminRouteDraft(route?: AdminRoute | null): AdminRouteDraft {
     region: route?.region ?? "",
     subregion: route?.subregion ?? "",
     status: route?.status ?? "draft",
-    difficulty: route?.difficulty ?? "medium",
+    // A new route starts as medium; an edited route keeps an empty length empty (the backend
+    // accepts none), so saving never stores a length nobody chose.
+    difficulty: route ? (route.difficulty ?? "") : "medium",
     estimatedDays: numberText(route?.estimatedDays),
     estimatedDuration: numberText(route?.estimatedDuration),
     totalDistance: numberText(route?.totalDistance),
@@ -164,8 +166,17 @@ export type ManualStopErrorCode =
 
 export type ManualStopError = { field: keyof ManualStopDraft; code: ManualStopErrorCode };
 
+/** Wineries are added from the catalog search, so a manual stop starts as a generic attraction. */
+export const DEFAULT_MANUAL_STOP_TYPE = "attraction";
+
 export function emptyManualStop(): ManualStopDraft {
-  return { name: "", description: "", type: "winery", address: "", estimatedDuration: String(DEFAULT_STOP_MINUTES) };
+  return {
+    name: "",
+    description: "",
+    type: DEFAULT_MANUAL_STOP_TYPE,
+    address: "",
+    estimatedDuration: String(DEFAULT_STOP_MINUTES),
+  };
 }
 
 export function validateManualStop(draft: ManualStopDraft): ManualStopError[] {

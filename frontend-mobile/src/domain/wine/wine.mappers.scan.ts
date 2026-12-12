@@ -15,7 +15,8 @@ function mapExtractedLabelData(dto: ExtractedLabelDataInput): ExtractedLabelData
     wineType: dto.wineType ?? null,
     region: dto.region ?? null,
     country: dto.country ?? null,
-    alcoholContent: dto.alcoholContent ?? null,
+    // The form edits it as text; a numeric 0 is a real value, not a missing one.
+    alcoholContent: dto.alcoholContent == null ? null : String(dto.alcoholContent),
     confidence: dto.confidence ?? 0,
     searchKeywords: dto.searchKeywords ?? null,
     visualDescription: dto.visualDescription ?? null,

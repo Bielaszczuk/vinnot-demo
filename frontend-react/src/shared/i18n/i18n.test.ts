@@ -4,17 +4,42 @@ import enUS from './locales/en-US.json'
 
 const storageKey = 'vinnot.language.v1'
 
-async function loadI18n() {
+async function loadI18nModule() {
   vi.resetModules()
-  return (await import('./index')).default
+  const module = await import('./index')
+  await module.i18nReady
+  return module
+}
+
+async function loadI18n() {
+  return (await loadI18nModule()).default
+}
+
+function leafKeys(node: Record<string, unknown>, prefix = ''): string[] {
+  return Object.entries(node).flatMap(([key, value]) =>
+    value && typeof value === 'object' ? leafKeys(value as Record<string, unknown>, `${prefix}${key}.`) : [`${prefix}${key}`])
 }
 
 describe('i18n language preference', () => {
   beforeEach(() => {
     localStorage.clear()
     document.documentElement.lang = 'en'
+    // A Spanish-speaking browser unless a test says otherwise (jsdom reports en-US).
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['es-AR'])
   })
   afterEach(() => vi.restoreAllMocks())
+
+  it('starts in the browser language when nothing was chosen', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-GB', 'es-ES'])
+    const i18n = await loadI18n()
+    expect(i18n.language).toBe('en-US')
+    expect(document.documentElement.lang).toBe('en-US')
+  })
+
+  it('starts in es-AR when no browser language is supported', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR'])
+    expect((await loadI18n()).language).toBe('es-AR')
+  })
 
   it('starts in es-AR and declares it on <html> when nothing was chosen', async () => {
     const i18n = await loadI18n()
@@ -52,6 +77,32 @@ describe('i18n language preference', () => {
   })
 })
 
+describe('lazy locale loading', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['es-AR'])
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('downloads only the active language before the first render', async () => {
+    const { default: i18n } = await loadI18nModule()
+    expect(i18n.hasResourceBundle('es-AR', 'translation')).toBe(true)
+    expect(i18n.hasResourceBundle('en-US', 'translation')).toBe(false)
+    expect(i18n.t('auth.login')).toBe(esAR.auth.login)
+  })
+
+  it('loads the other language when the visitor switches to it', async () => {
+    const { default: i18n } = await loadI18nModule()
+    await i18n.changeLanguage('en-US')
+    expect(i18n.hasResourceBundle('en-US', 'translation')).toBe(true)
+    expect(i18n.t('auth.login')).toBe(enUS.auth.login)
+  })
+
+  it('keeps the same keys in both locales, so no fallback language is needed', () => {
+    expect(leafKeys(enUS).sort()).toEqual(leafKeys(esAR).sort())
+  })
+})
+
 describe('registration wording shared with the app', () => {
   it('speaks of an event registration, not an account sign-up or a booking', () => {
     expect(esAR.events.registerError).toBe('No pudimos completar la inscripción. Intentá de nuevo.')
@@ -60,6 +111,13 @@ describe('registration wording shared with the app', () => {
     const booking = Object.values(esAR.eventBooking).join(' ')
     expect(booking).not.toMatch(/\breserva\b/i)
     expect(Object.values(enUS.eventBooking).join(' ')).not.toMatch(/\breservation\b/i)
+  })
+})
+
+describe('review order wording', () => {
+  it('names the order by likes, which is what the popular filter sorts by', () => {
+    expect(esAR.reviews.sortPopular).toBe('Con más me gusta')
+    expect(enUS.reviews.sortPopular).toBe('Most liked')
   })
 })
 

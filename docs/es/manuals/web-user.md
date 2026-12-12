@@ -1,6 +1,6 @@
 # Manual de usuario web
 
-Este manual explica cómo usar el sitio web de Vinnot ([vinnot.com](https://vinnot.com)) para descubrir vinos, bodegas, eventos y rutas del vino, guardar tus vinos en tu cava, escribir reseñas y gestionar tu cuenta. Está ordenado desde la primera visita hasta la administración de la cuenta. Quienes organizan eventos y el equipo de Vinnot tienen sus propios manuales.
+Este manual explica cómo usar el sitio web de Vinnot ([vinnot.com](https://vinnot.com)) para descubrir vinos, bodegas, eventos y rutas del vino, guardar tus vinos en tu bodega, escribir reseñas y gestionar tu cuenta. Está ordenado desde la primera visita hasta la administración de la cuenta. Quienes organizan eventos y el equipo de Vinnot tienen sus propios manuales.
 
 ## Contenido
 
@@ -14,7 +14,7 @@ Este manual explica cómo usar el sitio web de Vinnot ([vinnot.com](https://vinn
 - Ver un vino y su bodega
 - Escribir una reseña
 - Dar like, comentar y editar reseñas
-- Guardar vinos en tu cava
+- Guardar vinos en tu bodega
 - Perfil IA y comparación de vinos
 - Escanear etiquetas
 - Descubrir eventos
@@ -23,6 +23,7 @@ Este manual explica cómo usar el sitio web de Vinnot ([vinnot.com](https://vinn
 - Recorrer una ruta del vino
 - Compartir
 - Elegir tus notificaciones
+- Seguir personas y tu perfil público
 - Denunciar o bloquear
 - Tu cuenta: datos, contraseña, idioma, desactivar o eliminar
 - Ayuda y contacto
@@ -31,7 +32,7 @@ Este manual explica cómo usar el sitio web de Vinnot ([vinnot.com](https://vinn
 
 ## Primera visita: qué puedes ver sin cuenta
 
-Sin iniciar sesión puedes ver el inicio, «Sobre nosotros», «Ayuda», «Contacto» y los documentos legales. El catálogo de vinos, los eventos, las rutas, la cava y el resto de las funciones necesitan una cuenta.
+Sin iniciar sesión puedes ver el inicio, «Sobre nosotros», «Ayuda», «Contacto» y los documentos legales. El catálogo de vinos, los eventos, las rutas, la bodega y el resto de las funciones necesitan una cuenta.
 
 ![Captura: inicio sin sesión](./img/web-user/home.webp)
 
@@ -123,7 +124,7 @@ Notas:
 - Tus respuestas no se muestran a nadie. A medida que calificas vinos, tus calificaciones reemplazan lo que vino del test; la rueda de gustos aparece al calificar 5 vinos.
 - Si no se puede guardar el test, pulsa «Reintentar»: tus respuestas se conservan.
 
-Para leer la rueda de gustos, elige arriba «Uvas», «Estilos» o «Regiones»: la rueda muestra un solo tipo por vez, como una flor de pétalos en acuarela: cuanto más largo el pétalo, más alto tu puntaje promedio. Toca un pétalo, en la rueda o en la lista, para ver en el centro qué es, su puntaje promedio y cuántos vinos calificaste; vuelve a tocarlo para quitar el resaltado. En «Uvas», el color dice si la uva es de tintos, blancos o rosados.
+Para leer la rueda de gustos, elige arriba «Uvas», «Estilos» o «Regiones»: la rueda muestra un solo tipo por vez, como un anillo de porciones en acuarela: cuanto más se acerca una porción al borde, más alto tu puntaje promedio. Toca una porción, en la rueda o en la lista, para ver en el centro qué es, su puntaje promedio y cuántos vinos calificaste; vuelve a tocarla para quitar el resaltado. En «Uvas», el color dice si la uva es de tintos, blancos o rosados.
 
 Para afinar tu paladar a tu manera, ajusta la estructura de tu perfil de gustos:
 
@@ -207,8 +208,8 @@ Notas:
 - La reseña se publica al instante. La moderación actúa después, a partir de denuncias.
 - El título admite hasta 255 caracteres.
 - La añada que elijas se muestra en tu reseña como una píldora, por ejemplo «Añada 2018». Es la añada que probaste y puede ser distinta de la añada de la etiqueta del vino.
-- Al publicarla, el vino se agrega a tu cava con tu puntaje. Si escribiste un comentario, pasa a ser las notas de la cava; sin comentario, tus notas privadas se conservan. Si elegiste una añada, tu nota de la cava también la toma; sin añada, se conserva la de la cava.
-- Las reseñas se pueden ordenar por «Más recientes» o «Más valoradas» y se muestran de a 20.
+- Al publicarla, el vino se agrega a tu bodega con tu puntaje. Si escribiste un comentario, pasa a ser las notas de la bodega; sin comentario, tus notas privadas se conservan. Si elegiste una añada, tu nota de la bodega también la toma; sin añada, se conserva la de la bodega.
+- Las reseñas se pueden ordenar por «Más recientes» o «Con más me gusta» y se muestran de a 20.
 - Sin cuenta puedes leer las reseñas; elige «Iniciá sesión para escribir una reseña» y vuelves al mismo vino después de entrar.
 - Si las reseñas no se pueden cargar, la sección ofrece «Reintentar» en lugar de decir que no hay reseñas.
 
@@ -227,13 +228,13 @@ Notas:
 
 - Puedes dar un like por reseña, también a la tuya. Quien escribió la reseña recibe los likes en un resumen.
 - Los comentarios admiten hasta 2000 caracteres, se publican al instante y no se pueden editar.
-- Editar tu reseña actualiza también tu cava. Eliminarla borra sus comentarios y likes, pero no quita el vino de tu cava.
+- Editar tu reseña actualiza también tu bodega. Eliminarla borra sus comentarios y likes, pero no quita el vino de tu bodega.
 
 [UC-REV-03](../modules/reviews/use-cases/uc-rev-03-edit-review.md) · [UC-REV-04](../modules/reviews/use-cases/uc-rev-04-delete-review.md) · [UC-REV-05](../modules/reviews/use-cases/uc-rev-05-like-review.md) · [UC-REV-06](../modules/reviews/use-cases/uc-rev-06-review-comments.md)
 
-## Guardar vinos en tu cava
+## Guardar vinos en tu bodega
 
-Tu cava («Mi Bodega») es tu colección personal: guarda cada vino una vez, con tu puntaje, tus notas privadas y el precio que pagaste.
+Tu bodega («Mi Bodega») es tu colección personal: guarda cada vino una vez, con tu puntaje, tus notas privadas y el precio que pagaste.
 
 ![Captura: Mi Bodega](./img/web-user/cellar.webp)
 
@@ -247,9 +248,9 @@ Tu cava («Mi Bodega») es tu colección personal: guarda cada vino una vez, con
 
 Notas:
 
-- Si el vino ya está en tu cava, la ficha muestra «Agregado · Ir a Mi Bodega».
-- Las notas de la cava son privadas hasta que las publicas como reseña. Si ya tienes una reseña de ese vino, se abre esa reseña en lugar de crear otra.
-- Quitar un vino de la cava no borra tu reseña.
+- Si el vino ya está en tu bodega, la ficha muestra «Agregado · Ir a Mi Bodega».
+- Las notas de la bodega son privadas hasta que las publicas como reseña. Si ya tienes una reseña de ese vino, se abre esa reseña en lugar de crear otra.
+- Quitar un vino de la bodega no borra tu reseña.
 - La añada que probaste se muestra en el vino como una píldora, por ejemplo «Añada 2018».
 - Los importes se muestran en pesos argentinos. Las notas admiten hasta 10000 caracteres.
 - Los diálogos «Editar notas» y «Publicar como reseña» no se cierran al hacer clic fuera. Si los cierras con cambios sin guardar, el sitio pregunta si quieres descartarlos; mientras se guarda no se pueden cerrar. En pantallas bajas, el diálogo de edición se desplaza por dentro para que «Guardar» siga a mano.
@@ -358,7 +359,8 @@ Notas:
 Notas:
 
 - La referencia de 12 caracteres identifica tu entrada. No hay código QR.
-- Si el evento se canceló, la entrada lo indica.
+- Una entrada paga que todavía espera el pago, también después de que Mercado Pago rechazó un intento, ofrece «Pagar con Mercado Pago», el mismo pago que ofrece la página del evento.
+- Si Mercado Pago rechazó o canceló tu último intento, la entrada y tu inscripción en el evento dicen «Pago rechazado» o «Pago cancelado» en vez de «Pendiente»: puedes volver a pagar antes de que venza la reserva.
 - La página del listado queda en la dirección de la página, así que al volver de una entrada regresas a la misma página.
 
 [UC-EVT-06](../modules/events/use-cases/uc-evt-06-my-tickets.md)
@@ -408,7 +410,7 @@ Puedes elegir qué avisos recibir por correo y en la app, y en qué zona quieres
 1. Abre «Mi perfil» y elige la pestaña «Notificaciones».
 2. Para cada categoría, enciende o apaga «Correo» y «App». Si una categoría no usa un canal, en su lugar ves «—».
 3. Si desactivas «Novedades y recomendaciones de Vinnot», dejas de recibir recomendaciones y novedades.
-4. En «Tu zona», elige una región para enterarte de eventos nuevos ahí. Elige «Dejar de recibir» para quitarla.
+4. En «Tu zona», escribe una región o un país y elige una región de los resultados para enterarte de eventos nuevos ahí. Elige «Dejar de recibir» para quitarla.
 
 **Darte de baja desde un correo**
 
@@ -427,13 +429,49 @@ Notas:
 
 [UC-NOT-01](../modules/notifications/use-cases/uc-not-01-manage-preferences.md) · [UC-NOT-02](../modules/notifications/use-cases/uc-not-02-unsubscribe.md) · [UC-NOT-06](../modules/notifications/use-cases/uc-not-06-receive-email.md) · [UC-EVT-07](../modules/events/use-cases/uc-evt-07-event-area.md)
 
+## Seguir personas y tu perfil público
+
+Sigue a los miembros cuyos gustos te interesan y lee sus reseñas nuevas en Inicio.
+
+**Abrir un perfil público**
+
+1. Selecciona el nombre o la foto del autor de una reseña, una fila de una lista de seguidores o seguidos, una sugerencia o una reseña de tu feed.
+2. El perfil muestra la foto, el nombre, el @usuario, el sello y la biografía; los contadores «Seguidores», «Siguiendo», «Reseñas» y «Vinos en bodega»; «Te sigue» cuando ese miembro te sigue; y la afinidad de gustos contigo en porcentaje.
+3. Debajo están su perfil de gustos, sus reseñas y, cuando la comparte contigo, su bodega.
+
+**Seguir y dejar de seguir**
+
+1. Pulsa «Seguir» en un perfil, una fila de una lista o una sugerencia. El botón pasa a «Siguiendo» y el contador se actualiza.
+2. Pulsa «Siguiendo» para dejar de seguir.
+3. Selecciona el contador «Seguidores» o «Siguiendo» para ver esas listas.
+
+**Tu feed y las sugerencias**
+
+1. Al final de Inicio, «De gente que seguís» muestra las tres reseñas más nuevas de las personas que sigues. Pulsa «Ver todo» para leerlas todas, de la más nueva a la más vieja.
+2. «Personas para seguir» sugiere hasta seis miembros con al menos cinco vinos calificados y gustos parecidos a los tuyos, con su afinidad y su cantidad de reseñas.
+
+**Editar tu perfil público**
+
+1. Abre «Mi perfil» y busca la tarjeta «Perfil público», o pulsa «Editar perfil» en tu perfil público.
+2. Escribe una biografía de hasta 160 caracteres.
+3. En «Quién ve tu bodega», elige «Pública», «Solo seguidores» o «Privada».
+4. Pulsa «Guardar perfil público». «Ver mi perfil público» lo muestra como lo ven las demás personas.
+
+Notas:
+
+- Seguir no necesita aprobación. No puedes seguirte a ti mismo, a una cuenta inactiva ni a alguien que bloqueaste o que te bloqueó.
+- Tus notas privadas y los precios de compra nunca aparecen en tu perfil. Tu propia bodega siempre la ves.
+- Las respuestas de tu test de gustos, y lo que se deriva de ellas, sólo se te muestran a ti.
+
+[UC-COM-05](../modules/community/use-cases/uc-com-05-follow-member.md) · [UC-COM-06](../modules/community/use-cases/uc-com-06-view-public-profile.md) · [UC-COM-07](../modules/community/use-cases/uc-com-07-view-follow-lists.md) · [UC-COM-08](../modules/community/use-cases/uc-com-08-following-feed-and-suggestions.md) · [UC-COM-09](../modules/community/use-cases/uc-com-09-edit-public-profile.md)
+
 ## Denunciar o bloquear
 
 Si algo no respeta las normas de la comunidad, puedes denunciarlo. Si no quieres interactuar con alguien, puedes bloquearlo.
 
 **Denunciar**
 
-1. En una reseña o un comentario, abre el menú de tres puntos arriba a la derecha y elige «Denunciar contenido» o «Denunciar usuario». En un evento o una ruta, elige «Denunciar contenido». Desde el menú, el formulario de denuncia se abre en un diálogo.
+1. En una reseña o un comentario, abre el menú de tres puntos arriba a la derecha y elige «Denunciar contenido» o «Denunciar usuario». En un evento o una ruta, elige «Denunciar contenido»; en un perfil, «Denunciar usuario». Desde el menú, el formulario de denuncia se abre en un diálogo.
 2. Elige un motivo: «Spam», «Acoso», «Odio o discriminación», «Contenido sexual», «Violencia o amenazas», «Privacidad», «Información engañosa» u «Otro».
 3. Agrega una descripción si quieres. Con «Otro» es obligatoria.
 4. Pulsa «Enviar denuncia». Verás el comprobante de la denuncia.
@@ -449,7 +487,7 @@ Notas:
 - No puedes denunciar tu propio contenido. Si ya tienes una denuncia abierta sobre el mismo contenido, recibes el mismo comprobante.
 - Puedes enviar hasta 10 denuncias en 24 horas. La descripción admite hasta 2000 caracteres. Si una denuncia o un bloqueo falla, el sitio te dice por qué: límite diario, demasiadas solicitudes seguidas, contenido propio o contenido que ya no está disponible.
 - El equipo de Vinnot revisa cada denuncia; no hay sanciones automáticas por cantidad de denuncias.
-- El bloqueo vale en ambos sentidos: oculta reseñas, comentarios y perfiles, e impide likes y comentarios entre las dos cuentas. Eventos y rutas siguen visibles.
+- El bloqueo vale en ambos sentidos: oculta reseñas, comentarios y perfiles, impide likes y comentarios entre las dos cuentas y termina los seguimientos en ambos sentidos. Eventos y rutas siguen visibles.
 - Las denuncias cerradas desaparecen de tu actividad 90 días después de cerrarse. Para pedir que se revise una decisión, escribe desde «Contacto» con la referencia del caso.
 
 [UC-COM-01](../modules/community/use-cases/uc-com-01-report-content.md) · [UC-COM-02](../modules/community/use-cases/uc-com-02-block-user.md) · [UC-COM-03](../modules/community/use-cases/uc-com-03-my-community.md)
@@ -465,7 +503,7 @@ Desde «Mi perfil» gestionas tus datos, tu seguridad y tu cuenta.
 1. Abre «Mi perfil» desde el menú.
 2. En la pestaña «Perfil», cambia nombre de usuario, nombre, apellido o celular y pulsa «Guardar cambios».
 3. Para cambiar tu foto, elige «Cambiar» sobre el avatar y sube una imagen de hasta 5 MB.
-4. En «Estadísticas» ves tus reseñas, tu puntuación promedio, tus vinos en la cava y tus inscripciones a eventos.
+4. En «Estadísticas» ves tus reseñas, tu puntuación promedio, tus vinos en la bodega y tus inscripciones a eventos.
 5. Arriba del perfil ves tu sello, tus puntos y una barra hacia el siguiente sello. Pulsa el sello para abrir «Tus puntos» ([Puntos y sellos](points-and-seals.mdx)).
 
 **Contraseña**

@@ -1,3 +1,6 @@
+/** No route matches it, so Expo Router renders the app's not-found screen. */
+const NOT_FOUND_PATH = '/not-found';
+
 /** Bounds untrusted OS links before Expo Router's permissive query decoder runs. */
 export function safeNativeIntent(path: unknown): string {
   if (typeof path !== 'string' || path.length > 4096) return '/';
@@ -19,6 +22,8 @@ export function safeNativeIntent(path: unknown): string {
     if (/^\/share\/?(?:\?[^#]*)?$/.test(target)) return '/';
     if (target.startsWith('/share/')) {
       const match = /^\/share\/(wines|events|wine-routes)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\?[^#]*)?$/i.exec(target);
+      // A wine, event or route link whose id is malformed can never open: say so instead of landing on Home.
+      if (!match && /^\/share\/(wines|events|wine-routes)\//i.test(target)) return NOT_FOUND_PATH;
       if (!match || !match[1] || !match[2]) return '/';
       const resource = match[1].toLowerCase() === 'wine-routes' ? 'routes' : match[1].toLowerCase();
       return `/${resource}/${match[2].toLowerCase()}`;

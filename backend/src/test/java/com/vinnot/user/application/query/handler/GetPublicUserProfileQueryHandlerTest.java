@@ -9,8 +9,11 @@ import com.vinnot.user.application.query.model.GetPublicUserProfileQuery;
 import com.vinnot.user.domain.model.User;
 import com.vinnot.user.domain.valueobject.Email;
 import com.vinnot.user.domain.valueobject.Password;
+import com.vinnot.user.domain.valueobject.Role;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.RecordComponent;
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -44,6 +47,24 @@ class GetPublicUserProfileQueryHandlerTest {
         assertThat(profile.followersCount()).isEqualTo(3);
         assertThat(profile.cellarCount()).isEqualTo(7L);
         assertThat(profile.affinityPercent()).isEqualTo(80);
+    }
+
+    @Test
+    void neverExposesTheMembersRoles() {
+        User staff = User.create("mod", Email.of("mod@vinnot.com"), Password.fromHash("hash"), "Mo", "Derator");
+        staff.addRole(Role.MODERATOR);
+        UUID viewer = UUID.randomUUID();
+        when(users.findById(staff.getId())).thenReturn(Optional.of(staff));
+        when(social.profile(viewer, staff.getId())).thenReturn(
+                new SocialProfile(null, 0, 0, 0, null, false, false, false, null, null, null));
+
+        var profile = handler.execute(new GetPublicUserProfileQuery(viewer, staff.getId()));
+
+        assertThat(Arrays.stream(profile.getClass().getRecordComponents()).map(RecordComponent::getName))
+                .as("#556 S48: a member's roles would list the staff accounts")
+                .doesNotContain("roles")
+                .contains("username", "tier", "followersCount");
+        assertThat(profile.toString()).doesNotContain("MODERATOR");
     }
 
     @Test

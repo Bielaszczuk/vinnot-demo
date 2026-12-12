@@ -1,5 +1,7 @@
 package com.vinnot.shared.application.util;
 
+import com.vinnot.shared.domain.exception.DomainException;
+
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -16,6 +18,9 @@ import java.util.Objects;
  */
 public final class DateTimeUtils {
 
+    /** Error code of a date that matches none of the accepted formats. */
+    public static final String INVALID_DATE = "INVALID_DATE";
+
     private DateTimeUtils() {
 
     }
@@ -26,8 +31,11 @@ public final class DateTimeUtils {
      * ISO local datetime (e.g. "2026-03-07T23:26:00"),
      * and datetime without seconds (e.g. "2026-03-07T23:26").
      *
+     * <p>A value without an offset is read as UTC; clients send instants with {@code Z}.</p>
+     *
      * @param dateString the date string to parse
      * @return the parsed Instant in UTC, or null if input is null/blank
+     * @throws DomainException with code {@code INVALID_DATE} (HTTP 400) when no format matches
      */
     public static Instant parseFlexibleInstant(String dateString) {
         if (Objects.isNull(dateString) || dateString.isBlank()) {
@@ -43,9 +51,14 @@ public final class DateTimeUtils {
             return localDateTime.toInstant(ZoneOffset.UTC);
         } catch (DateTimeParseException ignored) {
         }
-        LocalDateTime localDateTime = LocalDateTime.parse(
-                dateString, DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"));
-        return localDateTime.toInstant(ZoneOffset.UTC);
+        try {
+            LocalDateTime localDateTime = LocalDateTime.parse(
+                    dateString, DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"));
+            return localDateTime.toInstant(ZoneOffset.UTC);
+        } catch (DateTimeParseException invalid) {
+            throw new DomainException(INVALID_DATE,
+                    "Dates must be ISO-8601, for example 2026-03-07T23:26:00Z");
+        }
     }
 }
 

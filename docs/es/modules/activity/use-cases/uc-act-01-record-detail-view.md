@@ -8,7 +8,7 @@
 | Actores | Usuario autenticado |
 | IDs en Lucidchart | Ninguno |
 | Requisitos | [`RF-APK-ACT-01`](../requirements.md), [`RF-APK-ACT-02`](../requirements.md) |
-| Casos de prueba | [`CP-ACT-01`](../testing.md), [`CP-ACT-02`](../testing.md), [`CP-ACT-03`](../testing.md), [`CP-ACT-04`](../testing.md), [`CP-ACT-05`](../testing.md), [`CP-ACT-06`](../testing.md) |
+| Casos de prueba | [`CP-ACT-01`](../testing.md), [`CP-ACT-02`](../testing.md), [`CP-ACT-03`](../testing.md), [`CP-ACT-04`](../testing.md), [`CP-ACT-05`](../testing.md), [`CP-ACT-06`](../testing.md), [`CP-ACT-16`](../testing.md) |
 
 ## Precondiciones
 
@@ -33,11 +33,12 @@
 - 4a. El tipo no es `WINE`, `ROUTE`, `EVENT` ni `WINERY`, o el id no es un UUID: la API responde 400 sin llegar al caso de uso.
 - 4b. El pedido llega sin sesión: la API responde 401 y no guarda nada.
 - 4c. La cuenta ya no existe: la señal se ignora sin error.
+- 4d. Ningún vino, ruta, evento ni bodega tiene ese id: la API responde 404 y no guarda nada.
 
 ## Reglas de negocio
 
 - Una fila por usuario, contenido y día UTC; las vistas repetidas suman `views`, así el crecimiento queda acotado.
-- No se consulta el contenido por cada vista: un id que no existe se guarda y nunca coincide con contenido real.
+- Cada vista comprueba que el contenido exista por clave primaria en la tabla de su tipo; una vista de contenido inexistente no se guarda.
 - La web no envía señales.
 - Las señales no se muestran a otras personas ni se comparten con terceros.
 

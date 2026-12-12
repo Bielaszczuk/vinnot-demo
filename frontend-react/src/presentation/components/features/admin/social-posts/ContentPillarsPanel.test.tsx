@@ -14,11 +14,11 @@ afterEach(cleanup)
 
 const terroir: ContentPillarSettings = {
   code: 'TERROIR', nameEs: 'Terruño', nameEn: 'Terroir', weight: 3, active: true, autoApprove: true,
-  performance: { measuredPosts: 4, views: 5000, interactions: 300, factor: 1.25 },
+  performance: { measuredPosts: 4, views: 5000, interactions: 300, factor: 1.25 }, autoApproveGloballyEnabled: true,
 }
 const humor: ContentPillarSettings = {
   code: 'HUMOR', nameEs: 'Humor', nameEn: 'Humour', weight: 1, active: false, autoApprove: false,
-  performance: { measuredPosts: 0, views: 0, interactions: 0, factor: 1 },
+  performance: { measuredPosts: 0, views: 0, interactions: 0, factor: 1 }, autoApproveGloballyEnabled: true,
 }
 const base = {
   pillars: [terroir, humor], loading: false, failed: false, switching: null,
@@ -41,6 +41,13 @@ describe('content pillars panel', () => {
     expect(first.getByText('admin.socialPosts.pillars.factor {"factor":"×1.25"}')).toBeInTheDocument()
     expect(first.getByRole('switch', { name: 'admin.socialPosts.pillars.activeLabel {"pillar":"Terruño"}' })).toHaveAttribute('aria-checked', 'true')
     expect(first.getByRole('switch', { name: 'admin.socialPosts.pillars.autoApproveLabel {"pillar":"Terruño"}' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('warns that auto-approval approves nothing while it is off on the server', () => {
+    const { rerender } = render(<ContentPillarsPanel {...base} />)
+    expect(screen.queryByText('admin.socialPosts.pillars.autoApproveGloballyOff')).not.toBeInTheDocument()
+    rerender(<ContentPillarsPanel {...base} pillars={[{ ...terroir, autoApproveGloballyEnabled: false }, { ...humor, autoApproveGloballyEnabled: false }]} />)
+    expect(screen.getByRole('note')).toHaveTextContent('admin.socialPosts.pillars.autoApproveGloballyOff')
   })
 
   it('names the pillar in the UI language', () => {

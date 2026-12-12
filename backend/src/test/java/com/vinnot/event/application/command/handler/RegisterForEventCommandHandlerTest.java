@@ -27,7 +27,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import com.vinnot.event.application.port.out.EventNotificationPreferences;
 import com.vinnot.event.application.port.out.PaidEventAvailability;
 import com.vinnot.shared.infrastructure.phone.LibPhoneNumberNormalizer;
 
@@ -134,6 +133,8 @@ class RegisterForEventCommandHandlerTest {
         var response = handler().execute(command(event, "Guest", "guest@vinnot.com", 2));
 
         assertThat(response.status()).isEqualTo(EventRegistrationStatus.WAITLISTED.name());
+        assertThat(response.organizerNoteCode()).isEqualTo("GROUP_EXCEEDS_CAPACITY");
+        assertThat(response.organizerNote()).as("no display text in one language").isNull();
     }
 
     @Test
@@ -173,7 +174,7 @@ class RegisterForEventCommandHandlerTest {
 
     private RegisterForEventCommandHandler handler() {
         return new RegisterForEventCommandHandler(
-                eventRepository, registrationRepository, userRepository, new LibPhoneNumberNormalizer(), paidAvailability, mock(EventNotificationPreferences.class), profilePoints);
+                eventRepository, registrationRepository, userRepository, new LibPhoneNumberNormalizer(), paidAvailability, profilePoints);
     }
 
     private RegisterForEventCommand command(

@@ -66,9 +66,12 @@ class SocialBilingualMigrationPostgresIntegrationTest {
     static final UUID DRAFT = UUID.randomUUID();
     /** Its own approved legacy row, so the regeneration test does not change the rows the other tests read. */
     static final UUID REGENERATE = UUID.randomUUID();
-    /** V84 rewrites the QUIZ and CURIOUS_FACT briefs, so re-running V81 on top of it would rightly restore the V81 text. */
+    /**
+     * V84 and V94 rewrite the other V81 briefs, so re-running V81 on top of them would rightly restore the V81 text; the
+     * briefs V81 still owns are the ones no later migration rewrote.
+     */
     static final String PILLARS_V81_OWNS =
-            "SELECT code, brief, brief_en FROM content_pillars WHERE code NOT IN ('QUIZ', 'CURIOUS_FACT') ORDER BY code";
+            "SELECT code, brief, brief_en FROM content_pillars WHERE code IN ('PAIRING', 'HUMOR', 'APP_FEATURE') ORDER BY code";
     static JdbcTemplate jdbc;
     static DriverManagerDataSource dataSource;
     private final ObjectMapper mapper = new ObjectMapper();

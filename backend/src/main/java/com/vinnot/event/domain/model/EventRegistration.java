@@ -2,6 +2,7 @@ package com.vinnot.event.domain.model;
 
 import com.vinnot.event.domain.valueobject.EventPaymentMethod;
 import com.vinnot.event.domain.valueobject.EventPaymentStatus;
+import com.vinnot.event.domain.valueobject.EventRegistrationNoteCode;
 import com.vinnot.event.domain.valueobject.EventRegistrationStatus;
 import com.vinnot.shared.domain.base.AggregateRoot;
 import com.vinnot.shared.domain.exception.BusinessRuleViolationException;
@@ -17,6 +18,7 @@ public class EventRegistration extends AggregateRoot<UUID> {
 
     private static final int MIN_ATTENDEE_COUNT = 1;
     private static final int MAX_ATTENDEE_COUNT = 20;
+    private static final String DEFAULT_NOTIFICATION_LANGUAGE = "es";
 
     private final UUID id;
     private final UUID eventId;
@@ -27,12 +29,16 @@ public class EventRegistration extends AggregateRoot<UUID> {
     private final String contactPhone;
     private final String note;
     private final List<String> companionNames;
+    /** Language of the attendee's notices, chosen when registering ("es" or "en"). */
+    private final String notificationLanguage;
     private EventRegistrationStatus status;
     private EventPaymentStatus paymentStatus;
     private EventPaymentMethod paymentMethod;
     private boolean externallyManagedPayment;
     private BigDecimal totalAmount;
     private final String currency;
+    /** The organizer's preset reason; {@link #organizerNote} keeps free text and notes written before codes. */
+    private EventRegistrationNoteCode organizerNoteCode;
     private String organizerNote;
     private Instant expiresAt;
     private Instant approvedAt;
@@ -52,12 +58,14 @@ public class EventRegistration extends AggregateRoot<UUID> {
         this.contactPhone = builder.contactPhone;
         this.note = builder.note;
         this.companionNames = List.copyOf(builder.companionNames);
+        this.notificationLanguage = normalizeNotificationLanguage(builder.notificationLanguage);
         this.status = builder.status;
         this.paymentStatus = builder.paymentStatus;
         this.paymentMethod = builder.paymentMethod;
         this.totalAmount = builder.totalAmount;
         this.externallyManagedPayment = builder.externallyManagedPayment;
         this.currency = builder.currency;
+        this.organizerNoteCode = builder.organizerNoteCode;
         this.organizerNote = builder.organizerNote;
         this.expiresAt = builder.expiresAt;
         this.approvedAt = builder.approvedAt;
@@ -79,6 +87,22 @@ public class EventRegistration extends AggregateRoot<UUID> {
             List<String> companionNames,
             String currency,
             BigDecimal totalAmount) {
+        return request(eventId, userId, attendeeCount, contactName, contactEmail, contactPhone, note,
+                companionNames, currency, totalAmount, DEFAULT_NOTIFICATION_LANGUAGE);
+    }
+
+    public static EventRegistration request(
+            UUID eventId,
+            UUID userId,
+            int attendeeCount,
+            String contactName,
+            String contactEmail,
+            String contactPhone,
+            String note,
+            List<String> companionNames,
+            String currency,
+            BigDecimal totalAmount,
+            String notificationLanguage) {
         if (attendeeCount < MIN_ATTENDEE_COUNT || attendeeCount > MAX_ATTENDEE_COUNT) {
             throw new DomainException("INVALID_ATTENDEE_COUNT", "Attendee count must be between 1 and 20");
         }
@@ -94,6 +118,7 @@ public class EventRegistration extends AggregateRoot<UUID> {
                 .contactPhone(contactPhone)
                 .note(note)
                 .companionNames(Objects.requireNonNullElse(companionNames, List.of()))
+                .notificationLanguage(notificationLanguage)
                 .status(EventRegistrationStatus.REQUESTED)
                 .paymentStatus(free ? EventPaymentStatus.NOT_REQUIRED : EventPaymentStatus.PENDING)
                 .paymentMethod(free ? EventPaymentMethod.FREE : null)
@@ -111,6 +136,7 @@ public class EventRegistration extends AggregateRoot<UUID> {
     public void approveFree(
             Instant holdUntil, boolean attendeeConfirmationRequired, String organizerNote) {
         requireReviewable();
+        this.organizerNoteCode = null;
         this.organizerNote = organizerNote;
         approvedAt = Instant.now();
         if (attendeeConfirmationRequired) {
@@ -129,6 +155,7 @@ public class EventRegistration extends AggregateRoot<UUID> {
 
     public void approvePaid(Instant holdUntil, String organizerNote) {
         requireReviewable();
+        this.organizerNoteCode = null;
         this.organizerNote = organizerNote;
         Instant now = Instant.now();
         status = EventRegistrationStatus.AWAITING_PAYMENT;
@@ -223,12 +250,28 @@ public class EventRegistration extends AggregateRoot<UUID> {
         }
     }
 
-    /** Called only after server-side provider verification and transactional capacity conversion. */
-    public void confirmVerifiedPayment(Instant now) {
+    /**
+     * A provider payment is judged at the instant the provider approved it, not when Vinnot processes it: a payment
+     * approved while the hold was active still admits the attendee when its notice or reconciliation arrives later,
+     * even after the expiry job marked the registration {@code EXPIRED}. Cancelled or rejected registrations never do.
+     */
+    public void requireVerifiedPaymentEligible(Instant approvedAt) {
+        if ((status != EventRegistrationStatus.AWAITING_PAYMENT && status != EventRegistrationStatus.EXPIRED)
+                || paymentStatus != EventPaymentStatus.PENDING || Objects.isNull(totalAmount) || totalAmount.signum() <= 0
+                || Objects.isNull(approvedAt) || Objects.isNull(expiresAt) || !expiresAt.isAfter(approvedAt)) {
+            throw new DomainException("PAYMENT_RESERVATION_UNAVAILABLE", "This reservation is not available for checkout");
+        }
+    }
+
+    /**
+     * Called only after server-side provider verification and transactional capacity conversion. Eligibility is judged
+     * at {@code approvedAt}; {@code now} is when the confirmation is recorded.
+     */
+    public void confirmVerifiedPayment(Instant approvedAt, Instant now) {
         if (!externallyManagedPayment) {
             throw new DomainException("PAYMENT_NOT_PROVIDER_MANAGED", "Provider authority is required");
         }
-        requireExternalPaymentEligible(now);
+        requireVerifiedPaymentEligible(approvedAt);
         paymentMethod = EventPaymentMethod.MERCADO_PAGO;
         paymentStatus = EventPaymentStatus.APPROVED;
         status = EventRegistrationStatus.CONFIRMED;
@@ -257,21 +300,43 @@ public class EventRegistration extends AggregateRoot<UUID> {
     public boolean isExternallyManagedPayment() { return externallyManagedPayment; }
 
     public void waitlist(String reason) {
+        waitlist(null, reason);
+    }
+
+    /** @param code a reason that explains a waitlist, or {@code null}; {@code note} is optional free text */
+    public void waitlist(EventRegistrationNoteCode code, String note) {
         requireReviewable();
+        if (Objects.nonNull(code) && !code.explainsWaitlist()) {
+            throw invalidNoteCode(code, "waitlist");
+        }
         status = EventRegistrationStatus.WAITLISTED;
-        organizerNote = reason;
+        organizerNoteCode = code;
+        organizerNote = note;
         updatedAt = Instant.now();
     }
 
     public void reject(String reason) {
+        reject(null, reason);
+    }
+
+    /** @param code a reason that explains a rejection, or {@code null}; {@code note} is optional free text */
+    public void reject(EventRegistrationNoteCode code, String note) {
         if (status.isTerminal() || status == EventRegistrationStatus.CONFIRMED) {
             throw invalidTransition("reject");
         }
+        if (Objects.nonNull(code) && !code.explainsRejection()) {
+            throw invalidNoteCode(code, "rejection");
+        }
         status = EventRegistrationStatus.REJECTED;
-        organizerNote = reason;
+        organizerNoteCode = code;
+        organizerNote = note;
         rejectedAt = Instant.now();
         expiresAt = null;
         updatedAt = rejectedAt;
+    }
+
+    private static DomainException invalidNoteCode(EventRegistrationNoteCode code, String action) {
+        return new DomainException("INVALID_ORGANIZER_NOTE_CODE", code + " does not explain a " + action);
     }
 
     /**
@@ -318,6 +383,11 @@ public class EventRegistration extends AggregateRoot<UUID> {
         return status == EventRegistrationStatus.CONFIRMED;
     }
 
+    /** The hold lapsed and the expiry job already released its spots. */
+    public boolean isExpired() {
+        return status == EventRegistrationStatus.EXPIRED;
+    }
+
     private void confirmNow() {
         Instant now = Instant.now();
         status = EventRegistrationStatus.CONFIRMED;
@@ -357,6 +427,10 @@ public class EventRegistration extends AggregateRoot<UUID> {
             throw new DomainException("INVALID_REGISTRATION_CONTACT", field + " cannot be empty");
         }
         return value.trim();
+    }
+
+    private static String normalizeNotificationLanguage(String language) {
+        return "en".equals(language) ? "en" : DEFAULT_NOTIFICATION_LANGUAGE;
     }
 
     public static Builder builder() {
@@ -400,6 +474,10 @@ public class EventRegistration extends AggregateRoot<UUID> {
         return companionNames;
     }
 
+    public String getNotificationLanguage() {
+        return notificationLanguage;
+    }
+
     public EventRegistrationStatus getStatus() {
         return status;
     }
@@ -418,6 +496,10 @@ public class EventRegistration extends AggregateRoot<UUID> {
 
     public String getCurrency() {
         return currency;
+    }
+
+    public EventRegistrationNoteCode getOrganizerNoteCode() {
+        return organizerNoteCode;
     }
 
     public String getOrganizerNote() {
@@ -464,12 +546,14 @@ public class EventRegistration extends AggregateRoot<UUID> {
         private String contactPhone;
         private String note;
         private List<String> companionNames = List.of();
+        private String notificationLanguage;
         private EventRegistrationStatus status;
         private EventPaymentStatus paymentStatus;
         private EventPaymentMethod paymentMethod;
         private boolean externallyManagedPayment;
         private BigDecimal totalAmount;
         private String currency;
+        private EventRegistrationNoteCode organizerNoteCode;
         private String organizerNote;
         private Instant expiresAt;
         private Instant approvedAt;
@@ -529,6 +613,11 @@ public class EventRegistration extends AggregateRoot<UUID> {
             return this;
         }
 
+        public Builder notificationLanguage(String value) {
+            notificationLanguage = value;
+            return this;
+        }
+
         public Builder status(EventRegistrationStatus value) {
             status = value;
             return this;
@@ -551,6 +640,11 @@ public class EventRegistration extends AggregateRoot<UUID> {
 
         public Builder currency(String value) {
             currency = value;
+            return this;
+        }
+
+        public Builder organizerNoteCode(EventRegistrationNoteCode value) {
+            organizerNoteCode = value;
             return this;
         }
 

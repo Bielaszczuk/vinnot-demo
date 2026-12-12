@@ -29,7 +29,7 @@
 ## Alternative flows
 
 - 2a. No stored session: the client stays anonymous.
-- 3a. Renewal rejected (expired, revoked or locked account): the session is cleared.
+- 3a. Renewal rejected (expired, revoked or locked account): the session is cleared. On the web, when the token can never renew again (for example after a password change), the 422 response also expires the refresh cookie, so later anonymous loads do not repeat the renewal.
 - 3b. Network error, 429 or 5xx in the app: the stored identity is kept and renewal is retried later.
 
 ## Business rules

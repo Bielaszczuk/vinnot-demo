@@ -7,13 +7,14 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
-import { Lock } from "lucide-react-native";
 import { AppHeader } from "@/presentation/components/layout";
 import { Chip } from "@/presentation/components/ui/Atoms";
 import { Button } from "@/presentation/components/ui/Button";
 import { BrandRefreshControl } from "@/presentation/components/ui/BrandRefreshControl";
-import { Skeleton } from "@/presentation/components/ui/Feedback";
+import { EmptyState, Skeleton } from "@/presentation/components/ui/Feedback";
+import { IllustratedState } from "@/presentation/components/ui/IllustratedState";
 import { QueryErrorState } from "@/presentation/components/ui/QueryErrorState";
+import { isUserId } from "@/domain/user/userId";
 import { CommunityActions } from "@/presentation/features/community/CommunityActions";
 import { EditProfileSheet } from "@/presentation/features/user/EditProfileSheet";
 import { useAuth } from "@/presentation/hooks/useAuth";
@@ -38,7 +39,8 @@ export function PublicProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const userId = typeof id === "string" && id ? id : undefined;
+  // A malformed link can never name an account: show not found instead of requesting it.
+  const userId = isUserId(id) ? id : undefined;
   const vm = usePublicProfileViewModel(userId);
   const { user } = useAuth();
   const [editOpen, setEditOpen] = useState(false);
@@ -50,7 +52,9 @@ export function PublicProfileScreen() {
       <View style={styles.screen}>
         <AppHeader title="" showBack backFallback={PROFILE_ROUTE} />
         <View style={styles.content}>
-          {vm.isError ? (
+          {!userId || vm.notFound ? (
+            <IllustratedState kind="notFound" compact />
+          ) : vm.isError ? (
             <QueryErrorState error={vm.error ?? {}} onRetry={vm.retry} />
           ) : (
             <>
@@ -131,7 +135,12 @@ export function PublicProfileScreen() {
             {vm.reviews.isLoading ? (
               <Skeleton height={140} radius={radii.lg} />
             ) : vm.reviews.items.length === 0 ? (
-              <Text style={styles.empty}>{t(vm.isOwn ? "social.noReviewsOwn" : "social.noReviews")}</Text>
+              <EmptyState
+                compact
+                illustration="noReviews"
+                title={t(vm.isOwn ? "social.noReviewsOwn" : "social.noReviews")}
+                style={styles.emptyState}
+              />
             ) : (
               vm.reviews.items.map((review) => (
                 <SocialReviewCard key={review.id} review={review} showReviewer={false} onWinePress={openWine} />
@@ -144,15 +153,17 @@ export function PublicProfileScreen() {
             ) : null}
           </View>
         ) : vm.cellarLocked ? (
-          <View style={[styles.card, styles.locked]} testID="cellar-locked">
-            <Lock size={20} color={lightTokens.textTertiary} />
-            <View style={styles.lockedCopy}>
-              <Text style={styles.lockedTitle}>{t("social.cellarLockedTitle")}</Text>
-              <Text style={styles.lockedText}>{t("social.cellarLockedBody", { name: profile.displayName })}</Text>
-              {!vm.follow.following ? (
-                <Text style={styles.lockedText}>{t("social.cellarLockedFollowersHint")}</Text>
-              ) : null}
-            </View>
+          <View testID="cellar-locked">
+            <EmptyState
+              compact
+              illustration="privateCellar"
+              title={t("social.cellarLockedTitle")}
+              description={t("social.cellarLockedBody", { name: profile.displayName })}
+              style={styles.emptyState}
+            />
+            {!vm.follow.following ? (
+              <Text style={styles.lockedHint}>{t("social.cellarLockedFollowersHint")}</Text>
+            ) : null}
           </View>
         ) : (
           <ProfileCellarList list={vm.cellar} onWinePress={openWine} />
@@ -181,11 +192,8 @@ const styles = StyleSheet.create({
     borderColor: lightTokens.borderDefault,
     backgroundColor: lightTokens.surfaceDefault,
   },
-  locked: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  lockedCopy: { flex: 1, gap: 4 },
-  lockedTitle: { ...textStyles.labelLarge, color: lightTokens.textPrimary },
-  lockedText: { ...textStyles.bodySmall, color: lightTokens.textSecondary, flexShrink: 1 },
+  lockedHint: { ...textStyles.bodySmall, color: lightTokens.textSecondary, textAlign: "center" },
   tabs: { flexDirection: "row", gap: 8 },
   list: { gap: 12 },
-  empty: { ...textStyles.bodySmall, color: lightTokens.textTertiary, textAlign: "center", paddingVertical: 16 },
+  emptyState: { flex: 0, paddingHorizontal: 0, paddingVertical: 16 },
 });

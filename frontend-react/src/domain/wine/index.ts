@@ -25,24 +25,6 @@ export type {
 export { toWineType } from './wine.types'
 
 export {
-  wineTypeSchema,
-  tastingNotesSchema,
-  wineSchema,
-  createWineSchema,
-  updateWineSchema,
-  wineReviewSchema,
-  createWineReviewSchema,
-  wineFilterSchema,
-} from './wine.validators'
-
-export type {
-  WineInput,
-  WineUpdateInput,
-  WineReviewInput,
-  WineFilterInput,
-} from './wine.validators'
-
-export {
   mapWineFromDto,
   mapWineSummaryFromDto,
   mapTastingNotesFromDto,
@@ -55,7 +37,6 @@ export {
   mapWineToDto,
   setWineMapperLocale,
 } from './wine.mappers'
-
 
 export { WINE_COLOR_TONES, toWineColorTone } from './wine.color-tone'
 export type { WineColorTone } from './wine.color-tone'

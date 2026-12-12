@@ -190,6 +190,29 @@ class FreeEventRegistrationPostgresIntegrationTest {
         assertThat(register.execute(command(event, user(), null, false)).status()).isEqualTo("AWAITING_ATTENDEE_CONFIRMATION");
     }
 
+    @Test
+    void registrationStoresTheRegistrantNoticeLanguageAndLaterChangesKeepIt() {
+        UUID organizer = user();
+        UUID event = event(organizer, "MANUAL", false);
+        var english = register.execute(command(event, user(), "en"));
+        var spanish = register.execute(command(event, user(), "es"));
+        var omitted = register.execute(command(event, user(), null));
+        assertThat(language(english.id())).isEqualTo("en");
+        assertThat(language(spanish.id())).isEqualTo("es");
+        assertThat(language(omitted.id())).isEqualTo("es");
+        review.execute(new ReviewEventRegistrationCommand(
+                event, english.id(), organizer, false, EventRegistrationAction.APPROVE, null, null));
+        assertThat(language(english.id())).isEqualTo("en");
+    }
+
+    private RegisterForEventCommand command(UUID event, UUID user, String language) {
+        return new RegisterForEventCommand(event, user, 1, null, null, null, null, List.of(), null, false, language);
+    }
+
+    private String language(UUID registration) {
+        return jdbc.queryForObject("SELECT notification_language FROM event_registrations WHERE id=?", String.class, registration);
+    }
+
     private RegisterForEventCommand command(UUID event, UUID user, String phone, boolean save) {
         return new RegisterForEventCommand(event, user, 1, null, null, phone, null, List.of(), null, save);
     }

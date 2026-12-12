@@ -4,6 +4,7 @@ import com.vinnot.community.application.port.out.CommunityProfileAccessPort;
 import com.vinnot.community.application.port.out.MemberBadgePort;
 import com.vinnot.community.application.port.out.SensoryFamilyPort;
 import com.vinnot.community.application.port.out.SocialQueryPort;
+import com.vinnot.community.application.port.out.TasteAffinityRefreshPort;
 import com.vinnot.community.application.port.out.SocialQueryPort.MemberFacts;
 import com.vinnot.community.application.port.out.TasteAdjustmentRepositoryPort;
 import com.vinnot.community.application.port.out.TasteQuizRepositoryPort;
@@ -44,7 +45,8 @@ class GetSocialQueryHandlerTasteWheelTest {
     private final TasteAdjustmentRepositoryPort adjustments = mock(TasteAdjustmentRepositoryPort.class);
     private final GetSocialQueryHandler handler = new GetSocialQueryHandler(social,
             mock(CommunityProfileAccessPort.class), mock(MemberBadgePort.class), mock(SensoryFamilyPort.class), quizzes,
-            adjustments, new PublicAvatarUrlResolver("https://api.vinnot.test/api"));
+            adjustments, new PublicAvatarUrlResolver("https://api.vinnot.test/api"),
+            mock(TasteAffinityRefreshPort.class));
 
     @BeforeEach
     void defaults() {

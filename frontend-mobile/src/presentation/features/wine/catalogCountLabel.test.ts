@@ -28,6 +28,18 @@ describe("catalogCountLabel", () => {
     ).toBe('wines.countInCountryMany|{"count":500,"formatted":"500","country":"Argentina"}');
   });
 
+  it("reads a total the API marks as not exact as a floor, whatever its size", () => {
+    expect(catalogCountLabel({ total: 21, exact: false, filtered: true, t, format })).toBe(
+      'wines.matchingCountMany|{"count":21,"formatted":"21"}',
+    );
+    expect(catalogCountLabel({ total: 21, exact: true, filtered: true, t, format })).toBe(
+      'wines.matchingCount|{"count":21,"formatted":"21"}',
+    );
+    expect(catalogCountLabel({ total: 40, exact: false, filtered: true, country: "Argentina", t, format })).toBe(
+      'wines.countInCountryMany|{"count":40,"formatted":"40","country":"Argentina"}',
+    );
+  });
+
   it("calls any other filtered result a match count", () => {
     expect(catalogCountLabel({ total: 3, filtered: true, t, format })).toBe(
       'wines.matchingCount|{"count":3,"formatted":"3"}',
@@ -65,6 +77,11 @@ describe("wineListSubtitle", () => {
   it("treats a search as a filter", () => {
     expect(wineListSubtitle({ status: ready, total: 4, filters: { ...noFilters, search: " malbec " }, t, format }))
       .toBe('wines.matchingCount|{"count":4,"formatted":"4"}');
+  });
+
+  it("passes the API exactness through to the count", () => {
+    expect(wineListSubtitle({ status: ready, total: 21, exact: false, filters: { ...noFilters, search: "malbec" }, t, format }))
+      .toBe('wines.matchingCountMany|{"count":21,"formatted":"21"}');
   });
 
   it("keeps the last count while a later page refreshes", () => {

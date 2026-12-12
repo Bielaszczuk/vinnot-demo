@@ -31,7 +31,7 @@
 
 - 3a. On the web the person taps the chosen star: the rating is cleared.
 - 5a. The entry belongs to someone else: the API answers 422 `CELLAR_ENTRY_OWNERSHIP`.
-- 5b. The entry no longer exists: the API answers 404.
+- 5b. The entry no longer exists: the API answers 404; the client says the wine is no longer in the cellar, closes the editor and refreshes the cellar.
 - 4a. A field is out of range: the API answers 400.
 
 ## Business rules

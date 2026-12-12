@@ -10,6 +10,8 @@ export const paymentAuthorizationBrowser: PaymentAuthorizationBrowser = {
   },
   callbackFailed() { return new URLSearchParams(window.location.search).has('error') },
   returnToApp() { window.location.assign('vinnot://payments/connected') },
+  returnToAppFailed() { window.location.assign('vinnot://payments/connected?result=error') },
+  onMobileDevice() { return /iPhone|iPad|iPod|Android/i.test(window.navigator.userAgent) },
   clearCallback() {
     window.history.replaceState(window.history.state, '', window.location.pathname)
   },

@@ -1,4 +1,5 @@
 import { AdminTableScroll } from '@components/features/admin/AdminTableScroll'
+import { EmptyState } from '@components/ui/EmptyState'
 import { useTranslation } from 'react-i18next'
 import { AdminQueryError } from '@components/features/admin/AdminQueryError'
 /**
@@ -16,8 +17,10 @@ import { AdminPagination } from '@components/features/admin/AdminPagination'
 import { CancelEventDialog } from '@components/features/event/CancelEventDialog'
 import { canCancelEvent } from '@domain/event/eventCancellation'
 import { Spinner } from '@components/ui/Spinner'
+import { SortableHeader } from '@components/features/admin/SortableHeader'
 import { EventFormModal } from '@components/features/event/EventFormModal'
 import { useAdminEventsViewModel } from './useAdminEventsViewModel'
+import { formatShortDate } from '@shared/utils/date'
 
 const statusStyles: Record<string, string> = {
   PUBLISHED: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20',
@@ -45,6 +48,8 @@ export function AdminEventsPage() {
     isAdmin,
     page,
     setPage,
+    sort,
+    toggleSort,
     search,
     setSearch,
     events,
@@ -112,33 +117,17 @@ export function AdminEventsPage() {
             <Spinner />
           </div>
         ) : events.length === 0 ? (
-          <div className="p-12 text-center">
-            <p className="text-sm text-gray-500">
-              {t('admin.events.noEvents')}
-            </p>
-          </div>
+          <EmptyState compact illustration="event" title={t('admin.events.noEvents')} />
         ) : (
           <AdminTableScroll><table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="border-b border-gray-100">
-                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">
-                  {t('admin.events.eventTitle')}
-                </th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">
-                  {t('admin.events.type')}
-                </th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">
-                  {t('admin.events.status')}
-                </th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">
-                  {t('admin.events.date')}
-                </th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">
-                  {t('admin.events.city')}
-                </th>
-                <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">
-                  {t('admin.events.attendees')}
-                </th>
+                <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase" label={t('admin.events.eventTitle')} sortKey="title" sort={sort} onSort={toggleSort} />
+                <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase" label={t('admin.events.type')} sortKey="type" sort={sort} onSort={toggleSort} />
+                <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase" label={t('admin.events.status')} sortKey="status" sort={sort} onSort={toggleSort} />
+                <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase" label={t('admin.events.date')} sortKey="startDate" sort={sort} onSort={toggleSort} />
+                <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase" label={t('admin.events.city')} sortKey="locationCity" sort={sort} onSort={toggleSort} />
+                <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase" label={t('admin.events.attendees')} sortKey="currentAttendees" sort={sort} onSort={toggleSort} />
                 <th className="px-5 py-3.5 text-right text-xs font-semibold text-gray-500 uppercase">
                   {t('admin.common.actions')}
                 </th>
@@ -179,10 +168,7 @@ export function AdminEventsPage() {
                     </span>
                   </td>
                   <td className="px-5 py-3.5 text-gray-600 text-xs">
-                    {new Date(e.startDate).toLocaleDateString(
-                      i18n.resolvedLanguage ?? i18n.language,
-                      { day: 'numeric', month: 'short', year: 'numeric' },
-                    )}
+                    {formatShortDate(e.startDate, i18n.resolvedLanguage ?? i18n.language)}
                   </td>
                   <td className="px-5 py-3.5 text-gray-600 text-xs">
                     {e.locationCity ?? t('admin.common.emptyValue')}

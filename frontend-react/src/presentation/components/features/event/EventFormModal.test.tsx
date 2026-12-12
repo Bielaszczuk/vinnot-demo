@@ -310,10 +310,17 @@ it('offers no cancelled status in the editor: cancelling goes through the cancel
   expect(statusOptions()).toEqual(['DRAFT', 'PUBLISHED', 'COMPLETED'])
 })
 
+it('does not offer completed for a draft: only an event that was offered can be completed', async () => {
+  await mount({ ...existing, status: 'DRAFT' })
+  expect(statusOptions()).toEqual(['DRAFT', 'PUBLISHED'])
+  expect(screen.queryByRole('option', { name: en.events.statusLabels.completed })).not.toBeInTheDocument()
+})
+
 it('opens a sold-out event as published and saves it without asking for SOLD_OUT', async () => {
   const { save } = await mount({ ...existing, status: 'SOLD_OUT' })
   const status = document.querySelector('select[name="status"]') as HTMLSelectElement
   expect(status.value).toBe('PUBLISHED')
+  expect(statusOptions()).toEqual(['DRAFT', 'PUBLISHED', 'COMPLETED'])
   fireEvent.click(screen.getByRole('button', { name: en.events.saveChanges }))
   await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ status: 'PUBLISHED' })))
 })
@@ -337,4 +344,30 @@ it('moves focus into the dialog, keeps Tab inside it and still closes on Escape'
   expect(document.activeElement).toBe(focusable[0])
   fireEvent.keyDown(document, { key: 'Escape' })
   await waitFor(() => expect(view.close).toHaveBeenCalledTimes(1))
+})
+
+it('offers only draft or published for a new event', async () => {
+  await mount(null)
+  expect(statusOptions()).toEqual(['DRAFT', 'PUBLISHED'])
+})
+
+it('shows a completed event as final, without other statuses to pick', async () => {
+  await mount({ ...existing, status: 'COMPLETED' })
+  expect(statusOptions()).toEqual(['COMPLETED'])
+  expect(screen.getByRole('option', { name: en.events.statusLabels.completed })).toBeDisabled()
+})
+
+it('keeps a postponed event showing its own status', async () => {
+  await mount({ ...existing, status: 'POSTPONED' })
+  expect(statusOptions()).toEqual(['DRAFT', 'PUBLISHED', 'COMPLETED', 'POSTPONED'])
+  expect((document.querySelector('select[name="status"]') as HTMLSelectElement).value).toBe('POSTPONED')
+})
+
+it('moves the end with the start, keeping the event duration', async () => {
+  await mount()
+  const start = screen.getByLabelText(en.events.startDate) as HTMLInputElement
+  const end = screen.getByLabelText(en.events.endDate) as HTMLInputElement
+  const duration = Date.parse(end.value) - Date.parse(start.value)
+  fireEvent.change(start, { target: { value: '2027-03-01T10:00' } })
+  expect(Date.parse(end.value) - Date.parse('2027-03-01T10:00')).toBe(duration)
 })

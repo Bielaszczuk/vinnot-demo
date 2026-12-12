@@ -1,9 +1,10 @@
-import { eventBookingErrorKey } from "@domain/event/eventBookingError";
+import { attendanceConfirmErrorKey, eventBookingErrorKey } from "@domain/event/eventBookingError";
+import { eventCapacity } from "@domain/event/eventCapacity";
 import { registrationSuccessFeedback } from "@domain/event/eventRegistrationFeedback";
 import { normalizeError } from "@shared/utils/apiError";
-import { useEventCheckout } from "@/presentation/hooks/useEventCheckout"
-import { isEventPaymentsEnabled } from "@/shared/config/featureFlags"
-import { hasCoordinates } from '@domain/location/coordinates'
+import { useRegistrationPayment } from "@/presentation/hooks/useRegistrationPayment"
+import { mapsPlaceUrl } from '@domain/location/mapsLinks'
+import { externalLinksService } from '@services/externalLinks.service'
 import { useMemo, useCallback, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -38,15 +39,14 @@ export function useEventDetailsViewModel() {
 
   const isValidId = !!id && UUID_RE.test(id)
   const { data: event, isLoading, isError, error, refetch } = useEvent(isValidId ? id : undefined)
-  const checkout = useEventCheckout()
-  const checkoutEnabled = isEventPaymentsEnabled()
+  const checkout = useRegistrationPayment()
+  const checkoutEnabled = checkout.enabled
   const payRegistration = async (registrationId: string) => {
-    if (!id) return
-    try { if (!await checkout.start(id, registrationId)) addToast({ type: "info", message: t("eventBooking.checkoutPending") }) }
-    catch (error) { addToast({ type: "error", message: t(eventBookingErrorKey(normalizeError(error).code, "eventBooking.checkoutError")) }) }
+    if (id) await checkout.pay(id, registrationId)
   }
   const registerMutation = useRegisterForEvent()
-  const registrationQuery = useMyEventRegistration(id, isAuthenticated && isValidId)
+  // A missing event has no registration to ask for (it would only answer 404).
+  const registrationQuery = useMyEventRegistration(id, isAuthenticated && isValidId && !!event)
   const confirmMutation = useConfirmEventAttendance(id ?? '')
   const cancelMutation = useCancelRegistration()
 
@@ -64,15 +64,11 @@ export function useEventDetailsViewModel() {
     return calendarDaysUntil(event.startDate, renderTime)
   }, [event, renderTime])
 
-  const capacityPercent = useMemo(() => {
-    if (!event?.maxAttendees) return 0
-    return Math.min(100, (event.currentAttendees / event.maxAttendees) * 100)
-  }, [event])
-
-  const isSoldOut = useMemo(() => {
-    if (!event?.maxAttendees) return false
-    return event.currentAttendees >= event.maxAttendees
-  }, [event])
+  // Places held for pending registrations count as taken: an event full of holds is sold out.
+  const capacity = useMemo(() => (event ? eventCapacity(event) : { held: 0, percent: 0, soldOut: false }), [event])
+  const capacityPercent = capacity.percent
+  const isSoldOut = capacity.soldOut
+  const notFound = !isValidId || (isError && normalizeError(error).status === 404)
 
   const formattedDateRange = useMemo(() => {
     if (!event) return ''
@@ -107,10 +103,10 @@ export function useEventDetailsViewModel() {
       setRegistrationModalOpen(false)
       const feedback = registrationSuccessFeedback(registration.status)
       if (feedback) addToast({ type: feedback.type, message: t(feedback.key) })
+      // A contact link is not opened here: after the await, browsers block the new tab. The sidebar shows the
+      // registration's "Contact organizer" action instead.
       if (checkoutEnabled && registration.status === "AWAITING_PAYMENT") {
         await payRegistration(registration.id)
-      } else if (!event?.price && registration.contactActionUrl) {
-        window.open(registration.contactActionUrl, '_blank', 'noopener,noreferrer')
       }
     } catch (error) {
       addToast({ type: 'error', message: t(eventBookingErrorKey(normalizeError(error).code)) })
@@ -122,10 +118,13 @@ export function useEventDetailsViewModel() {
     try {
       await confirmMutation.mutateAsync(registrationQuery.data.id)
       addToast({ type: 'success', message: t('events.attendanceConfirmed') })
-    } catch {
-      addToast({ type: 'error', message: t('events.attendanceConfirmError') })
+    } catch (error) {
+      const outcome = attendanceConfirmErrorKey(normalizeError(error).code)
+      addToast({ type: 'error', message: t(outcome.key) })
+      // The hold expired or the registration changed elsewhere: show its current status and capacity.
+      if (outcome.stale) void Promise.all([registrationQuery.refetch(), refetch()])
     }
-  }, [registrationQuery.data, confirmMutation, addToast, t])
+  }, [registrationQuery, confirmMutation, addToast, t, refetch])
 
   const cancelRegistration = useCallback(async () => {
     if (!id) return
@@ -153,14 +152,8 @@ export function useEventDetailsViewModel() {
   const openInMaps = useCallback(() => {
     if (!event) return
     const { latitude, longitude, address, city } = event.location
-    if (hasCoordinates({ latitude, longitude })) {
-      window.open(`https://maps.google.com/?q=${latitude},${longitude}`, '_blank')
-    } else if (address || city) {
-      window.open(
-        `https://maps.google.com/?q=${encodeURIComponent(`${address} ${city}`)}`,
-        '_blank',
-      )
-    }
+    const query = [address, city].filter(Boolean).join(' ')
+    externalLinksService.openInNewTab(mapsPlaceUrl({ latitude, longitude, query }))
   }, [event])
 
   const goBack = useBackNavigation('/events')
@@ -174,12 +167,14 @@ export function useEventDetailsViewModel() {
     id,
     event,
     isLoading,
-    isError,
+    isError: isError && !notFound,
+    notFound,
     error,
     retry: refetch,
     isUpcoming,
     daysUntil,
     capacityPercent,
+    heldSpots: capacity.held,
     isSoldOut,
     formattedDateRange,
     capacityColor,

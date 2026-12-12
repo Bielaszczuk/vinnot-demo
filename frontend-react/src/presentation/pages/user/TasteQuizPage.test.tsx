@@ -5,6 +5,7 @@ import { tasteQuizService } from '@services/tasteQuiz.service'
 import { renderWithProviders, translate } from '../social/socialTestUtils'
 import { TASTE_QUIZ_GATHER_STEP_MS, TASTE_QUIZ_STEP_INTERVAL_MS } from '@components/features/tasteQuiz/TasteQuizLoadingSteps'
 import { TasteQuizPage } from './TasteQuizPage'
+import { illustrations } from '@shared/illustrations'
 import { SCENE_ACTION_MS } from '@components/features/wine/aiProcess/aiProcessScenes'
 import { TASTE_QUIZ_MIN_ANIMATION_MS } from './useTasteQuizViewModel'
 
@@ -129,6 +130,13 @@ describe('TasteQuizPage', () => {
     expect(await screen.findByText('route:/users/me')).toBeInTheDocument()
   })
 
+  it('returns to where the quiz was offered once it is completed', async () => {
+    mount('/taste-quiz?returnUrl=%2Fwines')
+    for (const key of chosen) await choose(key)
+    await wait(TASTE_QUIZ_MIN_ANIMATION_MS)
+    expect(await screen.findByText('route:/wines')).toBeInTheDocument()
+  })
+
   it('tells the profile taking shape in four new scenes, in order, drawn with the options the member picked', async () => {
     vi.mocked(tasteQuizService.complete).mockReturnValue(new Promise<void>(() => {}))
     mount()
@@ -174,6 +182,8 @@ describe('TasteQuizPage', () => {
     for (const key of chosen) await choose(key)
     await wait(TASTE_QUIZ_MIN_ANIMATION_MS)
     expect(await screen.findByText('tasteQuiz.error.title')).toBeInTheDocument()
+    expect(screen.getByRole('alert').querySelector('img')).toHaveAttribute('src', illustrations.server)
+    expect(screen.getByRole('alert').querySelector('img')).toHaveAttribute('alt', '')
     fireEvent.click(screen.getByRole('button', { name: 'tasteQuiz.error.retry' }))
     await waitFor(() => expect(tasteQuizService.complete).toHaveBeenCalledTimes(2))
     expect(vi.mocked(tasteQuizService.complete).mock.calls[1]![0]).toEqual(vi.mocked(tasteQuizService.complete).mock.calls[0]![0])

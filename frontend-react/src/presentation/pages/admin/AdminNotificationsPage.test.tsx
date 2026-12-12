@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { illustrations } from '@shared/illustrations'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyAnnouncementDraft, type AnnouncementRecord } from '@domain/admin/announcement'
@@ -261,7 +262,7 @@ describe('admin notifications page', () => {
       historyModel.mockReturnValue(historyState({ history: { data: [], isLoading: false, isError: false, refetch } }))
       renderPage()
       openTab('history')
-      expect(within(panel('history')).getByText('admin.notifications.history.empty')).toBeInTheDocument()
+      expect(within(panel('history')).getByRole('heading', { name: 'admin.notifications.history.empty' }).parentElement?.querySelector('img')).toHaveAttribute('src', illustrations.notifications)
       cleanup()
       historyModel.mockReturnValue(historyState({ history: { data: undefined, isLoading: false, isError: true, refetch } }))
       renderPage()

@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { BottomSheetScrollViewMethods } from "@gorhom/bottom-sheet";
 import type { AdminWine } from "@/domain/admin/admin.types";
-import { adminFormErrorKey } from "@/domain/admin/adminFormError";
+import { ADMIN_WINE_ERROR_KEYS, adminFormErrorKey } from "@/domain/admin/adminFormError";
 import {
   adminWineSection,
   toAdminWineDraft,
@@ -68,7 +68,7 @@ export function useAdminWineForm({
         showSuccess(t(isEdit ? "admin.wines.updated" : "admin.wines.created"));
         onClose();
       } catch (error) {
-        showError(t(adminFormErrorKey(getMutationErrorCode(error), "admin.wines.saveError")));
+        showError(t(adminFormErrorKey(getMutationErrorCode(error), "admin.wines.saveError", ADMIN_WINE_ERROR_KEYS)));
       }
     });
 

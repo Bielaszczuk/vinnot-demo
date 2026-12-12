@@ -1,4 +1,7 @@
-import { canCancelRegistration, canRegisterAgain, canStartOnlinePayment } from '@domain/event/eventRegistrationActions'
+import { canCancelRegistration, canRegisterAgain, canStartOnlinePayment, cancellationRequiresOrganizer, declinedPaymentAttempt } from '@domain/event/eventRegistrationActions'
+import { organizerNoteKey } from '@domain/event/organizerNote'
+import { eventStatusDisplay } from '@domain/event/eventStatusDisplay'
+import { EventStateNotice } from '@components/features/event/EventStateNotice'
 import { eventRegistrationAvailability } from '@domain/event/eventRegistrationFeedback'
 import { CalendarDays, Check, Info, MapPin, Ticket } from 'lucide-react'
 import { useTranslation } from "react-i18next";
@@ -10,6 +13,8 @@ import { formatDate, formatTime } from "@utils/date";
 import { formatPrice } from "@utils/format";
 import type { Event, EventRegistration } from "@domain/event/event.types";
 import type { TFunction } from "i18next";
+
+const STATUS_TONE_CLASS = { success: "text-success", warning: "text-warning", danger: "text-danger", muted: "text-gray-500" } as const;
 
 type EventDetailsSidebarProps = {
   event: Event;
@@ -23,6 +28,8 @@ type EventDetailsSidebarProps = {
   registrationActionPending: boolean;
   isSoldOut: boolean;
   capacityPercent: number;
+  /** Places held for pending registrations; they count toward the capacity bar. */
+  heldSpots?: number;
   capacityColor: string;
   isUpcoming: boolean;
 };
@@ -39,12 +46,20 @@ export function EventDetailsSidebar({
   registrationActionPending,
   isSoldOut,
   capacityPercent,
+  heldSpots = 0,
   capacityColor,
   isUpcoming,
 }: EventDetailsSidebarProps) {
   const locale = useTranslation().i18n.language || undefined;
   const price = event.price ? formatPrice(event.price, event.registration?.currency, locale) : null;
   const availability = eventRegistrationAvailability(event);
+  const statusDisplay = eventStatusDisplay(event.status, isUpcoming, isSoldOut);
+  const hasLocation = Boolean(event.location.name || event.location.address || event.location.city || event.location.region);
+  const noteKey = registration ? organizerNoteKey(registration) : null;
+  const declinedAttempt = registration ? declinedPaymentAttempt(registration) : null;
+  const confirmBy = registration?.status === 'AWAITING_ATTENDEE_CONFIRMATION' && registration.expiresAt
+    ? `${formatDate(registration.expiresAt, undefined, locale)} ${formatTime(registration.expiresAt, locale)}`
+    : null;
   const registrationOpen = availability === "OPEN" && !isSoldOut;
   const ctaLabel = availability === "SOLD_OUT" || isSoldOut
     ? t("events.soldOut")
@@ -68,9 +83,10 @@ export function EventDetailsSidebar({
 
         <div className="space-y-5 p-5">
           {event.status === "CANCELLED" && (
-            <p role="status" className="rounded-xl border border-danger/20 bg-danger-soft px-3 py-2 text-sm font-medium text-danger">
-              {t("events.cancelledNotice")}
-            </p>
+            <EventStateNotice illustration="eventCancelled" tone="danger">{t("events.cancelledNotice")}</EventStateNotice>
+          )}
+          {event.status === "POSTPONED" && (
+            <EventStateNotice illustration="timeout" tone="warning">{t("events.postponedNotice")}</EventStateNotice>
           )}
           <div className="flex items-start gap-3">
             <div className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-wine-50">
@@ -83,20 +99,21 @@ export function EventDetailsSidebar({
             </div>
           </div>
 
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-wine-50">
-              <Icon icon={MapPin} className="text-wine-700" />
+          {hasLocation && (
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-wine-50">
+                <Icon icon={MapPin} className="text-wine-700" />
+              </div>
+              <div>
+                <p className="text-xs font-medium text-gray-500">{t("events.location")}</p>
+                {event.location.name && <p className="mt-0.5 text-sm font-semibold text-ink">{event.location.name}</p>}
+                {event.location.address && <p className="text-xs text-gray-500">{event.location.address}</p>}
+                {(event.location.city || event.location.region) && (
+                  <p className="text-xs text-gray-500">{[event.location.city, event.location.region].filter(Boolean).join(", ")}</p>
+                )}
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-medium text-gray-500">{t("events.location")}</p>
-              <p className="mt-0.5 text-sm font-semibold text-ink">{event.location.name}</p>
-              {event.location.address && <p className="text-xs text-gray-500">{event.location.address}</p>}
-              <p className="text-xs text-gray-500">
-                {event.location.city}
-                {event.location.region ? `, ${event.location.region}` : ""}
-              </p>
-            </div>
-          </div>
+          )}
 
           <div>
             <div className="mb-2 flex items-center justify-between">
@@ -116,6 +133,9 @@ export function EventDetailsSidebar({
               </div>
             ) : null}
 
+            {heldSpots > 0 && event.maxAttendees ? (
+              <p className="mt-1.5 text-xs text-gray-500">{t("events.heldSpots", { count: heldSpots })}</p>
+            ) : null}
             {isSoldOut && <p className="mt-1.5 text-xs font-medium text-danger">{t("events.soldOut")}</p>}
             {!isSoldOut && event.maxAttendees && capacityPercent > 75 && (
               <p className="mt-1.5 text-xs font-medium text-warning">{t("events.almostFull")}</p>
@@ -126,10 +146,15 @@ export function EventDetailsSidebar({
             <div className="space-y-3 rounded-xl border border-wine-100 bg-wine-50 p-3">
               <p className="text-xs font-semibold uppercase text-wine-700">{t("events.registration.yours")}</p>
               <p className="text-sm font-medium text-gray-900">
-                {t(`events.registrationManager.statuses.${registration.status}`)} · {t("events.registration.attendee", { count: registration.attendeeCount })}
+                {declinedAttempt
+                  ? t(`events.registration.paymentAttempt.${declinedAttempt}`)
+                  : t(`events.registrationManager.statuses.${registration.status}`)} · {t("events.registration.attendee", { count: registration.attendeeCount })}
               </p>
-              {registration.organizerNote ? (
-                <p className="text-xs text-gray-600">{registration.organizerNote}</p>
+              {noteKey || registration.organizerNote ? (
+                <p className="text-xs text-gray-600">{noteKey ? t(noteKey) : registration.organizerNote}</p>
+              ) : null}
+              {confirmBy ? (
+                <p className="text-xs font-medium text-wine-800">{t("events.registration.confirmBy", { date: confirmBy })}</p>
               ) : null}
               {registration.status === 'AWAITING_ATTENDEE_CONFIRMATION' ? (
                 <Button onClick={confirmAttendance} disabled={registrationActionPending} className="w-full">
@@ -146,6 +171,9 @@ export function EventDetailsSidebar({
                   {t("eventBooking.registerAgain")}
                 </Button>
               )}
+              {cancellationRequiresOrganizer(registration) ? (
+                <p className="text-xs text-gray-600">{t("events.registration.paidRequiresOrganizer")}</p>
+              ) : null}
               {cancelRegistration && canCancelRegistration(registration) ? (
                 <Button variant="ghost" onClick={cancelRegistration} disabled={registrationActionPending} className="w-full">
                   {t("events.registration.cancelRegistration")}
@@ -211,13 +239,7 @@ export function EventDetailsSidebar({
 
           <div className="flex items-center justify-between">
             <span className="text-gray-500">{t("events.status")}</span>
-            {event.status === "CANCELLED" ? (
-              <span className="font-medium text-danger">{t("events.statusLabels.cancelled")}</span>
-            ) : (
-              <span className={`font-medium ${isUpcoming ? "text-success" : "text-gray-500"}`}>
-                {isUpcoming ? t("events.upcoming") : t("events.past")}
-              </span>
-            )}
+            <span className={`font-medium ${STATUS_TONE_CLASS[statusDisplay.tone]}`}>{t(statusDisplay.key)}</span>
           </div>
         </div>
       </div>

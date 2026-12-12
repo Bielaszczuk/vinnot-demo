@@ -74,9 +74,10 @@ jest.mock("@/presentation/hooks/ui", () => ({
   useDebounce: (value: string) => value,
 }));
 
+let mockWinesEmpty = false;
 jest.mock("@/presentation/hooks/queries/admin", () => ({
   useAdminWines: () => ({
-    data: { items: [mockWine], totalItems: 1 },
+    data: mockWinesEmpty ? { items: [], totalItems: 0 } : { items: [mockWine], totalItems: 1 },
     isLoading: false,
   }),
   useAdminWineMutations: () => ({
@@ -100,11 +101,13 @@ jest.mock("@shopify/flash-list", () => {
       renderItem,
       ListHeaderComponent,
       ListFooterComponent,
+      ListEmptyComponent,
     }: {
       data: AdminWine[];
       renderItem: ({ item }: { item: AdminWine }) => React.ReactNode;
       ListHeaderComponent?: React.ReactNode;
       ListFooterComponent?: React.ReactNode;
+      ListEmptyComponent?: React.ReactNode;
     }) =>
       mockReact.createElement(
         "View",
@@ -113,6 +116,7 @@ jest.mock("@shopify/flash-list", () => {
         ...data.map((item) =>
           mockReact.createElement("View", { key: item.id }, renderItem({ item })),
         ),
+        data.length === 0 ? (ListEmptyComponent ?? null) : null,
         ListFooterComponent ?? null,
       ),
   };
@@ -129,7 +133,8 @@ jest.mock("@/presentation/components/layout", () => {
 jest.mock("@/presentation/components/ui/Feedback", () => {
   const mockReact = jest.requireActual<typeof import("react")>("react");
   return {
-    EmptyState: () => mockReact.createElement("Text", null, "empty"),
+    EmptyState: ({ title, illustration, compact }: { title: string; illustration?: string; compact?: boolean }) =>
+      mockReact.createElement("Text", { testID: `empty-${illustration}-${compact ? "compact" : "full"}` }, title),
     Skeleton: () => mockReact.createElement("Text", null, "skeleton"),
   };
 });
@@ -218,5 +223,15 @@ describe("admin wines route", () => {
       params: { id: "wine-1" },
     });
     alert.mockRestore();
+  });
+
+  it("draws an empty catalog search with the no wines illustration next to No results", () => {
+    mockWinesEmpty = true;
+    try {
+      const screen = render(<AdminWinesScreen />);
+      expect(screen.getByTestId("empty-noWines-compact").props.children).toBe("common.noResults");
+    } finally {
+      mockWinesEmpty = false;
+    }
   });
 });

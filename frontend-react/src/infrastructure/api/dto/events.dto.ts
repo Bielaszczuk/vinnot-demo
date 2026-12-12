@@ -45,6 +45,14 @@ export type EventPaymentStatusDto =
   | 'REJECTED'
   | 'PAY_AT_VENUE'
   | 'REFUNDED'
+export type EventPaymentAttemptStatusDto =
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'REFUNDED'
+  | 'CHARGED_BACK'
+  | 'IN_MEDIATION'
 export type EventPaymentMethodDto = 'FREE' | 'TRANSFER' | 'QR' | 'CASH' | 'MERCADO_PAGO'
 export type EventRegistrationActionDto =
   | 'APPROVE'
@@ -79,6 +87,8 @@ export interface EventSummaryDto {
   mapEmbedUrl?: string | null
   organizerName?: string | null
   organizerId?: string | null
+  /** Places held by pending registrations; `availableSpots = max − current − held`. */
+  heldAttendees?: number
   distanceKm?: number | null
 }
 
@@ -91,7 +101,6 @@ export interface EventDetailsDto extends EventSummaryDto {
   contactEmail?: string | null
   contactPhone?: string | null
   websiteUrl?: string | null
-  heldAttendees: number
   currency: string
   registrationDeadline?: string | null
   maxTicketsPerRegistration: number
@@ -136,6 +145,7 @@ export interface EventRegistrationDto {
   totalAmount?: number | null
   currency: string
   organizerNote?: string | null
+  organizerNoteCode?: string | null
   expiresAt?: string | null
   approvedAt?: string | null
   confirmedAt?: string | null
@@ -145,6 +155,8 @@ export interface EventRegistrationDto {
   updatedAt: string
   externallyManagedPayment?: boolean;
   contactActionUrl?: string | null
+  /** Mercado Pago status of the latest observed payment; null when none was observed. */
+  lastPaymentAttemptStatus?: EventPaymentAttemptStatusDto | null
 }
 
 
@@ -206,7 +218,10 @@ export interface RegisterEventRequestDto {
 export interface ReviewEventRegistrationRequestDto {
   action: EventRegistrationActionDto
   paymentMethod?: EventPaymentMethodDto
+  /** Free text: an approval note or the "Other" reason. */
   organizerNote?: string
+  /** Preset reason of a rejection or waitlist, translated by the reader's client. */
+  organizerNoteCode?: string
 }
 
 export interface ReportEventPaymentRequestDto {
@@ -268,9 +283,13 @@ export interface EventRegistrationsPageResponseDto {
  * The backend applies its default reason when the body or reason is missing, and keeps
  * `note` only for the `OTHER` reason.
  */
+export type CancelEventReasonCodeDto = 'UNFORESEEN_CIRCUMSTANCES' | 'SCHEDULING_CONFLICT' | 'VENUE_UNAVAILABLE'
+  | 'INSUFFICIENT_ATTENDANCE' | 'WEATHER' | 'HEALTH_AND_SAFETY' | 'OTHER'
+
 export interface CancelEventRequestDto {
-  reason: 'UNFORESEEN_CIRCUMSTANCES' | 'SCHEDULING_CONFLICT' | 'VENUE_UNAVAILABLE'
-    | 'INSUFFICIENT_ATTENDANCE' | 'WEATHER' | 'HEALTH_AND_SAFETY' | 'OTHER'
+  reasonCode: CancelEventReasonCodeDto
+  /** Same code under the older field, read by endpoints that do not take `reasonCode` yet. */
+  reason: CancelEventReasonCodeDto
   note?: string
 }
 

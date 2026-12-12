@@ -1,8 +1,9 @@
 import { authErrorMessage } from '@presentation/feedback/authErrorMessage'
+import { useLocalizedMessage } from '@hooks/useLocalizedMessage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   emailActionSchema,
@@ -21,7 +22,7 @@ type ActionStatus = 'idle' | 'loading' | 'success' | 'error'
 export function useForgotPasswordViewModel() {
   const { t } = useTranslation()
   const [status, setStatus] = useState<ActionStatus>('idle')
-  const [message, setMessage] = useState<string | null>(null)
+  const [message, setMessage] = useLocalizedMessage()
   const form = useForm<EmailActionInput>({
     resolver: zodResolver(emailActionSchema),
     defaultValues: { email: '' },
@@ -32,13 +33,13 @@ export function useForgotPasswordViewModel() {
     setMessage(null)
     try {
       await authService.forgotPassword(email)
-      setMessage(t('auth.resetLinkSent'))
+      setMessage((translate) => translate('auth.resetLinkSent'))
       setStatus('success')
     } catch (error) {
-      setMessage(authErrorMessage(error, t, 'account'))
+      setMessage((translate) => authErrorMessage(error, translate, 'account'))
       setStatus('error')
     }
-  }, [t])
+  }, [setMessage])
 
   return { t, status, message, onSubmit, ...form }
 }
@@ -51,8 +52,8 @@ export function useResetPasswordViewModel() {
     token ? null : 'INVALID',
   )
   const [status, setStatus] = useState<ActionStatus>(token ? 'loading' : 'error')
-  const [message, setMessage] = useState<string | null>(
-    token ? t('auth.validatingResetLink') : t('auth.missingActionToken'),
+  const [message, setMessage] = useLocalizedMessage(
+    (translate) => translate(token ? 'auth.validatingResetLink' : 'auth.missingActionToken'),
   )
   const validationStarted = useRef(false)
   const form = useForm<ResetPasswordInput>({
@@ -76,14 +77,14 @@ export function useResetPasswordViewModel() {
           : nextTokenStatus === 'EXPIRED'
             ? 'auth.resetLinkExpired'
             : 'auth.resetLinkInvalid'
-        setMessage(t(messageKey))
+        setMessage((translate) => translate(messageKey))
         setStatus('error')
       })
       .catch((error: unknown) => {
-        setMessage(authErrorMessage(error, t, 'account'))
+        setMessage((translate) => authErrorMessage(error, translate, 'account'))
         setStatus('error')
       })
-  }, [t, token])
+  }, [t, token, setMessage])
 
   const onSubmit = useCallback(async ({ password }: ResetPasswordInput) => {
     if (!token) return
@@ -91,19 +92,19 @@ export function useResetPasswordViewModel() {
     setMessage(null)
     try {
       await authService.resetPassword(token, password)
-      setMessage(t('auth.passwordResetDone'))
+      setMessage((translate) => translate('auth.passwordResetDone'))
       setStatus('success')
     } catch (error) {
       if (error instanceof AuthApiError && error.code === 'INVALID_OR_EXPIRED_TOKEN') {
         setTokenStatus('INVALID')
-        setMessage(t('auth.resetLinkInvalid'))
+        setMessage((translate) => translate('auth.resetLinkInvalid'))
         setStatus('error')
         return
       }
-      setMessage(authErrorMessage(error, t, 'account'))
+      setMessage((translate) => authErrorMessage(error, translate, 'account'))
       setStatus('error')
     }
-  }, [t, token])
+  }, [token, setMessage])
 
   return { t, tokenStatus, status, message, onSubmit, ...form }
 }
@@ -113,8 +114,8 @@ export function useVerifyEmailViewModel() {
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token') ?? ''
   const [status, setStatus] = useState<ActionStatus>(token ? 'loading' : 'error')
-  const [message, setMessage] = useState<string>(
-    token ? t('auth.verifyingEmail') : t('auth.missingActionToken'),
+  const [message, setMessage] = useLocalizedMessage(
+    (translate) => translate(token ? 'auth.verifyingEmail' : 'auth.missingActionToken'),
   )
   const requestStarted = useRef(false)
 
@@ -123,14 +124,14 @@ export function useVerifyEmailViewModel() {
     requestStarted.current = true
     void authService.verifyEmail(token)
       .then(() => {
-        setMessage(t('auth.emailVerified'))
+        setMessage((translate) => translate('auth.emailVerified'))
         setStatus('success')
       })
       .catch((error: unknown) => {
-        setMessage(authErrorMessage(error, t, 'account'))
+        setMessage((translate) => authErrorMessage(error, translate, 'account'))
         setStatus('error')
       })
-  }, [t, token])
+  }, [t, token, setMessage])
 
   return { t, status, message }
 }
@@ -140,8 +141,8 @@ export function useConfirmEmailChangeViewModel() {
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token') ?? ''
   const [status, setStatus] = useState<ActionStatus>(token ? 'loading' : 'error')
-  const [message, setMessage] = useState<string>(
-    token ? t('auth.confirmingEmailChange') : t('auth.missingActionToken'),
+  const [message, setMessage] = useLocalizedMessage(
+    (translate) => translate(token ? 'auth.confirmingEmailChange' : 'auth.missingActionToken'),
   )
   const requestStarted = useRef(false)
 
@@ -150,42 +151,63 @@ export function useConfirmEmailChangeViewModel() {
     requestStarted.current = true
     void authService.confirmEmailChange(token)
       .then(() => {
-        setMessage(t('auth.emailChangeConfirmed'))
+        setMessage((translate) => translate('auth.emailChangeConfirmed'))
         setStatus('success')
       })
       .catch((error: unknown) => {
-        setMessage(authErrorMessage(error, t, 'account'))
+        setMessage((translate) => authErrorMessage(error, translate, 'account'))
         setStatus('error')
       })
-  }, [t, token])
+  }, [t, token, setMessage])
 
   return { t, status, message }
 }
 
 export function useRegistrationPendingViewModel() {
   const { t } = useTranslation()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const email = searchParams.get('email') ?? ''
+  const legacyEmail = searchParams.get('email')
+  const stateEmail = (location.state as { email?: unknown } | null)?.email
+  // The address arrives in navigation state; an older `?email=` link is moved there and dropped from the URL.
+  const knownEmail = typeof stateEmail === 'string' ? stateEmail : legacyEmail ?? ''
+  const [typedEmail, setTypedEmail] = useState('')
   const [status, setStatus] = useState<ActionStatus>('idle')
-  const [message, setMessage] = useState<string | null>(null)
+  const [message, setMessage] = useLocalizedMessage()
+
+  useEffect(() => {
+    if (legacyEmail === null) return
+    const params = new URLSearchParams(searchParams)
+    params.delete('email')
+    const query = params.toString()
+    navigate({ pathname: location.pathname, search: query ? `?${query}` : '' }, { replace: true, state: { email: legacyEmail } })
+  }, [legacyEmail, location.pathname, navigate, searchParams])
+
+  const email = knownEmail || typedEmail.trim()
 
   const resend = useCallback(async () => {
     if (!email) {
       setStatus('error')
-      setMessage(t('auth.missingVerificationEmail'))
+      setMessage((translate) => translate('auth.missingVerificationEmail'))
+      return
+    }
+    if (!knownEmail && !emailActionSchema.safeParse({ email }).success) {
+      setStatus('error')
+      setMessage((translate) => translate('auth.invalidEmail'))
       return
     }
     setStatus('loading')
     setMessage(null)
     try {
       await authService.resendVerification(email)
-      setMessage(t('auth.verificationSent'))
+      setMessage((translate) => translate('auth.verificationSent'))
       setStatus('success')
     } catch (error) {
-      setMessage(authErrorMessage(error, t, 'account'))
+      setMessage((translate) => authErrorMessage(error, translate, 'account'))
       setStatus('error')
     }
-  }, [email, t])
+  }, [email, knownEmail, setMessage])
 
-  return { t, email, status, message, resend }
+  return { t, email, knownEmail, typedEmail, setTypedEmail, status, message, resend }
 }

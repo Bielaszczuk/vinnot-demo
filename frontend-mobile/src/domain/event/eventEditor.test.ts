@@ -1,4 +1,4 @@
-import { validateEventDraft, type EventDraft } from "./eventEditor";
+import { editorStatusOptions, isEventFinal, validateEventDraft, type EventDraft } from "./eventEditor";
 const valid: EventDraft = {
   title: "Cata",
   startDate: "2027-02-10T18:00",
@@ -106,4 +106,31 @@ it("returns domain error codes without presentation translation keys", () => {
 it("validates currency only for paid events", () => {
   expect(validateEventDraft({ ...valid, currency: "invalid", pricingMode: "FREE" })).toEqual([]);
   expect(validateEventDraft({ ...valid, currency: "invalid", pricingMode: "PAID", price: 100 })).toContainEqual({ field: "currency", code: "currency" });
+});
+
+it("asks for an https website, as the server only saves https links", () => {
+  expect(validateEventDraft({ ...valid, websiteUrl: "http://bodega.com" })).toContainEqual({ field: "websiteUrl", code: "url" });
+  expect(validateEventDraft({ ...valid, websiteUrl: "https://bodega.com" })).toEqual([]);
+});
+
+it("offers draft or published for a new event, never completed", () => {
+  expect(editorStatusOptions()).toEqual(["DRAFT", "PUBLISHED"]);
+});
+
+it("keeps a completed or cancelled event in its final status", () => {
+  expect(editorStatusOptions("COMPLETED")).toEqual(["COMPLETED"]);
+  expect(editorStatusOptions("CANCELLED")).toEqual(["CANCELLED"]);
+  expect(isEventFinal("cancelled")).toBe(true);
+  expect(isEventFinal("PUBLISHED")).toBe(false);
+});
+
+it("does not offer completed for a draft: only an event that was offered can be completed", () => {
+  expect(editorStatusOptions("DRAFT")).toEqual(["DRAFT", "PUBLISHED"]);
+  expect(editorStatusOptions("draft")).not.toContain("COMPLETED");
+});
+
+it("still lets a published, sold-out or postponed event change status, completed included", () => {
+  expect(editorStatusOptions("PUBLISHED")).toEqual(["DRAFT", "PUBLISHED", "COMPLETED"]);
+  expect(editorStatusOptions("SOLD_OUT")).toEqual(["DRAFT", "PUBLISHED", "COMPLETED", "SOLD_OUT"]);
+  expect(editorStatusOptions("POSTPONED")).toEqual(["DRAFT", "PUBLISHED", "COMPLETED", "POSTPONED"]);
 });

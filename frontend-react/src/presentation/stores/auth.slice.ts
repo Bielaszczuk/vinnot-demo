@@ -9,6 +9,8 @@ export interface AuthState {
   refreshToken: string | null
   isInitializing: boolean
   isSessionExpired: boolean
+  /** Path the person signed out from on purpose; guards send them home instead of to sign-in. */
+  signedOutFrom?: string | null
 }
 
 const persisted = readPersistedAuth()
@@ -27,6 +29,7 @@ const authSlice = createSlice({
   reducers: {
     beginSession(state) {
       state.sessionGeneration = (state.sessionGeneration ?? 0) + 1
+      state.signedOutFrom = null
     },
     setUser(state, action: PayloadAction<User | null>) {
       state.user = action.payload
@@ -36,7 +39,8 @@ const authSlice = createSlice({
       state.refreshToken = action.payload.refreshToken
       state.isSessionExpired = false
     },
-    clearSession(state) {
+    clearSession(state, action: PayloadAction<{ signedOutFrom?: string } | undefined>) {
+      state.signedOutFrom = action.payload?.signedOutFrom ?? null
       state.isInitializing = false
       state.sessionGeneration = (state.sessionGeneration ?? 0) + 1
       state.user = null
@@ -50,6 +54,10 @@ const authSlice = createSlice({
       state.accessToken = null
       state.refreshToken = null
       state.isSessionExpired = true
+      state.signedOutFrom = null
+    },
+    forgetSignOut(state) {
+      state.signedOutFrom = null
     },
     setSessionExpired(state, action: PayloadAction<boolean>) {
       state.isSessionExpired = action.payload

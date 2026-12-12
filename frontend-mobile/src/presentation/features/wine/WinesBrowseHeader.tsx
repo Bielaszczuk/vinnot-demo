@@ -176,7 +176,7 @@ export function WinesBrowseHeader({
             />
           ) : null}
           <FilterSelectButton
-            label={t("wines.country", "País")}
+            label={t("wines.country")}
             value={countryOptions.find((option) => option.value === selectedCountry)?.label ?? selectedCountry}
             isOpen={openFilter === "country"}
             onPress={() => onOpenFilter(openFilter === "country" ? null : "country")}
@@ -186,7 +186,7 @@ export function WinesBrowseHeader({
               options={countryOptions}
               value={selectedCountry}
               searchable
-              searchPlaceholder={`${t("common.search")} ${t("wines.country", "País").toLocaleLowerCase()}`}
+              searchPlaceholder={`${t("common.search")} ${t("wines.country").toLocaleLowerCase()}`}
               emptyLabel={t("common.noResults")}
               onSelect={(value) => {
                 onSelectCountry(value);

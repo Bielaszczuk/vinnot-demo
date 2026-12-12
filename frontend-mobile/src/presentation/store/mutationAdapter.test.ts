@@ -1,4 +1,4 @@
-import { getMutationErrorCode, getMutationErrorMessage } from "./mutationAdapter";
+import { getMutationErrorCode, getMutationErrorMessage, getMutationFieldErrors } from "./mutationAdapter";
 
 jest.mock("@/presentation/store/api", () => ({ useExecuteMutationMutation: jest.fn() }));
 
@@ -18,5 +18,14 @@ describe("getMutationErrorMessage", () => {
   it("still reads the error code", () => {
     expect(getMutationErrorCode({ code: "EMAIL_ALREADY_EXISTS" })).toBe("EMAIL_ALREADY_EXISTS");
     expect(getMutationErrorCode({ code: 42 })).toBeUndefined();
+  });
+});
+
+describe("getMutationFieldErrors", () => {
+  it("names the fields of a backend details list and nothing for other failures", () => {
+    expect(getMutationFieldErrors({ code: "E1001", details: [{ field: "firstName", message: "blank" }] }))
+      .toEqual({ firstName: ["validation.server.fieldInvalid"] });
+    expect(getMutationFieldErrors({ code: "INTERNAL" })).toEqual({});
+    expect(getMutationFieldErrors(undefined)).toEqual({});
   });
 });

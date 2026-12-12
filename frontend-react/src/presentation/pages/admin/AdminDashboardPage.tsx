@@ -8,7 +8,7 @@ import { AdminQueryError } from '@components/features/admin/AdminQueryError'
 
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Bell, CalendarDays, Grape, Megaphone, Route, ShieldAlert, Smartphone, Users, Warehouse, Wine, type LucideIcon } from 'lucide-react'
+import { Bell, CalendarDays, ClipboardCheck, Grape, Megaphone, Route, ShieldAlert, Smartphone, Sparkles, Users, Warehouse, Wine, type LucideIcon } from 'lucide-react'
 import { Icon } from '@components/ui/Icon'
 import { PageBanner } from '@components/ui/PageBanner'
 import { formatNumber } from '@utils/format'
@@ -36,6 +36,8 @@ const allCards: StatCard[] = [
 
 const quickActions = [
   { labelKey: 'admin.dashboard.quickActions.moderation.title', icon: ShieldAlert, to: '/admin/community', descKey: 'admin.dashboard.quickActions.moderation.desc' },
+  { labelKey: 'admin.dashboard.quickActions.wineSubmissions.title', icon: ClipboardCheck, to: '/admin/wine-submissions', descKey: 'admin.dashboard.quickActions.wineSubmissions.desc' },
+  { labelKey: 'admin.dashboard.quickActions.catalogSuggestions.title', icon: Sparkles, to: '/admin/catalog-suggestions', descKey: 'admin.dashboard.quickActions.catalogSuggestions.desc' },
   { labelKey: 'admin.dashboard.quickActions.wines.title', icon: Wine, to: '/admin/wines', descKey: 'admin.dashboard.quickActions.wines.desc' },
   { labelKey: 'admin.dashboard.quickActions.events.title', icon: CalendarDays, to: '/admin/events', descKey: 'admin.dashboard.quickActions.events.desc' },
   { labelKey: 'admin.dashboard.quickActions.routes.title', icon: Route, to: '/admin/routes', descKey: 'admin.dashboard.quickActions.routes.desc' },

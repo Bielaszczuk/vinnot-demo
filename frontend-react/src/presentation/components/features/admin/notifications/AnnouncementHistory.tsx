@@ -1,4 +1,8 @@
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { EmptyState } from '@components/ui/EmptyState'
+import { SortableHeader } from '@components/features/admin/SortableHeader'
+import { useClientSort } from '@hooks/useClientSort'
 import { Spinner } from '@components/ui/Spinner'
 import { AdminQueryError } from '@components/features/admin/AdminQueryError'
 import type { AnnouncementRecord } from '@domain/admin/announcement'
@@ -15,24 +19,31 @@ export function AnnouncementHistory({ records, loading, failed, retry, onOpen }:
   const { t, i18n } = useTranslation()
   const locale = i18n.resolvedLanguage ?? i18n.language
   const number = (value: number) => value.toLocaleString(locale)
+  const accessors = useMemo(() => ({
+    title: (record: AnnouncementRecord) => record.title,
+    kind: (record: AnnouncementRecord) => t(`admin.notifications.kinds.${record.kind}.title`),
+    recipients: (record: AnnouncementRecord) => record.recipients,
+    status: (record: AnnouncementRecord) => t(record.completedAt !== null ? 'admin.notifications.history.completed' : 'admin.notifications.history.sending'),
+  }), [t])
+  const { sort, toggleSort, rows } = useClientSort(records, accessors)
   if (failed) return <AdminQueryError retry={retry} />
   if (loading) return <div className="p-8 text-center"><Spinner /></div>
-  if (records.length === 0) return <p className="p-8 text-center text-sm text-gray-500">{t('admin.notifications.history.empty')}</p>
+  if (records.length === 0) return <EmptyState compact illustration="notifications" title={t('admin.notifications.history.empty')} />
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-gray-100 text-left text-xs font-semibold uppercase text-gray-500">
-            <th className="px-5 py-3">{t('admin.notifications.history.title')}</th>
-            <th className="px-5 py-3">{t('admin.notifications.history.kind')}</th>
-            <th className="px-5 py-3 text-right">{t('admin.notifications.history.recipients')}</th>
+            <SortableHeader className="px-5 py-3" label={t('admin.notifications.history.title')} sortKey="title" sort={sort} onSort={toggleSort} />
+            <SortableHeader className="px-5 py-3" label={t('admin.notifications.history.kind')} sortKey="kind" sort={sort} onSort={toggleSort} />
+            <SortableHeader className="px-5 py-3 text-right" label={t('admin.notifications.history.recipients')} sortKey="recipients" sort={sort} onSort={toggleSort} />
             <th className="px-5 py-3">{t('admin.notifications.history.results')}</th>
-            <th className="px-5 py-3">{t('admin.notifications.history.status')}</th>
+            <SortableHeader className="px-5 py-3" label={t('admin.notifications.history.status')} sortKey="status" sort={sort} onSort={toggleSort} />
             <th className="px-5 py-3"><span className="sr-only">{t('admin.notifications.history.actions')}</span></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-50">
-          {records.map((record) => (
+          {rows.map((record) => (
             <tr key={record.id}>
               <td className="px-5 py-3">
                 <div className="font-medium text-gray-900">{record.title}</div>

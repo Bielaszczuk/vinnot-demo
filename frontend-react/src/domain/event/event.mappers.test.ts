@@ -25,6 +25,17 @@ describe('event mappers', () => {
     expect(registration.companionNames).toEqual([])
     expect(registration.approvedAt).toEqual(new Date(date))
     expect(registration.cancelledAt).toBeNull()
+    expect(registration.lastPaymentAttemptStatus).toBeNull()
+  })
+  it('keeps a known last payment attempt status and drops an unknown one', () => {
+    const date = '2026-01-01T00:00:00Z'
+    const base = {
+      id: 'registration-1', eventId: 'event-1', userId: 'user-1', attendeeCount: 1,
+      status: 'AWAITING_PAYMENT' as const, paymentStatus: 'PENDING' as const, currency: 'ARS', createdAt: date, updatedAt: date,
+    }
+    expect(mapEventRegistrationFromDto({ ...base, lastPaymentAttemptStatus: 'REJECTED' }).lastPaymentAttemptStatus).toBe('REJECTED')
+    expect(mapEventRegistrationFromDto({ ...base, lastPaymentAttemptStatus: 'IN_MEDIATION' }).lastPaymentAttemptStatus).toBe('IN_MEDIATION')
+    expect(mapEventRegistrationFromDto({ ...base, lastPaymentAttemptStatus: 'EXPIRED' }).lastPaymentAttemptStatus).toBeNull()
   })
   it('normalizes summary type status availability and numeric price', () => {
     const event = mapEventSummaryFromDto({

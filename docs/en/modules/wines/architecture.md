@@ -71,11 +71,16 @@ The handler is read-only and batches winery IDs into one port call, avoiding one
 | searchTerm | words over wine/winery identity |
 | wineType | persisted wine type |
 | wineryId | winery UUID |
-| country / region | adapter geographic predicates |
+| country / region | adapter geographic predicates; without text, the names are resolved to ids first so the country or region name index answers the page, and an unknown name returns an empty page |
 | grapeVariety | wine-grape predicate |
+| vintage | exact vintage (1800 to 2100) |
+| minPrice / maxPrice | the wine's price range reaches `minPrice` and starts at or below `maxPrice`; wines without a price are left out |
+| minRating | average rating at least the value (0 to 5) |
+| featured | only featured (`true`) or only non-featured (`false`) wines |
+| sortBy / sortDirection | requested order (name, vintage, price min or max, rating, creation date); ties follow relevance, name and ID (a creation-date order without text ties by ID only) |
 | page / size | zero-based page and effective size |
 
-This table enumerates arguments SearchWinesQueryHandler passes to searchAdvanced. Featured, top-rated, recent, popular and similar rankings have dedicated endpoints/use cases; they are not arbitrary ordering options for this query.
+This table enumerates arguments SearchWinesQueryHandler passes to searchAdvanced; the refinements travel as one `WineSearchRefinement` and, when none is set, the search runs exactly as before. `SearchWinesQuery` rejects out-of-range values with `INVALID_SEARCH_RANGE`. With text, the refinement is applied inside each bounded candidate branch and the requested order sorts only those candidates. Without text, the filters are conditions on `wines` (vintage, rating and featured use their indexes); a vintage, price or rating order is read in two index-friendly parts: wines that have the value, in that order, and wines without it, in name order (wines without a vintage or price go last; unrated wines come first in ascending rating order). Priced active wines have their own partial index (`idx_wines_active_price_range`, V100), so a price filter or price order without text reads only priced wines. A creation-date order without text breaks ties by ID in the opposite direction of the date (newest first: ID ascending; oldest first: ID descending), so it reads `idx_wines_active_created_page` in order instead of sorting the catalog; with text, ties follow relevance, name and ID. Featured, top-rated, recent, popular and similar rankings have dedicated endpoints/use cases; they are not arbitrary ordering options for this query. Their paginated lists end every ordering with the wine ID ascending (`PageMapper` adds the same tie-breaker to every paginated query), so tied wines keep their position across offset pages. Each ranking index ends with the wine ID (V100: `idx_wines_active_created_page`, `idx_wines_active_rating_page`, `idx_wines_active_popular_page`, `idx_wines_active_recommended_page`), so a page reads its rows in order even though nearly every wine shares one rating and creation time.
 
 The policy rejects page < 0 (INVALID_PAGE), size <= 0 (INVALID_PAGE_SIZE) and offset >= 500 (PUBLIC_CATALOG_WINDOW_EXCEEDED); it caps size at 20 and clips content and totalElements to the 500-result public window. Similar wines allows up to 10 items and rejects nonpositive limits. The handler does not impose a three-character minimum; UI debounce/minimum belongs to the client.
 
@@ -119,11 +124,11 @@ flowchart TD
 
 PREFIX queries search_vector with simple to_tsquery and prefixes; CONTAINMENT requires LIKE '%word%' for every word in search_text. Without filters both use wine_catalog_search, combining wine and winery names. FUZZY uses pg_trgm wine/winery branches and groups by ID. With a type, winery, country, region or grape filter, every tier selects candidates from wine_catalog_filter_search (V86), whose multicolumn GIN intersects text and filters inside the index; a grape filter without text pages through wine_grape_search in name order. Ranking, tier order and the response contract are the same with and without filters. Details and measurements are in [Query performance](../../backend/data/query-performance.md). PostgreSQL tests pin the fuzzy tier combined with a winery filter, the plans of filtered searches on a production-shaped catalog, and the trigger synchronization of both read models. Values are bound parameters rather than concatenated SQL values.
 
-Tiers are alternatives: the first tier with content on the requested page is returned, not the union of all prefix, substring and fuzzy matches. Text tiers finally order selected candidates by relevance DESC, name ASC, id ASC. Browse orders by name. These orders do not represent an immutable snapshot across requests.
+Tiers are alternatives: the first tier with content on the requested page is returned, not the union of all prefix, substring and fuzzy matches. Text tiers finally order selected candidates by relevance DESC, name ASC, id ASC; in the prefix and substring tiers a candidate whose wine or winery text holds the whole search as consecutive words ranks above the ones holding only its words. Browse orders by name, then ID. Results that tie on every ranking key are ordered by wine ID, and identical requests rank the same candidates, so offset pagination is stable: pages within the 500-result window never repeat or skip a wine. These orders are not a snapshot against concurrent catalog writes.
 
 #### Pagination contract
 
-The unfiltered browse query uses PostgreSQL reltuples as its total estimate and COUNT when that estimate is unavailable. Filtered/text queries read size+1 and build a lower-bound total for incremental navigation. The public policy clips it. totalElements must not be interpreted as an exact full-catalog count for these routes; hasNext/totalPages derive from the returned PageResult.
+The unfiltered browse query uses PostgreSQL reltuples as its total estimate and COUNT when that estimate is unavailable. Filtered/text queries read size+1 and build a lower-bound total for incremental navigation. The public policy clips it. totalElements must not be interpreted as an exact full-catalog count for these routes; hasNext/totalPages derive from the returned PageResult. The search controller answers `WineSearchPageResponse`, the page contract plus `totalExact`, which `PublicWineCatalogAccessPolicy.isSearchTotalExact` sets only when the last page was reached (the total equals offset plus returned items) and the total is within the 500-result window.
 
 #### Detail composition
 
@@ -420,7 +425,8 @@ Scanning combines four independent signals; each one degrades to the previous be
 | `app.wine-label.scan-threads` (`WINE_LABEL_SCAN_THREADS`) | `8` | Threads of `wineLabelScanExecutor` that let the local lookup and recognition overlap; no queue, a full pool runs the work on the request thread |
 | `app.wine-label.visual-index.search-threads` / `search-queue` | `2` / `4` | Pool that embeds scanned photos |
 | `app.wine-label.verification.enabled` / `min-confidence` | `true` / `0.85` | Candidate confirmation by the vision model |
-| `app.wine-label.search-normalization.enabled` / `batch-size` / `pause` | `true` / `5000` / `200ms` | Rewriting of pre-`V90` search rows |
+| `app.wine-label.search-normalization.enabled` / `batch-size` / `pause` | `true` / `5000` / `200ms` | Rewriting of pre-`V90` rows of `wine_catalog_search` and `wine_catalog_filter_search` |
+| `app.wine-label.search-normalization.initial-delay-ms` / `delay-ms` | `60000` / `3600000` | First run after startup and delay between runs; the job stops for the life of the process once a run rewrites nothing |
 | `services.google.gemini.api-key` | empty (`GEMINI_API_KEY`) | Enables Google embeddings |
 | `services.google.gemini.embedding-model` / `embedding-dimensions` | `gemini-embedding-2` / `768` | Embedding model; a change re-embeds the images |
 | `services.google.gemini.connect-timeout` / `timeout` | `3s` / `8s` | Gemini HTTP timeouts |
@@ -465,11 +471,18 @@ documented separately in
 
 ### Presentation state and URL
 
-The ViewModel reads `q` or `search`, `type`, `grape`, `country`, `region` and
-`page` as initial state. `updateUrl` writes `q`, `page`, `country` and `region`
-through replace. Changing country clears region/page; removing it leaves `country=`
-to prevent reapplying the suggestion. Type/grape and region changes retain some
-local state; complete restoration of every filter is not asserted.
+The ViewModel keeps `q` (or `search`), `type`, `grape`, `country`, `region` and
+`page` in the URL through `useUrlFilters`, so Back, reloads, shared links and paging
+keep every filter; a malformed page is the first page. Changing country clears
+region/page; removing it leaves `country=` (`keepEmpty`) to prevent reapplying the
+suggestion. Search fields stop at 512 characters, the API limit behind 422
+`INVALID_SEARCH`.
+
+The count reads the server's `totalExact` through `catalogTotal`
+(`@domain/wine/wine.catalogTotal`): an exact total shows "N wines available" and an
+inexact one (a lower bound, the 500-result cap or an estimate) "More than N wines
+available"; a server that sends no flag is trusted below the 500-result window. No
+figure shows while locating, loading or after an error.
 
 Page changes request twenty results and scroll to the top. Filter handlers
 reset to page zero. `keepPreviousData` retains previous responses during key
@@ -527,6 +540,13 @@ only missing values, preserving manual descriptions and known scores including
 zero. Mappers and editing forms retain original fields; the screen projection
 is not used for catalog writes. Reading details does not generate profiles or
 consume AI calls.
+
+The catalog's free-text `foodPairing` exists in Spanish only, so the detail adds
+`foodPairingLanguage` (`"es"` when the wine has that text, otherwise `null`). A
+client shows `foodPairing` only when the reader's language matches it and
+otherwise uses `profileOverview[language].foodPairings`; profiles are generated
+in both languages in one call, so the translated pairings appear as soon as the
+wine has a profile. No stored text is rewritten.
 
 The wine type is never shown as the enum code: `wineTypeLabel` translates it (“Red”,
 “Orange”) on the detail page, winery and cellar cards and administration tables; a code
@@ -683,10 +703,10 @@ The header is the `BrowseScreenHeader` shared with Events and Routes. Its
 subtitle comes from
 [`catalogCountLabel.ts`](../../../../frontend-mobile/src/presentation/features/wine/catalogCountLabel.ts):
 the public API never reports more than 500 results (`PUBLIC_RESULT_WINDOW`, equal
-to `PublicWineCatalogAccessPolicy.MAX_RESULT_WINDOW`), so a total at that cap
-reads "Thousands of wines to discover" with no filters, "More than 500 wines from
-{country}" with only a country, or "More than 500 wines match your search"; below
-the cap the exact number is shown. While the first page loads it says "Searching
+to `PublicWineCatalogAccessPolicy.MAX_RESULT_WINDOW`), so a total at that cap, or one
+the API marks with `totalExact: false`, reads "Thousands of wines to discover" with
+no filters, "More than N wines from {country}" with only a country, or "More than N
+wines match your search"; otherwise the exact number is shown. While the first page loads it says "Searching
 wines…", never "0 wines".
 
 #### Errors, contracts and tests

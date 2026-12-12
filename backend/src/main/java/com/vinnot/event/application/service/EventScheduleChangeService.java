@@ -22,7 +22,8 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Tells confirmed attendees of a published event that its date, time or venue changed, showing the previous and
+ * Tells the attendees holding a spot in a published event (confirmed, awaiting payment or awaiting their own
+ * confirmation) that its date, time or venue changed, showing the previous and
  * the new values. Runs in the caller's transaction. Each notice is keyed on the event's schedule version, so
  * saving again without a new change sends nothing. A new date or time also lets attendees be reminded again.
  * Attendees also get one push, a single request for all of them, that opens the event and names what changed.
@@ -62,7 +63,7 @@ public class EventScheduleChangeService {
             data.put("venueChanged", "true");
             putIfPresent(data, "previousVenue", before.venue());
         }
-        List<EventAttendeeNotice> attendees = notices.findConfirmedAttendees(event.getId());
+        List<EventAttendeeNotice> attendees = notices.findAttendeesHoldingSpots(event.getId());
         for (EventAttendeeNotice attendee : attendees) {
             Map<String, String> message = new HashMap<>(data);
             message.put("registrationId", attendee.registrationId().toString());

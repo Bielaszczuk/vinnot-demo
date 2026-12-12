@@ -1,8 +1,14 @@
 /**
  * Admin wine draft — the editable shape of a catalog wine, its validation rules and the
  * payload it becomes. Limits mirror CreateWineAdminRequest so the form catches what the
- * backend would reject.
+ * backend would reject (grape shares 1..100 adding up to 100 at most, altitude 0..6000 m).
  */
+import {
+  GRAPE_PERCENT_LIMITS,
+  parseAltitudeMeters,
+  parseGrapePercent,
+  type GrapeShare,
+} from "@/domain/wine/grapeComposition";
 import type { AdminWine, AdminWinePayload } from "./admin.types";
 
 export const ADMIN_WINE_TYPES = ["RED", "WHITE", "ROSE", "SPARKLING", "DESSERT", "FORTIFIED"] as const;
@@ -24,6 +30,13 @@ export interface AdminWineDraft {
   vintage: number | null;
   style: string;
   grapes: string[];
+  /** Typed share of each grape by its name; blank means no share. Grapes no longer listed are ignored. */
+  grapePercents: Record<string, string>;
+  /** Whether the wine already stores a grape composition, which then stays in step with the grapes. */
+  hasStoredComposition?: boolean;
+  /** Vineyard altitude in meters as typed; one filled end is a single altitude. */
+  altitudeMin: string;
+  altitudeMax: string;
   allergens: string[];
   alcoholContent: string;
   descriptionEs: string;
@@ -48,7 +61,11 @@ export type AdminWineDraftErrorCode =
   | "priceInvalid"
   | "priceRange"
   | "imageUrlTooLong"
-  | "tooManyGrapes";
+  | "tooManyGrapes"
+  | "grapePercentInvalid"
+  | "grapePercentTotal"
+  | "altitudeInvalid"
+  | "altitudeRange";
 
 export type AdminWineDraftError = { field: keyof AdminWineDraft; code: AdminWineDraftErrorCode };
 
@@ -56,7 +73,7 @@ export type AdminWineDraftError = { field: keyof AdminWineDraft; code: AdminWine
 export type AdminWineSection = "general" | "composition" | "descriptions" | "media" | "taste";
 
 export function adminWineSection(field: string): AdminWineSection {
-  if (["grapes", "allergens"].includes(field)) return "composition";
+  if (["grapes", "grapePercents", "altitudeMin", "altitudeMax", "allergens"].includes(field)) return "composition";
   if (field.startsWith("description")) return "descriptions";
   if (["imageUrl", "priceMin", "priceMax"].includes(field)) return "media";
   if (field.endsWith("Score")) return "taste";
@@ -72,6 +89,12 @@ export function toAdminWineDraft(wine?: AdminWine | null): AdminWineDraft {
     vintage: wine?.vintage ?? null,
     style: wine?.style ?? "",
     grapes: wine?.grapes ?? [],
+    grapePercents: Object.fromEntries(
+      (wine?.grapeComposition ?? []).flatMap(({ grape, percent }) => (percent != null ? [[grape, String(percent)]] : [])),
+    ),
+    hasStoredComposition: (wine?.grapeComposition?.length ?? 0) > 0,
+    altitudeMin: wine?.vineyardAltitudeMinMeters != null ? String(wine.vineyardAltitudeMinMeters) : "",
+    altitudeMax: wine?.vineyardAltitudeMaxMeters != null ? String(wine.vineyardAltitudeMaxMeters) : "",
     allergens: wine?.allergens ?? [],
     alcoholContent: wine?.alcoholContent != null ? String(wine.alcoholContent) : "",
     descriptionEs: wine?.descriptionEs ?? "",
@@ -100,6 +123,29 @@ function numberOrNull(value: string): number | null {
   return parsed != null && Number.isFinite(parsed) ? parsed : null;
 }
 
+/** The typed share of each listed grape, in grape order: a number, null when blank, NaN when invalid. */
+function grapeShares(draft: AdminWineDraft): Array<{ grape: string; percent: number | null }> {
+  return draft.grapes.map((grape) => ({ grape, percent: parseGrapePercent(draft.grapePercents[grape] ?? "") }));
+}
+
+function validateGrapeShares(draft: AdminWineDraft): AdminWineDraftError | null {
+  const percents = grapeShares(draft).flatMap(({ percent }) => (percent != null ? [percent] : []));
+  if (percents.some(Number.isNaN)) return { field: "grapePercents", code: "grapePercentInvalid" };
+  const total = percents.reduce((sum, percent) => sum + percent, 0);
+  return total > GRAPE_PERCENT_LIMITS.total ? { field: "grapePercents", code: "grapePercentTotal" } : null;
+}
+
+function validateAltitude(draft: AdminWineDraft): AdminWineDraftError[] {
+  const errors: AdminWineDraftError[] = [];
+  const [min, max] = (["altitudeMin", "altitudeMax"] as const).map((field) => {
+    const meters = parseAltitudeMeters(draft[field]);
+    if (meters != null && Number.isNaN(meters)) errors.push({ field, code: "altitudeInvalid" });
+    return meters;
+  });
+  if (!errors.length && min != null && max != null && min > max) errors.push({ field: "altitudeMax", code: "altitudeRange" });
+  return errors;
+}
+
 export function validateAdminWineDraft(draft: AdminWineDraft): AdminWineDraftError[] {
   const errors: AdminWineDraftError[] = [];
   const name = draft.name.trim();
@@ -108,6 +154,9 @@ export function validateAdminWineDraft(draft: AdminWineDraft): AdminWineDraftErr
   if (!draft.wineryId) errors.push({ field: "wineryId", code: "wineryRequired" });
   if (draft.style.trim().length > ADMIN_WINE_LIMITS.style) errors.push({ field: "style", code: "styleTooLong" });
   if (draft.grapes.length > ADMIN_WINE_LIMITS.grapes) errors.push({ field: "grapes", code: "tooManyGrapes" });
+  const shareError = validateGrapeShares(draft);
+  if (shareError) errors.push(shareError);
+  errors.push(...validateAltitude(draft));
   const alcohol = parseOptionalDecimal(draft.alcoholContent);
   if (alcohol != null && !(Number.isFinite(alcohol) && alcohol >= 0 && alcohol <= 100))
     errors.push({ field: "alcoholContent", code: "alcoholInvalid" });
@@ -124,8 +173,32 @@ export function validateAdminWineDraft(draft: AdminWineDraft): AdminWineDraftErr
   return errors;
 }
 
+/**
+ * Every listed grape with its share (null without one), as the web editor sends it: only when a share is typed or
+ * the wine already stores a composition; otherwise left out so the stored grapes save exactly as before.
+ */
+function toGrapeComposition(draft: AdminWineDraft): GrapeShare[] | undefined {
+  const shares = grapeShares(draft).map(({ grape, percent }) => ({
+    grape,
+    percent: percent != null && Number.isFinite(percent) ? percent : null,
+  }));
+  const typed = shares.some(({ percent }) => percent != null);
+  return typed || draft.hasStoredComposition ? shares : undefined;
+}
+
+function metersOrNull(value: string): number | null {
+  const meters = parseAltitudeMeters(value);
+  return meters != null && Number.isFinite(meters) ? meters : null;
+}
+
+function withComposition(grapeComposition: GrapeShare[] | undefined): { grapeComposition?: GrapeShare[] } {
+  return grapeComposition ? { grapeComposition } : {};
+}
+
 /** The request body for POST /admin/wines and PATCH /admin/wines/{id}. */
 export function toAdminWinePayload(draft: AdminWineDraft): AdminWinePayload {
+  const altitudeMin = metersOrNull(draft.altitudeMin);
+  const altitudeMax = metersOrNull(draft.altitudeMax);
   return {
     name: draft.name.trim(),
     wineType: draft.wineType,
@@ -146,5 +219,9 @@ export function toAdminWinePayload(draft: AdminWineDraft): AdminWinePayload {
     tanninScore: draft.tanninScore,
     bodyScore: draft.bodyScore,
     sweetnessScore: draft.sweetnessScore,
+    ...withComposition(toGrapeComposition(draft)),
+    // A single typed altitude is sent as both ends.
+    vineyardAltitudeMinMeters: altitudeMin ?? altitudeMax,
+    vineyardAltitudeMaxMeters: altitudeMax ?? altitudeMin,
   };
 }

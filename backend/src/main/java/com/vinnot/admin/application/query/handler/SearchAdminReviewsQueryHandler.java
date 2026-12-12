@@ -34,7 +34,9 @@ public class SearchAdminReviewsQueryHandler implements SearchAdminReviewsUseCase
     @Override
     @Transactional(readOnly = true)
     public PageResult<ReviewAdminResponse> execute(SearchAdminReviewsQuery query) {
-        PageQuery pageQuery = PageQuery.of(query.page(), query.size(), "createdAt", PageQuery.SortDirection.DESC);
+        PageQuery pageQuery = Objects.isNull(query.sort())
+                ? PageQuery.of(query.page(), query.size(), "createdAt", PageQuery.SortDirection.DESC)
+                : query.sort().toPageQuery(query.page(), query.size());
 
         PageResult<ReviewQueryPort.ReviewData> reviewsPage;
         if (Objects.nonNull(query.search()) && !query.search().isBlank()) {

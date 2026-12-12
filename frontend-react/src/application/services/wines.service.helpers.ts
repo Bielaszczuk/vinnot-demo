@@ -4,13 +4,11 @@ import type {
   Wine,
   WineFilter,
 } from '@domain/wine/wine.types'
-import type { PageMeta, PaginatedResponse } from '@api/api.types'
+import type { PageMeta } from '@api/api.types'
 import type {
   CreateWineRequestDto,
   UpdateWineRequestDto,
-  ReviewsPageResponseDto,
   WineFilterParamsDto,
-  WineSummaryDto,
   WinesPageResponseDto,
 } from '@api/dto/wines.dto'
 
@@ -27,35 +25,6 @@ export function mapWinesPagination(response: WinesPageResponseDto): PageMeta {
 
 export function toUpdateWineRequestDto(wine: Partial<Wine>): UpdateWineRequestDto {
   return mapWineToDto(wine) as UpdateWineRequestDto
-}
-
-export function mapReviewsPagination(
-  response: ReviewsPageResponseDto,
-  page: number,
-  pageSize: number,
-): PageMeta {
-  return {
-    pageNumber: response.pageNumber ?? page,
-    pageSize: response.pageSize ?? pageSize,
-    totalItems: response.totalItems ?? 0,
-    totalPages: response.totalPages ?? 0,
-    hasNext: response.hasNext ?? false,
-    hasPrevious: response.hasPrevious ?? false,
-  }
-}
-
-export function mapFavoritesPagination(
-  response: PaginatedResponse<WineSummaryDto>,
-  pageSize: number,
-): PageMeta {
-  return {
-    pageNumber: response.pagination?.pageNumber ?? 0,
-    pageSize: response.pagination?.pageSize ?? pageSize,
-    totalItems: Number(response.pagination?.totalItems ?? 0),
-    totalPages: response.pagination?.totalPages ?? 0,
-    hasNext: response.pagination?.hasNext ?? false,
-    hasPrevious: response.pagination?.hasPrevious ?? false,
-  }
 }
 
 export function mapAiProfileStatus(status: string): AiProfileStatus['status'] {

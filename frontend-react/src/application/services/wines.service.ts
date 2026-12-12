@@ -13,6 +13,7 @@ import type {
   WineSummary,
   WineReview,
   WineReviewComment,
+  ReviewLikeState,
   WineFilter,
   WineComparison,
   AiWineProfile,
@@ -20,20 +21,26 @@ import type {
   AiProfileStatus,
 } from '@domain/wine/wine.types'
 import { toVintageCreateFields, toVintagePatchFields } from '@domain/wine/wine.vintage'
+import { catalogTotal, type CatalogTotal } from '@domain/wine/wine.catalogTotal'
 import type { PageMeta } from '@api/api.types'
+import { mapPageMeta } from './pageMeta'
 import { isHttpError } from '@infrastructure/http/errors'
 import {
   mapAiProfileStatus,
-  mapFavoritesPagination,
   mapFilterToParams,
-  mapReviewsPagination,
   mapWinesPagination,
   toCreateWineRequestDto,
   toUpdateWineRequestDto,
 } from './wines.service.helpers'
+function toReviewLikeState(dto: { liked: boolean; likesCount: number }): ReviewLikeState {
+  return { liked: dto.liked, likesCount: Math.max(0, dto.likesCount) }
+}
+
 export interface WinesResult {
   wines: WineSummary[]
   pagination: PageMeta
+  /** The result count to show; not exact when the server only knows a lower bound. */
+  total: CatalogTotal
 }
 
 export interface WineDetailsResult {
@@ -57,10 +64,12 @@ export const winesService = {
     const params = mapFilterToParams(filter, page, pageSize)
     const response = await winesClient.getWines(params)
     const items = response.items ?? response.content ?? []
+    const pagination = mapWinesPagination(response)
 
     return {
       wines: items.map(mapWineSummaryFromDto),
-      pagination: mapWinesPagination(response),
+      pagination,
+      total: catalogTotal(pagination.totalItems, response.totalExact),
     }
   },
 
@@ -109,7 +118,7 @@ export const winesService = {
 
     return {
       reviews: reviews.map(mapWineReviewFromDto),
-      pagination: mapReviewsPagination(response, page, pageSize),
+      pagination: mapPageMeta(response, page, pageSize),
     }
   },
 
@@ -155,12 +164,14 @@ export const winesService = {
     await winesClient.deleteWineReview(wineId, reviewId)
   },
 
-  async markReviewHelpful(wineId: string, reviewId: string): Promise<void> {
-    await winesClient.markReviewHelpful(wineId, reviewId)
+  /** Idempotent: liking an already liked review answers the current state instead of an error. */
+  async markReviewHelpful(wineId: string, reviewId: string): Promise<ReviewLikeState> {
+    return toReviewLikeState(await winesClient.markReviewHelpful(wineId, reviewId))
   },
 
-  async unmarkReviewHelpful(wineId: string, reviewId: string): Promise<void> {
-    await winesClient.unmarkReviewHelpful(wineId, reviewId)
+  /** Idempotent: unliking a review that is not liked answers the current state instead of an error. */
+  async unmarkReviewHelpful(wineId: string, reviewId: string): Promise<ReviewLikeState> {
+    return toReviewLikeState(await winesClient.unmarkReviewHelpful(wineId, reviewId))
   },
 
   async getMyReviewStatus(wineId: string): Promise<{ hasReview: boolean }> {
@@ -216,23 +227,6 @@ export const winesService = {
   async scanWineLabel(imageFile: File | string): Promise<WineScanResult> {
     const response = await winesClient.scanWineLabel(imageFile)
     return mapWineScanResultFromDto(response)
-  },
-  async addToFavorites(wineId: string): Promise<void> {
-    await winesClient.addToFavorites(wineId)
-  },
-
-  async removeFromFavorites(wineId: string): Promise<void> {
-    await winesClient.removeFromFavorites(wineId)
-  },
-
-  async getFavoriteWines(page = 1, pageSize = 20): Promise<WinesResult> {
-    const response = await winesClient.getFavoriteWines({ page, pageSize })
-    const items = response.data ?? []
-
-    return {
-      wines: items.map(mapWineSummaryFromDto),
-      pagination: mapFavoritesPagination(response, pageSize),
-    }
   },
 }
 

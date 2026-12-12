@@ -7,6 +7,7 @@ export function ConfirmEmailChangePage() {
 
   return (
     <AuthActionLayout
+      illustration="emailLetter"
       title={t('auth.confirmEmailChangeTitle')}
       description={t('auth.confirmEmailChangeDescription')}
     >

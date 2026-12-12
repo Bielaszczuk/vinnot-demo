@@ -27,6 +27,7 @@ import com.vinnot.review.infrastructure.web.request.UpdateReviewRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import com.vinnot.review.infrastructure.web.response.ReviewLikeResponse;
 import com.vinnot.shared.domain.valueobject.PageResult;
 import com.vinnot.shared.infrastructure.security.AuthorizationUtils;
 import com.vinnot.shared.infrastructure.web.dto.MutationResponse;
@@ -208,19 +209,19 @@ public class ReviewController {
      * @param wineId    the wine ID (from path)
      * @param id        the review ID
      * @param principal the authenticated user
-     * @return success message
+     * @return success message and the resulting like state (repeating it keeps the like)
      */
     @PostMapping("/{id}/like")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Like a review")
-    public ResponseEntity<MutationResponse> like(
+    public ResponseEntity<ReviewLikeResponse> like(
             @PathVariable UUID wineId,
             @PathVariable UUID id,
             @AuthenticationPrincipal String principal) {
 
         UUID userId = UUID.fromString(principal);
-        likeReviewUseCase.execute(new LikeReviewCommand(id, userId));
-        return ResponseEntity.ok(MutationResponse.message("Review liked successfully"));
+        return ResponseEntity.ok(ReviewLikeResponse.of("Review liked successfully",
+                likeReviewUseCase.execute(new LikeReviewCommand(id, userId))));
     }
 
     /**
@@ -229,19 +230,19 @@ public class ReviewController {
      * @param wineId    the wine ID (from path)
      * @param id        the review ID
      * @param principal the authenticated user
-     * @return success message
+     * @return success message and the resulting like state (repeating it keeps the review unliked)
      */
     @DeleteMapping("/{id}/like")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Unlike a review")
-    public ResponseEntity<MutationResponse> unlike(
+    public ResponseEntity<ReviewLikeResponse> unlike(
             @PathVariable UUID wineId,
             @PathVariable UUID id,
             @AuthenticationPrincipal String principal) {
 
         UUID userId = UUID.fromString(principal);
-        unlikeReviewUseCase.execute(new UnlikeReviewCommand(id, userId));
-        return ResponseEntity.ok(MutationResponse.message("Review unliked successfully"));
+        return ResponseEntity.ok(ReviewLikeResponse.of("Review unliked successfully",
+                unlikeReviewUseCase.execute(new UnlikeReviewCommand(id, userId))));
     }
 
     /**

@@ -32,7 +32,7 @@ function ContactForm({ identity }: { identity?: { email: string; name: string } 
         <LinkButton variant="link" href={`mailto:${publicContact.email}`}>{publicContact.email}</LinkButton>
       </div>
     </header>
-    <form onSubmit={event => { event.preventDefault(); void submit(); }} className="space-y-5 rounded-3xl border border-border bg-surface p-6 shadow-sm sm:p-8">
+    <form noValidate onSubmit={event => { event.preventDefault(); void submit(); }} className="space-y-5 rounded-3xl border border-border bg-surface p-6 shadow-sm sm:p-8">
       {(["name", "email"] as const).map((key, index) => <label key={key} className={`block ${fieldLabelClassName}`}>{labels[index]}
         <input required maxLength={key === "name" ? 100 : 254} type={key === "email" ? "email" : "text"} autoComplete={key} readOnly={key === "email" && !!identity} disabled={sending} value={form[key]} onChange={event => setForm(current => ({ ...current, [key]: event.target.value }))} className={fieldClassName({ className: "mt-2 block" })} />
       </label>)}

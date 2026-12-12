@@ -17,16 +17,23 @@ import {
   validateSubmissionDecision,
   type SubmissionDecisionDraft,
 } from "@/domain/admin/adminSubmissionCatalog";
-import { MAX_SUBMISSION_REASON_LENGTH, resolveReasonText } from "@/domain/admin/moderationReasons";
+import { submissionDecisionReasons, type SubmissionReason } from "@/domain/admin/moderationReasons";
 import { domainResolver, useGuardedSubmit } from "@/presentation/hooks/forms";
 import { useToast } from "@/presentation/providers/ToastProvider";
-import { getMutationErrorCode, useOperationMutation } from "@/presentation/store/mutationAdapter";
+import {
+  getMutationErrorCode,
+  getMutationFieldErrors,
+  useOperationMutation,
+} from "@/presentation/store/mutationAdapter";
 
 export function useSubmissionDecisionForm({
   submissionId,
+  hasPhoto = true,
   onDecided,
 }: {
   submissionId: string | null;
+  /** False once the detail shows no label photo: the presets about the photo are left out. */
+  hasPhoto?: boolean;
   onDecided: () => void;
 }) {
   const { t } = useTranslation();
@@ -46,12 +53,18 @@ export function useSubmissionDecisionForm({
   const reasonLabel = useCallback((code: string) => t(`admin.submissions.reasons.${code}`), [t]);
 
   const { reset: resetForm } = form;
-  const reset = useCallback(() => resetForm(emptySubmissionDecisionDraft()), [resetForm]);
+  const reset = useCallback(() => resetForm(emptySubmissionDecisionDraft("APPROVE_NEW", hasPhoto)), [resetForm, hasPhoto]);
+
+  const reasons = (decision: AdminWineSubmissionDecision) => submissionDecisionReasons(decision, hasPhoto);
+  // The detail arrives after the sheet opens: a preset about a photo that is not there reads
+  // (and is sent) as the first preset that fits.
+  const effectiveReason = (decision: AdminWineSubmissionDecision, reasonCode: SubmissionReason) =>
+    reasons(decision).includes(reasonCode) ? reasonCode : defaultSubmissionReason(decision, hasPhoto);
 
   const chooseDecision = (decision: AdminWineSubmissionDecision) => {
     if (saving) return;
     form.setValue("decision", decision);
-    form.setValue("reasonCode", defaultSubmissionReason(decision));
+    form.setValue("reasonCode", defaultSubmissionReason(decision, hasPhoto));
     form.setValue("reasonNote", "");
     form.clearErrors();
   };
@@ -59,17 +72,19 @@ export function useSubmissionDecisionForm({
   const save = (values: SubmissionDecisionDraft) =>
     guard(async () => {
       if (!submissionId) return;
-      const reason = resolveReasonText(
-        values.reasonCode,
-        values.reasonNote,
-        reasonLabel,
-        MAX_SUBMISSION_REASON_LENGTH,
-      );
+      const draft = { ...values, reasonCode: effectiveReason(values.decision, values.reasonCode) };
       try {
-        await mutation.mutateAsync({ id: submissionId, payload: toSubmissionDecisionPayload(values, reason) });
+        await mutation.mutateAsync({ id: submissionId, payload: toSubmissionDecisionPayload(draft) });
         showSuccess(t("admin.submissions.decisionSaved"));
         onDecided();
       } catch (error) {
+        // A reason the backend refuses (400 E1001 on `reasonCode`) points at the reason picker.
+        if ("reasonCode" in getMutationFieldErrors(error)) {
+          const message = t("admin.submissions.validation.reasonInvalid");
+          form.setError("reasonCode", { type: "server", message });
+          showError(message);
+          return;
+        }
         showError(t(adminFormErrorKey(getMutationErrorCode(error), "admin.submissions.decisionError")));
       }
     });
@@ -92,6 +107,8 @@ export function useSubmissionDecisionForm({
     form,
     reset,
     chooseDecision,
+    reasons,
+    effectiveReason,
     reasonLabel,
     submit,
     saving,

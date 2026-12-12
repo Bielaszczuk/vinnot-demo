@@ -64,12 +64,14 @@ flowchart TB
         ROUTE["wineroute<br/>rutas y paradas"]
         AI["ai<br/>perfil y comparación"]
         PAYMENT["payment<br/>checkout y reembolsos Mercado Pago"]
-        COMMUNITY["community<br/>denuncias y bloqueos"]
+        COMMUNITY["community<br/>seguimientos, perfiles, feed, gusto, denuncias y bloqueos"]
+        GAMIFICATION["gamification<br/>puntos y sellos"]
         LEGAL["legal<br/>términos y aceptación"]
         SUPPORT["support<br/>consultas públicas"]
         NOTIFICATION["notification<br/>correo, push, preferencias y anuncios"]
         ACTIVITY["activity<br/>vistas de detalle y aperturas de la app"]
         ENGAGEMENT["engagement<br/>planificación de push de engagement"]
+        MARKETING["marketing<br/>agente de redes sociales"]
     end
 
     MODULES --> SHARED
@@ -85,9 +87,13 @@ flowchart TB
     ENGAGEMENT -. "señales de actividad" .-> ACTIVITY
     ENGAGEMENT -. "puertos de push y presupuesto" .-> NOTIFICATION
     NOTIFICATION -. "registro de aperturas de push" .-> ACTIVITY
+    REVIEW -. "puertos de puntos" .-> GAMIFICATION
+    COMMUNITY -. "puntos por seguidores y sello" .-> GAMIFICATION
+    GAMIFICATION -. "push de sello" .-> NOTIFICATION
+    MARKETING -. "avisos al equipo" .-> NOTIFICATION
 ```
 
-[Ver diagrama de «Módulos de dominio» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-system-map-4e67db85c986.svg)
+[Ver diagrama de «Módulos de dominio» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-system-map-7b34af4afeac.svg)
 
 ### Fachadas y adaptadores
 
@@ -123,7 +129,7 @@ Las flechas punteadas representan colaboración mediante contratos, no acceso a
 repositorios JPA ajenos. `admin` y `partner` no son dueños de los agregados que
 operan. `sharing` lee una proyección JDBC mínima y no importa otros módulos.
 `event` representa a los módulos que envían correo o push: `review`,
-`community`, `payment`, `user`, `wine`, `legal`, `support` y `admin` usan los
+`community`, `payment`, `user`, `wine`, `legal`, `support`, `admin`, `gamification` y `marketing` usan los
 mismos puertos de `notification`. Los endpoints `/admin/notifications/**` no
 viven en `admin`: los controllers de push y anuncios son de `notification` y
 el de métricas de engagement, de `engagement`; `admin` sólo usa

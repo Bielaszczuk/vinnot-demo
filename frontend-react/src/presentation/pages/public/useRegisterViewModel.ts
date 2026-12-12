@@ -1,5 +1,6 @@
 import { authErrorMessage } from '@presentation/feedback/authErrorMessage'
-import { useEffect, useState, useCallback } from 'react'
+import { useLocalizedMessage } from '@hooks/useLocalizedMessage'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useNavigate } from 'react-router-dom'
@@ -20,9 +21,12 @@ export function useRegisterViewModel() {
   const { register: authRegister, socialLogin, isAuthenticated, user } = useAuth()
   const { addToast } = useToast()
 
-  const [serverError, setServerError] = useState<string | null>(null)
+  const [serverError, setServerError] = useLocalizedMessage()
   const [visible, setVisible] = useState(false)
   const [busyProvider, setBusyProvider] = useState<string | null>(null)
+  // Counts submits without accepted terms, so the terms box shows why and takes focus each time.
+  const [consentReminder, setConsentReminder] = useState(0)
+  const submitting = useRef(false)
 
   useEffect(() => {
     requestAnimationFrame(() => setVisible(true))
@@ -43,7 +47,13 @@ export function useRegisterViewModel() {
   const onSubmit = useCallback(
     async (data: RegisterUserInput) => {
       setServerError(null)
-      if (!agreement.selection || agreement.error) return
+      if (agreement.error) return
+      if (!agreement.selection) {
+        setConsentReminder((count) => count + 1)
+        return
+      }
+      if (submitting.current) return
+      submitting.current = true
       try {
         const result = await authRegister(
           data.username,
@@ -54,11 +64,10 @@ export function useRegisterViewModel() {
           agreement.selection,
         )
         addToast({ type: 'success', message: t('auth.verificationSent') })
-        navigate(`/register/success?email=${encodeURIComponent(result.email)}${returnSearch.replace(/^\?/, "&")}`, {
-          replace: true,
-        })
+        // The address travels in navigation state, never in the URL (history, logs, referrers).
+        navigate(`/register/success${returnSearch}`, { replace: true, state: { email: result.email } })
       } catch (error) {
-        setServerError(authErrorMessage(error, t, 'register'))
+        setServerError((translate) => authErrorMessage(error, translate, 'register'))
         if (error instanceof AuthValidationError) {
           for (const [field, messages] of Object.entries(error.fieldErrors)) {
             if (messages.length > 0 && Object.hasOwn(registerUserSchema.shape, field)) {
@@ -71,9 +80,11 @@ export function useRegisterViewModel() {
         } else if (error instanceof AuthApiError) {
           if (error.code === "TERMS_VERSION_CHANGED") agreement.retry()
         }
+      } finally {
+        submitting.current = false
       }
     },
-    [addToast, authRegister, form, navigate, t, agreement, returnSearch],
+    [addToast, authRegister, form, navigate, t, agreement, returnSearch, setServerError],
   )
 
   const completeSocialLogin = useCallback(async (
@@ -86,11 +97,11 @@ export function useRegisterViewModel() {
       addToast({ type: 'success', message: t('auth.loginSuccess') })
       navigate(result.user.onboardingCompleted ? from : onboardingPath, { replace: true })
     } catch (error) {
-      setServerError(authErrorMessage(error, t, 'social'))
+      setServerError((translate) => authErrorMessage(error, translate, 'social'))
     } finally {
       setBusyProvider(null)
     }
-  }, [addToast, navigate, socialLogin, t, from, onboardingPath])
+  }, [addToast, navigate, socialLogin, t, from, onboardingPath, setServerError])
 
   const handleProviderRequest = useCallback(async (provider: 'APPLE' | 'FACEBOOK') => {
     try {
@@ -98,21 +109,22 @@ export function useRegisterViewModel() {
       await completeSocialLogin(await socialAuthService.acquire(provider))
     } catch (error) {
       setBusyProvider(null)
-      setServerError(authErrorMessage(error, t, 'social'))
+      setServerError((translate) => authErrorMessage(error, translate, 'social'))
     }
-  }, [completeSocialLogin, t])
+  }, [completeSocialLogin, setServerError])
 
   const handleGoogleCredential = useCallback((_provider: 'GOOGLE', token: string) => {
     void completeSocialLogin({ provider: 'GOOGLE', token })
   }, [completeSocialLogin])
 
   const handleProviderError = useCallback((provider: 'GOOGLE' | 'APPLE' | 'FACEBOOK') => {
-    setServerError(t('auth.socialLoginError', { provider }))
-  }, [t])
+    setServerError((translate) => translate('auth.socialLoginError', { provider }))
+  }, [setServerError])
 
   return {
     t,
     agreement,
+    consentReminder,
     isAuthenticated,
     authenticatedDestination: user?.onboardingCompleted === false ? onboardingPath : from,
     loginPath,

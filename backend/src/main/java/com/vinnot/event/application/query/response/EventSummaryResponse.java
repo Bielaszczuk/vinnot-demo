@@ -22,6 +22,8 @@ public record EventSummaryResponse(
         BigDecimal price,
         Integer maxAttendees,
         int currentAttendees,
+        /** Spots held by registrations awaiting payment or attendee confirmation; availableSpots already excludes them. */
+        int heldAttendees,
         Integer availableSpots,
         String status,
         String imageUrl,
@@ -80,6 +82,7 @@ public record EventSummaryResponse(
                 event.getPrice(),
                 event.getCapacity().getMaxAttendees(),
                 event.getCapacity().getCurrentAttendees(),
+                event.getCapacity().getHeldAttendees(),
                 event.getCapacity().getAvailableSpots(),
                 event.getStatus().name(),
                 event.getImageUrl(),

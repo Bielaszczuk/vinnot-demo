@@ -1,5 +1,6 @@
 package com.vinnot.event.application.command.handler;
 
+import com.vinnot.event.application.service.EventLinkPolicy;
 import com.vinnot.event.application.command.model.CancelEventCommand;
 import com.vinnot.event.application.command.model.DeleteEventCommand;
 import com.vinnot.event.application.command.model.PublishEventCommand;
@@ -97,7 +98,7 @@ class EventOwnershipTest {
 
     @Test
     void rejectsUpdatingAnotherOrganizersEvent() {
-        UpdateEventCommandHandler handler = new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class));
+        UpdateEventCommandHandler handler = new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class), links());
 
         assertThatThrownBy(() -> handler.execute(updateCommand(UUID.randomUUID(), null)))
                 .isInstanceOf(BusinessRuleViolationException.class)
@@ -118,7 +119,7 @@ class EventOwnershipTest {
                 null, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null);
 
-        assertThatThrownBy(() -> new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class)).execute(missing))
+        assertThatThrownBy(() -> new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class), links()).execute(missing))
                 .isInstanceOf(EntityNotFoundException.class);
     }
 
@@ -178,7 +179,7 @@ class EventOwnershipTest {
 
     @Test
     void appliesStatusIncludedInOwnedEventUpdate() {
-        UpdateEventCommandHandler handler = new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class));
+        UpdateEventCommandHandler handler = new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class), links());
 
         handler.execute(updateCommand(organizerId, "PUBLISHED"));
 
@@ -195,10 +196,10 @@ class EventOwnershipTest {
                 "Mendoza", "Argentina", new BigDecimal("-32.9"),
                 new BigDecimal("-68.8"), "map", new BigDecimal("12000"), 50,
                 "USD", start.minus(1, ChronoUnit.DAYS), 4, "AUTOMATIC", false,
-                60, "alias", "qr", "instructions", "image", "mail@vinnot.com",
+                60, "alias", "https://pay.test/qr", "instructions", "https://images.vinnot.com/image.webp", "mail@vinnot.com",
                 "+549", "https://event.test", null, "PUBLISHED");
 
-        new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class)).execute(command);
+        new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class), links()).execute(command);
 
         assertThat(event.getTitle()).isEqualTo("Complete update");
         assertThat(event.getEventType()).isEqualTo(EventType.DINNER);
@@ -207,7 +208,7 @@ class EventOwnershipTest {
         assertThat(event.getPrice()).isEqualByComparingTo("12000");
         assertThat(event.getCapacity().getMaxAttendees()).isEqualTo(50);
         assertThat(event.getRegistrationSettings().getCurrency()).isEqualTo("USD");
-        assertThat(event.getImageUrl()).isEqualTo("image");
+        assertThat(event.getImageUrl()).isEqualTo("https://images.vinnot.com/image.webp");
         assertThat(event.getStatus()).isEqualTo(EventStatus.PUBLISHED);
     }
 
@@ -230,7 +231,7 @@ class EventOwnershipTest {
                 null, null, null, null, null, null, null, null,
                 null, null, null, null);
 
-        new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class)).execute(command);
+        new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class), links()).execute(command);
 
         assertThat(event.getLocation().getName()).isEqualTo("Renamed");
         assertThat(event.getLocation().hasCoordinates()).isTrue();
@@ -249,7 +250,7 @@ class EventOwnershipTest {
                 null, null, null, null, null, null, null, null,
                 null, null, null, null);
 
-        new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class)).execute(command);
+        new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class), links()).execute(command);
 
         assertThat(event.getLocation().getName()).isNull();
         assertThat(event.getLocation().getAddress()).isEqualTo("Only address");
@@ -299,4 +300,7 @@ class EventOwnershipTest {
         return images;
     }
 
+    private static EventLinkPolicy links() {
+        return new EventLinkPolicy("https://images.vinnot.com", "cdn.example.com");
+    }
 }

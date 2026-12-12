@@ -15,6 +15,7 @@ import { ConfirmProvider } from './ConfirmProvider'
 import { AuthProvider } from './AuthProvider'
 import { StoreProvider } from './StoreProvider'
 import { AccountLocaleSync } from './AccountLocaleSync'
+import { LocalizedQueryRefresh } from './LocalizedQueryRefresh'
 
 interface AppProvidersProps {
   children: ReactNode
@@ -31,6 +32,7 @@ export function AppProviders({ children }: AppProvidersProps) {
                 <ConfirmProvider>
                   <AuthProvider>
                     <AccountLocaleSync />
+                    <LocalizedQueryRefresh />
                     {children}
                   </AuthProvider>
                 </ConfirmProvider>

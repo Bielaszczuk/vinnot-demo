@@ -2,9 +2,10 @@
  * Preset reasons for moderation decisions: wine submissions, community reports and event
  * registration reviews. A reason is one tap on a preset; free text exists only under OTHER.
  *
- * The backend stores these decisions as free text, so a preset travels as its translated
- * label (in the moderator's language, as their own words did before) and OTHER sends the
- * moderator's note. The codes are client-side only and match the web presets
+ * Wine submission decisions travel as their code (`reasonCode`, plus the note only under
+ * OTHER) and the backend translates them for the submitter. Report and registration
+ * decisions are still stored as free text, so their preset travels as its translated label
+ * (in the moderator's language) and OTHER sends the moderator's note. The codes are client-side only and match the web presets
  * (frontend-react domain/admin/moderationReasons.ts, domain/community/reportDecision.ts);
  * mobile adds NONE so a registration note stays optional.
  */
@@ -27,6 +28,22 @@ export const SUBMISSION_DECISION_REASONS = {
 
 export type SubmissionReason =
   (typeof SUBMISSION_DECISION_REASONS)[AdminWineSubmissionDecision][number];
+
+/** Presets that speak about the label photo; a submission without one never offers them. */
+const PHOTO_SUBMISSION_REASONS: ReadonlySet<SubmissionReason> = new Set([
+  "VERIFIED_LABEL",
+  "NOT_A_WINE",
+  "LABEL_UNREADABLE",
+]);
+
+/** The presets of a decision; without a photo, the ones about the photo are left out. */
+export function submissionDecisionReasons(
+  decision: AdminWineSubmissionDecision,
+  hasPhoto = true,
+): readonly SubmissionReason[] {
+  const reasons: readonly SubmissionReason[] = SUBMISSION_DECISION_REASONS[decision];
+  return hasPhoto ? reasons : reasons.filter((reason) => !PHOTO_SUBMISSION_REASONS.has(reason));
+}
 
 /** What a moderator does with a report: resolve it, dismiss it or remove the content. */
 export type ReportOutcome = "RESOLVED" | "DISMISSED" | "REMOVE";
@@ -73,6 +90,26 @@ export function registrationReasonsFor(
 ): readonly RegistrationReason[] | null {
   if (action === "REJECT" || action === "WAITLIST") return REGISTRATION_REVIEW_REASONS[action];
   return null;
+}
+
+export interface RegistrationDecisionNote {
+  organizerNoteCode?: string;
+  organizerNote?: string;
+}
+
+/**
+ * What a registration decision sends: the preset as a code (the attendee reads it in their own
+ * language), the trimmed note under OTHER or for decisions without presets, or nothing for NONE.
+ */
+export function registrationDecisionNote(
+  action: EventRegistrationAction,
+  code: string,
+  note: string,
+  maxLength: number,
+): RegistrationDecisionNote {
+  const text = note.trim().slice(0, maxLength);
+  if (registrationReasonsFor(action) && code !== "OTHER") return code === "NONE" ? {} : { organizerNoteCode: code };
+  return text ? { organizerNote: text } : {};
 }
 
 /**

@@ -1,5 +1,6 @@
 package com.vinnot.wine.application.command.handler;
 
+import com.vinnot.shared.domain.exception.DomainException;
 import com.vinnot.shared.domain.exception.EntityNotFoundException;
 import com.vinnot.wine.application.command.model.CreateWineCommand;
 import com.vinnot.wine.application.command.model.DeleteWineCommand;
@@ -27,6 +28,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 
 class WineCatalogMutationHandlersTest {
 
@@ -173,6 +175,67 @@ class WineCatalogMutationHandlersTest {
         when(repository.findById(missing)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> handler.execute(new DeleteWineCommand(missing)))
                 .isInstanceOf(EntityNotFoundException.class);
+    }
+
+    @Test
+    void catalogVintagesStartIn1900() {
+        UUID wineryId = UUID.randomUUID();
+        CreateWineHandlerFixture create = vintage -> new CreateWineCommandHandler(repository, recommendations)
+                .execute(new CreateWineCommand("Antiguo", wineryId, "red", vintage, null, null, null, null, null,
+                        null, null, null, null, null, null, false, UUID.randomUUID()));
+        assertThatThrownBy(() -> create.execute(1899))
+                .isInstanceOf(DomainException.class)
+                .extracting("code").isEqualTo("INVALID_VINTAGE");
+        Wine wine = Wine.create("Wine", wineryId, WineType.RED, UUID.randomUUID());
+        when(repository.findById(wine.getId())).thenReturn(Optional.of(wine));
+        assertThatThrownBy(() -> new UpdateWineCommandHandler(repository, recommendations).execute(
+                new UpdateWineCommand(wine.getId(), null, null, null, 1800, null, null, null, null, null, null,
+                        null, null, null, null, null, null, null, null, null, null, null)))
+                .isInstanceOf(DomainException.class)
+                .extracting("code").isEqualTo("INVALID_VINTAGE");
+        verify(repository, never()).save(any());
+
+        create.execute(1900);
+        verify(repository).save(any());
+    }
+
+    @Test
+    void aPatchThatKeepsAStoredPre1900VintageSucceedsOnTheSharedUpdatePath() {
+        Wine wine = Wine.create("Centenario", UUID.randomUUID(), WineType.RED, UUID.randomUUID());
+        wine.updateBasicInfo(null, 1850, null, null);
+        when(repository.findById(wine.getId())).thenReturn(Optional.of(wine));
+        var handler = new UpdateWineCommandHandler(repository, recommendations);
+
+        // The admin and the member forms echo the stored vintage back with an unrelated change.
+        handler.execute(new UpdateWineCommand(wine.getId(), "Centenario Reserva", null, null, 1850, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null));
+
+        verify(repository).save(wine);
+        assertThat(wine.getName()).isEqualTo("Centenario Reserva");
+        assertThat(wine.getVintage()).isEqualTo(1850);
+    }
+
+    @Test
+    void aPatchThatChangesTheVintageToAnotherPre1900YearIsRejectedNamingTheField() {
+        Wine wine = Wine.create("Centenario", UUID.randomUUID(), WineType.RED, UUID.randomUUID());
+        wine.updateBasicInfo(null, 1850, null, null);
+        when(repository.findById(wine.getId())).thenReturn(Optional.of(wine));
+
+        assertThatThrownBy(() -> new UpdateWineCommandHandler(repository, recommendations).execute(
+                new UpdateWineCommand(wine.getId(), null, null, null, 1860, null, null, null, null, null, null,
+                        null, null, null, null, null, null, null, null, null, null, null)))
+                .isInstanceOfSatisfying(DomainException.class, rejected -> {
+                    assertThat(rejected.getCode()).isEqualTo("INVALID_VINTAGE");
+                    assertThat(rejected.getDetails()).singleElement()
+                            .satisfies(detail -> assertThat(detail).containsEntry("field", "vintage"));
+                });
+        verify(repository, never()).save(any());
+        assertThat(wine.getVintage()).isEqualTo(1850);
+    }
+
+    @FunctionalInterface
+    private interface CreateWineHandlerFixture {
+        UUID execute(Integer vintage);
     }
 
     private UpdateWineCommand command(

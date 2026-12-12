@@ -1,15 +1,16 @@
 import { act, renderHook } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminWine } from '@domain/admin/admin.types'
 import { useAdminWineSubmissionsViewModel } from './useAdminWineSubmissionsViewModel'
 
-const mocks = vi.hoisted(() => ({ toast: vi.fn(), decide: vi.fn() }))
+const mocks = vi.hoisted(() => ({ toast: vi.fn(), decide: vi.fn(), detail: { imageAvailable: true } as Record<string, unknown> | undefined }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('@hooks/useToast', () => ({ useToast: () => ({ addToast: mocks.toast }) }))
 vi.mock('@hooks/queries/admin/useAdminSubmissionImage', () => ({ useAdminSubmissionImage: () => ({ url: null }) }))
 vi.mock('@hooks/queries/admin/useAdminWineSubmissions', () => ({
   useAdminWineSubmissions: () => ({ data: { items: [], totalItems: 0 }, isLoading: false, isError: false, refetch: vi.fn() }),
-  useAdminWineSubmission: () => ({ data: undefined, isLoading: false, isError: false, refetch: vi.fn() }),
+  useAdminWineSubmission: () => ({ data: mocks.detail, isLoading: false, isError: false, refetch: vi.fn() }),
 }))
 vi.mock('@hooks/queries/admin/useAdminWineSubmissionMutations', () => ({
   useDecideAdminWineSubmission: () => ({ mutateAsync: mocks.decide, isPending: false }),
@@ -22,15 +23,28 @@ const NO_OVERRIDES = {
 const targetWine = { id: 'wine-9', name: 'Gran Reserva', wineryName: 'Catena Zapata', vintage: 2019 } as AdminWine
 
 function open() {
-  const hook = renderHook(useAdminWineSubmissionsViewModel)
+  const hook = renderHook(useAdminWineSubmissionsViewModel, { wrapper: MemoryRouter })
   act(() => hook.result.current.selectSubmission('submission-1'))
   return hook
 }
 
 describe('wine submission decision reasons', () => {
-  beforeEach(() => { vi.clearAllMocks(); mocks.decide.mockResolvedValue(undefined) })
+  beforeEach(() => { vi.clearAllMocks(); mocks.decide.mockResolvedValue(undefined); mocks.detail = { imageAvailable: true } })
 
-  it('preselects the first preset of each decision and sends its label as the reason', async () => {
+  it('never offers or preselects a photo reason for a submission without a photo', () => {
+    mocks.detail = { imageAvailable: false }
+    const { result } = open()
+    expect(result.current.decisionReasons).toEqual(['NEW_TO_CATALOG', 'OTHER'])
+    expect(result.current.reasonCode).toBe('NEW_TO_CATALOG')
+    act(() => result.current.setDecision('REJECT'))
+    expect(result.current.decisionReasons).toEqual(['DUPLICATE_SUBMISSION', 'INAPPROPRIATE', 'OTHER'])
+    expect(result.current.reasonCode).toBe('DUPLICATE_SUBMISSION')
+    act(() => result.current.setDecision('REQUEST_CORRECTIONS'))
+    expect(result.current.decisionReasons).toEqual(['MISSING_DETAILS', 'OTHER'])
+    expect(result.current.reasonCode).toBe('MISSING_DETAILS')
+  })
+
+  it('preselects the first preset of each decision and sends its code, never translated text', async () => {
     const { result } = open()
     expect(result.current.decisionReasons).toEqual(['VERIFIED_LABEL', 'NEW_TO_CATALOG', 'OTHER'])
     expect(result.current.reasonCode).toBe('VERIFIED_LABEL')
@@ -41,25 +55,32 @@ describe('wine submission decision reasons', () => {
     await act(() => result.current.submitDecision())
     expect(mocks.decide).toHaveBeenCalledWith({
       id: 'submission-1',
-      input: { decision: 'REJECT', reason: 'admin.submissions.reasons.INAPPROPRIATE', ...NO_OVERRIDES },
+      input: { decision: 'REJECT', reasonCode: 'INAPPROPRIATE', ...NO_OVERRIDES },
     })
   })
 
-  it('asks for the text under Other before saving and never sends an empty reason', async () => {
+  it('sends Other without a note when nothing was typed', async () => {
     const { result } = open()
-    act(() => result.current.setReasonCode('OTHER'))
+    act(() => { result.current.setReasonCode('OTHER'); result.current.setReasonNote('   ') })
     await act(() => result.current.submitDecision())
-    expect(mocks.decide).not.toHaveBeenCalled()
-    expect(result.current.errors).toEqual({ reason: 'admin.submissions.errors.reasonRequired' })
-    act(() => result.current.setReasonNote('Typed reason'))
+    expect(mocks.decide.mock.calls[0]![0].input).toEqual({ decision: 'APPROVE_NEW', reasonCode: 'OTHER', ...NO_OVERRIDES })
+  })
+
+  it('marks the reason picker when the backend refuses the reason code', async () => {
+    mocks.decide.mockRejectedValueOnce({ status: 400, code: 'E1001', message: 'Invalid', details: [{ field: 'reasonCode', message: 'unknown' }] })
+    const { result } = open()
+    await act(() => result.current.submitDecision())
+    expect(result.current.errors).toEqual({ reason: 'admin.submissions.errors.reasonInvalid' })
+    expect(mocks.toast).toHaveBeenCalledWith({ type: 'error', message: 'admin.submissions.errors.reasonInvalid' })
+    act(() => result.current.setReasonCode('NEW_TO_CATALOG'))
     expect(result.current.errors).toEqual({})
   })
 
-  it('caps the reason at the 500 characters the backend accepts', async () => {
+  it('caps the note of Other at the 500 characters the backend accepts', async () => {
     const { result } = open()
     act(() => { result.current.setReasonCode('OTHER'); result.current.setReasonNote('x'.repeat(520)) })
     await act(() => result.current.submitDecision())
-    expect(mocks.decide.mock.calls[0]![0].input.reason).toHaveLength(500)
+    expect(mocks.decide.mock.calls[0]![0].input.note).toHaveLength(500)
   })
 
   it('resets the preset and drops the note when the decision changes', () => {
@@ -88,7 +109,7 @@ describe('wine submission decision reasons', () => {
     expect(mocks.decide).toHaveBeenCalledWith({
       id: 'submission-1',
       input: {
-        decision: 'APPROVE_NEW', reason: 'Verified label', targetWineId: undefined,
+        decision: 'APPROVE_NEW', reasonCode: 'OTHER', note: 'Verified label', targetWineId: undefined,
         wineName: 'Reserva', wineryName: 'Catena Zapata', wineType: 'RED', vintage: 2019,
         grapes: ['Malbec', 'Cabernet Franc'], country: 'Argentina', region: 'Mendoza', alcoholContent: 14.5,
       },
@@ -115,6 +136,23 @@ describe('wine submission typed corrections', () => {
     expect(mocks.decide).not.toHaveBeenCalled()
     expect(result.current.errors).toEqual({ alcoholContent: 'admin.submissions.errors.alcoholRange' })
   })
+
+  it.each(['REQUEST_CORRECTIONS', 'REJECT'] as const)(
+    'ignores an invalid approval correction once the decision switches to %s',
+    async (decision) => {
+      const { result } = open()
+      act(() => result.current.setCatalogOverride('alcoholContent', 'abc'))
+      await act(() => result.current.submitDecision())
+      expect(result.current.errors).toEqual({ alcoholContent: 'admin.submissions.errors.alcoholRange' })
+      act(() => result.current.setDecision(decision))
+      await act(() => result.current.submitDecision())
+      expect(result.current.errors).toEqual({})
+      expect(mocks.decide).toHaveBeenCalledTimes(1)
+      expect(mocks.decide.mock.calls[0]![0].input).toEqual({
+        decision, reasonCode: result.current.reasonCode, ...NO_OVERRIDES,
+      })
+    },
+  )
 })
 
 describe('wine submission merge target', () => {
@@ -142,7 +180,7 @@ describe('wine submission merge target', () => {
     await act(() => result.current.submitDecision())
     expect(mocks.decide).toHaveBeenCalledWith({
       id: 'submission-1',
-      input: { ...NO_OVERRIDES, decision: 'MERGE_EXISTING', reason: 'Same wine', targetWineId: 'wine-9' },
+      input: { ...NO_OVERRIDES, decision: 'MERGE_EXISTING', reasonCode: 'OTHER', note: 'Same wine', targetWineId: 'wine-9' },
     })
   })
 

@@ -1,4 +1,6 @@
 import { useAdminEditorSession } from '@hooks/queries/admin/useAdminEditorSession'
+import { useInvalidSortReset, useUrlSort } from '@hooks/useUrlSort'
+import { ADMIN_LIST_SORT_KEYS } from '@domain/admin/adminListSort'
 import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '@hooks/useAuth'
@@ -36,11 +38,15 @@ export function useAdminRoutesViewModel() {
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
   const [activeSearch, setActiveSearch] = useState('')
-  const { data, isLoading, isError, refetch } = useAdminRoutes(
+  const resetPage = useCallback(() => setPage(0), [])
+  const { sort, toggleSort, clearSort } = useUrlSort(ADMIN_LIST_SORT_KEYS.routes, resetPage)
+  const { data, isLoading, isError, error, refetch } = useAdminRoutes(
     page,
     ADMIN_ROUTES_PAGE_SIZE,
     activeSearch || undefined,
+    sort,
   )
+  useInvalidSortReset(error, clearSort)
 
   const editorSession = useAdminEditorSession()
   const [editingRoute, setEditingRoute] = useState<Partial<AdminRoute> | null>(null)
@@ -133,6 +139,8 @@ export function useAdminRoutesViewModel() {
     isAdmin,
     page,
     setPage,
+    sort,
+    toggleSort,
     search,
     setSearch,
     routes,

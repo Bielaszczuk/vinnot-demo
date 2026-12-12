@@ -4,7 +4,8 @@ import { AuthApiError, authService } from "@/application/services/auth.service";
 import { authSessionService } from "@/application/services/authSession.service";
 import type { User } from "@/domain/user/user.types";
 import { appApi } from "./api";
-import authReducer, { initSession, login, clearSession, refreshSession, refreshAuthenticatedUser, setReturnPath, syncAuthenticatedUser } from "./authSlice";
+import { pushNotificationsService } from "@/application/services/pushNotifications.service";
+import authReducer, { initSession, login, logout, clearSession, refreshSession, refreshAuthenticatedUser, setReturnPath, syncAuthenticatedUser } from "./authSlice";
 
 describe("auth return destination", () => {
   it("keeps a protected deep link when the login route is remembered afterwards", () => {
@@ -31,10 +32,15 @@ jest.mock("@/application/services/auth.service", () => {
     authService: {
       getCurrentUser: jest.fn(),
       login: jest.fn(),
+      logout: jest.fn(),
       refreshToken: jest.fn(),
     },
   };
 });
+
+jest.mock("@/application/services/pushNotifications.service", () => ({
+  pushNotificationsService: { tokenForLogout: jest.fn(), forgetToken: jest.fn() },
+}));
 
 jest.mock("@/application/services/authSession.service", () => ({
   authSessionService: {
@@ -337,5 +343,50 @@ describe("refreshing the authenticated profile", () => {
     expect((await request).meta.requestStatus).toBe("rejected");
     expect(store.getState().auth.user).toEqual(updated);
     expect(sessionServiceMock.persist).not.toHaveBeenCalled();
+  });
+});
+
+describe("signing out", () => {
+  const pushServiceMock = pushNotificationsService as jest.Mocked<typeof pushNotificationsService>;
+  beforeEach(() => {
+    jest.clearAllMocks();
+    sessionServiceMock.persist.mockResolvedValue();
+    sessionServiceMock.clear.mockResolvedValue();
+    authServiceMock.logout.mockResolvedValue();
+  });
+
+  it("ends the local session without waiting for the push token, then revokes it with that token", async () => {
+    authServiceMock.login.mockResolvedValue({ user: storedUser, tokens: { accessToken: "access", refreshToken: "refresh", expiresIn: 900 } });
+    let token!: (value: string | null) => void;
+    pushServiceMock.tokenForLogout.mockReturnValue(new Promise((done) => { token = done; }));
+    const store = createTestStore();
+    await store.dispatch(login({ usernameOrEmail: "ana", password: "password" }));
+
+    await store.dispatch(logout()).unwrap();
+    expect(store.getState().auth.user).toBeNull();
+    expect(store.getState().auth.refreshToken).toBeNull();
+    expect(sessionServiceMock.clear).toHaveBeenCalledTimes(1);
+    expect(authServiceMock.logout).not.toHaveBeenCalled();
+
+    token("ExponentPushToken[device]");
+    await new Promise((done) => setImmediate(done));
+    expect(pushServiceMock.forgetToken).toHaveBeenCalledTimes(1);
+    expect(authServiceMock.logout).toHaveBeenCalledWith("refresh", "ExponentPushToken[device]");
+  });
+
+  it("keeps the push registration of a sign-in that starts before the token arrives", async () => {
+    authServiceMock.login.mockResolvedValue({ user: storedUser, tokens: { accessToken: "access", refreshToken: "refresh", expiresIn: 900 } });
+    let token!: (value: string | null) => void;
+    pushServiceMock.tokenForLogout.mockReturnValue(new Promise((done) => { token = done; }));
+    const store = createTestStore();
+    await store.dispatch(login({ usernameOrEmail: "ana", password: "password" }));
+    await store.dispatch(logout()).unwrap();
+    authServiceMock.login.mockResolvedValue({ user: storedUser, tokens: { accessToken: "next", refreshToken: "next-refresh", expiresIn: 900 } });
+    await store.dispatch(login({ usernameOrEmail: "ana", password: "password" }));
+
+    token("ExponentPushToken[device]");
+    await new Promise((done) => setImmediate(done));
+    expect(pushServiceMock.forgetToken).not.toHaveBeenCalled();
+    expect(authServiceMock.logout).toHaveBeenCalledWith("refresh");
   });
 });

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import en from '@i18n/locales/en-US.json'
 import es from '@i18n/locales/es-AR.json'
 import { servingArtUrl } from '@shared/profileArt'
+import { illustrations } from '@shared/illustrations'
 import { AiProfilePage } from './AiProfilePage'
 import { buildProfileArtView } from './aiProfileArt'
 
@@ -37,6 +38,7 @@ describe('wine without an AI profile yet', () => {
     expect(screen.getByText(en.aiProfile.emptyTitle)).toBeInTheDocument()
     expect(screen.queryByText(en.aiProfile.errorTitle)).toBeNull()
     expect(screen.queryByText(/status code 404/)).toBeNull()
+    expect(screen.getByRole('presentation')).toHaveAttribute('src', illustrations.aiProfileEmpty)
     fireEvent.click(screen.getByRole('button', { name: 'Generate profile' }))
     expect(handleRegenerate).toHaveBeenCalledOnce()
   })
@@ -52,6 +54,14 @@ describe('wine without an AI profile yet', () => {
     expect(screen.getByText(en.aiProfile.errorTitle)).toBeInTheDocument()
     expect(screen.getByText(en.errors.serverErrorDescription)).toBeInTheDocument()
     expect(screen.queryByText('Server unavailable')).toBeNull()
+    expect(screen.getByRole('presentation')).toHaveAttribute('src', illustrations.server)
+    cleanup()
+  })
+
+  it('shows the scene of the failure kind, such as offline', async () => {
+    show(await translator('en-US'), { isError: true, error: { code: 'NETWORK_ERROR' } })
+    expect(screen.getByRole('heading', { name: en.aiProfile.errorTitle })).toBeInTheDocument()
+    expect(screen.getByRole('presentation')).toHaveAttribute('src', illustrations.offline)
     cleanup()
   })
 })

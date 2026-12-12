@@ -79,6 +79,10 @@ cp .env.example .env.local
 npm run dev
 ```
 
+El servidor de desarrollo de Vite escucha en `http://localhost:3000` (`frontend-react/vite.config.ts`).
+El backend arma los enlaces web (correos, páginas compartidas, retornos de pago) con
+`APP_AUTH_FRONTEND_BASE_URL`, que por defecto apunta a esa misma dirección.
+
 Validación: `npm run lint && npm run test && npm run build`.
 
 ## 4. Mobile

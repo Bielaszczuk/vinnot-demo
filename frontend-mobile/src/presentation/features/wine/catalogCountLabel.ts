@@ -9,6 +9,8 @@ export const PUBLIC_RESULT_WINDOW = 500;
 
 interface CatalogCountInput {
   total: number;
+  /** The API's `totalExact`: false when the total is a floor, cap or estimate. */
+  exact?: boolean;
   /** Any filter or search is narrowing the catalog. */
   filtered: boolean;
   /** Set when the country is the only active filter. */
@@ -19,11 +21,11 @@ interface CatalogCountInput {
 
 /**
  * Subtitle for the wine list. A filtered result is tied to its filter, and a
- * total at the API window reads as "more than", so no figure looks like the
- * total number of wines Vinnot has.
+ * total at the API window, or one the API marks as not exact, reads as "more than",
+ * so no figure looks like the total number of wines Vinnot has.
  */
-export function catalogCountLabel({ total, filtered, country, t, format }: CatalogCountInput): string {
-  const capped = total >= PUBLIC_RESULT_WINDOW;
+export function catalogCountLabel({ total, exact, filtered, country, t, format }: CatalogCountInput): string {
+  const capped = exact === false || total >= PUBLIC_RESULT_WINDOW;
   const count = { count: total, formatted: format(total) };
   if (filtered) {
     if (country) {
@@ -45,6 +47,7 @@ interface WineListFilters {
 interface WineListSubtitleInput {
   status: { isError: boolean; isLoading: boolean; hasData: boolean };
   total: number;
+  exact?: boolean;
   filters: WineListFilters;
   t: Translate;
   format: (value: number) => string;
@@ -54,7 +57,7 @@ interface WineListSubtitleInput {
  * Subtitle of the wine list for every state: a failed or loading first page has
  * no count yet; afterwards the count follows `catalogCountLabel`.
  */
-export function wineListSubtitle({ status, total, filters, t, format }: WineListSubtitleInput): string {
+export function wineListSubtitle({ status, total, exact, filters, t, format }: WineListSubtitleInput): string {
   if (!status.hasData) {
     if (status.isError) return t("wines.loadError");
     if (status.isLoading) return t("wines.searching");
@@ -63,6 +66,7 @@ export function wineListSubtitle({ status, total, filters, t, format }: WineList
   const narrowedBeyondCountry = !!(search || filters.type || filters.grape || filters.region);
   return catalogCountLabel({
     total,
+    exact,
     filtered: narrowedBeyondCountry || !!filters.country,
     country: filters.country && !narrowedBeyondCountry ? filters.country : undefined,
     t,

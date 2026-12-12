@@ -7,6 +7,8 @@ import com.vinnot.notification.domain.model.NotificationRecipient;
 import com.vinnot.notification.domain.model.NotificationRequest;
 import com.vinnot.notification.domain.model.NotificationType;
 import com.vinnot.wine.domain.model.WineSubmission;
+import com.vinnot.wine.domain.model.WineSubmissionReviewReason;
+import com.vinnot.wine.domain.model.WineSubmissionReviewReasonCode;
 import com.vinnot.wine.domain.model.WineSubmissionStatus;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -28,7 +30,7 @@ class EmailWineSubmissionNotificationAdapterTest {
     @Test
     void sendsAnAdministratorReasonAsWrittenToTheSubmitterKeyedByTheTransition() {
         WineSubmission submission = pendingReview();
-        submission.rejectByAdmin(UUID.randomUUID(), "Falta la etiqueta");
+        submission.rejectByAdmin(UUID.randomUUID(), WineSubmissionReviewReason.other("Falta la etiqueta"));
         adapter.notifyStatusChanged(submission);
         var request = captured();
         assertThat(request.type()).isEqualTo(NotificationType.WINE_SUBMISSION_STATUS);
@@ -37,8 +39,19 @@ class EmailWineSubmissionNotificationAdapterTest {
         // Spanish is only the fallback: delivery switches to the submitter's current preferred language.
         assertThat(request.locale()).isEqualTo(NotificationLocale.ES);
         assertThat(request.data()).containsEntry("wineName", "Malbec").containsEntry("status", "REJECTED")
-                .containsEntry("reason", "Falta la etiqueta").doesNotContainKey("reasonCode");
+                .containsEntry("reason", "Falta la etiqueta").containsEntry("decisionReasonCode", "OTHER")
+                .doesNotContainKey("reasonCode");
         assertThat(request.dedupeKey()).isEqualTo("submission:" + submission.getId() + ":" + submission.getUpdatedAt());
+    }
+
+    @Test
+    void sendsAModeratorPresetAsACodeWithoutText() {
+        WineSubmission submission = pendingReview();
+        submission.rejectByAdmin(UUID.randomUUID(),
+                new WineSubmissionReviewReason(WineSubmissionReviewReasonCode.INAPPROPRIATE, null));
+        adapter.notifyStatusChanged(submission);
+        assertThat(captured().data()).containsEntry("status", "REJECTED").containsEntry("reason", "")
+                .containsEntry("decisionReasonCode", "INAPPROPRIATE").doesNotContainKey("reasonCode");
     }
 
     @Test
@@ -47,7 +60,7 @@ class EmailWineSubmissionNotificationAdapterTest {
         approved.approve(UUID.randomUUID(), "/label.jpg", 0.9);
         adapter.notifyStatusChanged(approved);
         assertThat(captured().data()).containsEntry("status", "APPROVED").containsEntry("reason", "")
-                .containsEntry("reasonCode", "AUTO_APPROVED");
+                .containsEntry("reasonCode", "AUTO_APPROVED").doesNotContainKey("decisionReasonCode");
         assertThat(approved.getReviewReason()).isEqualTo("Automatically approved");
     }
 
@@ -66,7 +79,8 @@ class EmailWineSubmissionNotificationAdapterTest {
                 .wineName("Malbec").wineryName("Bodega").status(WineSubmissionStatus.APPROVED)
                 .updatedAt(Instant.parse("2026-10-17T10:00:00Z")).build();
         adapter.notifyStatusChanged(withoutReason);
-        assertThat(captured().data()).containsEntry("reason", "").doesNotContainKey("reasonCode");
+        assertThat(captured().data()).containsEntry("reason", "").doesNotContainKey("reasonCode")
+                .doesNotContainKey("decisionReasonCode");
     }
 
     private NotificationRequest captured() {

@@ -15,6 +15,7 @@ import com.vinnot.wine.application.port.out.WineLabelMetricsPort;
 import com.vinnot.wine.application.service.WineLabelCatalogMatcher;
 import com.vinnot.wine.application.service.WineSubmissionCatalogPublisher;
 import com.vinnot.wine.application.service.WineSubmissionCatalogResolver;
+import com.vinnot.wine.application.service.WineSubmissionRegistrar;
 import com.vinnot.wine.application.port.out.WineSubmissionCatalogLookupPort;
 import com.vinnot.wine.domain.model.ExtractedWineLabel;
 import com.vinnot.wine.domain.model.RankedWineLabelCandidate;
@@ -32,17 +33,27 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionStatus;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import com.vinnot.wine.application.service.RecommendWineService;
+import com.vinnot.wine.application.port.in.SubmitWineUseCase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -75,24 +86,26 @@ class SubmitWineCommandHandlerTest {
     @Mock
     private WineSubmissionCatalogLookupPort catalogLookupPort;
 
-    private SubmitWineCommandHandler handler;
+    private SubmitWineUseCase handler;
 
     @BeforeEach
     void setUp() {
-        handler = new SubmitWineCommandHandler(
-                recognitionPort,
+        WineSubmissionRegistrar registrar = transactional(new WineSubmissionRegistrar(
                 catalogMatcher,
-                moderationPort,
-                submissionRepository,
                 submissionLockPort,
+                submissionRepository,
                 wineRepository,
-                fileStoragePort,
                 new WineSubmissionCatalogPublisher(
                         catalogReferencePort, wineRepository, mock(RecommendWineService.class)),
                 notificationPort,
+                points));
+        handler = transactional(new SubmitWineCommandHandler(
+                recognitionPort,
+                moderationPort,
+                fileStoragePort,
                 metricsPort,
                 new WineSubmissionCatalogResolver(catalogLookupPort),
-                points);
+                registrar));
         when(submissionRepository.save(any(WineSubmission.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
     }
@@ -151,15 +164,8 @@ class SubmitWineCommandHandlerTest {
     }
 
     @Test
-    void quarantinesFlaggedContentEvenWhenFormFieldsMatchAnExistingWine() {
-        Wine existing = Wine.create(
-                "Malbec Reserva", UUID.randomUUID(), WineType.RED, UUID.randomUUID());
-        RankedWineLabelCandidate ranked = new RankedWineLabelCandidate(
-                new WineLabelCandidate(existing, "Bodega Norte"), 0.97);
+    void quarantinesFlaggedContentWithoutLinkingItToTheCatalog() {
         when(recognitionPort.recognize(any(), any())).thenReturn(extracted());
-        when(catalogMatcher.match(any())).thenReturn(
-                new WineLabelCatalogMatcher.MatchResult(
-                        List.of(ranked), Map.of(), true));
         when(moderationPort.reviewSafety(any(), any(), any())).thenReturn(
                 new WineContentSafetyReview(true, false, "Flagged content"));
         when(fileStoragePort.storeQuarantinedWineLabel(
@@ -170,6 +176,8 @@ class SubmitWineCommandHandlerTest {
 
         assertThat(result.status()).isEqualTo(WineSubmissionStatus.NEEDS_REVIEW);
         verify(wineRepository, never()).save(any(Wine.class));
+        verify(catalogMatcher, never()).match(any());
+        verify(submissionLockPort, never()).lock(any(), any(), any());
         verify(fileStoragePort).storeQuarantinedWineLabel(
                 any(), any(), any(), anyLong(), any());
         assertNotified("Flagged content", WineSubmissionSystemReason.CONTENT_REVIEW);
@@ -216,7 +224,8 @@ class SubmitWineCommandHandlerTest {
         var result = handler.execute(command());
 
         assertThat(result.status()).isEqualTo(WineSubmissionStatus.NEEDS_REVIEW);
-        verify(fileStoragePort).deleteWineLabel(any());
+        verify(fileStoragePort).deletePublicWineLabel(any());
+        verify(fileStoragePort, never()).deleteWineLabel(any());
         assertNotified("Content safety and wine relevance passed", WineSubmissionSystemReason.CHECKS_PASSED);
     }
 
@@ -225,8 +234,6 @@ class SubmitWineCommandHandlerTest {
         when(recognitionPort.recognize(any(), any())).thenThrow(
                 new ExternalServiceUnavailableException(
                         "LABEL_RECOGNITION_UNAVAILABLE", "Unavailable", null));
-        when(catalogMatcher.match(any())).thenReturn(
-                new WineLabelCatalogMatcher.MatchResult(List.of(), Map.of(), false));
         when(moderationPort.reviewSafety(any(), any(), any())).thenReturn(
                 new WineContentSafetyReview(true, true, "Safe content"));
         when(fileStoragePort.storeQuarantinedWineLabel(
@@ -243,8 +250,6 @@ class SubmitWineCommandHandlerTest {
     @Test
     void quarantinesWhenModerationIsUnavailable() {
         when(recognitionPort.recognize(any(), any())).thenReturn(extracted());
-        when(catalogMatcher.match(any())).thenReturn(
-                new WineLabelCatalogMatcher.MatchResult(List.of(), Map.of(), false));
         when(moderationPort.reviewSafety(any(), any(), any())).thenThrow(
                 new ExternalServiceUnavailableException(
                         "MODERATION_UNAVAILABLE", "Unavailable", null));
@@ -261,8 +266,6 @@ class SubmitWineCommandHandlerTest {
     @Test
     void usesSafeDefaultReasonWhenModerationDoesNotExplainItsFailure() {
         when(recognitionPort.recognize(any(), any())).thenReturn(extracted());
-        when(catalogMatcher.match(any())).thenReturn(
-                new WineLabelCatalogMatcher.MatchResult(List.of(), Map.of(), false));
         when(moderationPort.reviewSafety(any(), any(), any())).thenReturn(
                 new WineContentSafetyReview(false, false, null));
         when(fileStoragePort.storeQuarantinedWineLabel(
@@ -376,6 +379,90 @@ class SubmitWineCommandHandlerTest {
                 .storeWineLabel(any(), any(), any(), anyLong(), any());
     }
 
+    @Test
+    void runsLabelChecksAndTheUploadOutsideTheLockedPublicationTransaction() {
+        List<String> calls = new ArrayList<>();
+        when(recognitionPort.recognize(any(), any())).thenAnswer(invocation -> {
+            calls.add("recognize:" + inTransaction());
+            return extracted();
+        });
+        when(moderationPort.reviewSafety(any(), any(), any())).thenAnswer(invocation -> {
+            calls.add("moderate:" + inTransaction());
+            return new WineContentSafetyReview(true, true, "Safe content");
+        });
+        when(fileStoragePort.storeWineLabel(any(), any(), any(), anyLong(), any())).thenAnswer(invocation -> {
+            calls.add("upload:" + inTransaction());
+            return "/api/uploads/wine-labels/label.jpg";
+        });
+        doAnswer(invocation -> {
+            calls.add("lock:" + inTransaction());
+            return null;
+        }).when(submissionLockPort).lock(any(), any(), any());
+        when(catalogMatcher.match(any())).thenReturn(
+                new WineLabelCatalogMatcher.MatchResult(List.of(), Map.of(), false));
+        when(catalogReferencePort.resolveOrCreate(any(WineCatalogReferencePort.CatalogSelection.class)))
+                .thenReturn(Optional.of(new WineCatalogReferencePort.CatalogReference(
+                        UUID.randomUUID(), "Bodega Norte", UUID.randomUUID(), "Argentina", null, null)));
+        when(wineRepository.save(any(Wine.class))).thenAnswer(invocation -> {
+            calls.add("publish:" + inTransaction());
+            return invocation.getArgument(0);
+        });
+
+        var result = handler.execute(command());
+
+        assertThat(result.status()).isEqualTo(WineSubmissionStatus.APPROVED);
+        assertThat(calls).containsSubsequence(
+                "recognize:false", "moderate:false", "upload:false", "lock:true", "publish:true");
+        assertThat(calls).filteredOn(call -> call.startsWith("lock")).allMatch(call -> call.endsWith(":true"));
+    }
+
+    @Test
+    void storesTheQuarantinedLabelOutsideTheTransaction() {
+        List<String> calls = new ArrayList<>();
+        when(recognitionPort.recognize(any(), any())).thenReturn(extracted());
+        when(moderationPort.reviewSafety(any(), any(), any())).thenReturn(
+                new WineContentSafetyReview(true, false, "Flagged content"));
+        when(fileStoragePort.storeQuarantinedWineLabel(any(), any(), any(), anyLong(), any()))
+                .thenAnswer(invocation -> {
+                    calls.add("quarantine:" + inTransaction());
+                    return "quarantine://label.jpg";
+                });
+        doAnswer(invocation -> {
+            calls.add("save:" + inTransaction());
+            return null;
+        }).when(notificationPort).notifyStatusChanged(any());
+
+        var result = handler.execute(command());
+
+        assertThat(result.status()).isEqualTo(WineSubmissionStatus.NEEDS_REVIEW);
+        assertThat(calls).containsExactly("quarantine:false", "save:true");
+    }
+
+    @Test
+    void discardsTheUploadWhenAConcurrentSubmissionPublishedTheWineFirst() {
+        Wine published = Wine.create(
+                "Malbec Reserva", UUID.randomUUID(), WineType.RED, UUID.randomUUID());
+        published.updateImageUrl("/published.jpg");
+        when(recognitionPort.recognize(any(), any())).thenReturn(extracted());
+        when(moderationPort.reviewSafety(any(), any(), any())).thenReturn(
+                new WineContentSafetyReview(true, true, "Safe content"));
+        when(catalogMatcher.match(any())).thenReturn(
+                new WineLabelCatalogMatcher.MatchResult(List.of(), Map.of(), false),
+                new WineLabelCatalogMatcher.MatchResult(List.of(new RankedWineLabelCandidate(
+                        new WineLabelCandidate(published, "Bodega Norte"), 0.97)), Map.of(), true));
+        when(fileStoragePort.storeWineLabel(any(), any(), any(), anyLong(), any()))
+                .thenReturn("/api/uploads/wine-labels/late.jpg");
+
+        var result = handler.execute(command());
+
+        assertThat(result.status()).isEqualTo(WineSubmissionStatus.DUPLICATE);
+        assertThat(result.wine().id()).isEqualTo(published.getId());
+        assertThat(published.getImageUrl()).isEqualTo("/published.jpg");
+        verify(fileStoragePort).deletePublicWineLabel(result.submissionId());
+        verify(wineRepository, never()).save(any(Wine.class));
+        verify(catalogReferencePort, never()).resolveOrCreate(any(WineCatalogReferencePort.CatalogSelection.class));
+    }
+
         private void assertNotified(String storedReason, WineSubmissionSystemReason code) {
         var notified = ArgumentCaptor.forClass(WineSubmission.class);
         verify(notificationPort).notifyStatusChanged(notified.capture());
@@ -422,5 +509,46 @@ class SubmitWineCommandHandlerTest {
                 "Etiqueta bordó",
                 true,
                 List.of("Malbec Reserva"));
+    }
+
+    private static boolean inTransaction() {
+        return TransactionSynchronizationManager.isActualTransactionActive();
+    }
+
+    /** Applies the production {@code @Transactional} semantics around a bean. */
+    @SuppressWarnings("unchecked")
+    static <T> T transactional(T target) {
+        TransactionInterceptor interceptor = new TransactionInterceptor();
+        interceptor.setTransactionManager(new InMemoryTransactionManager());
+        interceptor.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
+        ProxyFactory factory = new ProxyFactory(target);
+        factory.setProxyTargetClass(true);
+        factory.addAdvice(interceptor);
+        return (T) factory.getProxy();
+    }
+
+    /** Marks a transaction as active without a database. */
+    static final class InMemoryTransactionManager extends AbstractPlatformTransactionManager {
+        @Override
+        protected Object doGetTransaction() {
+            return new Object();
+        }
+
+        @Override
+        protected boolean isExistingTransaction(Object transaction) {
+            return TransactionSynchronizationManager.isActualTransactionActive();
+        }
+
+        @Override
+        protected void doBegin(Object transaction, TransactionDefinition definition) {
+        }
+
+        @Override
+        protected void doCommit(DefaultTransactionStatus status) {
+        }
+
+        @Override
+        protected void doRollback(DefaultTransactionStatus status) {
+        }
     }
 }

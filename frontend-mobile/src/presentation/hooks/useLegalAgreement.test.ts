@@ -88,3 +88,18 @@ it("does not request legal state for anonymous or exempt users", () => {
   expect(legalService.status).not.toHaveBeenCalled();
   expect(legalService.current).not.toHaveBeenCalled();
 });
+it("keeps an account that already accepted open while the agreement is re-checked in a new language", async () => {
+  jest.mocked(legalService.status).mockResolvedValueOnce({ document, required: false, acceptedAt: "server" });
+  const { result, rerender } = renderHook(() => useLegalAgreement("account", "one"));
+  await waitFor(() => expect(result.current.required).toBe(false));
+  let answer!: (value: { document: TermsDocument; required: boolean; acceptedAt: string | null }) => void;
+  jest.mocked(legalService.status).mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+  mockLanguage = "en";
+  rerender({});
+  expect(legalService.status).toHaveBeenLastCalledWith("en");
+  // The app stays mounted (and keeps its screen) instead of showing the agreement check again.
+  expect(result.current.loading).toBe(false);
+  expect(result.current.required).toBe(false);
+  await act(async () => { answer({ document: { ...document, locale: "en" }, required: true, acceptedAt: null }); });
+  expect(result.current.required).toBe(true);
+});

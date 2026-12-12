@@ -16,7 +16,10 @@ vi.mock('@react-oauth/google', () => ({
     return <button type="button" onClick={() => props.onSuccess({ credential: 'verified-provider-token' })}>Official Google</button>
   },
 }))
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'es' } }) }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({
+  t: (key: string, options?: { provider?: string }) => (options?.provider ? `${key}:${options.provider}` : key),
+  i18n: { language: 'es' },
+}) }))
 
 function loadGoogle() {
   act(() => google.provider.mock.lastCall![0].onScriptLoadSuccess())
@@ -35,15 +38,15 @@ describe('social authentication presentation', () => {
 
   it('prepares Google on page entry and preserves Apple/Facebook vector marks and actions', () => {
     render(<AuthSocialButtons {...props} />)
-    for (const name of ['Apple', 'Facebook']) {
+    for (const name of ['auth.continueWith:Apple', 'auth.continueWith:Facebook']) {
       expect(screen.getByRole('button', { name }).querySelector('svg path')).not.toBeNull()
     }
     expect(google.provider).toHaveBeenCalled()
     expect(props.onCredential).not.toHaveBeenCalled()
     expect(screen.getByRole('status')).toHaveTextContent('auth.connecting')
     expect(screen.getByRole('button', { name: 'Official Google', hidden: true }).closest('[inert]')).not.toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Apple' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Facebook' }))
+    fireEvent.click(screen.getByRole('button', { name: 'auth.continueWith:Apple' }))
+    fireEvent.click(screen.getByRole('button', { name: 'auth.continueWith:Facebook' }))
     expect(props.onProviderRequest.mock.calls).toEqual([['APPLE'], ['FACEBOOK']])
   })
 
@@ -55,9 +58,9 @@ describe('social authentication presentation', () => {
     vi.stubEnv('VITE_FEATURE_FACEBOOK_LOGIN', enabled)
     render(<AuthSocialButtons {...props} />)
     loadGoogle()
-    expect(screen.queryByRole('button', { name: 'Facebook' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'auth.continueWith:Facebook' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Official Google' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Apple' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'auth.continueWith:Apple' })).toBeEnabled()
     expect(screen.getByLabelText('auth.orContinueWith')).toHaveClass('grid-cols-2')
   })
 
@@ -112,7 +115,7 @@ describe('social authentication presentation', () => {
     const ui = render(<AuthSocialButtons {...props} disabled />)
     loadGoogle()
     expect(screen.getByRole('button', { name: 'Official Google' }).closest('[inert]')).not.toBeNull()
-    for (const name of ['Apple', 'Facebook']) expect(screen.getByRole('button', { name })).toBeDisabled()
+    for (const name of ['auth.continueWith:Apple', 'auth.continueWith:Facebook']) expect(screen.getByRole('button', { name })).toBeDisabled()
     ui.rerender(<AuthSocialButtons {...props} busyProvider="APPLE" />)
     expect(screen.getByRole('button', { name: 'auth.connecting' })).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByRole('button', { name: 'Official Google' }).closest('[inert]')).not.toBeNull()
@@ -126,8 +129,8 @@ describe('social authentication presentation', () => {
   it('offers only the requested providers, as the identity confirmation does for linked identities', () => {
     render(<AuthSocialButtons {...props} providers={['APPLE']} />)
     expect(google.provider).not.toHaveBeenCalled()
-    expect(screen.queryByRole('button', { name: 'Facebook' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Apple' }))
+    expect(screen.queryByRole('button', { name: 'auth.continueWith:Facebook' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'auth.continueWith:Apple' }))
     expect(props.onProviderRequest).toHaveBeenCalledWith('APPLE')
   })
 })

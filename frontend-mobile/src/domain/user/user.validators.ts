@@ -3,6 +3,7 @@
  * @contract: keep in sync with frontend-react/src/domain/user/user.validators.ts
  */
 import { z } from "zod";
+import { characterCount } from "@/domain/validation/characters";
 
 /**
  * Validation messages are translation keys, never display text: the domain stays
@@ -18,6 +19,8 @@ export const USER_VALIDATION_MESSAGES = {
   loginIdentifierRequired: "validation.user.loginIdentifierRequired",
   passwordRequired: "validation.user.passwordRequired",
   currentPasswordRequired: "validation.user.currentPasswordRequired",
+  currentPasswordIncorrect: "validation.user.currentPasswordIncorrect",
+  passwordWeak: "validation.user.passwordWeak",
   passwordMin: "validation.user.passwordMin",
   passwordUppercase: "validation.user.passwordUppercase",
   passwordLowercase: "validation.user.passwordLowercase",
@@ -104,8 +107,8 @@ export const updateUserProfileSchema = z.object({
   firstName: z.string().trim().min(1, m.firstNameRequired).max(100, m.nameMax),
   lastName: z.string().trim().max(100, m.nameMax).optional(),
   avatarUrl: z.string().url(m.avatarUrlInvalid).nullable().optional(),
-  /** Public bio; the backend keeps at most 160 characters. */
-  bio: z.string().max(160, m.bioMax).optional(),
+  /** Public bio; the backend keeps at most 160 characters (code points, so an emoji counts once). */
+  bio: z.string().refine((value) => characterCount(value) <= 160, m.bioMax).optional(),
   cellarVisibility: z.enum(["PUBLIC", "FOLLOWERS", "PRIVATE"]).optional(),
 });
 

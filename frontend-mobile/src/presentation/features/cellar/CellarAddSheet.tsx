@@ -27,6 +27,8 @@ import { vinnotColors, vinnotFonts } from "@/shared/theme/vinnotTheme";
 import type { CellarEntry } from "@/domain/cellar/cellar.types";
 import { vintageChange } from "@/domain/wine/vintage";
 import { formatPurchasePriceInput, parsePurchasePrice } from "@/domain/cellar/purchasePrice";
+import { useSheetDismissGuard } from "@/presentation/components/ui/useSheetDismissGuard";
+import { getMutationErrorStatus } from "@/presentation/store/mutationAdapter";
 import { toWineType, type WineSummary } from "@/domain/wine/wine.types";
 import { RatingPourControl } from "@/presentation/features/wine/rating/RatingPourControl";
 import { fontSizes } from "@/shared/theme/typography";
@@ -40,6 +42,9 @@ interface CellarAddSheetProps {
   initialVintage?: number | null;
   onClose: () => void;
 }
+
+/** The API accepts private notes up to this many characters. */
+const CELLAR_NOTES_MAX_LENGTH = 10000;
 
 interface FormValues {
   rating: number | null;
@@ -76,10 +81,25 @@ export function CellarAddSheet({
     [cellarEntries],
   );
 
-  const { control, handleSubmit, reset, setValue: updateFieldValue, watch } = useForm<FormValues>({
+  const {
+    control,
+    handleSubmit,
+    reset,
+    setValue: updateFieldValue,
+    watch,
+    formState: { isDirty },
+  } = useForm<FormValues>({
     defaultValues: { rating: null, purchasePrice: "", notes: "", vintage: null },
   });
   const rating = watch("rating");
+  // Cancel, a swipe or the backdrop ask before discarding typed notes, price, rating or a picked wine.
+  const guard = useSheetDismissGuard({
+    sheetRef,
+    visible,
+    dirty: isDirty || (!hasFixedWine && !isEdit && selectedWine !== null),
+    busy: addMutation.isPending || updateMutation.isPending,
+    onClose,
+  });
 
   useEffect(() => {
     if (!visible) {
@@ -118,7 +138,15 @@ export function CellarAddSheet({
             showSuccess(t("cellar.updateSuccess"));
             onClose();
           },
-          onError: () => showError(t("cellar.updateError")),
+          onError: (error) => {
+            // Removed on another device meanwhile: say so and close; the cellar list refreshes itself.
+            if (getMutationErrorStatus(error) === 404) {
+              showError(t("cellar.entryGone"));
+              onClose();
+              return;
+            }
+            showError(t("cellar.updateError"));
+          },
         },
       );
       return;
@@ -145,8 +173,8 @@ export function CellarAddSheet({
     <BottomSheetModal
       ref={sheetRef}
       snapPoints={snapPoints}
-      enablePanDownToClose
-      onDismiss={onClose}
+      enablePanDownToClose={guard.enablePanDownToClose}
+      onDismiss={guard.handleDismiss}
       backdropComponent={(props) => (
         <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} />
       )}
@@ -272,6 +300,7 @@ export function CellarAddSheet({
               onChangeText={onChange}
               multiline
               numberOfLines={4}
+              maxLength={CELLAR_NOTES_MAX_LENGTH}
               style={styles.textArea}
             />
           )}
@@ -297,7 +326,7 @@ export function CellarAddSheet({
         />
 
         <View style={styles.actions}>
-          <Button variant="ghost" onPress={onClose} style={styles.action}>
+          <Button variant="ghost" onPress={guard.requestClose} style={styles.action}>
             {t("common.cancel")}
           </Button>
           <Button

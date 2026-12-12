@@ -99,3 +99,10 @@ it("starts unchecked and editable when no phone was remembered, and unlocks a re
   act(() => remembered.result.current.setContactPhone("+5491198765432"));
   expect(remembered.result.current.contactPhone).toBe("+5491198765432");
 });
+it("clears the phone error as soon as the number is edited, and keeps other errors", () => {
+  const { result } = renderHook(() => useEventRegistrationForm(event(), { name: "Guest", email: "guest@example.com", phone: "" }));
+  act(() => { expect(result.current.buildInput()).toBeNull(); });
+  expect(result.current.error).toBe("phone");
+  act(() => result.current.setContactPhone("+54911"));
+  expect(result.current.error).toBeNull();
+});

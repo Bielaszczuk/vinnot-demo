@@ -123,6 +123,9 @@ export type BrowserAuthResponseDto = Omit<AuthResponseDto, 'refreshToken'>
  */
 export interface AuthUserDto {
   phoneNumber?: string | null
+  /** Account language and time zone (GET /auth/me); notifications use them. */
+  preferredLanguage?: string | null
+  timezone?: string | null
   id: string
   username: string
   email: string

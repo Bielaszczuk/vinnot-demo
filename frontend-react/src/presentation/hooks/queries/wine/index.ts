@@ -1,7 +1,6 @@
 /**
  * Wine query hooks — barrel export
  */
-export { useWines } from './useWines'
 export { useWine } from './useWine'
 export { useWineSearch } from './useWineSearch'
 export { useWineComparison } from './useWineComparison'

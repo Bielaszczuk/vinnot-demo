@@ -53,7 +53,7 @@ export function AnnouncementDetailSheet({
           {t("admin.notifications.stats.notFound")}
         </Text>
       ) : null}
-      {failed && <AdminQueryError retry={retry} />}
+      {failed && <AdminQueryError compact retry={retry} />}
       {!record ? (
         !missing && <Skeleton height={240} radius={radii.lg} />
       ) : (

@@ -1,5 +1,4 @@
 import { useRouter } from "expo-router";
-import { ClipboardList } from "lucide-react-native";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -7,6 +6,7 @@ import type { WineSubmission, WineSubmissionStatus } from "@/domain/wine/wine.ty
 import { Button } from "@/presentation/components/ui/Button";
 import { Card } from "@/presentation/components/ui/Card";
 import { EmptyState, Spinner } from "@/presentation/components/ui/Feedback";
+import { illustrationForState, resolveIllustratedState } from "@/presentation/feedback/illustratedState";
 import { useMyWineSubmissions } from "@/presentation/hooks/queries/wine/useWines";
 import { createWineDetailRoute, WINE_BROWSE_ROUTE } from "@/presentation/navigation/wineNavigation";
 import { lightTokens, layout, radii, spacing, wine } from "@/shared/theme/tokens";
@@ -43,7 +43,7 @@ export function WineSubmissionsScreen() {
         <EmptyState
           title={t("scan.submissionsError")}
           description={t("scan.submissionsErrorDescription")}
-          icon={<ClipboardList size={38} color={wine[700]} />}
+          illustration={illustrationForState(resolveIllustratedState(query.error))}
           action={{ label: t("common.retry"), onPress: query.refetch }}
         />
       ) : null}

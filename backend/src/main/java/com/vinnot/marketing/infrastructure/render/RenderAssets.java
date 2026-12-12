@@ -1,5 +1,6 @@
 package com.vinnot.marketing.infrastructure.render;
 
+import com.vinnot.marketing.domain.model.SpotKey;
 import com.vinnot.shared.infrastructure.image.ImageResourceLimits;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,15 +25,18 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
- * The artwork of rendered slides (#492): the paper texture, the vine ornaments and several vignettes per content
- * pillar ({@code vignettes/<PILLAR>-<n>.png}, #510),
- * read from {@code marketing/render/} on demand and never cached, so the decoded rasters do not stay in the heap. A
+ * The artwork of rendered slides (#492): the paper texture, the vine ornaments, several vignettes per content
+ * pillar ({@code vignettes/<PILLAR>-<n>.png}, #510) and one watercolor spot per {@link SpotKey}
+ * ({@code spots/<code>.webp}, #556), read from {@code marketing/render/} on demand and never cached, so the decoded rasters do not stay in the heap. A
  * missing or unreadable file is reported once at WARN and the slide is drawn without it.
  */
 @Component
 public class RenderAssets {
     private static final Logger LOG = LoggerFactory.getLogger(RenderAssets.class);
     private static final String ROOT = "marketing/render/";
+    /** Folder of the spot library: one transparent WebP per {@link SpotKey}, named by its code. */
+    static final String SPOT_FOLDER = ROOT + "spots/";
+    static final String SPOT_EXTENSION = ".webp";
     private static final Pattern PILLAR_CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,63}");
     private static final int MAX_VIGNETTES = 9;
 
@@ -103,6 +107,15 @@ public class RenderAssets {
             return missing(ROOT + "vignettes/" + pillarCode + "-*.png", "no vignette");
         }
         return load(available.get(Math.floorMod(seed, available.size())));
+    }
+
+    /** The watercolor spot of a catalog key, transparent around one subject; empty when its file is missing or broken. */
+    public Optional<BufferedImage> spot(SpotKey spot) {
+        return Objects.isNull(spot) ? Optional.empty() : load(spotPath(spot));
+    }
+
+    static String spotPath(SpotKey spot) {
+        return SPOT_FOLDER + spot.code() + SPOT_EXTENSION;
     }
 
     private List<String> findVignettes(String pillarCode) {

@@ -3,11 +3,12 @@
  */
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ClipboardList, GitCompareArrows, Pencil, Wine } from "lucide-react-native";
+import { GitCompareArrows, Pencil, Wine } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/presentation/components/ui/Button";
 import { Card } from "@/presentation/components/ui/Card";
 import { EmptyState } from "@/presentation/components/ui/Feedback";
+import { illustrationForState, resolveIllustratedState } from "@/presentation/feedback/illustratedState";
 import { AiProfileLoadingSteps, AiProfileSections } from "@/presentation/features/wine";
 import { useAiProfileViewModel } from "@/presentation/features/wine/useAiProfileViewModel";
 import { AuthGuard } from "@/presentation/navigation/guards";
@@ -45,7 +46,7 @@ function AiProfileScreen() {
           <Text style={styles.title}>{t("wineDetails.aiSommelier")}</Text>
           <Text style={styles.subtitle}>
             {vm.wineDetail?.name
-              ? t("wineDetails.aiProfileFor", "Perfil sommelier exclusivo para {{wine}}", {
+              ? t("wineDetails.aiProfileFor", {
                   wine: vm.wineDetail.name,
                 })
               : t("wineDetails.consultAi")}
@@ -78,7 +79,7 @@ function AiProfileScreen() {
         <EmptyState
           title={t("wines.aiProfileLoadError")}
           description={t("wines.aiProfileLoadErrorDescription")}
-          icon={<ClipboardList size={38} color={vinnotColors.brand} />}
+          illustration={illustrationForState(resolveIllustratedState(vm.loadError))}
           action={{ label: t("common.retry"), onPress: vm.retryLoad }}
         />
       ) : (
@@ -87,9 +88,9 @@ function AiProfileScreen() {
           description={
             vm.profileReadFailed ? t("wines.aiProfileUnavailableDescription") : t("wineDetails.consultAi")
           }
-          icon={<ClipboardList size={38} color={vinnotColors.brand} />}
+          illustration="aiProfileEmpty"
           action={{
-            label: t("wineDetails.generateProfile", "Generar perfil"),
+            label: t("wineDetails.generateProfile"),
             onPress: vm.generateProfile,
           }}
         />

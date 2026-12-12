@@ -55,7 +55,7 @@ describe('slide gallery', () => {
     expect(images[0]).toHaveAttribute('width', '1080')
     expect(images[0]).toHaveAttribute('height', '1350')
     expect(images[0]).toHaveClass('aspect-[4/5]')
-    expect(images[1]).toHaveAttribute('alt', 'admin.socialPosts.media.slideAlt {"alt":"Carrusel con tres datos.","index":2,"total":2}')
+    expect(images[1]).toHaveAttribute('alt', 'admin.socialPosts.media.slideAlt {"alt":"admin.socialPosts.media.alt.plain {\\"title\\":\\"Uno\\"}","index":2,"total":2}')
     expect(screen.queryByText('admin.socialPosts.detail.previewHelp')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'admin.socialPosts.media.formats.TIKTOK' }))
@@ -65,6 +65,28 @@ describe('slide gallery', () => {
     expect(tiktok[2]).toHaveAttribute('height', '1920')
     expect(tiktok[2]).toHaveClass('aspect-[9/16]')
     expect(screen.getByRole('button', { name: 'admin.socialPosts.media.formats.TIKTOK' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('describes each rendered slide by what it draws, never by the free alt text of the copy', () => {
+    const designed: SocialPostCopy = {
+      ...copy,
+      slides: [
+        { title: 'Suelo', body: 'Calcáreo.', design: { layout: 'SPOT', spot: 'soil-limestone', versusSpot: null, chart: null } },
+        { title: 'Perfil', body: 'Medio.', design: { layout: 'CHART', spot: null, versusSpot: null, chart: { kind: 'DOTS', from: null, to: null, rows: [{ label: 'Cuerpo', value: 3, versus: null }, { label: 'Taninos', value: 4, versus: null }] } } },
+        { title: 'Blanco o tinto', body: 'Elegí.', design: { layout: 'VERSUS', spot: 'glass-white', versusSpot: 'glass-red', chart: null } },
+      ],
+    }
+    const urls = ['/s/1.jpg', '/s/2.jpg', '/s/3.jpg', '/s/4.jpg', '/s/5.jpg']
+    const media = { ...ready, slides: { es: { INSTAGRAM: urls, TIKTOK: urls, renderedFor: 'hash' }, en: null } }
+    render(<SlideGallery {...base} copy={designed} media={media} />)
+    const alts = screen.getAllByRole('img').map((image) => JSON.parse(image.getAttribute('alt')!.replace('admin.socialPosts.media.slideAlt ', '')).alt)
+    expect(alts).toEqual([
+      'admin.socialPosts.media.alt.cover {"hook":"Tres datos sobre el Merlot"}',
+      'admin.socialPosts.media.alt.spot {"title":"Suelo","spot":"admin.socialPosts.design.spots.soil-limestone"}',
+      'admin.socialPosts.media.alt.chart {"title":"Perfil","rows":"Cuerpo, Taninos"}',
+      'admin.socialPosts.media.alt.versus {"title":"Blanco o tinto","a":"admin.socialPosts.design.spots.glass-white","b":"admin.socialPosts.design.spots.glass-red"}',
+      'admin.socialPosts.media.alt.closing {"cta":"¿Cuál te sorprendió?"}',
+    ])
   })
 
   it('offers each slide of the selected format as a download', () => {
@@ -94,7 +116,7 @@ describe('slide gallery', () => {
     const images = screen.getAllByRole('img')
     expect(images).toHaveLength(1)
     expect(images[0]).toHaveAttribute('src', '/api/uploads/social/en/ig-1.jpg')
-    expect(images[0]).toHaveAttribute('alt', 'admin.socialPosts.media.slideAlt {"alt":"Carousel with three facts.","index":1,"total":1}')
+    expect(images[0]).toHaveAttribute('alt', 'admin.socialPosts.media.slideAlt {"alt":"admin.socialPosts.media.alt.cover {\\"hook\\":\\"Three facts about Merlot\\"}","index":1,"total":1}')
     const links = within(screen.getByRole('group', { name: 'admin.socialPosts.media.download' })).getAllByRole('link')
     expect(links).toHaveLength(1)
     expect(links[0]).toHaveAttribute('href', '/api/uploads/social/en/ig-1.jpg')
@@ -190,9 +212,19 @@ describe('slide gallery', () => {
     expect(onNewIllustration).toHaveBeenCalledTimes(1)
   })
 
-  it('falls back to the hook for the alt text when the copy has none', () => {
-    render(<SlideGallery {...base} copy={{ ...copy, altText: '' }} />)
-    expect(screen.getAllByRole('img')[0]).toHaveAttribute('alt', 'admin.socialPosts.media.slideAlt {"alt":"Tres datos sobre el Merlot","index":1,"total":2}')
+  it('describes a designed slide without its art by its title only', () => {
+    const bare: SocialPostCopy = {
+      ...copy,
+      slides: [
+        { title: 'Uno', body: 'x', design: { layout: 'SPOT', spot: null, versusSpot: null, chart: null } },
+        { title: 'Dos', body: 'x', design: { layout: 'VERSUS', spot: 'glass-white', versusSpot: null, chart: null } },
+        { title: 'Tres', body: 'x', design: { layout: 'CHART', spot: null, versusSpot: null, chart: null } },
+      ],
+    }
+    const urls = ['/s/1.jpg', '/s/2.jpg', '/s/3.jpg', '/s/4.jpg']
+    render(<SlideGallery {...base} copy={bare} media={{ ...ready, slides: { es: { INSTAGRAM: urls, TIKTOK: urls, renderedFor: 'h' }, en: null } }} />)
+    const alts = screen.getAllByRole('img').slice(1).map((image) => JSON.parse(image.getAttribute('alt')!.replace('admin.socialPosts.media.slideAlt ', '')).alt)
+    expect(alts).toEqual(['Uno', 'Dos', 'Tres'].map((title) => `admin.socialPosts.media.alt.plain {"title":"${title}"}`))
   })
 
   it('disables the new illustration action when the post no longer accepts it and while working', () => {

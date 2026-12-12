@@ -8,7 +8,7 @@
 | Actors | Visitor, Signed-in user |
 | Lucidchart IDs | [WEB UC-AUTH-07](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [APK UC-AUTH-08](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit) |
 | Requirements | [`RF-WEB-USR-12`](../requirements.md), [`RF-APK-USR-14`](../requirements.md) |
-| Test cases | [`CP-USR-23`](../testing.md), [`CP-USR-24`](../testing.md) |
+| Test cases | [`CP-USR-23`](../testing.md), [`CP-USR-24`](../testing.md), [`CP-USR-74`](../testing.md) |
 
 ## Preconditions
 
@@ -16,7 +16,7 @@
 
 ## Postconditions
 
-- After sign-in, terms and onboarding, the client opens the requested destination.
+- After sign-in, terms and onboarding, the client opens the requested destination; a member the server still offers the taste quiz to is offered it once on top of it.
 
 ## Main flow
 
@@ -25,10 +25,12 @@
 3. The person signs in (UC-USR-03 or UC-USR-04).
 4. If terms or onboarding are missing, they are completed first.
 5. The client validates the destination and opens it.
+6. When the server offers the taste quiz (`shouldPrompt`, [UC-COM-12](../../community/use-cases/uc-com-12-take-taste-quiz.md)), the client opens it once per session: on the web it moves to `/taste-quiz` keeping the destination as `returnUrl`; in the app it opens the quiz over the destination. Leaving the quiz without finishing returns to the destination; finishing it opens the own profile.
 
 ## Alternative flows
 
 - 5a. Invalid destination (external, with a scheme, double slash or control characters): the default destination is used.
+- 6a. The quiz is not offered (already completed or skipped, five or more rated wines, or already offered in this session): the destination stays open.
 
 ## Business rules
 
@@ -45,9 +47,10 @@ sequenceDiagram
     C->>C: Stores the destination and goes to sign-in
     U->>C: Signs in
     C->>C: Validates and opens the destination
+    C->>C: Offers the taste quiz once if the server asks
 ```
 
-[View the full “UC-USR-07 · Open a protected destination and resume it after sign-in” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-users-use-cases-uc-usr-07-resume-protected-destination-a250fe64e0d7.svg)
+[View the full “UC-USR-07 · Open a protected destination and resume it after sign-in” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-users-use-cases-uc-usr-07-resume-protected-destination-d604b1664363.svg)
 
 Component diagram in Lucidchart: [WEB UC-AUTH-07](https://lucid.app/lucidchart/9f11a16b-bb5a-42fc-a9e8-0852b17bd241/edit), [APK UC-AUTH-08](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit).
 

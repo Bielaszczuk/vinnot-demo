@@ -11,7 +11,8 @@ import { ChevronDown, Clock, ExternalLink, Flag, Globe, Landmark, Mail, MapPin, 
 import { Button } from '@components/ui/Button'
 import { Icon } from '@components/ui/Icon'
 import { LinkButton } from '@components/ui/LinkButton'
-import { hasCoordinates } from '@domain/location/coordinates'
+import { mapsPlaceUrl } from '@domain/location/mapsLinks'
+import { externalLinksService } from '@services/externalLinks.service'
 import type { RouteStop } from '@domain/route/route.types'
 import { formatDuration } from '@utils/format'
 
@@ -28,11 +29,7 @@ export function RouteStopTimeline({ stops }: RouteStopTimelineProps) {
   }, [])
 
   const openStopInMaps = useCallback((stop: RouteStop) => {
-    if (hasCoordinates(stop.location)) {
-      window.open(`https://maps.google.com/?q=${stop.location.latitude},${stop.location.longitude}`, '_blank')
-    } else if (stop.location.address) {
-      window.open(`https://maps.google.com/?q=${encodeURIComponent(stop.location.address)}`, '_blank')
-    }
+    externalLinksService.openInNewTab(mapsPlaceUrl({ ...stop.location, query: stop.location.address }))
   }, [])
 
   if (stops.length === 0) return null

@@ -22,7 +22,7 @@
 
 1. La persona abre Perfil → Notificaciones en la web o la hoja de notificaciones en la app.
 2. El cliente pide `GET /users/me/notification-preferences`.
-3. La API devuelve el consentimiento de marketing y nueve categorías con su estado de correo y push, si se pueden cambiar y qué canales usa cada una (`emailAvailable`, `pushAvailable`).
+3. La API devuelve el consentimiento de marketing y nueve categorías (cuenta, seguridad, pagos, entradas, eventos cerca tuyo, comunidad, recordatorios, recomendaciones y novedades) con su estado de correo y push, si se pueden cambiar y qué canales usa cada una (`emailAvailable`, `pushAvailable`).
 4. La persona cambia un canal de una categoría o el consentimiento.
 5. El cliente envía `PUT /users/me/notification-preferences` con la fuente `WEB` o `MOBILE`.
 6. La API guarda primero el consentimiento y después cada elección, y devuelve el estado final.

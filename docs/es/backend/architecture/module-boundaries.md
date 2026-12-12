@@ -18,7 +18,9 @@ capas que aparecen aquí corresponden a paquetes y tipos existentes.
 | `wine` | Catálogo, búsqueda, ranking, escaneo y propuestas | `Wine`, `WineSubmission`, normalización y scoring de etiqueta | PostgreSQL, storage, moderación y reconocimiento visual |
 | `winery` | Identidad del productor, ubicación y datos públicos | `Winery`, `Location`, `ContactInfo` | Regiones, geocodificación y catálogo de vinos |
 | `review` | Reseñas públicas, comentarios y su publicación, likes y reputación agregada | `Review`, `ReviewPublication` | Usuarios, vinos y alta rápida en cava |
-| `community` | Denuncias privadas, revisión y bloqueo entre cuentas | `CommunityReport`, `ContentTarget` | JDBC, visibilidad en reseñas/perfiles y puente a casos de uso de eliminación |
+| `community` | Capa social y seguridad: seguimientos, perfiles públicos, sugerencias, feed de seguidos, rueda de gusto, cuestionario y rasgos ajustables, denuncias privadas y bloqueo entre cuentas | `CommunityReport`, `ContentTarget`, `TasteProfile`, `TasteQuiz`, `TasteAdjustment`, `CellarVisibility` | JDBC, visibilidad en reseñas/perfiles, puente a casos de uso de eliminación, `gamification` (puntos por seguidores y sello del miembro), familias sensoriales con IA y el push de nuevo seguidor ([comunidad](../../modules/community/README.md)) |
+| `gamification` | Puntos por actividad real, topes diarios, el registro de movimientos y los sellos | `PointsAccount`, `PointAward`, `PointMovement`, `PointRules`, `Tier`, `DailyEarnings` | Puertos de entrada que llaman `review`, `cellar`, `wine`, `event`, `user` y `community`; los lee `admin`; registro JDBC y push de sello alcanzado con `notification` ([puntos y sellos](../../modules/gamification/README.md)) |
+| `marketing` | Agente de redes sociales: calendario de días del vino, pilares de contenido, planificador semanal, textos con IA, slides, cola de aprobación, publicación y métricas | `SocialPost`, `SocialPublication`, `ContentPillar`, `WineDay`, `SocialAccount`, `PostReview`, `RejectReason` | Puertos compartidos de IA y almacenamiento, `Java2dSlideRenderer`, efectos outbox de render y publicación, adaptadores de Instagram, Facebook, Threads y TikTok (apagados hasta configurarlos) y `notification` para avisos al equipo ([marketing en redes sociales](../../modules/marketing/README.md)) |
 | `cellar` | Inventario personal y metadatos privados | `CellarWine` | Proyección del catálogo de vinos |
 | `event` | Eventos, descubrimiento, cupos, pago manual, inscripciones y entradas | `Event`, `EventRegistration` y sus value objects | Ubicación, organizadores y automatización temporal |
 | `payment` | Cuentas Mercado Pago de organizadores, checkout, conciliación, reembolsos y comprobantes | `CheckoutAttempt`, `OrganizerPayment`, `RefundIntent`, `SellerCredentials` | Puertos de salida de `event`/`user`, PostgreSQL y gateways `MercadoPago*Adapter` |
@@ -61,6 +63,7 @@ flowchart TB
         REVIEW["«package»<br/>review"]
         CELLAR["«package»<br/>cellar"]
         COMMUNITY["«package»<br/>community"]
+        GAMIFICATION["«package»<br/>gamification"]
     end
     subgraph ACCOUNT["Cuenta"]
         USER["«package»<br/>user"]
@@ -75,9 +78,11 @@ flowchart TB
         NOTIFICATION["«package»<br/>notification"]
         ENGAGEMENT["«package»<br/>engagement"]
         ACTIVITY["«package»<br/>activity"]
+        MARKETING["«package»<br/>marketing"]
     end
 
     ADMIN -.->|«use»| EVENT
+    ADMIN -.->|«use»| GAMIFICATION
     ADMIN -.->|«use»| NOTIFICATION
     ADMIN -.->|«use»| REVIEW
     ADMIN -.->|«use»| USER
@@ -87,21 +92,28 @@ flowchart TB
     PARTNER -.->|«use»| EVENT
     AI -.->|«use»| WINE
     AI -.->|«use»| WINERY
+    CELLAR -.->|«use»| GAMIFICATION
     CELLAR -.->|«use»| REVIEW
     CELLAR -.->|«use»| WINE
     CELLAR -.->|«use»| WINERY
+    COMMUNITY -.->|«use»| AI
+    COMMUNITY -.->|«use»| GAMIFICATION
     COMMUNITY -.->|«use»| NOTIFICATION
     COMMUNITY -.->|«use»| REVIEW
     ENGAGEMENT -.->|«use»| ACTIVITY
     ENGAGEMENT -.->|«use»| NOTIFICATION
+    EVENT -.->|«use»| GAMIFICATION
     EVENT -.->|«use»| NOTIFICATION
     EVENT -.->|«use»| USER
+    GAMIFICATION -.->|«use»| NOTIFICATION
     LEGAL -.->|«use»| NOTIFICATION
+    MARKETING -.->|«use»| NOTIFICATION
     NOTIFICATION -.->|«use»| ACTIVITY
     PAYMENT -.->|«use»| EVENT
     PAYMENT -.->|«use»| NOTIFICATION
     PAYMENT -.->|«use»| USER
     REVIEW -.->|«use»| CELLAR
+    REVIEW -.->|«use»| GAMIFICATION
     REVIEW -.->|«use»| NOTIFICATION
     REVIEW -.->|«use»| USER
     REVIEW -.->|«use»| WINE
@@ -109,10 +121,12 @@ flowchart TB
     USER -.->|«use»| CELLAR
     USER -.->|«use»| COMMUNITY
     USER -.->|«use»| EVENT
+    USER -.->|«use»| GAMIFICATION
     USER -.->|«use»| LEGAL
     USER -.->|«use»| NOTIFICATION
     USER -.->|«use»| REVIEW
     WINE -.->|«use»| COMMUNITY
+    WINE -.->|«use»| GAMIFICATION
     WINE -.->|«use»| NOTIFICATION
     WINE -.->|«use»| REGION
     WINE -.->|«use»| USER
@@ -121,7 +135,7 @@ flowchart TB
     WINERY -.->|«use»| REGION
 ```
 
-[Ver diagrama de «Diagrama de paquetes» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-architecture-module-boundaries-4975a4ead12a.svg)
+[Ver diagrama de «Diagrama de paquetes» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-architecture-module-boundaries-9ab25a493b75.svg)
 
 `shared` no aparece para no saturar el diagrama: casi todos los módulos lo usan
 por sus primitivas, errores, paginación, seguridad y outbox, y su adaptador de

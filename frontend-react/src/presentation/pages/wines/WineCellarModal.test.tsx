@@ -31,3 +31,23 @@ it('records the chosen vintage in the add-to-cellar form', () => {
   fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
   expect(onConfirm).toHaveBeenCalledWith({ rating: null, purchasePrice: null, notes: '', vintage: 2020 })
 })
+
+it('blocks saving a negative price and explains it on the field', () => {
+  const onConfirm = vi.fn()
+  function Harness() {
+    const [form, setForm] = useState<React.ComponentProps<typeof WineCellarModal>['cellarForm']>({
+      rating: null, purchasePrice: null, notes: '', vintage: null,
+    })
+    return (
+      <WineCellarModal t={t} wine={wine} cellarForm={form} setCellarForm={setForm} addingToCellar={false}
+        onClose={() => {}} onConfirm={onConfirm} />
+    )
+  }
+  render(<Harness />)
+  expect(screen.getByLabelText('cellar.notes')).toHaveAttribute('maxLength', '10000')
+  fireEvent.change(screen.getByLabelText('cellar.purchasePrice'), { target: { value: '-5' } })
+  expect(screen.getByText('cellar.errors.priceNegative')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'common.save' })).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('cellar.purchasePrice'), { target: { value: '12' } })
+  expect(screen.getByRole('button', { name: 'common.save' })).toBeEnabled()
+})

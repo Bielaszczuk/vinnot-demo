@@ -21,14 +21,14 @@
 ## Main flow
 
 1. The person opens “Reviews” in administration.
-2. The client lists the reviews, lets the person search them by title, comment, author username or wine name, and open the details.
-3. The person chooses delete and confirms.
+2. The client lists the reviews and lets the person search them by title, comment, author username or wine name. In the app a review opens in a details sheet; the web has no details view: each row shows the review and links to its wine.
+3. The person chooses delete (on the web from the row, in the app from the row or the details) and confirms.
 4. The client sends `DELETE /admin/reviews/{id}` and the API deletes the review.
 
 ## Alternative flows
 
 - 3a. The person cancels: nothing is sent.
-- 4a. Deleting fails: the details stay open and it can be retried.
+- 4a. Deleting fails: the confirmation (web) or the details sheet (app) stays open and it can be retried.
 
 ## Business rules
 

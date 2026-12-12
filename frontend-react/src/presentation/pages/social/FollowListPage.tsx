@@ -4,6 +4,7 @@ import { Icon } from '@components/ui/Icon'
 import { LinkButton } from '@components/ui/LinkButton'
 import { PageLoader } from '@components/ui/PageLoader'
 import { Pagination } from '@components/ui/Pagination'
+import { QueryErrorState } from '@components/ui/QueryErrorState'
 import { SocialUserRow } from '@components/features/social/SocialUserRow'
 import type { FollowListKind } from '@hooks/queries/social/useSocialQueries'
 import { useFollowListViewModel } from './useFollowListViewModel'
@@ -21,8 +22,10 @@ export function FollowListPage({ kind }: { kind: FollowListKind }) {
       <h1 className="text-2xl font-semibold tracking-tight text-ink">{vm.title}</h1>
       {vm.isLoading ? (
         <PageLoader compact />
+      ) : vm.isMissing ? (
+        <EmptyState illustration="notFound" title={t('social.notFound')} description={t('social.notFoundHint')} />
       ) : vm.isError ? (
-        <p className="text-sm text-gray-500">{t('social.loadError')}</p>
+        <QueryErrorState error={vm.error} onRetry={vm.retry} />
       ) : !list || list.items.length === 0 ? (
         <EmptyState illustration="community" title={vm.emptyText} />
       ) : (

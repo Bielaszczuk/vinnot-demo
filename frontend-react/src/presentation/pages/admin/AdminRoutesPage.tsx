@@ -4,8 +4,10 @@
  * Architecture: page → view-model → hooks → service → client → http. The route
  * editor (sections, stops, inline winery creation) lives in `route-form/`.
  */
+import { EmptyState } from '@components/ui/EmptyState'
 
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { AdminTableScroll } from '@components/features/admin/AdminTableScroll'
 import { AdminQueryError } from '@components/features/admin/AdminQueryError'
 import { AdminBackLink } from '@components/features/admin/AdminBackLink'
@@ -15,7 +17,9 @@ import { AdminPagination } from '@components/features/admin/AdminPagination'
 import { AdminDeleteConfirm } from '@components/features/admin/AdminDeleteConfirm'
 import { AdminRouteFormDialog, AdminRouteFormLoading } from '@components/features/admin/route-form/AdminRouteFormDialog'
 import { Spinner } from '@components/ui/Spinner'
+import { SortableHeader } from '@components/features/admin/SortableHeader'
 import { useAdminRoutesViewModel } from './useAdminRoutesViewModel'
+import { adminRouteDaysAndDistance } from './adminRoutesViewModel.helpers'
 import { useCountryName } from '@hooks/useCountryName'
 
 const statusStyles: Record<string, string> = {
@@ -28,11 +32,15 @@ const difficultyLabelKey: Record<string, string> = { short: 'admin.routes.diffic
 
 export function AdminRoutesPage() {
   const countryName = useCountryName()
+  const { i18n } = useTranslation()
+  const locale = i18n.resolvedLanguage ?? i18n.language
   const {
     t,
     isAdmin,
     page,
     setPage,
+    sort,
+    toggleSort,
     search,
     setSearch,
     routes,
@@ -68,13 +76,13 @@ export function AdminRoutesPage() {
       <AdminSearchBar value={search} onChange={setSearch} onSearch={handleSearch} placeholder={t('admin.routes.searchPlaceholder')} />
 
       <div className="bg-white rounded-xl border border-gray-200/60 shadow-sm overflow-hidden">
-        {isError ? <AdminQueryError retry={refetch} /> : isLoading ? <div className="p-12 text-center"><Spinner /></div> : routes.length === 0 ? <div className="p-12 text-center"><p className="text-sm text-gray-500">{t('admin.routes.noRoutes')}</p></div> : (
+        {isError ? <AdminQueryError retry={refetch} /> : isLoading ? <div className="p-12 text-center"><Spinner /></div> : routes.length === 0 ? <EmptyState compact illustration="route" title={t('admin.routes.noRoutes')} /> : (
           <AdminTableScroll><table className="w-full min-w-[720px] text-sm">
             <thead><tr className="border-b border-gray-100">
-              <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">{t('admin.routes.name')}</th>
+              <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase" label={t('admin.routes.name')} sortKey="name" sort={sort} onSort={toggleSort} />
               <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">{t('admin.wineries.countryRegion')}</th>
-              <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">{t('admin.routes.status')}</th>
-              <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">{t('admin.routes.duration')}</th>
+              <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase" label={t('admin.routes.status')} sortKey="status" sort={sort} onSort={toggleSort} />
+              <SortableHeader className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase" label={t('admin.routes.duration')} sortKey="estimatedDuration" sort={sort} onSort={toggleSort} />
               <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase">{t('admin.routes.daysKm')}</th>
               <th className="px-5 py-3.5 text-right text-xs font-semibold text-gray-500 uppercase">{t('admin.common.actions')}</th>
             </tr></thead>
@@ -85,7 +93,7 @@ export function AdminRoutesPage() {
                   <td className="px-5 py-3.5 text-gray-600 text-xs">{countryName(r.country)}{r.region ? ` / ${r.region}` : ''}</td>
                   <td className="px-5 py-3.5"><span className={`inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-semibold ${statusStyles[r.status] || ''}`}>{t(statusLabelKey[r.status] || 'admin.common.emptyValue')}</span></td>
                   <td className="px-5 py-3.5"><span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-xs font-medium">{difficultyLabelKey[r.difficulty ?? ''] ? t(difficultyLabelKey[r.difficulty ?? ''] ?? '') : t('admin.common.emptyValue')}</span></td>
-                  <td className="px-5 py-3.5 text-gray-600 text-xs">{r.estimatedDays ?? t('admin.common.emptyValue')} {t('admin.routes.days')} / {r.totalDistance ? `${r.totalDistance}km` : t('admin.common.emptyValue')}</td>
+                  <td className="px-5 py-3.5 text-gray-600 text-xs">{adminRouteDaysAndDistance(r, t, locale)}</td>
                   <td className="px-5 py-3.5 text-right">
                     <div className="flex items-center justify-end gap-1">
                       <button type="button" onClick={() => void openEdit(r)} aria-label={t('common.edit')} title={t('common.edit')} className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"><svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg></button>

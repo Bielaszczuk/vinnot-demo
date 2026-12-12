@@ -33,6 +33,8 @@
 
 - A waitlisted registration does not move up on its own when a place is freed.
 - A cancelled event does not become `COMPLETED`.
+- A completed event is final: it cannot be published, drafted, postponed or cancelled again.
+- Each hold expires in its own transaction: if one fails, it is logged with the registration and the error code, the others still expire and it is tried again on the next run. Five consecutive failures that are not a business rule (the database is down) stop the run with one error; the remaining holds wait for the next run.
 
 ## Diagram
 

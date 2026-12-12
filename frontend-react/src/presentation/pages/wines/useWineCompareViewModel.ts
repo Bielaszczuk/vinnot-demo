@@ -6,6 +6,7 @@ import { useWineComparison } from '@hooks/queries/wine/useWineComparison'
 import { useWineSearch } from '@hooks/queries/wine/useWineSearch'
 import type { WineComparison, WineSummary } from '@domain/wine/wine.types'
 import { formatWineDisplayName } from '@utils/wine'
+import { resolveIllustratedState, stateIllustration, type IllustratedStateKind } from '@presentation/feedback/illustratedState'
 
 type CompareOriginState = {
   fromWineId?: string
@@ -18,6 +19,25 @@ function buildCompareUrl(wineAId: string, compareWith: string | null): string {
   const base = wineAId ? `/wines/compare/${wineAId}` : '/wines/compare'
   if (!compareWith) return base
   return `${base}?compareWith=${encodeURIComponent(compareWith)}`
+}
+
+const COMPARE_ERROR_KEYS: Partial<Record<IllustratedStateKind, string>> = {
+  offline: 'compare.errors.offline',
+  timeout: 'compare.errors.timeout',
+  rateLimit: 'compare.errors.rateLimit',
+  unavailable: 'compare.errors.unavailable',
+  notFound: 'compare.errors.notFound',
+  forbidden: 'compare.errors.notFound',
+}
+
+/** Network, timeout and HTTP failures each get their own copy (RF-WEB-AI-06); anything else keeps the generic one. */
+function compareErrorKey(error: unknown): string {
+  return COMPARE_ERROR_KEYS[resolveIllustratedState(error)] ?? 'compare.loadError'
+}
+
+/** A missing or hidden wine cannot be compared again; every other failure offers a retry. */
+function isRetryableComparisonError(error: unknown): boolean {
+  return !['notFound', 'forbidden', 'session'].includes(resolveIllustratedState(error))
 }
 
 export function useWineCompareViewModel() {
@@ -46,7 +66,7 @@ export function useWineCompareViewModel() {
 
   // A wine is never compared with itself (the API rejects it with DISTINCT_COMPARISON_WINES).
   const distinctWineBId = wineBId && wineBId !== wineAId ? wineBId : undefined
-  const { data: comparison, isFetching: loadingComparison, isError: comparisonError, refetch } = useWineComparison(
+  const { data: comparison, isFetching: loadingComparison, isError: comparisonError, error: comparisonFailure, refetch } = useWineComparison(
     wineAId || undefined,
     distinctWineBId,
   )
@@ -61,7 +81,8 @@ export function useWineCompareViewModel() {
     data: searchData,
     isLoading: searchingFirstPage,
     isFetching: searching,
-  } = useWineSearch(searchQuery.length >= 2 ? searchQuery : '', {}, searchPage, SEARCH_PAGE_SIZE)
+  // The picker lists nothing until two characters are typed, so opening it never fetches the whole catalog.
+  } = useWineSearch(searchQuery.length >= 2 ? searchQuery : '', {}, searchPage, SEARCH_PAGE_SIZE, searchModalOpen, true)
 
   const updateSearchQuery = useCallback((value: string) => {
     setSearchQuery(value)
@@ -175,6 +196,9 @@ export function useWineCompareViewModel() {
     wineB,
     loadingComparison,
     comparisonError,
+    comparisonErrorKey: compareErrorKey(comparisonFailure),
+    comparisonErrorIllustration: stateIllustration[resolveIllustratedState(comparisonFailure)],
+    comparisonRetryable: isRetryableComparisonError(comparisonFailure),
     retryComparison: () => { if (!loadingComparison) void refetch() },
     comparison,
     isCached,

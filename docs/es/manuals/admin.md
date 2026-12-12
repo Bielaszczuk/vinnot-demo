@@ -18,6 +18,7 @@ Las secciones marcadas como **Solo administradores** no aparecen para los modera
 - [Rutas del vino](#rutas-del-vino)
 - [Perfiles IA](#perfiles-ia)
 - [Vinos propuestos](#vinos-propuestos)
+- [Sugerencias de catálogo](#sugerencias-de-catálogo)
 - [Denuncias](#denuncias)
 - [Publicaciones pendientes](#publicaciones-pendientes)
 - [Reseñas](#reseñas)
@@ -95,6 +96,8 @@ En «Gestión de vinos» se crea y edita el catálogo de vinos.
 3. Completa las secciones. En la web son «Identidad», «Composición», «Descripción y foto», «Precios» y «Perfil de sabor»; en la app, «Datos generales», «Uvas y alérgenos», «Descripciones», «Imagen y precio» y «Perfil de sabor». Cada sección se abre y se cierra, y muestra un resumen de lo que cargaste.
 4. En «Bodega», escribe para buscarla. Si no existe, elige la fila «+ Crear bodega» con el nombre que escribiste (en la app, «Crear bodega»), completa el país y, si quieres, la región, y pulsa «Crear y seleccionar» (en la app, «Crear y elegir»). La bodega nueva queda elegida.
 5. En «Variedad de uva» (en la app, «Uvas»), busca y elige una o varias uvas. Si una no está en la lista, escríbela y elige «+ Otra» (en la app, «Otra»).
+   En la web, debajo de las uvas, «Porcentaje de cada uva (opcional)» muestra un campo por cada uva elegida. Carga el porcentaje solo cuando una fuente lo indique: números enteros del 1 al 100 que sumen 100 como máximo. La página del vino muestra entonces, por ejemplo, «70% Merlot · 30% Pinot Noir».
+   También en «Composición», «Altitud mínima del viñedo (m)» y «Altitud máxima del viñedo (m)» aceptan metros enteros de 0 a 6000, con el mínimo no mayor que el máximo. Si conoces un solo valor, cárgalo en cualquiera de los dos campos.
 6. Para la foto, pulsa «Elegir foto»; en la web también puedes arrastrarla. Se sube apenas la eliges. Si la foto ya está publicada en internet, puedes pegar su dirección.
 7. Marca «Destacado» y, al editar, «Activo».
 8. Pulsa «Crear vino» o «Guardar cambios».
@@ -215,7 +218,7 @@ publican.
 4. Elige la decisión: «Aprobar como vino nuevo», «Fusionar con vino existente», «Solicitar correcciones» o «Rechazar». En la web cada opción explica qué hace.
 5. Si apruebas como nuevo, puedes corregir los datos antes de publicar (en la app, pulsa «Corregir datos del vino (opcional)»): nombre, bodega, tipo, añada, uvas, país, región y alcohol. La bodega se busca en el catálogo o se usa el nombre escrito como bodega nueva; el país y la región se eligen de una lista. Lo que no cambias se publica como lo envió el usuario.
 6. Si fusionas, busca por nombre el «Vino existente» del catálogo y elígelo.
-7. Elige el «Motivo» (en la app, «Motivo de la decisión») entre las opciones de esa decisión; la primera viene seleccionada. Si eliges «Otro», escribe el motivo.
+7. Elige el «Motivo» (en la app, «Motivo de la decisión») entre las opciones de esa decisión; la primera viene seleccionada. En la web, un envío sin foto no ofrece los motivos que juzgan la foto (como «La foto no corresponde a un vino»). Si eliges «Otro», escribe el motivo.
 8. Pulsa el botón de la decisión. En la web lleva el nombre de la decisión; en la app, «Aprobar y publicar», «Fusionar con el vino elegido», «Pedir correcciones» o «Rechazar propuesta».
 
 - El motivo es obligatorio, hasta 500 caracteres, y lo recibe quien propuso el vino.
@@ -223,6 +226,31 @@ publican.
 - Quien propuso recibe un correo con el resultado.
 
 Caso de uso: [UC-ADM-06](../modules/admin/use-cases/uc-adm-06-review-wine-submissions.md). Circuito completo: [Vinos propuestos](../modules/wines/submissions.md).
+
+## Sugerencias de catálogo
+
+Cuando a un vino le faltan las uvas, la región, el país o la altitud del viñedo, la IA busca
+en la web al generar su perfil y propone solo lo que confirma una fuente verificada. La
+propuesta queda pendiente y el catálogo no cambia hasta que alguien del equipo la aprueba.
+Generar o ver el perfil nunca espera esta revisión.
+
+1. En el panel web, abre la acción rápida «Sugerencias de catálogo». La lista muestra solo las pendientes, de la más antigua a la más nueva, de a 20.
+2. Cada fila muestra el vino (con enlace a su ficha) y su bodega, el dato propuesto («Uvas», «Región», «País» o «Altitud del viñedo»), la propuesta, la confianza («Alta» o «Media») y la fecha.
+3. Debajo de la propuesta, «Fuentes verificadas» lista las páginas web que la confirman. Cada enlace se abre en una pestaña nueva y muestra el título de la página o, si no tiene, su sitio. Revísalas antes de aprobar.
+4. En una región o un país, la fila indica «En el catálogo: …» con la entrada del catálogo que coincide, o «No está en el catálogo».
+5. Pulsa «Aprobar» para aplicar el dato al vino, o «Rechazar» para descartarlo. La fila sale de la lista.
+6. Si la región o el país no está en el catálogo, «Aprobar» abre «Elegí la entrada del catálogo»: elige el país, o la región (puedes acotar la lista por país), y pulsa «Aprobar».
+
+| Dato | Qué muestra la propuesta | Qué hace aprobarla |
+|------|--------------------------|--------------------|
+| Uvas | Todas las uvas, con su porcentaje cuando una fuente lo indica («70% Merlot, 30% Pinot Noir») | Guarda las uvas y sus porcentajes en el vino |
+| Altitud del viñedo | La altitud de los viñedos propios del vino («1.100–1.300 m», o un solo valor) | Guarda la altitud en el vino |
+| Región o país | El nombre propuesto | Asigna la región o el país del catálogo |
+
+- La confianza es «Alta» cuando dos o más fuentes de sitios distintos confirman el valor, y «Media» con una.
+- Las uvas y las altitudes se aplican tal como se proponen; no piden elegir una entrada.
+- Si el vino ya tiene ese dato, la sugerencia no se aplica: la fila lo indica y solo ofrece «Rechazar».
+- Si otra persona ya revisó la sugerencia, o ya no existe, la fila sale de la lista con un aviso.
 
 ## Denuncias
 
@@ -434,19 +462,20 @@ su hora en Instagram, Facebook y Threads, y llega como borrador a TikTok; mientr
 descarga las placas y súbelas a mano. La app muestra lo mismo, salvo conectar redes, que se
 hace en la web.
 
-1. Abre «Publicaciones sociales» en el menú de administración de la web. La cola de la izquierda muestra «Pendiente de aprobación»; las pestañas filtran por los demás estados: «Borrador», «Aprobada», «Rechazada», «Programada», «Publicada» y «Fallida».
+1. Abre «Publicaciones sociales» en el menú de administración de la web. La cola de la izquierda muestra «Pendiente de aprobación»; las pestañas filtran por los demás estados: «Borrador», «Aprobada», «Rechazada», «Programada», «Publicada» y «Fallida». Cambiar de pestaña cierra la publicación que tenías abierta. Una publicación fallida dice «No se pudo publicar» con la hora para la que estaba programada; la sección «Revisión» nombra a quien la editó por su nombre de usuario.
 2. Elige una publicación de la cola. Cada fila muestra la fecha y la hora del envío, el estado, el pilar de contenido y, si aplica, el día del vino.
 3. Revisa «Placas»: las imágenes finales de la publicación, en orden (portada, una por placa del texto y cierre con el llamado a la acción y la línea legal).
    - Cambia el formato con «Instagram» (vertical 4:5, 1080x1350) o «TikTok» (pantalla completa 9:16, 1080x1920).
    - La etiqueta «Ilustración IA» indica que la portada usa una acuarela pintada para esta publicación; «Viñeta del pilar» indica que se usó el dibujo fijo del pilar y, debajo, el motivo (IA apagada o sin presupuesto, imagen sin fondo transparente, pedido fallido).
    - En «Descargar placas», cada número abre o descarga esa placa del formato elegido. Si el navegador la abre en una pestaña nueva, guárdala desde ahí.
    - Si la publicación todavía no tiene placas, se ve una vista previa de texto.
+   - Cada imagen de placa se describe por lo que dibuja: la portada con su gancho, el título de cada placa con su ilustración, las filas del gráfico o las dos ilustraciones comparadas, y el cierre con el llamado a la acción.
 4. Revisa el texto de la publicación con su línea legal, los hashtags, el texto alternativo y el llamado a la acción.
 5. Revisa «Generación»: el modelo y el proveedor, los intentos, la etiqueta «Simulado» cuando el texto salió del modo simulado y la verificación de datos. «Verificación: con observaciones» lista lo que la verificación puso en duda.
 6. Aplica una de las acciones:
    - «Aprobar»: la publicación pasa a «Aprobada» y registra quién la aprobó y cuándo.
-   - «Rechazar»: escribe un motivo (opcional) y pulsa «Confirmar rechazo»; pasa a «Rechazada».
-   - «Editar»: corrige el gancho, las placas (de 3 a 7), el texto, los hashtags, el texto alternativo y el llamado a la acción, y pulsa «Guardar cambios». Una publicación aprobada vuelve a «Pendiente de aprobación».
+   - «Rechazar»: elige un motivo si quieres (un dato erróneo o dudoso, confusa, fuera de tono, repite una publicación reciente, placas o ilustración flojas, momento inadecuado u otro; con otro puedes agregar un detalle de hasta 500 caracteres) y pulsa «Confirmar rechazo»; pasa a «Rechazada».
+   - «Editar»: corrige el gancho, las placas (de 3 a 7), el texto, los hashtags, el texto alternativo y el llamado a la acción, y pulsa «Guardar cambios». Una publicación aprobada vuelve a «Pendiente de aprobación». Una placa «Comparación A vs B» necesita «Ilustración de A» e «Ilustración de B»; hasta elegir las dos, el editor las marca y no guarda.
    - «Regenerar»: la IA vuelve a escribir el texto de una publicación pendiente o rechazada, que vuelve a «Pendiente de aprobación».
    - «Nueva ilustración»: pinta otra portada y vuelve a generar las placas. La publicación conserva su estado: una aprobada sigue aprobada. No está disponible si la publicación no tiene texto, ya está programada o ya se publicó.
 7. Pulsa «Planificar ahora» para llenar las próximas dos semanas sin esperar al lunes. El aviso muestra cuántas publicaciones se crearon y el período planificado.

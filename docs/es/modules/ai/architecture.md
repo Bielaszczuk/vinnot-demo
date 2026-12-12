@@ -173,9 +173,26 @@ El prompt incluye sólo datos conocidos del agregado y su bodega:
 - bodega, región y país (primero la región y el país del vino, y los de la
   bodega como respaldo), subregión de la bodega, año de fundación y un extracto
   de su perfil de hasta 400 caracteres;
+- un dato de altitud de viñedo, el primero que se conozca (#563, #568):
+  1. el rango de altitud de los viñedos propios del vino
+     (`wines.vineyard_altitude_min_m` y `_max_m`): "Vineyard altitude: between
+     900 and 1100 m (this wine's own vineyards)";
+  2. si no, el rango de la región (`regions.altitude_min_m`, `_max_m`,
+     `_typical_m`, #567): "vineyards between MIN and MAX m, typically TYPICAL m
+     (regional range, not this wine's own vineyard)";
+  3. si no, el promedio de la región (`regions.average_altitude_m`), identificado
+     como promedio regional.
+
+  La región es la que nombran los datos (un vino con región propia nunca toma la
+  altitud de la región de su bodega). Las comparaciones conservan los datos
+  compartidos sin este dato, y las pistas de color siguen leyendo el promedio
+  regional;
 - descripciones disponibles;
-- uvas, alcohol, maridaje, rango de precio del catálogo, temperatura de servicio
-  del catálogo e indicador de vino natural;
+- uvas, con el porcentaje de cada una cuando el catálogo lo conoce ("Grapes: 70%
+  Merlot, 30% Pinot Noir", desde `wines.grape_composition`; si no, la lista
+  simple, así que los prompts de vinos sin porcentajes no cambian), alcohol,
+  maridaje, rango de precio del catálogo, temperatura de servicio del catálogo e
+  indicador de vino natural. Las comparaciones leen el mismo dato de uvas;
 - scores de acidez, tanino, cuerpo y dulzor.
 
 La valoración de usuarios de Vinnot y su cantidad no se envían (#496): la
@@ -193,7 +210,9 @@ intensidad por cepa y estilo para los scores que faltan en el catálogo, en luga
 de valores medios por costumbre, desalienta maridajes de manual que sirven para
 cualquier vino del tipo y vincula temperatura, decantación y guarda con la
 estructura del vino. La huella de contexto incluye la versión del prompt
-(`profile-v13`): los perfiles guardados con prompts anteriores quedan
+(`profile-v14`, que #568 mantiene: los porcentajes de cepas y la altitud del
+viñedo solo cambian los datos del catálogo, que la huella ya incluye, así que solo
+quedan desactualizados los vinos que los reciben): los perfiles guardados con prompts anteriores quedan
 desactualizados y se regeneran en el próximo pedido de generación no forzado y
 con la [renovación en segundo plano](#renovación-en-segundo-plano-de-perfiles-desactualizados);
 hasta entonces la lectura sigue sirviendo el perfil guardado. El perfil usa
@@ -211,6 +230,19 @@ conocimiento del modelo sobre el vino, la cepa, el estilo y el origen. Las
 incertidumbres se expresan puntualmente en lenguaje natural, sin prefijos
 repetidos como «Estimado:» o «Análisis orientativo:». No se solicita un
 informe de campos faltantes ni se rellenan las secciones con «No documentado».
+Desde `profile-v14` (#563) pide escribir desde el conocimiento de este vino en
+particular (productor, cuvée y gama) y prohíbe mencionar que la uva, la región,
+el país u otro dato falta, no se especifica o se desconoce, referirse al
+catálogo o a los datos recibidos o no recibidos, o explicar cómo se elaboró el
+perfil; se quitó la instrucción anterior de encuadrar una lectura por estilo
+para vinos poco conocidos, y para un vino que el modelo conoce poco ahora
+describe el perfil que hacen probable su tipo, estilo y gama como una
+descripción directa, sin decir qué se desconoce ni cómo llegó a ella (siguen las
+reglas contra inventar historia, origen, alcohol exacto, alérgenos, premios,
+edad del viñedo o tiempos de barrica). Un vino de producción con pocos datos («Gran
+Reserva», Famiglia Furfaro, sin uvas, región ni país) había recibido «Como no se
+especifican la variedad ni la región más allá de Argentina, su perfil se lee
+desde esa estructura» en su resumen.
 La línea de color del análisis visual es una descripción libre y completa del
 color que muestra esa botella en la copa: el tono del centro, su profundidad, el
 cambio hacia el borde, los reflejos, el brillo y las lágrimas. Desde `profile-v12`
@@ -226,6 +258,9 @@ de color que sostienen los datos de ese vino, derivadas en el dominio por
   de Uco, Luján de Cuyo o la Patagonia, y las principales regiones del mundo más
   en grueso): la altura y la radiación UV-B suman pigmento en la piel, el calor
   lo degrada, el clima frío deja el color más claro y brillante;
+- la altitud promedio de los viñedos de la región, cuando la región la registra
+  (#563): muy alta desde 1.500 m, alta desde 900 m, baja por debajo; es una
+  referencia regional, no el viñedo propio del vino;
 - la edad según la cosecha;
 - lo que dicen el nombre o el estilo: términos legales de crianza (Crianza,
   Reserva y Gran Reserva de Rioja; Reserva y Gran Reserva argentinos según
@@ -321,6 +356,86 @@ Un prompt, una URL bien formada o una respuesta JSON válida no prueban un dato.
 únicamente el bundle ES/EN. No invoca `WineRepositoryPort.save`. El campo
 `enrichedFields` se conserva en el contrato HTTP por compatibilidad y vale null.
 No se modifica retroactivamente el catálogo ni se purgan perfiles históricos.
+
+### Sugerencias de catálogo para datos faltantes
+
+Cuando a un vino le faltan uvas, región, país o la altitud de sus viñedos
+propios, un investigador con Google Search los busca después de guardar el
+perfil, y Vinnot propone sólo los valores que pudo verificar en las páginas web
+que el investigador cita (#563, #568). Una sugerencia nunca cambia el catálogo
+por sí misma, así que la regla anterior se mantiene: sólo la aprobación de un
+administrador o moderador aplica un valor al vino.
+
+Flujo: perfil guardado → `BackgroundWineCatalogSuggestionQueue` →
+`SuggestMissingWineCatalogDataCommandHandler` → investigación con Gemini
+(valores y `source_urls`) → descarga de cada página citada → valor con sus
+fuentes verificadas en `wine_catalog_suggestions` → revisión del administrador.
+
+| Paso | Regla |
+|------|-------|
+| Campos faltantes | `SuggestMissingWineCatalogDataCommandHandler` (módulo de vinos) considera faltantes las uvas, la región y el país sólo cuando ni el vino ni su bodega tienen valor, y la altitud cuando el vino no tiene un rango propio. Las uvas que contienen un marcador como `Blend`, `Red Blend` o `Corte` también cuentan como faltantes: al investigador sólo se le envían las uvas reales, y aprobar la sugerencia reemplaza el marcador (#571). |
+| Investigación | `GeminiWineCatalogResearchAdapter` consulta a Gemini (`services.google.gemini.research-model`, por defecto `gemini-3.8-flash`) con la herramienta `google_search`, los datos del vino y, cuando Vinnot la aloja, la imagen de la etiqueta en línea. La respuesta es JSON estricto: `grapes` (nombre y `percent` entero o null), `region`, `country`, `vineyard_altitude` (`min_m`, `max_m`), `label_says_blend` y `source_urls`. |
+| Verificación | El handler descarga cada página https citada mediante `CatalogSourcePagePort` (como máximo 6 por valor y 10 por búsqueda, cada una una sola vez). El servicio de dominio `CatalogSourceEvidence` conserva una página sólo cuando su texto nombra el vino o su bodega y dice el valor: cada nombre de uva; los porcentajes sólo cuando una página da todos; el nombre de la región o el país; para una altitud, cada número seguido de una unidad (m, msnm, masl, metros, meters, o pies convertidos). Las comparaciones ignoran mayúsculas, tildes y puntuación. |
+| Blends | Un vino cuyo nombre dice blend, red blend, white blend, corte, assemblage, ensamblaje o coupage, o cuya etiqueta el investigador lee como blend, nunca recibe una sola uva: esa propuesta se descarta. |
+| Almacenamiento | Una sugerencia se guarda sólo con al menos una fuente verificada; la confianza es `HIGH` con páginas en dos o más dominios registrables y `MEDIUM` con uno. Las fuentes (url y título de la página) se guardan y se muestran a quien revisa. |
+| Sin respaldo | Sin `GEMINI_API_KEY` no se consulta nada: no hay búsqueda sólo con conocimiento del modelo. Una respuesta fallida, rechazada o ilegible no produce sugerencias, nunca un error. |
+
+- **Nunca frena el perfil.** `AiProfileService` entrega el vino a
+  `WineCatalogSuggestionQueue` sólo después de publicar el bundle y captura
+  cualquier fallo de esa entrega. `BackgroundWineCatalogSuggestionQueue` ejecuta
+  la búsqueda, descargas de páginas incluidas, en su propio hilo virtual después
+  del commit, de a una por vez, y un vino que ya espera se encola una sola vez;
+  todo fallo se registra y se descarta. La respuesta del perfil nunca espera la
+  búsqueda, y nada es durable: una búsqueda perdida u omitida vuelve a
+  ejecutarse la próxima vez que se genera el perfil de ese vino.
+- **Nunca toma capacidad de un perfil.** La llamada a Gemini usa el carril
+  dedicado de menor prioridad de la admisión
+  (`AiProviderAdmissionPort.acquireLowPriority`, lease
+  `provider-capacity:low-priority`), fuera de los cupos de segundo plano e
+  interactivos, así que una búsqueda en curso nunca hace fallar un perfil, una
+  comparación o un escaneo con `AI_CAPACITY_EXCEEDED`. Si el carril está
+  ocupado, la búsqueda se omite enseguida. El carril comparte los topes de gasto
+  mensual y diario; la llamada se cotiza con `GeminiResearchPricingPolicy` (ver
+  [servicios externos](../../infra/architecture/external-services.md)).
+- **No se repite demasiado pronto.** No se busca un campo con una sugerencia
+  pendiente o rechazada, ni, durante 7 días, un campo para el que la última
+  búsqueda no obtuvo ningún valor verificado. Ese último registro vive en la
+  instancia, limitado a 10.000 entradas, y se pierde al reiniciar; una búsqueda
+  que no obtuvo respuesta (carril ocupado, fallo, respuesta ilegible) se
+  reintenta en la próxima generación. Ninguna transacción abarca la llamada a
+  Gemini ni las descargas.
+- **Descargas seguras.** `SafeCatalogSourcePageFetcher` lee sólo páginas https
+  públicas y revisa cada salto de redirección; ver
+  [protección de recursos](../../backend/architecture/resource-protection.md).
+- **Almacenamiento.** `wine_catalog_suggestions` (V107, V109) guarda el campo, el
+  valor propuesto (uvas separadas por comas de mayor a menor porcentaje, países
+  con su nombre de catálogo, una altitud como `900-1100 m`), los porcentajes de
+  las uvas (`proposed_composition`), el rango de altitud
+  (`proposed_altitude_min_m`, `_max_m`), las `sources` verificadas, la confianza
+  y el registro de revisión. Un índice único parcial mantiene como máximo una
+  sugerencia pendiente por vino y campo; el insert usa `ON CONFLICT DO NOTHING`.
+  V109 borró las sugerencias pendientes de las búsquedas anteriores sólo con
+  conocimiento del modelo, que no tenían fuente.
+- **Revisión.** `GET /admin/wine-catalog-suggestions` lista las pendientes, de
+  la más antigua a la más nueva, con los nombres del vino y la bodega, las
+  `sources`, los porcentajes de las uvas (`proposedComposition`), la altitud
+  (`proposedAltitude`) y, para una región o un país, la única entrada del
+  catálogo que hoy coincide con su nombre (`catalogMatch`).
+  `POST /{id}/approve` aplica el valor mediante el agregado `Wine` sólo si el
+  campo sigue vacío (si no, `422 CATALOG_SUGGESTION_OUTDATED`): las uvas toman su
+  grafía del catálogo y escriben tanto la composición como la lista de uvas; una
+  altitud escribe el rango de viñedos del vino; una región o un país debe
+  resolverse a una entrada existente del catálogo, la coincidente o la enviada
+  como `catalogId`. Un nombre sin una única coincidencia devuelve
+  `422 CATALOG_SUGGESTION_UNRESOLVED` y sólo puede aprobarse con un `catalogId`
+  explícito, o rechazarse; nada se crea en el catálogo. Las uvas y las altitudes
+  no aceptan `catalogId` (`400 INVALID_CATALOG_SUGGESTION_CHOICE`). Aprobar una
+  región también asigna su país cuando el vino no tenía, y se rechaza una región
+  de otro país que el del vino. `POST /{id}/reject` descarta el valor. La
+  aprobación bloquea primero la sugerencia y luego el vino; el rechazo bloquea
+  sólo la sugerencia. Una aprobación cambia los datos del catálogo, así que el
+  perfil del vino queda desactualizado y la renovación en segundo plano lo
+  regenera.
 
 ### Comparación de vinos
 
@@ -560,10 +675,12 @@ Al agotar la espera se devuelve `AI_GENERATION_BUSY`; una interrupción produce
 
 La admisión global complementa al single-flight: antes de cada intento de
 chat/visión adquiere una lease de capacidad y una reserva monetaria durable.
-El default es tres intentos simultáneos y USD 10 mensuales por DB/entorno, sin
-límite diario adicional. Con tres o más cupos, el último queda para los escaneos
+El default es tres intentos simultáneos y USD 10 mensuales por DB/entorno, con
+un tope de seguridad diario de USD 2 (`AI_DAILY_LIMIT_USD`; 0 lo apaga). Con tres o más cupos, el último queda para los escaneos
 de etiquetas, que esperan hasta 4 s un cupo; los perfiles y las comparaciones
-fallan enseguida si los demás cupos están ocupados. Una lectura válida de caché evita esa admisión.
+fallan enseguida si los demás cupos están ocupados. Las búsquedas de sugerencias
+de catálogo (#563) usan su propio carril único de menor prioridad y nunca toman
+uno de esos cupos. Una lectura válida de caché evita esa admisión.
 Una interrupción de facturación, capacidad o registro devuelve error operativo;
 no reemplaza resultados guardados ni genera contenido simulado.
 Los plazos, precios, códigos y conciliación se describen en
@@ -572,7 +689,7 @@ Los plazos, precios, códigos y conciliación se describen en
 ### Renovación en segundo plano de perfiles desactualizados
 
 Cada cambio del prompt del perfil sube la versión de la huella en
-`AiProfilePromptBuilder.contextFingerprint` (hoy `profile-v13`). Los perfiles
+`AiProfilePromptBuilder.contextFingerprint` (hoy `profile-v14`). Los perfiles
 guardados con una versión anterior, o generados con datos de catálogo que luego
 cambiaron, quedan desactualizados. `AiProfileRefreshScheduler` llama a
 `AiProfileRefreshService` con un intervalo fijo; cada ejecución recorre los
@@ -637,7 +754,11 @@ restricción de unicidad es la última defensa ante carreras.
   multiplicar reintentos por encima del adapter.
 
 Los logs registran IDs, cache/generación y tipo de fallo; nunca prompts completos,
-respuestas crudas, tokens o secretos.
+respuestas crudas, tokens o secretos. Un intento fallido de OpenAI registra una
+advertencia `OpenAI <operation> attempt <n>/<total> failed: HTTP <status> <error code>`
+(por ejemplo `HTTP 429 organization_spend_limit_exceeded`); el código de error se
+conserva solo si es un identificador corto y el cuerpo de la respuesta nunca se registra.
+Los demás fallos registran el tipo de excepción.
 
 ### Pruebas
 
@@ -689,7 +810,9 @@ respuestas crudas, tokens o secretos.
 El backend estampa _generation.source y una huella del contexto/modelo. En
 comparaciones, ambos idiomas deben tener huella vigente además de estructura
 reutilizable. Filas históricas sin metadata producen cache miss sólo al solicitar
-ese par. No hay regeneración masiva.
+ese par. Las comparaciones no tienen regeneración masiva; los perfiles sí, mediante la
+[renovación en segundo plano](#renovación-en-segundo-plano-de-perfiles-desactualizados), que regenera
+pocos perfiles desactualizados por corrida.
 
 AiProfilePublicationService bloquea el vino y comprueba su revisión después de
 la llamada remota. Las traducciones del bundle se confirman juntas o se revierten
@@ -737,7 +860,7 @@ cifra generada. Un valor cero se muestra como 0/100; un descriptor desconocido
 con score conocido se sustituye por ese valor /100. Esto no modifica el catálogo
 ni agrega llamadas de corrección.
 
-Las huellas incluyen la política del prompt: `profile-v13:wine-description:`
+Las huellas incluyen la política del prompt: `profile-v14:wine-description:`
 y `comparison-v10:wine-focused:`, además de contexto y configuración
 del proveedor. Las comparaciones generadas bajo políticas anteriores se renuevan
 bajo demanda por par, no mediante regeneraciones masivas ni una migración; los
@@ -771,7 +894,9 @@ GET del detalle incluye `profileOverview`, un mapa opcional ES/EN con el resumen
 cuatro scores y maridajes del perfil persistido. `GetWineByIdQueryHandler` usa
 `WineProfileOverviewPort`; `StoredWineProfileOverviewAdapter` lee los perfiles
 existentes, sin invocar al proveedor ni escribir en catálogo. El mapa separa la
-procedencia IA de los campos editables originales. La ficha rápida selecciona
+procedencia IA de los campos editables originales. El `foodPairing` de texto libre
+del catálogo está solo en español y viaja con `foodPairingLanguage` (`"es"`), así
+que los clientes leen los maridajes en otros idiomas desde este mapa. La ficha rápida selecciona
 el idioma y usa el resumen/scores como complemento de campos ausentes; los
 valores manuales, incluido cero, prevalecen. No se publican como alcohol,
 alérgenos ni otra información verificada del agregado.

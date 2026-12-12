@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useLocalizedMessage } from '@hooks/useLocalizedMessage'
 import { coverImagesService } from "@application/services/coverImages.service";
 import { acceptsCoverImage, type CoverImageKind } from "@domain/media/coverImages.types";
 import { usePendingImageCrop } from "./usePendingImageCrop";
 
 export function useCoverImageUpload(kind: CoverImageKind, value: string | null | undefined,
   onChange: (value: string | null) => void, onBusyChange: (busy: boolean) => void) {
-  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useLocalizedMessage();
   const [preview, setPreview] = useState<{ url: string; image: string } | null>(null);
   const pending = useRef<AbortController | null>(null);
   const crop = usePendingImageCrop();
@@ -21,10 +20,10 @@ export function useCoverImageUpload(kind: CoverImageKind, value: string | null |
     if (value?.includes("/uploads/covers/")) {
       coverImagesService.preview(value, controller.signal).then(blob => {
         if (!controller.signal.aborted) { objectUrl = URL.createObjectURL(blob); setPreview({ url: value, image: objectUrl }); }
-      }).catch(() => { if (!controller.signal.aborted) setError(t("media.previewFailed")); });
+      }).catch(() => { if (!controller.signal.aborted) setError((translate) => translate("media.previewFailed")); });
     }
     return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [value, t]);
+  }, [value, setError]);
   async function upload(file?: File) {
     if (!file || pending.current) return;
     const controller = new AbortController();
@@ -34,7 +33,7 @@ export function useCoverImageUpload(kind: CoverImageKind, value: string | null |
       const image = await coverImagesService.upload(file, kind, controller.signal);
       if (!controller.signal.aborted) callbacks.current.onChange(image.imageUrl);
     } catch (failure) {
-      if (!controller.signal.aborted) setError(t(failure instanceof Error && failure.message === "INVALID_COVER_IMAGE" ? "media.invalid" : "media.failed"));
+      if (!controller.signal.aborted) setError((translate) => translate(failure instanceof Error && failure.message === "INVALID_COVER_IMAGE" ? "media.invalid" : "media.failed"));
     } finally {
       if (!controller.signal.aborted) { pending.current = null; setBusy(false); callbacks.current.onBusyChange(false); }
     }
@@ -42,7 +41,7 @@ export function useCoverImageUpload(kind: CoverImageKind, value: string | null |
   /** A picked photo is framed first; only the framed result is uploaded. */
   function pick(file?: File) {
     if (!file || pending.current) return;
-    if (!acceptsCoverImage(file.type, file.size)) { setError(t("media.invalid")); return; }
+    if (!acceptsCoverImage(file.type, file.size)) { setError((translate) => translate("media.invalid")); return; }
     setError(null);
     crop.open(file);
   }

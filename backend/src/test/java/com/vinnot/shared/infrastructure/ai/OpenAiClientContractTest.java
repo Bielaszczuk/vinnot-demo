@@ -124,6 +124,36 @@ class OpenAiClientContractTest {
         verify(admission, never()).acquire(any(), any());
     }
 
+    /** #563: catalog suggestion lookups take the lowest-priority lane, never a profile's background slot. */
+    @Test
+    void lowPriorityTextCompletionsUseTheirOwnAdmissionLane() throws IOException {
+        server = HttpServer.create(new InetSocketAddress(0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            byte[] response = "{\"choices\":[{\"message\":{\"content\":\"{\\\"grapes\\\":null}\"}}]}"
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.start();
+        var admission = OpenAiTestFixtures.admission();
+        OpenAiClient client = new OpenAiClient(
+                new ObjectMapper(), "http://localhost:" + server.getAddress().getPort()
+                        + "/v1/chat/completions", Duration.ofSeconds(10), Duration.ofSeconds(30),
+                admission, OpenAiTestFixtures.pricing(), new OperationalTelemetry(new SimpleMeterRegistry()));
+        ReflectionTestUtils.setField(client, "apiKey", "contract-key");
+        ReflectionTestUtils.setField(client, "model", "gpt-4o-mini");
+        ReflectionTestUtils.setField(client, "maxAttempts", 1);
+
+        assertThat(client.lowPriorityChatCompletion("Find the grapes", 0.1, 200)).containsKey("grapes");
+
+        verify(admission).acquireLowPriority(eq("gpt-4o-mini"), any());
+        verify(admission, never()).acquire(any(), any());
+        verify(admission, never()).acquireInteractive(any(), any(), any());
+    }
+
     @Test
     void reportsAvailabilityOnlyForAnEnabledConfiguredOpenAiProvider() {
         OpenAiClient client = new OpenAiClient(

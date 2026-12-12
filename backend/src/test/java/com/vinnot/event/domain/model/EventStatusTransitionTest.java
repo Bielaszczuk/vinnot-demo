@@ -25,13 +25,39 @@ class EventStatusTransitionTest {
     }
 
     @Test
-    void restoresCompletedEventToPublishedAfterCorrectingItsDates() {
-        Event event = futureEvent();
-        event.complete();
+    void completedEventIsFinalForEveryManagedTransition() {
+        for (EventStatus target : new EventStatus[] {
+                EventStatus.DRAFT, EventStatus.PUBLISHED, EventStatus.POSTPONED, EventStatus.CANCELLED}) {
+            Event event = futureEvent();
+            event.publish();
+            event.complete();
 
-        event.transitionTo(EventStatus.PUBLISHED);
+            assertThatThrownBy(() -> event.transitionTo(target))
+                    .as("transition to %s", target)
+                    .isInstanceOf(DomainException.class)
+                    .extracting("code")
+                    .isEqualTo(switch (target) {
+                        case DRAFT -> "CANNOT_DRAFT";
+                        case PUBLISHED -> "CANNOT_PUBLISH";
+                        case POSTPONED -> "CANNOT_POSTPONE";
+                        default -> "CANNOT_CANCEL";
+                    });
+            assertThat(event.getStatus()).isEqualTo(EventStatus.COMPLETED);
+        }
+    }
 
-        assertThat(event.getStatus()).isEqualTo(EventStatus.PUBLISHED);
+    @Test
+    void postponedAndDraftEventsCanStillBePublished() {
+        Event postponed = futureEvent();
+        postponed.publish();
+        postponed.transitionTo(EventStatus.POSTPONED);
+        Event draft = futureEvent();
+
+        postponed.transitionTo(EventStatus.PUBLISHED);
+        draft.transitionTo(EventStatus.PUBLISHED);
+
+        assertThat(postponed.getStatus()).isEqualTo(EventStatus.PUBLISHED);
+        assertThat(draft.getStatus()).isEqualTo(EventStatus.PUBLISHED);
     }
 
     @Test
@@ -42,6 +68,43 @@ class EventStatusTransitionTest {
         event.transitionTo(EventStatus.COMPLETED);
 
         assertThat(event.getStatus()).isEqualTo(EventStatus.COMPLETED);
+    }
+
+    @Test
+    void onlyAPublishedSoldOutOrPostponedEventCanBeCompleted() {
+        Event published = futureEvent();
+        published.publish();
+        Instant start = Instant.now().plus(2, ChronoUnit.DAYS);
+        Event soldOut = Event.builder().id(UUID.randomUUID()).organizerId(UUID.randomUUID()).title("Sold out")
+                .eventType(EventType.TASTING).status(EventStatus.SOLD_OUT)
+                .dateRange(EventDateRange.of(start, start.plus(2, ChronoUnit.HOURS))).build();
+        Event postponed = futureEvent();
+        postponed.publish();
+        postponed.transitionTo(EventStatus.POSTPONED);
+
+        for (Event event : new Event[] {published, soldOut, postponed}) {
+            event.transitionTo(EventStatus.COMPLETED);
+            assertThat(event.getStatus()).isEqualTo(EventStatus.COMPLETED);
+        }
+    }
+
+    @Test
+    void aDraftOrAlreadyCompletedEventCannotBeCompleted() {
+        Event draft = futureEvent();
+        Event completed = futureEvent();
+        completed.publish();
+        completed.complete();
+
+        assertThatThrownBy(draft::complete)
+                .isInstanceOf(DomainException.class)
+                .extracting("code")
+                .isEqualTo("CANNOT_COMPLETE");
+        assertThat(draft.getStatus()).isEqualTo(EventStatus.DRAFT);
+        assertThatThrownBy(completed::complete)
+                .isInstanceOf(DomainException.class)
+                .extracting("code")
+                .isEqualTo("CANNOT_COMPLETE");
+        assertThat(completed.getStatus()).isEqualTo(EventStatus.COMPLETED);
     }
 
     @Test

@@ -82,11 +82,13 @@ export function AuthSocialButtons({
       </button>
     )}
     {appleOffered && <button type="button" className={providerStyle} disabled={busy}
+      aria-label={busyProvider === 'APPLE' ? t('auth.connecting') : t('auth.continueWith', { provider: 'Apple' })}
       aria-busy={busyProvider === 'APPLE'} onClick={() => onProviderRequest('APPLE')}>
       <span className={providerMarkStyle} aria-hidden="true"><AppleIcon size={24} color="#171717" /></span>
       <span>{busyProvider === 'APPLE' ? t('auth.connecting') : 'Apple'}</span>
     </button>}
     {facebookEnabled && <button type="button" className={providerStyle} disabled={busy}
+      aria-label={busyProvider === 'FACEBOOK' ? t('auth.connecting') : t('auth.continueWith', { provider: 'Facebook' })}
       aria-busy={busyProvider === 'FACEBOOK'} onClick={() => onProviderRequest('FACEBOOK')}>
       <span className={providerMarkStyle} aria-hidden="true"><FacebookIcon size={22} color="#1877F2" /></span>
       <span>{busyProvider === 'FACEBOOK' ? t('auth.connecting') : 'Facebook'}</span>

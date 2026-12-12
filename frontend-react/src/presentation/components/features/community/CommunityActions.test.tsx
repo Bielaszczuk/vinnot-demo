@@ -209,7 +209,7 @@ describe("community actions menu", () => {
 
     render(<CommunityActions variant="menu" targetType="USER" targetId="author" authorId="author" allowBlock={false} />);
     openMenu();
-    expect(menuItems()).toEqual(["community.report"]);
+    expect(menuItems()).toEqual(["community.reportUser"]);
   });
   it("is hidden from visitors, the author and the owner", () => {
     state.user = null;
@@ -314,12 +314,35 @@ describe("community actions menu", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(state.report.mutateAsync).toHaveBeenCalledTimes(1);
   });
+  it("sends one report when Send is clicked twice while the first is in flight", async () => {
+    state.report.mutateAsync.mockReturnValue(new Promise(() => {}));
+    render(<CommunityActions variant="menu" targetType="COMMENT" targetId="comment" authorId="author" />);
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "community.report" }));
+    fireEvent.click(screen.getByText("community.send"));
+    fireEvent.click(screen.getByText("community.send"));
+    await waitFor(() => expect(state.report.mutateAsync).toHaveBeenCalledTimes(1));
+  });
+  it("opens every new report on the default reason with empty details", async () => {
+    state.report.mutateAsync.mockResolvedValue({ id: "receipt" });
+    render(<CommunityActions variant="menu" targetType="COMMENT" targetId="comment" authorId="author" />);
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "community.report" }));
+    fireEvent.change(screen.getByLabelText("community.reason"), { target: { value: "OTHER" } });
+    fireEvent.change(screen.getByLabelText("community.details"), { target: { value: "Context" } });
+    fireEvent.click(screen.getByText("community.cancel"));
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "community.report" }));
+    expect(screen.getByLabelText("community.reason")).toHaveValue("SPAM");
+    expect(screen.getByLabelText("community.details")).toHaveValue("");
+  });
   it("reports a profile by its own identifier when no author is given", async () => {
     state.report.mutateAsync.mockResolvedValue({ id: "receipt" });
     render(<CommunityActions variant="menu" targetType="USER" targetId="profile" />);
     openMenu();
-    expect(menuItems()).toEqual(["community.report"]);
-    fireEvent.click(screen.getByRole("menuitem", { name: "community.report" }));
+    // A profile is reported as a user: the item says so, like the dialog it opens.
+    expect(menuItems()).toEqual(["community.reportUser"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "community.reportUser" }));
     expect(screen.getByRole("dialog", { name: "community.reportUser" })).toBeVisible();
     fireEvent.click(screen.getByText("community.send"));
     await waitFor(() =>

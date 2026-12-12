@@ -18,7 +18,9 @@ import com.vinnot.event.application.port.in.UpdateEventUseCase;
 import com.vinnot.event.application.command.model.UpdateEventCommand;
 import com.vinnot.event.application.port.out.EventRegistrationNoticeReader;
 import com.vinnot.event.application.query.response.EventOrganizerNotice;
+import com.vinnot.event.application.port.out.EventRegistrationRepositoryPort;
 import com.vinnot.event.domain.valueobject.EventRegistrationAction;
+import com.vinnot.event.domain.valueobject.EventRegistrationNoteCode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -64,6 +66,7 @@ class EventNotificationRecipientsPostgresIntegrationTest {
     @Autowired CreateEventUseCase createEvent;
     @Autowired EventRegistrationNoticeReader notices;
     @Autowired UpdateEventUseCase updateEvent;
+    @Autowired EventRegistrationRepositoryPort registrations;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -149,6 +152,58 @@ class EventNotificationRecipientsPostgresIntegrationTest {
                 .containsExactly("notification:event-changed:" + event + ":1:" + confirmed);
         assertThat(jdbc.queryForObject("SELECT payload->'data'->>'startDate' FROM external_effects WHERE deduplication_key=?",
                 String.class, "notification:event-changed:" + event + ":1:" + confirmed)).isEqualTo(start.toString());
+    }
+
+    @Test
+    void movingAPublishedEventAlsoTellsRegistrationsHoldingASpot() {
+        UUID organizer = user("es");
+        UUID event = event(organizer, "MANUAL", true);
+        UUID confirmedBy = user("es");
+        UUID confirmed = register.execute(command(event, confirmedBy)).id();
+        UUID awaiting = register.execute(command(event, user("en"))).id();
+        UUID requested = register.execute(command(event, user("es"))).id();
+        review.execute(new ReviewEventRegistrationCommand(event, confirmed, organizer, false,
+                EventRegistrationAction.APPROVE, null, null));
+        confirm.execute(new ConfirmEventAttendanceCommand(confirmed, confirmedBy));
+        review.execute(new ReviewEventRegistrationCommand(event, awaiting, organizer, false,
+                EventRegistrationAction.APPROVE, null, null));
+        Instant start = Instant.now().plus(6, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+
+        updateEvent.execute(new ObjectMapper().convertValue(Map.of("eventId", event.toString(),
+                "requestingUserId", organizer.toString(), "isAdmin", false, "startDate", start.toString(),
+                "endDate", start.plus(2, ChronoUnit.HOURS).toString()), UpdateEventCommand.class));
+
+        assertThat(status(awaiting)).isEqualTo("AWAITING_ATTENDEE_CONFIRMATION");
+        assertThat(status(requested)).isEqualTo("REQUESTED");
+        assertThat(jdbc.queryForList("SELECT deduplication_key FROM external_effects WHERE deduplication_key LIKE ?",
+                String.class, "notification:event-changed:" + event + "%"))
+                .as("confirmed and held registrations, not pending requests")
+                .containsExactlyInAnyOrder("notification:event-changed:" + event + ":1:" + confirmed,
+                        "notification:event-changed:" + event + ":1:" + awaiting);
+        assertThat(notices.findAttendeesHoldingSpots(event)).extracting(found -> found.registrationId())
+                .containsExactly(confirmed, awaiting);
+    }
+
+    @Test
+    void organizerReasonsAreStoredAsCodesAndReadBack() {
+        UUID organizer = user("en");
+        UUID event = event(organizer, "MANUAL", false);
+        UUID rejected = register.execute(command(event, user("es"))).id();
+        jdbc.update("UPDATE events SET max_attendees=1 WHERE id=?", event);
+        UUID automatic = register.execute(new RegisterForEventCommand(event, user("es"), 2, null, null, null, null,
+                List.of(), null, false)).id();
+
+        var response = review.execute(new ReviewEventRegistrationCommand(event, rejected, organizer, false,
+                EventRegistrationAction.REJECT, null, EventRegistrationNoteCode.EVENT_FULL, null));
+
+        assertThat(response.organizerNoteCode()).isEqualTo("EVENT_FULL");
+        assertThat(jdbc.queryForObject("SELECT organizer_note_code || '|' || coalesce(organizer_note,'') "
+                + "FROM event_registrations WHERE id=?", String.class, rejected)).isEqualTo("EVENT_FULL|");
+        assertThat(registrations.findById(rejected).orElseThrow().getOrganizerNoteCode())
+                .isEqualTo(EventRegistrationNoteCode.EVENT_FULL);
+        assertThat(status(automatic)).isEqualTo("WAITLISTED");
+        assertThat(jdbc.queryForObject("SELECT organizer_note_code || '|' || coalesce(organizer_note,'') "
+                + "FROM event_registrations WHERE id=?", String.class, automatic)).isEqualTo("GROUP_EXCEEDS_CAPACITY|");
     }
 
     @Test

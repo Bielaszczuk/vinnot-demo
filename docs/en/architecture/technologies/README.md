@@ -16,7 +16,7 @@ The base versions of each part of the system.
 | Node.js | 22 | Tooling for web, app, docs and scripts | [`.nvmrc`](../../../../frontend-mobile/.nvmrc), [`package.json`](../../../../docs-site/package.json) |
 | TypeScript | ~6.0.3 (web, docs, app) | Language of the web, the app and the docs site | [`tsconfig.app.json`](../../../../frontend-react/tsconfig.app.json) |
 | React | ^19.3.1 (web) · 19.3.0 (app) | Web and app UI | [`package.json`](../../../../frontend-react/package.json) |
-| React Native · Expo SDK | 0.88.0 · 58 (~58.0.21) | iOS and Android app (New Architecture only since SDK 55) | [`package.json`](../../../../frontend-mobile/package.json), [`app.config.ts`](../../../../frontend-mobile/app.config.ts) |
+| React Native · Expo SDK | 0.88.1 · 58 (~58.0.25) | iOS and Android app (New Architecture only since SDK 55) | [`package.json`](../../../../frontend-mobile/package.json), [`app.config.ts`](../../../../frontend-mobile/app.config.ts) |
 | PostgreSQL | 18 (18.6 on the servers) | Database | [`docker-compose.yml`](../../../../infra/docker-compose.yml), [`compose.postgres.yml`](../../../../infra/aws-low-cost/compose.postgres.yml) |
 | Python | 3 (Lambda python3.13) | Docs validation, monitoring and the external probe | [`validate_documentation.py`](../../../../scripts/validate_documentation.py), [`external_probe.py`](../../../../infra/aws-low-cost/monitoring/external_probe.py) |
 
@@ -35,7 +35,7 @@ Dependencies in [`pom.xml`](../../../../backend/pom.xml). Versions without their
 | Spring Boot Actuator · Micrometer | BOM | Health and operational metrics | [`OperationalTelemetry.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/metrics/OperationalTelemetry.java) |
 | Flyway | BOM (12.4.0) | Database migrations | [`db/migration`](../../../../backend/src/main/resources/db/migration/) |
 | PostgreSQL JDBC | BOM | Database driver | — |
-| AWS SDK v2 (S3, SES v2, SQS) | 2.57.3 | Files on R2 or S3, sending email and email bounces | [`R2StorageConfiguration.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/config/R2StorageConfiguration.java) |
+| AWS SDK v2 (S3, SES v2, SQS) | 2.57.8 | Files on R2 or S3, sending email and email bounces | [`R2StorageConfiguration.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/config/R2StorageConfiguration.java) |
 | libphonenumber | 9.0.42 | Phone normalization | [`LibPhoneNumberNormalizer.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/phone/LibPhoneNumberNormalizer.java) |
 | TwelveMonkeys ImageIO WebP | 3.15.3 | Reading WebP images | [`ImageResourceLimits.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/image/ImageResourceLimits.java) |
 | springdoc-openapi | 3.2.0 | API documentation (Swagger UI) | [`application.yml`](../../../../backend/src/main/resources/application.yml) |
@@ -43,7 +43,7 @@ Dependencies in [`pom.xml`](../../../../backend/pom.xml). Versions without their
 | Jackson | BOM: 3.1.7 (and 2.21.7 for JJWT and Swagger) | JSON | [`pom.xml`](../../../../backend/pom.xml) |
 | JUnit · Mockito · AssertJ | BOM | Unit tests | — |
 | Testcontainers | BOM | Integration tests against a real PostgreSQL 18 | — |
-| Checkstyle · Maven Enforcer · JaCoCo | 3.6.0 · 3.6.3 · 0.8.15 | Style, Java version and minimum coverage (90% lines, 65% branches) | [`pom.xml`](../../../../backend/pom.xml), [`checkstyle.xml`](../../../../backend/checkstyle.xml) |
+| Checkstyle · Maven Enforcer · JaCoCo | 3.6.0 · 3.7.0 · 0.8.16 | Style, Java version and minimum coverage (90% lines, 65% branches) | [`pom.xml`](../../../../backend/pom.xml), [`checkstyle.xml`](../../../../backend/checkstyle.xml) |
 
 ## Web
 
@@ -52,21 +52,21 @@ Dependencies in [`package.json`](../../../../frontend-react/package.json).
 | Technology | Version | What for | Where |
 |---|---|---|---|
 | Vite | ^8.3.5 | Dev server and build | [`vite.config.ts`](../../../../frontend-react/vite.config.ts) |
-| React Router | ^7.18.4 | Routing | [`App.tsx`](../../../../frontend-react/src/app/App.tsx) |
-| TanStack Query | ^5.104.5 | Server state and cache | — |
-| Redux Toolkit · React Redux | ^2.13.0 · ^9.3.0 | Session state | [`auth.slice.ts`](../../../../frontend-react/src/presentation/stores/auth.slice.ts) |
-| Axios | ^1.20.0 | HTTP transport | [`http.ts`](../../../../frontend-react/src/infrastructure/http/http.ts) |
+| React Router | ^7.18.5 | Routing | [`App.tsx`](../../../../frontend-react/src/app/App.tsx) |
+| TanStack Query | ^5.105.0 | Server state and cache | — |
+| Redux Toolkit · React Redux | ^2.13.0 · ^9.3.1 | Session state | [`auth.slice.ts`](../../../../frontend-react/src/presentation/stores/auth.slice.ts) |
+| Axios | ^1.21.0 | HTTP transport | [`http.ts`](../../../../frontend-react/src/infrastructure/http/http.ts) |
 | React Hook Form · Zod | ^7.91.0 · ^4.6.7 | Forms and validation | — |
-| i18next · react-i18next | ^26.5.10 · ^17.1.8 | Spanish and English | [`I18nProvider.tsx`](../../../../frontend-react/src/app/providers/I18nProvider.tsx) |
-| Tailwind CSS · PostCSS | ^4.3.3 · ^8.5.28 | Styling | [`postcss.config.js`](../../../../frontend-react/postcss.config.js) |
+| i18next · react-i18next | ^26.5.12 · ^17.1.9 | Spanish and English | [`I18nProvider.tsx`](../../../../frontend-react/src/app/providers/I18nProvider.tsx) |
+| Tailwind CSS · PostCSS | ^4.3.3 · ^8.5.32 | Styling | [`postcss.config.js`](../../../../frontend-react/postcss.config.js) |
 | @react-oauth/google | ^0.13.5 | Google sign-in | — |
-| Google Maps JavaScript API | @types/google.maps ^3.66.7 | Maps | [`MapView.tsx`](../../../../frontend-react/src/presentation/components/ui/MapView.tsx) |
+| Google Maps JavaScript API | @types/google.maps ^3.66.9 | Maps | [`MapView.tsx`](../../../../frontend-react/src/presentation/components/ui/MapView.tsx) |
 | Radix Popover · React Day Picker · date-fns | ^1.3.1 · ^10.0.2 · ^4.4.0 | Date and time picker | — |
-| Lucide | ^1.61.0 | Icons | — |
+| Lucide | ^1.65.0 | Icons | — |
 | Vitest · Testing Library · jsdom | 5.0.5 · ^16.3.3 · ^30.1.3 | Unit and component tests, with minimum coverage | [`vitest.config.ts`](../../../../frontend-react/vitest.config.ts) |
 | MSW | ^2.15.0 | Mocked API for development and tests | — |
 | Playwright | ^1.64.1 | End-to-end tests on Chromium, Firefox, WebKit and mobile | [`playwright.config.ts`](../../../../frontend-react/playwright.config.ts) |
-| ESLint · typescript-eslint | ^10.13.0 · ^8.72.0 | Static analysis | [`eslint.config.js`](../../../../frontend-react/eslint.config.js) |
+| ESLint · typescript-eslint | ^10.14.0 · ^8.72.1 | Static analysis | [`eslint.config.js`](../../../../frontend-react/eslint.config.js) |
 
 ## Mobile app
 
@@ -74,24 +74,24 @@ Dependencies in [`package.json`](../../../../frontend-mobile/package.json).
 
 | Technology | Version | What for | Where |
 |---|---|---|---|
-| Expo Router | ~58.0.28 | Routing and screens | [`app/`](../../../../frontend-mobile/app/) |
+| Expo Router | ~58.0.31 | Routing and screens | [`app/`](../../../../frontend-mobile/app/) |
 | Redux Toolkit (RTK Query) | ^2.13.0 | Server and session state | — |
-| Axios | ^1.20.0 | HTTP transport | — |
+| Axios | ^1.21.0 | HTTP transport | — |
 | React Hook Form · Zod | ^7.91.0 · ^4.6.7 | Forms and validation | — |
-| i18next · expo-localization | ^26.5.10 · ~58.0.5 | Spanish and English from the device | [`index.ts`](../../../../frontend-mobile/src/shared/i18n/index.ts) |
+| i18next · expo-localization | ^26.5.12 · ~58.0.5 | Spanish and English from the device | [`index.ts`](../../../../frontend-mobile/src/shared/i18n/index.ts) |
 | NativeWind · Tailwind CSS | ^4.2.7 · 3.4.19 | Styling | [`metro.config.js`](../../../../frontend-mobile/metro.config.js) |
 | ML Kit Text Recognition | ^5.0.1 | On-device label reading | [`wineLabelTextRecognizer.ts`](../../../../frontend-mobile/src/infrastructure/device/camera/wineLabelTextRecognizer.ts) |
 | expo-camera · expo-image-picker · expo-image-manipulator | ~58.0.14 · ~58.0.10 · ~58.0.16 | Camera, gallery and photo preparation | — |
-| Google Sign-In · Apple Authentication · Facebook SDK | ^16.1.5 · ~58.0.2 · ^13.4.3 | Google, Apple and Facebook sign-in | [`socialIdentity.gateway.ts`](../../../../frontend-mobile/src/infrastructure/identity/socialIdentity.gateway.ts) |
-| expo-secure-store · AsyncStorage | ~58.0.2 · 2.2.0 | Encrypted session and preferences | — |
-| expo-notifications | ~58.1.7 | Push notifications | — |
-| react-native-maps · expo-location | 1.29.11 · ~58.0.20 | Maps and location | — |
+| Google Sign-In · Apple Authentication · Facebook SDK | ^16.2.0 · ~58.0.3 · ^13.4.3 | Google, Apple and Facebook sign-in | [`socialIdentity.gateway.ts`](../../../../frontend-mobile/src/infrastructure/identity/socialIdentity.gateway.ts) |
+| expo-secure-store · AsyncStorage | ~58.0.3 · 2.2.0 | Encrypted session and preferences | — |
+| expo-notifications | ~58.1.9 | Push notifications | — |
+| react-native-maps · expo-location | 1.29.11 · ~58.0.22 | Maps and location | — |
 | Reanimated · Gesture Handler · Bottom Sheet · FlashList | 4.7.1 · ~3.3.0 · ^5.2.14 · 2.3.2 | Animations, gestures, sheets and long lists | — |
 | Skia | 2.14.0 | Pre-installed in 0.2.1 for the animated effects of the points-system emblems, so they ship by OTA; draws the wax-seal emblems and the bottle rating control | — |
-| expo-updates · expo-dev-client | ~58.0.19 · ~58.0.17 | OTA updates and development build | [`app.config.ts`](../../../../frontend-mobile/app.config.ts) |
-| Jest · jest-expo · Testing Library | ~30.5.2 · ~58.0.13 · ^12.9.0 | Tests, with minimum coverage | [`package.json`](../../../../frontend-mobile/package.json) |
+| expo-updates · expo-dev-client | ~58.0.22 · ~58.0.20 | OTA updates and development build | [`app.config.ts`](../../../../frontend-mobile/app.config.ts) |
+| Jest · jest-expo · Testing Library | ~30.5.2 · ~58.0.14 · ^12.9.0 | Tests, with minimum coverage | [`package.json`](../../../../frontend-mobile/package.json) |
 | Minimum OS versions | iOS 16.4 · Android: the Expo SDK 58 minimum, not pinned in the repository | Devices the app installs on | [`app.config.ts`](../../../../frontend-mobile/app.config.ts) |
-| ESLint · Prettier | ^10.13.0 · ^3.9.10 | Static analysis and formatting | [`eslint.config.mjs`](../../../../frontend-mobile/eslint.config.mjs) |
+| ESLint · Prettier | ^10.14.0 · ^3.9.10 | Static analysis and formatting | [`eslint.config.mjs`](../../../../frontend-mobile/eslint.config.mjs) |
 
 ## Servers and database
 
@@ -102,7 +102,7 @@ Each environment runs on a single server. The full inventory, with limits and se
 | Amazon Linux 2023 | kernel 6.18 · x86_64 (verified in the AWS console on 2026-10-29) | Operating system of the `t3a.small` EC2 hosts | [`provision-host.sh`](../../../../infra/aws-low-cost/provision-host.sh), [`production-stack.json`](../../../../infra/aws-low-cost/production-stack.json) |
 | Docker Engine · Docker Compose | Amazon Linux 2023 `docker` package, not pinned · v2.39.1 | PostgreSQL, backend and Caddy containers on each server | [`provision-host.sh`](../../../../infra/aws-low-cost/provision-host.sh), [`docker-compose.yml`](../../../../infra/aws-low-cost/docker-compose.yml), [`compose.production.yml`](../../../../infra/aws-low-cost/compose.production.yml) |
 | Backend base images | maven:3.9-eclipse-temurin-25 · eclipse-temurin:25-jre | Backend build and runtime, pinned by digest | [`Dockerfile`](../../../../backend/Dockerfile) |
-| Caddy | 2.11.6 (Alpine) | Automatic HTTPS, security headers, compression and proxy to the backend | [`Caddyfile`](../../../../infra/aws-low-cost/Caddyfile) |
+| Caddy | 2.11.7 (Alpine) | Automatic HTTPS, security headers, compression and proxy to the backend | [`Caddyfile`](../../../../infra/aws-low-cost/Caddyfile) |
 | JVM options | `-Xms128m -Xmx512m -XX:+UseSerialGC -XX:MaxMetaspaceSize=192m -XX:+ExitOnOutOfMemoryError` | Backend memory inside a 768 MiB container; Hikari from 1 to 6 connections and Tomcat with 30 threads | [`docker-compose.yml`](../../../../infra/aws-low-cost/docker-compose.yml) |
 | PostgreSQL settings | `shared_buffers=96MB` · `work_mem=2MB` · `max_connections=20` | Database in a 384 MiB container, with the `unaccent` and `pg_trgm` extensions | [`compose.postgres.yml`](../../../../infra/aws-low-cost/compose.postgres.yml) |
 | systemd | — | Daily database backup and monitoring every 5 minutes | [`systemd/`](../../../../infra/aws-low-cost/systemd/) |

@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import { useRef, type ComponentType, type KeyboardEvent } from 'react'
 import { Camera, ShieldCheck, User } from 'lucide-react'
 import { Icon } from '@components/ui/Icon'
 import { Spinner } from '@components/ui/Spinner'
@@ -20,7 +20,7 @@ import {
   ShieldIcon,
   UserIcon,
 } from './UserProfileShared'
-import { formatProfileDate } from './UserProfileFormatters'
+import { formatProfileDate, profileRoleKey } from './UserProfileFormatters'
 
 const TAB_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   user: UserIcon,
@@ -97,7 +97,7 @@ export function UserProfileHeroSection({ vm }: UserProfileSectionProps) {
               {(user?.roles || []).map((role) => (
                 <span key={role} className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium text-white/90 backdrop-blur-sm">
                   <Icon icon={role === 'ROLE_ADMIN' ? ShieldCheck : User} size="xs" />
-                  {t(`admin.users.roles.${role.replace('ROLE_', '').toLowerCase()}`)}
+                  {t(profileRoleKey(role))}
                 </span>
               ))}
               <span className="text-xs text-wine-200/70">· {t('profile.memberSince', { date: formatProfileDate(user?.createdAt) })}</span>
@@ -130,19 +130,41 @@ function HeroStat({ value, label }: { value: number; label: string }) {
   )
 }
 
+const profileTabId = (key: string) => `profile-tab-${key}`
+const profilePanelId = (key: string) => `profile-panel-${key}`
+
+/** Profile tabs follow the WAI-ARIA tabs pattern: one tab stop, arrows/Home/End move and open a tab. */
 export function UserProfileTabNavigation({ vm }: UserProfileSectionProps) {
-  const { tabs, activeTab, setActiveTab } = vm
+  const { t, tabs, activeTab, setActiveTab } = vm
+  const buttons = useRef<Record<string, HTMLButtonElement | null>>({})
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const current = tabs.findIndex((tab) => tab.key === activeTab)
+    const target = { ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: tabs.length - 1 }[event.key]
+    if (target === undefined) return
+    event.preventDefault()
+    const next = tabs[(target + tabs.length) % tabs.length]!
+    setActiveTab(next.key)
+    buttons.current[next.key]?.focus()
+  }
 
   return (
     <div className="mb-6 border-b border-border">
-      <nav className="-mb-px flex gap-6 overflow-x-auto">
+      <div role="tablist" aria-label={t('profile.title')} className="-mb-px flex gap-6 overflow-x-auto" onKeyDown={onKeyDown}>
         {tabs.map((tab) => {
           const Icon = TAB_ICONS[tab.icon]
+          const selected = activeTab === tab.key
           return (
             <button
               key={tab.key}
+              ref={(element) => { buttons.current[tab.key] = element }}
+              id={profileTabId(tab.key)}
               type="button"
-              className={`whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium transition-colors ${activeTab === tab.key ? 'border-wine-700 text-wine-700' : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'}`}
+              role="tab"
+              aria-selected={selected}
+              aria-controls={profilePanelId(tab.key)}
+              tabIndex={selected ? 0 : -1}
+              className={`whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium transition-colors ${selected ? 'border-wine-700 text-wine-700' : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'}`}
               onClick={() => setActiveTab(tab.key)}
             >
               <div className="flex items-center gap-2">
@@ -152,14 +174,14 @@ export function UserProfileTabNavigation({ vm }: UserProfileSectionProps) {
             </button>
           )
         })}
-      </nav>
+      </div>
     </div>
   )
 }
 
 export function UserProfileTabContent({ vm }: UserProfileSectionProps) {
   return (
-    <div className="max-w-4xl">
+    <div className="max-w-4xl" role="tabpanel" id={profilePanelId(vm.activeTab)} aria-labelledby={profileTabId(vm.activeTab)}>
       {vm.activeTab === 'profile' && (
         <>
           <UserProfileProfileTab vm={vm} />

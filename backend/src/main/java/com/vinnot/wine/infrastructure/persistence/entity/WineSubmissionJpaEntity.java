@@ -1,5 +1,6 @@
 package com.vinnot.wine.infrastructure.persistence.entity;
 
+import com.vinnot.wine.domain.model.WineSubmissionReviewReasonCode;
 import com.vinnot.wine.domain.model.WineSubmissionStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -77,6 +78,10 @@ public class WineSubmissionJpaEntity {
 
     @Column(name = "review_reason")
     private String reviewReason;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "review_reason_code", length = 40)
+    private WineSubmissionReviewReasonCode reviewReasonCode;
 
     @Column(name = "review_confidence", precision = 5, scale = 4)
     private BigDecimal reviewConfidence;

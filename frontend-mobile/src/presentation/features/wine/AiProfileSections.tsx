@@ -44,6 +44,7 @@ export function AiProfileSections({ profile, isLoading }: AiProfileSectionsProps
       <EmptyState
         title={t("wines.aiProfileUnavailable")}
         description={t("wines.aiProfileUnavailableDescription")}
+        illustration="aiProfileEmpty"
         style={styles.empty}
       />
     );
@@ -67,9 +68,9 @@ export function AiProfileSections({ profile, isLoading }: AiProfileSectionsProps
       {/* Visual Analysis */}
       {!!profile.visualAnalysis && (
         <Card style={styles.card} elevation="sm" radius={radii["2xl"]}>
-          <Text style={styles.sectionTitle}>{t("aiProfile.visual.title", "Análisis Visual")}</Text>
+          <Text style={styles.sectionTitle}>{t("aiProfile.visual.title")}</Text>
           <View style={styles.visualColor}>
-            <Text style={styles.fieldLabel}>{t("aiProfile.visual.color", "Color")}</Text>
+            <Text style={styles.fieldLabel}>{t("aiProfile.visual.color")}</Text>
             <WineColorSwatch
               tone={profile.visualColorTone}
               rim={profile.visualRimTone}
@@ -82,13 +83,13 @@ export function AiProfileSections({ profile, isLoading }: AiProfileSectionsProps
           </View>
           <View style={styles.infoGrid}>
             {!!profile.visualAnalysis.clarity && (
-              <InfoCell label={t("aiProfile.visual.clarity", "Claridad")} value={profile.visualAnalysis.clarity} />
+              <InfoCell label={t("aiProfile.visual.clarity")} value={profile.visualAnalysis.clarity} />
             )}
             {!!profile.visualAnalysis.intensity && (
-              <InfoCell label={t("aiProfile.visual.intensity", "Intensidad")} value={profile.visualAnalysis.intensity} />
+              <InfoCell label={t("aiProfile.visual.intensity")} value={profile.visualAnalysis.intensity} />
             )}
             {!!profile.visualAnalysis.viscosity && (
-              <InfoCell label={t("aiProfile.visual.viscosity", "Viscosidad")} value={profile.visualAnalysis.viscosity} />
+              <InfoCell label={t("aiProfile.visual.viscosity")} value={profile.visualAnalysis.viscosity} />
             )}
           </View>
         </Card>
@@ -98,28 +99,28 @@ export function AiProfileSections({ profile, isLoading }: AiProfileSectionsProps
       {!!profile.aromaticProfile && (
         <Card style={styles.card} elevation="sm" radius={radii["2xl"]}>
           <SectionHeader
-            title={t("aiProfile.aromatic.title", "Perfil Aromático")}
+            title={t("aiProfile.aromatic.title")}
             art={toVignettes(art?.aromas, NOTE_ART)}
             testID="profile-art-aromas"
           />
           {!!profile.aromaticProfile.intensity && (
-            <InfoCell label={t("aiProfile.aromatic.intensity", "Intensidad")} value={profile.aromaticProfile.intensity} />
+            <InfoCell label={t("aiProfile.aromatic.intensity")} value={profile.aromaticProfile.intensity} />
           )}
           {!!profile.aromaticProfile.primaryAromas?.length && (
             <View style={styles.aromaGroup}>
-              <Text style={styles.fieldLabel}>{t("aiProfile.aromatic.primaryAromas", "Aromas primarios")}</Text>
+              <Text style={styles.fieldLabel}>{t("aiProfile.aromatic.primaryAromas")}</Text>
               <TagRow tags={profile.aromaticProfile.primaryAromas} color="violet" />
             </View>
           )}
           {!!profile.aromaticProfile.secondaryAromas?.length && (
             <View style={styles.aromaGroup}>
-              <Text style={styles.fieldLabel}>{t("aiProfile.aromatic.secondaryAromas", "Aromas secundarios")}</Text>
+              <Text style={styles.fieldLabel}>{t("aiProfile.aromatic.secondaryAromas")}</Text>
               <TagRow tags={profile.aromaticProfile.secondaryAromas} color="amber" />
             </View>
           )}
           {!!profile.aromaticProfile.bouquet && (
             <View style={styles.aromaGroup}>
-              <Text style={styles.fieldLabel}>{t("aiProfile.aromatic.bouquet", "Bouquet")}</Text>
+              <Text style={styles.fieldLabel}>{t("aiProfile.aromatic.bouquet")}</Text>
               <Text style={styles.fieldText}>{profile.aromaticProfile.bouquet}</Text>
             </View>
           )}
@@ -129,13 +130,13 @@ export function AiProfileSections({ profile, isLoading }: AiProfileSectionsProps
       {/* Palate Analysis — score bars + text details */}
       {!!pa && (
         <Card style={styles.card} elevation="sm" radius={radii["2xl"]}>
-          <Text style={styles.sectionTitle}>{t("aiProfile.palate.title", "Análisis de Paladar")}</Text>
+          <Text style={styles.sectionTitle}>{t("aiProfile.palate.title")}</Text>
 
           {/* Score bars */}
           <View style={styles.barsGrid}>
             {(pa.sweetness || pa.sweetnessScore != null) && (
               <ScoreBar
-                label={t("aiProfile.palate.sweetness", "Dulzor")}
+                label={t("aiProfile.palate.sweetness")}
                 score={resolveBarScore(pa.sweetnessScore, pa.sweetness)}
                 text={pa.sweetness}
                 color={tasteAttributeColors.sweetness}
@@ -143,7 +144,7 @@ export function AiProfileSections({ profile, isLoading }: AiProfileSectionsProps
             )}
             {(pa.acidity || pa.acidityScore != null) && (
               <ScoreBar
-                label={t("aiProfile.palate.acidity", "Acidez")}
+                label={t("aiProfile.palate.acidity")}
                 score={resolveBarScore(pa.acidityScore, pa.acidity)}
                 text={pa.acidity}
                 color={tasteAttributeColors.acidity}
@@ -151,7 +152,7 @@ export function AiProfileSections({ profile, isLoading }: AiProfileSectionsProps
             )}
             {(pa.tannin || pa.tanninScore != null) && (
               <ScoreBar
-                label={t("aiProfile.palate.tannins", "Taninos")}
+                label={t("aiProfile.palate.tannins")}
                 score={resolveBarScore(pa.tanninScore, pa.tannin)}
                 text={pa.tannin}
                 color={tasteAttributeColors.tannin}
@@ -159,7 +160,7 @@ export function AiProfileSections({ profile, isLoading }: AiProfileSectionsProps
             )}
             {(pa.body || pa.bodyScore != null) && (
               <ScoreBar
-                label={t("aiProfile.palate.body", "Cuerpo")}
+                label={t("aiProfile.palate.body")}
                 score={resolveBarScore(pa.bodyScore, pa.body)}
                 text={pa.body}
                 color={tasteAttributeColors.body}
@@ -170,13 +171,13 @@ export function AiProfileSections({ profile, isLoading }: AiProfileSectionsProps
           {/* Text details */}
           <View style={[styles.infoGrid, styles.palateDetails]}>
             {!!pa.alcohol && (
-              <InfoCell label={t("aiProfile.palate.alcohol", "Alcohol")} value={pa.alcohol} />
+              <InfoCell label={t("aiProfile.palate.alcohol")} value={pa.alcohol} />
             )}
             {!!pa.texture && (
-              <InfoCell label={t("aiProfile.palate.texture", "Textura")} value={pa.texture} />
+              <InfoCell label={t("aiProfile.palate.texture")} value={pa.texture} />
             )}
             {!!pa.balance && (
-              <InfoCell label={t("aiProfile.palate.balance", "Balance")} value={pa.balance} />
+              <InfoCell label={t("aiProfile.palate.balance")} value={pa.balance} />
             )}
           </View>
         </Card>
@@ -186,28 +187,28 @@ export function AiProfileSections({ profile, isLoading }: AiProfileSectionsProps
       {!!profile.flavorProfile && (
         <Card style={styles.card} elevation="sm" radius={radii["2xl"]}>
           <SectionHeader
-            title={t("aiProfile.flavor.title", "Perfil de Sabores")}
+            title={t("aiProfile.flavor.title")}
             art={toVignettes(art?.flavors, NOTE_ART)}
             testID="profile-art-flavors"
           />
           {!!profile.flavorProfile.primaryFlavors?.length && (
             <View style={styles.aromaGroup}>
-              <Text style={styles.fieldLabel}>{t("aiProfile.flavor.primaryFlavors", "Sabores primarios")}</Text>
+              <Text style={styles.fieldLabel}>{t("aiProfile.flavor.primaryFlavors")}</Text>
               <TagRow tags={profile.flavorProfile.primaryFlavors} color="rose" />
             </View>
           )}
           {!!profile.flavorProfile.secondaryFlavors?.length && (
             <View style={styles.aromaGroup}>
-              <Text style={styles.fieldLabel}>{t("aiProfile.flavor.secondaryFlavors", "Sabores secundarios")}</Text>
+              <Text style={styles.fieldLabel}>{t("aiProfile.flavor.secondaryFlavors")}</Text>
               <TagRow tags={profile.flavorProfile.secondaryFlavors} color="emerald" />
             </View>
           )}
           <View style={styles.infoGrid}>
             {!!profile.flavorProfile.intensity && (
-              <InfoCell label={t("aiProfile.flavor.intensity", "Intensidad")} value={profile.flavorProfile.intensity} />
+              <InfoCell label={t("aiProfile.flavor.intensity")} value={profile.flavorProfile.intensity} />
             )}
             {!!profile.flavorProfile.finish && (
-              <InfoCell label={t("aiProfile.flavor.finish", "Final")} value={profile.flavorProfile.finish} />
+              <InfoCell label={t("aiProfile.flavor.finish")} value={profile.flavorProfile.finish} />
             )}
           </View>
         </Card>
@@ -235,28 +236,28 @@ export function AiProfileSections({ profile, isLoading }: AiProfileSectionsProps
           <View style={styles.servingGrid}>
             {!!serving.temperature && (
               <InfoCell
-                label={t("aiProfile.serving.temperature", "Temperatura")}
+                label={t("aiProfile.serving.temperature")}
                 value={serving.temperature}
                 art={servingArt && <ServingArt box="temperature" serving={servingArt} />}
               />
             )}
             {!!serving.glassware && (
               <InfoCell
-                label={t("aiProfile.serving.glassware", "Copa")}
+                label={t("aiProfile.serving.glassware")}
                 value={serving.glassware}
                 art={servingArt && <ServingArt box="glassware" serving={servingArt} />}
               />
             )}
             {!!serving.decanting && (
               <InfoCell
-                label={t("aiProfile.serving.decanting", "Decantación")}
+                label={t("aiProfile.serving.decanting")}
                 value={serving.decanting}
                 art={servingArt && <ServingArt box="decanting" serving={servingArt} />}
               />
             )}
             {!!serving.agingPotential?.trim() && (
               <InfoCell
-                label={t("aiProfile.serving.aging", "Potencial de guarda")}
+                label={t("aiProfile.serving.aging")}
                 value={serving.agingPotential}
                 art={servingArt && <ServingArt box="aging" serving={servingArt} />}
               />
@@ -268,7 +269,7 @@ export function AiProfileSections({ profile, isLoading }: AiProfileSectionsProps
       {/* Ideal Occasions */}
       {!!profile.idealOccasions?.length && (
         <Card style={styles.card} elevation="sm" radius={radii["2xl"]}>
-          <Text style={styles.sectionTitle}>{t("aiProfile.idealOccasions", "Ocasiones ideales")}</Text>
+          <Text style={styles.sectionTitle}>{t("aiProfile.idealOccasions")}</Text>
           <TagRow tags={profile.idealOccasions} color="sky" />
         </Card>
       )}

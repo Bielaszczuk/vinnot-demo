@@ -13,6 +13,8 @@ export function useWineSearch(
   page = 0,
   pageSize = 20,
   enabled = true,
+  /** A picker that lists nothing until something is typed: no request without at least two settled characters. */
+  requireSearch = false,
 ) {
   const debouncedSearch = useDebounce(search, 400)
   const trimmedSearch = debouncedSearch.trim()
@@ -20,7 +22,7 @@ export function useWineSearch(
   const mergedFilter: WineFilter = { ...filter, search: effectiveSearch }
 
   return useQuery<WinesResult>({
-    enabled,
+    enabled: enabled && (!requireSearch || effectiveSearch !== undefined),
     queryKey: queryKeys.wines.search({ ...mergedFilter, page, pageSize }),
     queryFn: () => winesService.getWines(mergedFilter, page, pageSize),
     placeholderData: keepPreviousData,

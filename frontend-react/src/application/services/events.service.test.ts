@@ -122,6 +122,10 @@ describe('eventsService', () => {
     expect(eventsClient.reviewRegistration).toHaveBeenCalledWith('event-1', 'registration-1', {
       action: 'APPROVE', paymentMethod: 'TRANSFER', organizerNote: 'ok',
     })
+    await eventsService.reviewRegistration('event-1', 'registration-1', 'REJECT', undefined, undefined, 'EVENT_FULL')
+    expect(eventsClient.reviewRegistration).toHaveBeenLastCalledWith('event-1', 'registration-1', {
+      action: 'REJECT', paymentMethod: undefined, organizerNote: undefined, organizerNoteCode: 'EVENT_FULL',
+    })
   })
 })
 

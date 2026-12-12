@@ -1,6 +1,7 @@
 package com.vinnot.wine.application.command.model;
 
 import com.vinnot.shared.application.command.Command;
+import com.vinnot.wine.domain.valueobject.GrapeComposition;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -32,6 +33,10 @@ import java.util.Set;
  * @param tanninScore    tannin score
  * @param bodyScore      body score
  * @param sweetnessScore sweetness score
+ * @param clearFields    nullable fields to remove, including grapeComposition and the vineyard altitude pair
+ * @param grapeComposition          each grape with its share; when present it also sets the grapes (#568)
+ * @param vineyardAltitudeMinMeters lowest altitude of the wine's own vineyards, in meters
+ * @param vineyardAltitudeMaxMeters highest altitude of the wine's own vineyards, in meters
  */
 public record UpdateWineCommand(
         UUID wineId,
@@ -56,8 +61,22 @@ public record UpdateWineCommand(
         Integer tanninScore,
         Integer bodyScore,
         Integer sweetnessScore,
-        Set<String> clearFields
+        Set<String> clearFields,
+        List<GrapeComposition.Share> grapeComposition,
+        Integer vineyardAltitudeMinMeters,
+        Integer vineyardAltitudeMaxMeters
 ) implements Command<Void> {
+    /** A command without grape shares or vineyard altitude. */
+    public UpdateWineCommand(UUID wineId, String name, UUID wineryId, String wineType, Integer vintage, String style,
+            List<String> grapes, List<String> allergens, String descriptionEs, String descriptionEn,
+            BigDecimal alcoholContent, Integer servingTempMin, Integer servingTempMax, BigDecimal priceMin,
+            BigDecimal priceMax, String imageUrl, Boolean isFeatured, Boolean isActive, Integer acidityScore,
+            Integer tanninScore, Integer bodyScore, Integer sweetnessScore, Set<String> clearFields) {
+        this(wineId, name, wineryId, wineType, vintage, style, grapes, allergens, descriptionEs, descriptionEn,
+                alcoholContent, servingTempMin, servingTempMax, priceMin, priceMax, imageUrl, isFeatured, isActive,
+                acidityScore, tanninScore, bodyScore, sweetnessScore, clearFields, null, null, null);
+    }
+
     public UpdateWineCommand(UUID wineId,
             String name,
             UUID wineryId,

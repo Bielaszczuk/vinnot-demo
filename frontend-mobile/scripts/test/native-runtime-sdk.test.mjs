@@ -25,7 +25,7 @@ for (const environment of ['development', 'production']) {
     assert.match(packageJson.dependencies.expo, /^[~^]58\./);
     // appVersion policy: every native change gets a new version, so older binaries (0.1.x on
     // SDK 54, 0.2.0 and 0.2.1 before later SDK 58 native patches) never receive these bundles.
-    assert.equal(exp.version, '0.2.2');
+    assert.equal(exp.version, '0.2.3');
     assert.deepEqual(exp.runtimeVersion, { policy: 'appVersion' });
     // The legacy architecture no longer exists, so the flag is gone rather than set.
     assert.equal(exp.newArchEnabled, undefined);

@@ -1,5 +1,6 @@
 import {
-  allowedRegistrationActions, canRegisterAgain, canStartOnlinePayment, registrationAvailability,
+  allowedRegistrationActions, canCancelRegistration, canRegisterAgain, canStartOnlinePayment, declinedPaymentAttempt, isPaidAdmission,
+  organizerNoteKey, registrationAvailability, takenSpots,
   registrationStatusTone, registrationSubmitKey, registrationSuccessKey,
 } from './eventRegistrationActions';
 import type { Event, EventRegistration } from './event.types';
@@ -90,5 +91,48 @@ describe('registration submit label', () => {
   it('keeps the payment label for paid events', () => {
     expect(registrationSubmitKey(event(1500, 'MANUAL'))).toBe('eventBooking.continueToPayment');
     expect(registrationSubmitKey(event(1500, 'AUTOMATIC'))).toBe('eventBooking.continueToPayment');
+  });
+});
+
+describe('attendee cancellation and organizer notes (#556)', () => {
+  it('never offers to cancel a confirmed, provider-verified paid admission', () => {
+    const paid = { status: 'CONFIRMED', externallyManagedPayment: true, paymentStatus: 'APPROVED' } as EventRegistration;
+    expect(canCancelRegistration(paid)).toBe(false);
+    expect(isPaidAdmission(paid)).toBe(true);
+  });
+
+  it('still offers to cancel free, pending and unpaid registrations, and nothing that ended', () => {
+    expect(canCancelRegistration({ status: 'CONFIRMED', paymentStatus: 'NOT_REQUIRED' } as EventRegistration)).toBe(true);
+    expect(canCancelRegistration({ status: 'AWAITING_PAYMENT', externallyManagedPayment: true, paymentStatus: 'PENDING' } as EventRegistration)).toBe(true);
+    expect(canCancelRegistration({ status: 'REQUESTED' } as EventRegistration)).toBe(true);
+    expect(canCancelRegistration({ status: 'CANCELLED' } as EventRegistration)).toBe(false);
+  });
+
+  it('translates the preset organizer reason by the registration status', () => {
+    expect(organizerNoteKey({ status: 'REJECTED', organizerNoteCode: 'EVENT_FULL' }))
+      .toBe('events.registrationManager.reasons.REJECT.EVENT_FULL');
+    expect(organizerNoteKey({ status: 'WAITLISTED', organizerNoteCode: 'GROUP_EXCEEDS_CAPACITY' }))
+      .toBe('events.registrationManager.reasons.WAITLIST.GROUP_EXCEEDS_CAPACITY');
+    expect(organizerNoteKey({ status: 'CONFIRMED', organizerNoteCode: 'EVENT_FULL' })).toBeNull();
+    expect(organizerNoteKey({ status: 'REJECTED', organizerNoteCode: null })).toBeNull();
+  });
+
+  it('counts held spots as taken', () => {
+    expect(takenSpots({ maxAttendees: 2, currentAttendees: 0, heldAttendees: 2, availableSpots: 0 })).toBe(2);
+    expect(takenSpots({ maxAttendees: null, currentAttendees: 3, heldAttendees: 1, availableSpots: null })).toBe(4);
+  });
+});
+
+describe('declined payment attempt', () => {
+  const awaiting = { status: 'AWAITING_PAYMENT', paymentStatus: 'PENDING', totalAmount: 50 };
+  it.each(['REJECTED', 'CANCELLED'] as const)('reports a %s last attempt while the registration still awaits payment', (attempt) => {
+    expect(declinedPaymentAttempt({ ...awaiting, lastPaymentAttemptStatus: attempt })).toBe(attempt);
+    expect(declinedPaymentAttempt({ ...awaiting, status: 'REQUESTED', lastPaymentAttemptStatus: attempt })).toBe(attempt);
+  });
+  it('reports nothing without a declined attempt or once the registration no longer awaits payment', () => {
+    expect(declinedPaymentAttempt({ ...awaiting, lastPaymentAttemptStatus: null })).toBeNull();
+    expect(declinedPaymentAttempt({ ...awaiting, lastPaymentAttemptStatus: 'PENDING' })).toBeNull();
+    expect(declinedPaymentAttempt({ status: 'EXPIRED', paymentStatus: 'PENDING', totalAmount: 50, lastPaymentAttemptStatus: 'REJECTED' })).toBeNull();
+    expect(declinedPaymentAttempt({ status: 'CONFIRMED', paymentStatus: 'APPROVED', totalAmount: 50, lastPaymentAttemptStatus: 'REJECTED' })).toBeNull();
   });
 });

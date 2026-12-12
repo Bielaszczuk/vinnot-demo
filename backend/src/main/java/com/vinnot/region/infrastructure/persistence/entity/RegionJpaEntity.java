@@ -36,4 +36,20 @@ public class RegionJpaEntity {
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
+
+    /** Average vineyard altitude in meters; null when the region has no reliable average. */
+    @Column(name = "average_altitude_m")
+    private Integer averageAltitudeMeters;
+
+    /** Lowest vineyard altitude in meters (#567); null until a reviewed research seed sets it. */
+    @Column(name = "altitude_min_m")
+    private Integer altitudeMinMeters;
+
+    /** Highest vineyard altitude in meters (#567). */
+    @Column(name = "altitude_max_m")
+    private Integer altitudeMaxMeters;
+
+    /** Typical vineyard altitude in meters (#567). */
+    @Column(name = "altitude_typical_m")
+    private Integer altitudeTypicalMeters;
 }

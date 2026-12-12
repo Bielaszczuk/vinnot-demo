@@ -1,5 +1,3 @@
-import { MyTicketsPage, MyTicketDetailsPage } from "@pages/events/MyTicketsPage"
-import { PaymentReturnPage } from "@pages/events/PaymentReturnPage"
 /**
  * Root application component — Stage 10: Testing, Polish, Performance & Handoff
  *
@@ -7,7 +5,8 @@ import { PaymentReturnPage } from "@pages/events/PaymentReturnPage"
  * wine module, event module, winery module, wine-routes module,
  * cellar module, partner module, admin module, and feedback overlays.
  *
- * Performance: heavy page modules use React.lazy + Suspense for code splitting.
+ * Performance: every page except the home and error pages uses React.lazy +
+ * Suspense for code splitting, so the entry bundle carries only the shell.
  * Guards and layout wrappers remain eagerly loaded (small footprint).
  *
  * Route structure:
@@ -52,17 +51,8 @@ import { PageLoader } from '@components/ui/PageLoader'
 import { RouteErrorBoundary } from '@components/ui/RouteErrorBoundary'
 import { TasteQuizPrompt } from '@components/features/tasteQuiz/TasteQuizPrompt'
 
-/* ── Auth pages (no shell) — eagerly loaded (small) ──────────────── */
-import { LoginPage } from '@pages/public/LoginPage'
-import { RegisterPage } from '@pages/public/RegisterPage'
-import { ForgotPasswordPage } from '@pages/public/ForgotPasswordPage'
-import { ResetPasswordPage } from '@pages/public/ResetPasswordPage'
-import { VerifyEmailPage } from '@pages/public/VerifyEmailPage'
-import { UnsubscribePage } from '@pages/public/UnsubscribePage'
-import { ConfirmEmailChangePage } from '@pages/public/ConfirmEmailChangePage'
-import { RegistrationPendingPage } from '@pages/public/RegistrationPendingPage'
-import { CompleteProfilePage } from '@pages/user/CompleteProfilePage'
 import { useAuth } from '@hooks/useAuth'
+import { useForgetSignOutOrigin } from '@hooks/useForgetSignOutOrigin'
 
 /* ── Public pages (inside shell) — eagerly loaded (small) ────────── */
 import { HomePage } from '@pages/public/HomePage'
@@ -77,6 +67,22 @@ import { LegalCentrePage } from '@pages/public/LegalCentrePage'
 import { CookieSettingsPage } from '@pages/public/CookieSettingsPage'
 
 /* ── Lazy loaded page modules (code-split per route group) ────────── */
+
+// Auth pages (no shell)
+const LoginPage = lazy(() => import('@pages/public/LoginPage').then(m => ({ default: m.LoginPage })))
+const RegisterPage = lazy(() => import('@pages/public/RegisterPage').then(m => ({ default: m.RegisterPage })))
+const ForgotPasswordPage = lazy(() => import('@pages/public/ForgotPasswordPage').then(m => ({ default: m.ForgotPasswordPage })))
+const ResetPasswordPage = lazy(() => import('@pages/public/ResetPasswordPage').then(m => ({ default: m.ResetPasswordPage })))
+const VerifyEmailPage = lazy(() => import('@pages/public/VerifyEmailPage').then(m => ({ default: m.VerifyEmailPage })))
+const UnsubscribePage = lazy(() => import('@pages/public/UnsubscribePage').then(m => ({ default: m.UnsubscribePage })))
+const ConfirmEmailChangePage = lazy(() => import('@pages/public/ConfirmEmailChangePage').then(m => ({ default: m.ConfirmEmailChangePage })))
+const RegistrationPendingPage = lazy(() => import('@pages/public/RegistrationPendingPage').then(m => ({ default: m.RegistrationPendingPage })))
+const CompleteProfilePage = lazy(() => import('@pages/user/CompleteProfilePage').then(m => ({ default: m.CompleteProfilePage })))
+
+// Ticket and payment return pages
+const MyTicketsPage = lazy(() => import('@pages/events/MyTicketsPage').then(m => ({ default: m.MyTicketsPage })))
+const MyTicketDetailsPage = lazy(() => import('@pages/events/MyTicketsPage').then(m => ({ default: m.MyTicketDetailsPage })))
+const PaymentReturnPage = lazy(() => import('@pages/events/PaymentReturnPage').then(m => ({ default: m.PaymentReturnPage })))
 
 // Wine pages
 const WineSearchPage = lazy(() => import('@pages/wines/WineSearchPage').then(m => ({ default: m.WineSearchPage })))
@@ -124,6 +130,7 @@ const AdminAppVersionsPage = lazy(() => import('@pages/admin/AdminAppVersionsPag
 const AdminSocialPostsPage = lazy(() => import('@pages/admin/AdminSocialPostsPage').then(m => ({ default: m.AdminSocialPostsPage })))
 const AdminReviewsPage = lazy(() => import('@pages/admin/AdminReviewsPage').then(m => ({ default: m.AdminReviewsPage })))
 const AdminWineSubmissionsPage = lazy(() => import('@pages/admin/AdminWineSubmissionsPage').then(m => ({ default: m.AdminWineSubmissionsPage })))
+const AdminCatalogSuggestionsPage = lazy(() => import('@pages/admin/AdminCatalogSuggestionsPage').then(m => ({ default: m.AdminCatalogSuggestionsPage })))
 
 import { ROLES } from '@config/roles'
 
@@ -138,6 +145,7 @@ function PageLoadingFallback() {
 function AppShellLayout() {
   const { user, isAuthenticated, isInitializing } = useAuth()
   const { pathname, search, hash } = useLocation()
+  useForgetSignOutOrigin()
   const publicInformation = pathname === '/legal' || pathname === '/contact'
     || pathname.startsWith('/legal/')
     || publicPages.some(page => publicPagePath(page.slug) === pathname)
@@ -200,21 +208,21 @@ const PaymentAccountPage = lazy(() => import('@pages/partner/PaymentAccountPage'
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/payments/return" element={<PaymentReturnPage />} />
+      <Route path="/payments/return" element={<Suspense fallback={<PageLoadingFallback />}><PaymentReturnPage /></Suspense>} />
       {isEventPaymentsEnabled() && <Route path="/partner/payments" element={<Suspense fallback={<PageLoadingFallback />}><PaymentAccountPage /></Suspense>} />}
       {isEventPaymentsEnabled() && <Route path="/partner/payments/callback" element={<Suspense fallback={<PageLoadingFallback />}><PaymentAccountPage /></Suspense>} />}
       {/* ── Auth routes — no layout shell ─────────────────────────── */}
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
-      <Route path="/register/success" element={<RegistrationPendingPage />} />
-      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-      <Route path="/reset-password" element={<ResetPasswordPage />} />
-      <Route path="/verify-email" element={<VerifyEmailPage />} />
-      <Route path="/unsubscribe" element={<UnsubscribePage />} />
-      <Route path="/confirm-email-change" element={<ConfirmEmailChangePage />} />
+      <Route path="/login" element={<Suspense fallback={<PageLoadingFallback />}><LoginPage /></Suspense>} />
+      <Route path="/register" element={<Suspense fallback={<PageLoadingFallback />}><RegisterPage /></Suspense>} />
+      <Route path="/register/success" element={<Suspense fallback={<PageLoadingFallback />}><RegistrationPendingPage /></Suspense>} />
+      <Route path="/forgot-password" element={<Suspense fallback={<PageLoadingFallback />}><ForgotPasswordPage /></Suspense>} />
+      <Route path="/reset-password" element={<Suspense fallback={<PageLoadingFallback />}><ResetPasswordPage /></Suspense>} />
+      <Route path="/verify-email" element={<Suspense fallback={<PageLoadingFallback />}><VerifyEmailPage /></Suspense>} />
+      <Route path="/unsubscribe" element={<Suspense fallback={<PageLoadingFallback />}><UnsubscribePage /></Suspense>} />
+      <Route path="/confirm-email-change" element={<Suspense fallback={<PageLoadingFallback />}><ConfirmEmailChangePage /></Suspense>} />
       <Route
         path="/complete-profile"
-        element={<ProtectedRoute><TermsGate><CompleteProfilePage /></TermsGate></ProtectedRoute>}
+        element={<ProtectedRoute><TermsGate><Suspense fallback={<PageLoadingFallback />}><CompleteProfilePage /></Suspense></TermsGate></ProtectedRoute>}
       />
 
       {/* ── All routes inside AppShell layout ─────────────────────── */}
@@ -239,8 +247,8 @@ function AppRoutes() {
         <Route path="timeout" element={<ServiceStatePage kind="timeout" />} />
 
         <Route element={<ProtectedLayout />}>
-        <Route path="my-tickets" element={<MyTicketsPage />} />
-        <Route path="my-tickets/:id" element={<MyTicketDetailsPage />} />
+        <Route path="my-tickets" element={<Suspense fallback={<PageLoadingFallback />}><MyTicketsPage /></Suspense>} />
+        <Route path="my-tickets/:id" element={<Suspense fallback={<PageLoadingFallback />}><MyTicketDetailsPage /></Suspense>} />
         {/* ── Catalog routes — session required ──────────────────── */}
         <Route path="wines" element={<Suspense fallback={<PageLoadingFallback />}><WineSearchPage /></Suspense>} />
         <Route path="wines/:id" element={<Suspense fallback={<PageLoadingFallback />}><WineDetailsPage /></Suspense>} />
@@ -286,6 +294,7 @@ function AppRoutes() {
           <Route path="admin/events" element={<Suspense fallback={<PageLoadingFallback />}><AdminEventsPage /></Suspense>} />
           <Route path="admin/routes" element={<Suspense fallback={<PageLoadingFallback />}><AdminRoutesPage /></Suspense>} />
           <Route path="admin/wine-submissions" element={<Suspense fallback={<PageLoadingFallback />}><AdminWineSubmissionsPage /></Suspense>} />
+          <Route path="admin/catalog-suggestions" element={<Suspense fallback={<PageLoadingFallback />}><AdminCatalogSuggestionsPage /></Suspense>} />
           <Route path="admin/publications" element={<Suspense fallback={<PageLoadingFallback />}><ReviewPublicationsPage /></Suspense>} />
           <Route path="admin/community" element={<Suspense fallback={<PageLoadingFallback />}><CommunityModerationPage /></Suspense>} />
           <Route path="admin/reviews" element={<Suspense fallback={<PageLoadingFallback />}><AdminReviewsPage /></Suspense>} />
@@ -315,7 +324,8 @@ export function App() {
   return (
     <AppProviders>
       <RouteScroll />
-      <AppRoutes />
+      {/* Pages outside the AppShell (sign-in, payment return, partner payments) recover here; shell pages keep the shell. */}
+      <RouteErrorBoundary><AppRoutes /></RouteErrorBoundary>
       <ToastContainer />
       <ConfirmDialog />
     </AppProviders>

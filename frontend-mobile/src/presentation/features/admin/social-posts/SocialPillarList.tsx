@@ -1,7 +1,8 @@
 /**
  * The content pillars (#510): localized name, weight, performance over the weighting window (measured posts,
  * views, interactions and the planner's factor) and two switches, Active (planned) and Approve automatically. The
- * auto-approval switch stays disabled while the pillar is inactive.
+ * auto-approval switch stays disabled while the pillar is inactive, and a notice says when auto-approval is off for
+ * the whole platform, so the switches are kept but approve nothing (#556).
  */
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -11,6 +12,7 @@ import { ToggleRow } from "@/presentation/components/ui/Switch";
 import {
   canSwitchAutoApprove,
   formatPillarFactor,
+  isAutoApproveGloballyOff,
   localizedName,
   type AdminContentPillar,
   type PillarSwitch,
@@ -50,8 +52,13 @@ export function SocialPillarList({
         {t("admin.socialPosts.pillars.heading")}
       </Text>
       <Text style={styles.help}>{t("admin.socialPosts.pillars.help")}</Text>
+      {!failed && !loading && isAutoApproveGloballyOff(pillars) && (
+        <View testID="social-pillars-auto-approve-off" style={styles.warning} accessibilityRole="summary">
+          <Text style={styles.warningText}>{t("admin.socialPosts.pillars.autoApproveGloballyOff")}</Text>
+        </View>
+      )}
       {failed ? (
-        <AdminQueryError retry={retry} />
+        <AdminQueryError compact retry={retry} />
       ) : loading ? (
         <Skeleton height={96} />
       ) : pillars.length === 0 ? (

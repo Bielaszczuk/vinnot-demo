@@ -65,7 +65,7 @@ en la cuenta (ver [Idioma y zona horaria](#idioma-y-zona-horaria)).
 | `GET /users/me/stats` | autenticado | estadísticas del principal |
 | `GET /auth/me` | autenticado | sesión/perfil actual |
 
-El perfil público incluye `id`, `username`, `fullName`, `avatarUrl`, `roles` y
+El perfil público incluye `id`, `username`, `fullName`, `avatarUrl` y
 `createdAt`, seguidos de los campos sociales de #541: `bio`, `tier` (la clave del
 sello), `followersCount`, `followingCount`, `reviewsCount`, `cellarCount` (`null`
 cuando la cava no es visible para quien consulta), `cellarVisible`, `following`
@@ -82,10 +82,13 @@ un rasgo; si no, `{structure, families, fromQuiz}`: `structure` con filas
 valor manual del miembro, `families` con filas `{family, percent}` para `FRUIT`,
 `FLORAL`, `HERBAL`, `SPICE`, `OAK` y `MINERAL`, de mayor a menor, y `fromQuiz`
 verdadero cuando algún valor mostrado vino del test de gustos porque faltaba el
-dato real; los puntajes del test informan `wines: 0`; ver
+dato real; los valores del test solo completan el perfil propio, así que para
+cualquier otra persona `tasteTraits` trae solo los valores reales y ajustados (o
+`null`) y `fromQuiz` es falso; los puntajes del test informan `wines: 0`; ver
 [Comunidad](../community/architecture.md#test-de-gustos) y
 [Paladar ajustable](../community/architecture.md#paladar-ajustable)). No
-incluye email, teléfono, flags de cuenta, la configuración de la cava, las
+incluye email, teléfono, roles (se quitaron en #556: listaban las cuentas del
+equipo), flags de cuenta, la configuración de la cava, las
 respuestas del test de gustos ni tokens. `GetPublicUserProfileQueryHandler`
 carga la cuenta (404 si no existe o está inactiva) y lee los campos sociales a
 través de `SocialProfilePort`, que implementa `CommunitySocialProfileAdapter`
@@ -288,7 +291,9 @@ respuesta es el wrapper de `UserResponse` actualizado. Los usuarios sin
 elección guardada leen `es` y `America/Argentina/Buenos_Aires` (defaults de
 V39). Web y mobile envían el idioma activo de la interfaz y la zona horaria del
 dispositivo después de cada login o restauración de sesión y cuando el usuario
-cambia de idioma; una sincronización fallida nunca bloquea esos flujos. Estos
+cambia de idioma; la web omite la actualización en una sesión restaurada cuando
+la cuenta ya guarda ese idioma y esa zona horaria. Una sincronización fallida
+nunca bloquea esos flujos. Estos
 valores son el idioma y la zona horaria del destinatario de notificaciones.
 
 ### Preferencias de notificaciones

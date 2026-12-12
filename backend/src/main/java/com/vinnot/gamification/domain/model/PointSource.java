@@ -1,44 +1,47 @@
 package com.vinnot.gamification.domain.model;
 
 /**
- * What a member earns points for (#455). Each source has its points, an optional per-source daily limit and
- * whether it counts toward the global daily cap (approved wine submissions do not).
+ * What a member earns points for (#455). Each source has its points, an optional per-source daily limit, whether it
+ * counts toward the global daily cap (approved wine submissions do not) and whether a revoked award can be earned again
+ * under the same key.
  */
 public enum PointSource {
     /** An approved review, once per wine. */
-    REVIEW(3, PointSource.UNLIMITED, true),
+    REVIEW(3, PointSource.UNLIMITED, true, true),
     /** A review note of at least {@link PointRules#LONG_NOTE_LENGTH} characters, once per wine. */
-    REVIEW_NOTE(2, PointSource.UNLIMITED, true),
+    REVIEW_NOTE(2, PointSource.UNLIMITED, true, true),
     /** A like received on a review; self-likes count too. */
-    LIKE_RECEIVED(1, 5, true),
+    LIKE_RECEIVED(1, 5, true, true),
     /** A comment on someone else's review. */
-    COMMENT(1, 3, true),
+    COMMENT(1, 3, true, true),
     /** A NEW wine submission approved into the catalogue; outside the daily cap. */
-    WINE_APPROVED(8, PointSource.UNLIMITED, false),
+    WINE_APPROVED(8, PointSource.UNLIMITED, false, true),
     /** A label scan with an exact wine match, once per wine. */
-    SCAN_MATCH(1, 3, true),
+    SCAN_MATCH(1, 3, true, true),
     /** A wine added to the cellar by hand, once per wine ever. */
-    CELLAR_ADD(1, 3, true),
+    CELLAR_ADD(1, 3, true, true),
     /** A confirmed event registration; revoked when it is cancelled, rejected or expires. */
-    EVENT_REGISTRATION(4, PointSource.UNLIMITED, true),
+    EVENT_REGISTRATION(4, PointSource.UNLIMITED, true, true),
     /** A profile with a photo and a first and last name, once. */
-    PROFILE_COMPLETE(5, PointSource.UNLIMITED, true),
+    PROFILE_COMPLETE(5, PointSource.UNLIMITED, true, true),
     /**
-     * A new follower with a verified email and at least one approved review (#541), once per follower; revoked when
-     * they unfollow or a block ends the follow.
+     * A new follower with a verified email and at least one approved review (#541), once per follower ever; revoked
+     * when they unfollow or a block ends the follow, and following again does not award it again.
      */
-    FOLLOWER_GAINED(1, 10, true);
+    FOLLOWER_GAINED(1, 10, true, false);
 
     private static final int UNLIMITED = -1;
 
     private final int points;
     private final int dailyLimit;
     private final boolean countsTowardDailyCap;
+    private final boolean awardableAgainAfterRevocation;
 
-    PointSource(int points, int dailyLimit, boolean countsTowardDailyCap) {
+    PointSource(int points, int dailyLimit, boolean countsTowardDailyCap, boolean awardableAgainAfterRevocation) {
         this.points = points;
         this.dailyLimit = dailyLimit;
         this.countsTowardDailyCap = countsTowardDailyCap;
+        this.awardableAgainAfterRevocation = awardableAgainAfterRevocation;
     }
 
     public int points() {
@@ -47,6 +50,14 @@ public enum PointSource {
 
     public boolean countsTowardDailyCap() {
         return countsTowardDailyCap;
+    }
+
+    /**
+     * Whether a revoked award can be earned again under the same key. When it cannot, the key is spent once it was
+     * awarded, so repeating the action neither awards again nor uses up the daily limits.
+     */
+    public boolean awardableAgainAfterRevocation() {
+        return awardableAgainAfterRevocation;
     }
 
     /**

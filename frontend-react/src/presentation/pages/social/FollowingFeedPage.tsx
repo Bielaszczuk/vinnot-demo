@@ -4,6 +4,7 @@ import { Icon } from '@components/ui/Icon'
 import { LinkButton } from '@components/ui/LinkButton'
 import { PageLoader } from '@components/ui/PageLoader'
 import { Pagination } from '@components/ui/Pagination'
+import { QueryErrorState } from '@components/ui/QueryErrorState'
 import { SocialReviewCard } from '@components/features/social/SocialReviewCard'
 import { useFollowingFeedViewModel } from './useFollowingFeedViewModel'
 
@@ -21,7 +22,7 @@ export function FollowingFeedPage() {
       {vm.isLoading ? (
         <PageLoader compact />
       ) : vm.isError ? (
-        <p className="text-sm text-gray-500">{t('social.loadError')}</p>
+        <QueryErrorState error={vm.error} onRetry={vm.retry} />
       ) : !feed || feed.items.length === 0 ? (
         <EmptyState
           illustration="community"

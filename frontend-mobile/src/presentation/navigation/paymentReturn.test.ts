@@ -1,4 +1,5 @@
 import { paymentReturnDestination } from "./paymentReturn";
+import { paymentReturnNavigation } from "@/application/services/paymentReturnNavigation";
 const id = "11111111-1111-4111-8111-111111111111";
 it("normalizes only known payment callbacks and strips untrusted payment status", () => {
   expect(
@@ -23,3 +24,22 @@ it.each([
 ])("rejects malformed payment return %s", (path) =>
   expect(paymentReturnDestination(path)).toBe("/my-tickets"),
 );
+
+// QM3-14: the web callback reopens the app with result=error when linking failed.
+it("returns a failed Mercado Pago link to the event screen and reports the failure", () => {
+  const failure = jest.fn();
+  const unsubscribe = paymentReturnNavigation.onLinkFailure(failure);
+  expect(paymentReturnDestination("vinnot://payments/connected?result=error")).toBe("/partner/events");
+  expect(paymentReturnDestination("/payments/connected?result=error")).toBe("/partner/events");
+  expect(failure).toHaveBeenCalledTimes(2);
+
+  expect(paymentReturnDestination("vinnot://payments/connected")).toBe("/partner/events");
+  expect(paymentReturnDestination("vinnot://payments/connected?result=success")).toBe("/partner/events");
+  expect(failure).toHaveBeenCalledTimes(2);
+  unsubscribe();
+});
+
+it.each(["vinnot://payments/connected?result=error&next=evil", "vinnot://payments/connected/evil?result=error",
+  "vinnot://payments/connected?result=error#x"])("ignores a forged connect return %s", (path) => {
+  expect(paymentReturnDestination(path)).toBeNull();
+});

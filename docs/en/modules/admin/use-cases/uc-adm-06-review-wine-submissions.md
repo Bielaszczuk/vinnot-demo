@@ -38,7 +38,7 @@
 
 - Only submissions under review can be decided.
 - A submission without a photo (reason `LABEL_PHOTO_MISSING`) can be approved as new, and the wine is published without an image.
-- The reason is required, up to 500 characters.
+- The reason is a required preset code that explains the decision; only `OTHER` keeps an optional note of up to 500 characters ([accepted codes](../../wines/submissions.md#administrative-decisions)).
 - The person who proposed it gets an email with the outcome.
 - The full proposed-wine flow is in [Proposed wines](../../wines/submissions.md).
 

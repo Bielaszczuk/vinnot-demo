@@ -1,6 +1,7 @@
 import { validateEventDraft } from "@domain/event/eventEditor"
 import { z } from 'zod'
-import type { EventStatus, EventType } from '@domain/event/event.types'
+import { toDatetimeLocal } from '@utils/dateTime'
+import { EVENT_TYPES, type EventStatus } from '@domain/event/event.types'
 
 const optionalNumber = (value: unknown) => value === "" || value == null ? null : value
 
@@ -8,10 +9,7 @@ export const createEventFormSchema = (translate: (key: string) => string) => z.o
   title: z.string().trim(),
   pricingMode: z.enum(['FREE', 'PAID']).optional(),
   description: z.string().nullable(),
-  type: z.enum([
-    'TASTING', 'FESTIVAL', 'TOUR', 'WORKSHOP', 'CLASS',
-    'DINNER', 'PAIRING', 'COMPETITION', 'FAIR', 'HARVEST', 'OTHER',
-  ] as const),
+  type: z.enum(EVENT_TYPES),
   status: z.enum([
     'DRAFT', 'PUBLISHED', 'CANCELLED', 'COMPLETED', 'POSTPONED', 'SOLD_OUT',
   ] as const),
@@ -98,38 +96,24 @@ export function createEventFormDefaultValues(): EventFormData {
   }
 }
 
-export const EVENT_TYPES: { value: EventType; label: string }[] = [
-  { value: 'TASTING', label: 'Degustación' },
-  { value: 'FESTIVAL', label: 'Festival' },
-  { value: 'TOUR', label: 'Tour' },
-  { value: 'WORKSHOP', label: 'Taller' },
-  { value: 'CLASS', label: 'Clase' },
-  { value: 'DINNER', label: 'Cena' },
-  { value: 'PAIRING', label: 'Maridaje' },
-  { value: 'COMPETITION', label: 'Competencia' },
-  { value: 'FAIR', label: 'Feria' },
-  { value: 'HARVEST', label: 'Vendimia' },
-  { value: 'OTHER', label: 'Otro' },
-]
-
 /** Cancelling is not a status choice: it only happens through the cancel dialog, with a reason. */
-export const STATUS_OPTIONS: { value: EventStatus; label: string; disabled?: boolean }[] = [
-  { value: 'DRAFT', label: 'Borrador' },
-  { value: 'PUBLISHED', label: 'Publicado' },
-  { value: 'COMPLETED', label: 'Completado' },
+export const STATUS_OPTIONS: { value: EventStatus; disabled?: boolean }[] = [
+  { value: 'DRAFT' },
+  { value: 'PUBLISHED' },
+  { value: 'COMPLETED' },
 ]
 
-/** An already cancelled event still shows its status, as a choice that cannot be picked. */
-export function editorStatusOptions(current: EventStatus | undefined) {
-  return current === 'CANCELLED'
-    ? [...STATUS_OPTIONS, { value: 'CANCELLED' as EventStatus, label: 'Cancelado', disabled: true }]
-    : STATUS_OPTIONS
-}
+/** Saved statuses from which an event can be marked completed: only an event that was offered. */
+const COMPLETABLE_FROM: readonly EventStatus[] = ['PUBLISHED', 'SOLD_OUT', 'POSTPONED']
 
-export function toDatetimeLocal(date: Date | string | null | undefined): string {
-  if (!date) return ''
-  const converted = new Date(date)
-  if (isNaN(converted.getTime())) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${converted.getFullYear()}-${pad(converted.getMonth() + 1)}-${pad(converted.getDate())}T${pad(converted.getHours())}:${pad(converted.getMinutes())}`
+/**
+ * Statuses the editor may offer. A new event or a draft offers draft or published; completed is offered only
+ * once the event was offered (published, sold out or postponed), matching the server rule (`CANNOT_COMPLETE`).
+ * Completed and cancelled are final, so such an event only shows its status, as a choice that cannot be changed;
+ * a postponed event keeps its status available so the select never shows a wrong value.
+ */
+export function editorStatusOptions(current: EventStatus | undefined): { value: EventStatus; disabled?: boolean }[] {
+  if (current === 'COMPLETED' || current === 'CANCELLED') return [{ value: current, disabled: true }]
+  if (!current || !COMPLETABLE_FROM.includes(current)) return STATUS_OPTIONS.filter((option) => option.value !== 'COMPLETED')
+  return current === 'POSTPONED' ? [...STATUS_OPTIONS, { value: 'POSTPONED' }] : STATUS_OPTIONS
 }

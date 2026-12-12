@@ -29,6 +29,7 @@ it("preserves failed submissions and reuses their identity, without duplicate se
     await result.current.submit();
   });
   expect(result.current.error).toBe("invalid");
+  expect(result.current.fieldErrors).toEqual(["name", "email", "message"]);
   expect(supportService.submit).not.toHaveBeenCalled();
   act(() => {
     result.current.setForm(valid);
@@ -132,4 +133,12 @@ it("honours the server retry deadline without losing the draft", async () => {
   } finally {
     jest.useRealTimers();
   }
+});
+
+it("points at no field before the first try and clears each one as it is fixed", async () => {
+  const { result } = renderHook(() => useSupportForm());
+  expect(result.current.fieldErrors).toEqual([]);
+  await act(async () => { await result.current.submit(); });
+  act(() => { result.current.setForm({ ...valid, email: "bad" }); });
+  expect(result.current.fieldErrors).toEqual(["email"]);
 });

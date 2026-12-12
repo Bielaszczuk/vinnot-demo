@@ -46,6 +46,20 @@ it("keeps the empty events message when there is simply nothing nearby", () => {
   expect(view.queryByText("Retry")).toBeNull();
 });
 
+it("explains why the location helps and offers to turn it on instead of saying nothing is nearby", () => {
+  const onPress = jest.fn();
+  const onSeeAll = jest.fn();
+  const view = render(<HomeEventsSection {...common} onSeeAll={onSeeAll} eventsLoading={false} homeEvents={[]}
+    locationAction={{ label: "location.enable", onPress }} onEventPress={jest.fn()} />);
+  expect(view.queryByText("home.events.emptyTitle")).toBeNull();
+  expect(view.getByText("home.events.locationTitle")).toBeTruthy();
+  expect(view.getByText("home.events.locationBody")).toBeTruthy();
+  fireEvent.press(view.getByText("location.enable"));
+  expect(onPress).toHaveBeenCalledTimes(1);
+  fireEvent.press(view.getByText("home.events.explore"));
+  expect(onSeeAll).toHaveBeenCalledTimes(1);
+});
+
 it("shows a retry when wine routes fail to load", () => {
   const onRetry = jest.fn();
   const view = render(<HomeRoutesSection {...common} routesLoading={false} routes={[]}

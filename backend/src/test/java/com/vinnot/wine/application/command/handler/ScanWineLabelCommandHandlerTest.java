@@ -521,9 +521,12 @@ class ScanWineLabelCommandHandlerTest {
         var localRelease = new CountDownLatch(1);
         var recognitionStarted = new CountDownLatch(1);
         var localSawRecognition = new AtomicBoolean();
+        // The handler answers before the slow local lookup records what it saw, so the test waits for that record.
+        var localRecorded = new CountDownLatch(1);
         when(catalogMatcher.match(any(), any(), any()))
                 .thenAnswer(invocation -> {
                     localSawRecognition.set(recognitionStarted.await(5, TimeUnit.SECONDS));
+                    localRecorded.countDown();
                     localRelease.await(5, TimeUnit.SECONDS);
                     return noMatch();
                 })
@@ -538,6 +541,7 @@ class ScanWineLabelCommandHandlerTest {
             assertThat(localRelease.getCount()).isEqualTo(1);
             localRelease.countDown();
         });
+        assertThat(localRecorded.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(localSawRecognition).isTrue();
         verify(metricsPort).recordScan(eq(WineLabelScanResponse.Outcome.EXACT_MATCH), any(Duration.class), eq(true));
     }

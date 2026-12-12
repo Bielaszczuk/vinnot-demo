@@ -70,4 +70,23 @@ describe('FollowListPage', () => {
     mount('/users/u2/following')
     expect(await screen.findByText('social.followingEmpty')).toBeInTheDocument()
   })
+
+  it('keeps a whole title and says the person is not available when the profile is missing', async () => {
+    vi.mocked(usersService.getUserProfile).mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }))
+    vi.mocked(socialService.followers).mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }))
+    mount('/users/u9/followers')
+    expect(await screen.findByText('social.notFound')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'social.counters.followers' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /common.retry/ })).toBeNull()
+  })
+
+  it('offers a retry when the list could not load', async () => {
+    vi.mocked(socialService.following)
+      .mockRejectedValueOnce(Object.assign(new Error('Network Error'), { status: 0, code: 'NETWORK_ERROR' }))
+      .mockResolvedValue({ items: [userFixture({ id: 'u4', displayName: 'Sol' })], page: 0, totalItems: 1, totalPages: 1 })
+    mount('/users/u2/following')
+    fireEvent.click(await screen.findByRole('button', { name: /common.retry/ }))
+    expect(await screen.findByText('Sol')).toBeInTheDocument()
+  })
 })
+

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import type { WineSubmissionResult } from "@/domain/wine/wine.types";
+import { mapWineScanResult } from "@/domain/wine/wine.mappers";
 import { WineSubmissionForm } from "./WineSubmissionForm";
 
 const mockSubmit = jest.fn();
@@ -52,19 +53,26 @@ jest.mock("@/presentation/components/ui/Button", () => {
   };
 });
 jest.mock("@/presentation/components/ui/TextField", () => {
-  const { TextInput } = jest.requireActual<typeof import("react-native")>("react-native");
+  const { Text, TextInput } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
     TextField: ({
       label,
       value,
       onChangeText,
       onBlur,
+      error,
     }: {
       label: string;
       value: string;
       onChangeText: (value: string) => void;
       onBlur?: () => void;
-    }) => <TextInput accessibilityLabel={label} value={value} onChangeText={onChangeText} onBlur={onBlur} />,
+      error?: string;
+    }) => (
+      <>
+        <TextInput accessibilityLabel={label} value={value} onChangeText={onChangeText} onBlur={onBlur} />
+        {error ? <Text>{error}</Text> : null}
+      </>
+    ),
   };
 });
 
@@ -267,10 +275,42 @@ it("sends a wine without a photo and tells the person a moderator will check it"
   expect(view.getByText("scan.submissionForm.noPhotoNotice")).toBeTruthy();
   expect(view.getByText("scan.submissionForm.descriptionNoPhoto")).toBeTruthy();
   expect(view.queryByText("scan.submissionForm.description")).toBeNull();
+  // No automatic-validation promise beside the "an administrator checks it" notice.
+  expect(view.queryByText("scan.submissionForm.notice")).toBeNull();
   fireEvent.changeText(view.getByLabelText("scan.submissionForm.wineName"), "New wine");
   fireEvent.changeText(view.getByLabelText("scan.submissionForm.wineryName"), "Winery");
   fireEvent.press(view.getByText("scan.submissionForm.submit"));
 
   await waitFor(() => expect(mockSubmit).toHaveBeenCalledWith(expect.objectContaining({ imageUri: null })));
   expect(mockRetain).not.toHaveBeenCalledWith(null);
+});
+
+it("names the accepted range when the vintage or the alcohol is out of range", async () => {
+  const view = render(
+    <WineSubmissionForm imageUri="file:///label.jpg" extractedData={null} onCancel={jest.fn()} onComplete={jest.fn()} />,
+  );
+  expect(view.getByText("scan.submissionForm.notice")).toBeTruthy();
+  fireEvent.changeText(view.getByLabelText("scan.submissionForm.wineName"), "New wine");
+  fireEvent.changeText(view.getByLabelText("scan.submissionForm.wineryName"), "Winery");
+  fireEvent.changeText(view.getByLabelText("scan.submissionForm.vintage"), "1500");
+  fireEvent.changeText(view.getByLabelText("scan.submissionForm.alcoholContent"), "140");
+  fireEvent.press(view.getByText("scan.submissionForm.submit"));
+  await waitFor(() => expect(view.getByText("scan.submissionForm.vintageRange")).toBeTruthy());
+  expect(view.getByText("scan.submissionForm.alcoholRange")).toBeTruthy();
+  expect(mockSubmit).not.toHaveBeenCalled();
+});
+
+it.each([
+  [0, "0"],
+  [13.5, "13.5"],
+])("opens prefilled when the scan API sends the alcohol content %p as a number", (alcohol, shown) => {
+  const { extractedData } = mapWineScanResult({
+    confidence: 0.9,
+    extractedData: { wineName: "Sin alcohol", wineryName: "Bodega", alcoholContent: alcohol },
+  });
+  const view = render(
+    <WineSubmissionForm imageUri="file:///label.jpg" extractedData={extractedData} onCancel={jest.fn()} onComplete={jest.fn()} />,
+  );
+  expect(view.getByText("scan.submissionForm.title")).toBeTruthy();
+  expect(view.getByLabelText("scan.submissionForm.alcoholContent").props.value).toBe(shown);
 });

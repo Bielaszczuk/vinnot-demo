@@ -162,7 +162,7 @@ the limits, JVM options and connection pool of the base Compose file.
 
 | Container | Image | Pinning | Memory | CPU | Ports | User | Source |
 |---|---|---|---|---|---|---|---|
-| `caddy` | `caddy:2.11.6-alpine` | exact version and digest | 96 MiB | 0.20 | 80 and 443 published | the image default | [`docker-compose.yml`](../../../../infra/aws-low-cost/docker-compose.yml) |
+| `caddy` | `caddy:2.11.7-alpine` | exact version and digest | 96 MiB | 0.20 | 80 and 443 published | the image default | [`docker-compose.yml`](../../../../infra/aws-low-cost/docker-compose.yml) |
 | `backend` | `eclipse-temurin:25-jre` (Ubuntu) with the Spring Boot JAR | ECR digest; the base image by digest | 768 MiB | 1.05 | 8080 on the Compose network only | `vinnot`, unprivileged | [`Dockerfile`](../../../../backend/Dockerfile), [`docker-compose.yml`](../../../../infra/aws-low-cost/docker-compose.yml) |
 | `postgres` | `postgres:18.6-alpine` | exact version and digest | 384 MiB | 0.65 | not published | the image default | [`compose.postgres.yml`](../../../../infra/aws-low-cost/compose.postgres.yml) |
 | `migrate` (ephemeral) | the same backend image | approved digest | 384 MiB | 0.65 | none | `vinnot` | [`compose.production.yml`](../../../../infra/aws-low-cost/compose.production.yml) |
@@ -369,10 +369,10 @@ A runtime summary. The full list, with every dependency, is in the
 | Operating system | Amazon Linux 2023, kernel 6.18, x86_64 | verified in the AWS console on 2026-10-29 |
 | Docker Engine | Amazon Linux 2023 `docker` package, version not pinned | [`provision-host.sh`](../../../../infra/aws-low-cost/provision-host.sh) |
 | Docker Compose | v2.39.1, checksum-verified on install | [`provision-host.sh`](../../../../infra/aws-low-cost/provision-host.sh) |
-| Caddy | 2.11.6 | [`docker-compose.yml`](../../../../infra/aws-low-cost/docker-compose.yml) |
+| Caddy | 2.11.7 | [`docker-compose.yml`](../../../../infra/aws-low-cost/docker-compose.yml) |
 | PostgreSQL | 18.6 | [`compose.postgres.yml`](../../../../infra/aws-low-cost/compose.postgres.yml) |
 | Java | 25 (Eclipse Temurin JRE) | [`pom.xml`](../../../../backend/pom.xml), [`Dockerfile`](../../../../backend/Dockerfile) |
 | Spring Boot | 4.1.2, with Tomcat 11.0.27 | [`pom.xml`](../../../../backend/pom.xml) |
 | External probe | Lambda python3.13 | [`build-monitoring-stack.mjs`](../../../../scripts/build-monitoring-stack.mjs) |
 | Web | React 19.3.1 and Vite 8.3.5 | [`package.json`](../../../../frontend-react/package.json) |
-| App | Expo SDK 58, React Native 0.88.0, version 0.2.2, iOS 16.4 or later | [`package.json`](../../../../frontend-mobile/package.json), [`app.config.ts`](../../../../frontend-mobile/app.config.ts) |
+| App | Expo SDK 58, React Native 0.88.1, version 0.2.3, iOS 16.4 or later | [`package.json`](../../../../frontend-mobile/package.json), [`app.config.ts`](../../../../frontend-mobile/app.config.ts) |

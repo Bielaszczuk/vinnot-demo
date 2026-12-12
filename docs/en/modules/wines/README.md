@@ -37,7 +37,7 @@ yet. Creating and editing wines by the team lives in
 | Scanning | Answer within 18 seconds at most; the photo is not stored; text search, visual search and a vision-model pick among candidates | [`ScanWineLabelCommandHandler.java`](../../../../backend/src/main/java/com/vinnot/wine/application/command/handler/ScanWineLabelCommandHandler.java) |
 | Barcodes | A barcode confirmed (`CONFIRMED` verdicts) for one active wine by at least two members, and by more members than any other wine, answers the scan as an exact match without AI | [`JdbcWineBarcodeConfirmations.java`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/persistence/adapter/JdbcWineBarcodeConfirmations.java) |
 | Scan feedback | One verdict per scan (`CONFIRMED`, `CORRECTED`, `NOT_IN_CATALOG`); a corrected exact match files a catalog quality report and never edits the catalog | [`SubmitWineLabelScanFeedbackCommandHandler.java`](../../../../backend/src/main/java/com/vinnot/wine/application/command/handler/SubmitWineLabelScanFeedbackCommandHandler.java) |
-| Usage limits | Per user: 60 catalog requests per minute, 30 scans per hour and 10 proposals or photos per day | [`RateLimitPolicyResolver.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/security/RateLimitPolicyResolver.java) |
+| Usage limits | Per user: 60 catalog requests per minute and 1500 per day ([daily catalog quota](../../backend/architecture/security-and-authorization.md#daily-catalog-quota): beyond it, 429 and a signed-in account is locked), 30 scans per hour and 10 proposals or photos per day | [`RateLimitPolicyResolver.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/security/RateLimitPolicyResolver.java) |
 | Proposals | Published without review only when recognition, deduplication and moderation are safe | [Proposed wines](submissions.md) |
 
 ## States of a proposed wine
@@ -134,12 +134,16 @@ erDiagram
 
 `grape_types` and `wine_types` are reference catalogs with no direct relation:
 `wines.grapes` stores the grape names and `wines.wine_type` the type code.
+Since #568, `wines.grape_composition` (outside the diagram) keeps each grape's share
+when it is known, with the same names in the same order as `grapes`, and
+`wines.vineyard_altitude_min_m` / `_max_m` the altitude of the wine's own vineyards
+([database model](../../backend/data/database-model.md)).
 
-Label scanning adds three structures, outside the diagram:
+Search and label scanning add four structures, outside the diagram:
 
 | Table or column | Content |
 |---|---|
-| `V90` search functions | `catalog_search_unaccent` (an `IMMUTABLE` wrapper of `unaccent`) and the build functions of `wine_catalog_search`, which store unaccented, lower-cased text; rows indexed earlier are rewritten after startup by `CatalogSearchAccentNormalizer` |
+| `V90` search functions | `catalog_search_unaccent` (an `IMMUTABLE` wrapper of `unaccent`) and the build functions of the search read models `wine_catalog_search` and `wine_catalog_filter_search` (`V86`, text plus the filter attributes in one GIN index), which store unaccented, lower-cased text; rows indexed earlier are rewritten by `CatalogSearchAccentNormalizer`, first 60 s after startup and then every hour until a pass finds nothing left |
 | `wine_image_embeddings` (`V91`) | One vector per wine whose label image Vinnot hosts: `wine_id` (primary key, `ON DELETE CASCADE`), `image_url`, `model`, `dimensions`, `scale` and `embedding` (int8 bytes); partial index `idx_wines_hosted_label_image` on `wines` |
 | `wine_label_scans` (`V92`) | Adds `barcode`, `feedback` (`CONFIRMED`, `CORRECTED` or `NOT_IN_CATALOG`), `feedback_wine_id` and `feedback_at` |
 | `wine_barcode_confirmations` (`V92`) | One confirmation per member and barcode (primary key `(barcode, user_id)`, the latest wins) with `wine_id` and `confirmed_at` |

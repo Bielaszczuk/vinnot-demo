@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { UserProfileViewModel } from './useUserProfileViewModel'
-import { UserProfileHeroSection, UserProfileTabContent } from './UserProfileSections'
+import { UserProfileHeroSection, UserProfileTabContent, UserProfileTabNavigation } from './UserProfileSections'
 
 vi.mock('./UserProfileProfileTab', () => ({ UserProfileProfileTab: () => <p>tab:profile</p> }))
 vi.mock('./UserProfileStatsTab', () => ({ UserProfileStatsTab: () => <p>tab:stats</p> }))
@@ -62,5 +62,42 @@ describe('profile hero handle', () => {
     expect(screen.getByText('admin.users.roles.admin')).toBeInTheDocument()
     expect(screen.getByText('admin.users.roles.user')).toBeInTheDocument()
     expect(screen.queryByText('ADMIN')).toBeNull()
+  })
+})
+
+describe('profile tab navigation', () => {
+  const tabs = ['profile', 'stats', 'security', 'notifications', 'account'].map((key) => ({ key, label: key, icon: 'user' }))
+  const nav = (activeTab: string, setActiveTab = vi.fn()) =>
+    ({ t: (key: string) => key, tabs, activeTab, setActiveTab }) as unknown as UserProfileViewModel
+
+  it('exposes the tabs as a tablist with the selected tab and its panel', () => {
+    render(<><UserProfileTabNavigation vm={nav('security')} /><UserProfileTabContent vm={vm('security')} /></>)
+    expect(screen.getByRole('tablist', { name: 'profile.title' })).toBeInTheDocument()
+    const selected = screen.getByRole('tab', { name: 'security' })
+    expect(selected).toHaveAttribute('aria-selected', 'true')
+    expect(selected).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('tab', { name: 'stats' })).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('tab', { name: 'stats' })).toHaveAttribute('tabindex', '-1')
+    expect(screen.getByRole('tabpanel', { name: 'security' })).toHaveAttribute('id', selected.getAttribute('aria-controls'))
+  })
+
+  it('opens a tab on click and moves with the arrow, Home and End keys', () => {
+    const setActiveTab = vi.fn()
+    render(<UserProfileTabNavigation vm={nav('profile', setActiveTab)} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'account' }))
+    expect(setActiveTab).toHaveBeenLastCalledWith('account')
+    const list = screen.getByRole('tablist')
+    fireEvent.keyDown(list, { key: 'ArrowLeft' })
+    expect(setActiveTab).toHaveBeenLastCalledWith('account')
+    expect(screen.getByRole('tab', { name: 'account' })).toHaveFocus()
+    fireEvent.keyDown(list, { key: 'ArrowRight' })
+    expect(setActiveTab).toHaveBeenLastCalledWith('stats')
+    fireEvent.keyDown(list, { key: 'End' })
+    expect(setActiveTab).toHaveBeenLastCalledWith('account')
+    fireEvent.keyDown(list, { key: 'Home' })
+    expect(setActiveTab).toHaveBeenLastCalledWith('profile')
+    setActiveTab.mockClear()
+    fireEvent.keyDown(list, { key: 'Enter' })
+    expect(setActiveTab).not.toHaveBeenCalled()
   })
 })

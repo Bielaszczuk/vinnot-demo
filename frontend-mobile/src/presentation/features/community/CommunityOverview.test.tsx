@@ -34,3 +34,11 @@ it("does not display successful counts while loading or after failure and offers
   fireEvent.press(screen.getByRole("button"));
   expect(mockState.refetch).toHaveBeenCalledTimes(1);
 });
+
+// QM4-8: each number is read together with what it counts.
+it("reads each overview number with its label", () => {
+  render(<CommunityOverviewPanel />);
+  expect(screen.getByLabelText("community.waitingReports: 24")).toBeTruthy();
+  expect(screen.getByLabelText("community.closedReports: 5")).toBeTruthy();
+  expect(screen.getByLabelText("community.blockedUsers: 4")).toBeTruthy();
+});

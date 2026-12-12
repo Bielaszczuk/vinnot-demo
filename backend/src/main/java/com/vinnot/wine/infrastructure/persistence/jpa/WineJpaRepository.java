@@ -3,6 +3,7 @@ package com.vinnot.wine.infrastructure.persistence.jpa;
 import com.vinnot.wine.infrastructure.persistence.entity.WineJpaEntity;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -34,12 +35,12 @@ public interface WineJpaRepository extends JpaRepository<WineJpaEntity, UUID> {
     Page<WineJpaEntity> findByActiveTrueOrderByNameAsc(Pageable pageable);
 
     /**
-     * Finds featured active wines.
+     * Finds featured active wines, ordered by ID so offset pages are stable.
      *
      * @param pageable pagination info
      * @return page of featured wines
      */
-    Page<WineJpaEntity> findByFeaturedTrueAndActiveTrue(Pageable pageable);
+    Page<WineJpaEntity> findByFeaturedTrueAndActiveTrueOrderByIdAsc(Pageable pageable);
 
     /**
      * Finds top rated active wines.
@@ -47,8 +48,8 @@ public interface WineJpaRepository extends JpaRepository<WineJpaEntity, UUID> {
      * @param pageable pagination info
      * @return page of top rated wines
      */
-    @Query("SELECT w FROM WineJpaEntity w WHERE w.active = true ORDER BY w.ratingAverage DESC")
-    Page<WineJpaEntity> findTopRated(Pageable pageable);
+    @Query("SELECT w FROM WineJpaEntity w WHERE w.active = true ORDER BY w.ratingAverage DESC, w.id ASC")
+    Slice<WineJpaEntity> findTopRated(Pageable pageable);
 
     @Query("SELECT w FROM WineJpaEntity w LEFT JOIN FETCH w.countryEntity "
             + "LEFT JOIN FETCH w.regionEntity WHERE w.active = true AND w.ratingCount > 0 "
@@ -61,8 +62,8 @@ public interface WineJpaRepository extends JpaRepository<WineJpaEntity, UUID> {
      * @param pageable pagination info
      * @return page of recent wines
      */
-    @Query("SELECT w FROM WineJpaEntity w WHERE w.active = true ORDER BY w.createdAt DESC")
-    Page<WineJpaEntity> findRecent(Pageable pageable);
+    @Query("SELECT w FROM WineJpaEntity w WHERE w.active = true ORDER BY w.createdAt DESC, w.id ASC")
+    Slice<WineJpaEntity> findRecent(Pageable pageable);
 
     /**
      * Finds wines by winery ID.
@@ -73,19 +74,21 @@ public interface WineJpaRepository extends JpaRepository<WineJpaEntity, UUID> {
     List<WineJpaEntity> findByWineryIdAndActiveTrue(UUID wineryId);
 
     /**
-     * Finds similar wines by type, excluding the given wine.
+     * Finds the best rated wines of a type, excluding the given wine. The order is that of
+     * {@code idx_wines_active_type_rating} (V15), so the page is read from the index; without the page limit the
+     * statement loaded every active wine of the type, which with the 1.7M-wine catalog restarted the backend (#556).
      *
      * @param wineType  the wine type
      * @param excludeId the ID to exclude
-     * @param limit     max results
+     * @param pageable  the first page, sized to the requested limit
      * @return list of similar wines
      */
     @Query("SELECT w FROM WineJpaEntity w WHERE w.active = true AND w.wineType = :wineType "
-            + "AND w.id <> :excludeId ORDER BY w.ratingAverage DESC")
+            + "AND w.id <> :excludeId ORDER BY w.ratingAverage DESC, w.ratingCount DESC")
     List<WineJpaEntity> findSimilar(
             @Param("wineType") WineJpaEntity.WineTypeEnum wineType,
             @Param("excludeId") UUID excludeId,
-            @Param("limit") int limit
+            Pageable pageable
     );
 
     /**
@@ -94,8 +97,8 @@ public interface WineJpaRepository extends JpaRepository<WineJpaEntity, UUID> {
      * @param pageable pagination info
      * @return page of popular wines
      */
-    @Query("SELECT w FROM WineJpaEntity w WHERE w.active = true ORDER BY w.ratingCount DESC, w.ratingAverage DESC")
-    Page<WineJpaEntity> findPopular(Pageable pageable);
+    @Query("SELECT w FROM WineJpaEntity w WHERE w.active = true ORDER BY w.ratingCount DESC, w.ratingAverage DESC, w.id ASC")
+    Slice<WineJpaEntity> findPopular(Pageable pageable);
 
     /**
      * Finds recommended wines (featured and high rated).
@@ -104,7 +107,7 @@ public interface WineJpaRepository extends JpaRepository<WineJpaEntity, UUID> {
      * @return page of recommended wines
      */
     @Query("SELECT w FROM WineJpaEntity w WHERE w.active = true "
-            + "ORDER BY w.featured DESC, w.ratingAverage DESC, w.ratingCount DESC")
-    Page<WineJpaEntity> findRecommended(Pageable pageable);
+            + "ORDER BY w.featured DESC, w.ratingAverage DESC, w.ratingCount DESC, w.id ASC")
+    Slice<WineJpaEntity> findRecommended(Pageable pageable);
 
 }

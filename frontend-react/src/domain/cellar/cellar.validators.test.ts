@@ -1,32 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { addToCellarSchema, updateCellarEntrySchema } from './cellar.validators'
+import { CELLAR_NOTES_MAX_LENGTH, validateCellarNotes, validateCellarPrice } from './cellar.validators'
 
-describe('cellar validators', () => {
-  it('accepts valid optional metadata', () => {
-    expect(addToCellarSchema.safeParse({
-      wineId: 'wine-1', rating: 5, purchasePrice: 0, notes: null,
-    }).success).toBe(true)
+describe('validateCellarPrice', () => {
+  it('accepts no price, zero and a stored-size price', () => {
+    for (const value of [null, undefined, '', '0', 0, '1500.50', 99_999_999.99]) expect(validateCellarPrice(value)).toBeNull()
   })
 
-  it('rejects missing identity and invalid rating, price and notes', () => {
-    expect(addToCellarSchema.safeParse({ wineId: '' }).success).toBe(false)
-    expect(updateCellarEntrySchema.safeParse({ rating: 0 }).success).toBe(false)
-    expect(updateCellarEntrySchema.safeParse({ rating: 6 }).success).toBe(false)
-    expect(updateCellarEntrySchema.safeParse({ purchasePrice: -1 }).success).toBe(false)
-    expect(updateCellarEntrySchema.safeParse({ notes: 'x'.repeat(1001) }).success).toBe(false)
+  it('rejects a negative, an oversized and a non-numeric price', () => {
+    expect(validateCellarPrice('-5')).toBe('cellar.errors.priceNegative')
+    expect(validateCellarPrice(100_000_000)).toBe('cellar.errors.priceTooHigh')
+    expect(validateCellarPrice('abc')).toBe('cellar.errors.priceInvalid')
   })
+})
 
-  it('accepts a personal rating from 0.1 to 5.0 with one decimal at most', () => {
-    expect(updateCellarEntrySchema.safeParse({ rating: 0.1 }).success).toBe(true)
-    expect(addToCellarSchema.safeParse({ wineId: 'wine-1', rating: 3.6 }).success).toBe(true)
-    expect(updateCellarEntrySchema.safeParse({ rating: 2.15 }).success).toBe(false)
-    expect(updateCellarEntrySchema.safeParse({ rating: null }).success).toBe(true)
-  })
-
-  it('accepts an optional tasted vintage within the allowed years', () => {
-    expect(addToCellarSchema.safeParse({ wineId: 'wine-1', vintage: 2018 }).success).toBe(true)
-    expect(updateCellarEntrySchema.safeParse({ vintage: null }).success).toBe(true)
-    expect(addToCellarSchema.safeParse({ wineId: 'wine-1', vintage: 1799 }).success).toBe(false)
-    expect(updateCellarEntrySchema.safeParse({ vintage: 2101 }).success).toBe(false)
+describe('validateCellarNotes', () => {
+  it('accepts notes up to the limit and rejects longer ones', () => {
+    expect(validateCellarNotes(null)).toBeNull()
+    expect(validateCellarNotes('a'.repeat(CELLAR_NOTES_MAX_LENGTH))).toBeNull()
+    expect(validateCellarNotes('a'.repeat(CELLAR_NOTES_MAX_LENGTH + 1))).toBe('cellar.errors.notesTooLong')
   })
 })

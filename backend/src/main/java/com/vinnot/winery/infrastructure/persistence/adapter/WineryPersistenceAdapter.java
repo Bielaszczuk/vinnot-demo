@@ -87,7 +87,10 @@ public class WineryPersistenceAdapter implements WineryRepositoryPort {
 
     @Override
     public PageResult<Winery> search(String searchTerm, String country,
-                               String region, PageQuery pageQuery) {
+                               String region, PageQuery requestedPage) {
+        PageQuery pageQuery = Objects.isNull(requestedPage.sortBy())
+                ? PageQuery.of(requestedPage.page(), requestedPage.size(), "name", PageQuery.SortDirection.ASC)
+                : requestedPage;
         String normalizedSearchTerm = Objects.nonNull(searchTerm) && !searchTerm.isBlank()
                 ? searchTerm.trim()
                 : null;
@@ -99,8 +102,14 @@ public class WineryPersistenceAdapter implements WineryRepositoryPort {
         }
 
         return PageMapper.toPageResult(
-                jpaRepository.search(normalizedSearchTerm, country, region, PageMapper.toPageable(pageQuery))
+                jpaRepository.search(escapeLikeWildcards(normalizedSearchTerm), country, region,
+                                PageMapper.toPageable(pageQuery))
                         .map(WineryPersistenceMapper::toDomain));
+    }
+
+    /** Escapes the LIKE escape character and wildcards so the search term matches literally. */
+    private static String escapeLikeWildcards(String term) {
+        return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     @Override

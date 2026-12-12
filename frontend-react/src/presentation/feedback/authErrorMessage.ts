@@ -7,7 +7,6 @@ const businessMessages = new Map<string, string>([
   ['AUTH_FAILED', 'invalidCredentials'],
   ['EMAIL_NOT_VERIFIED', 'emailNotVerified'],
   ['ACCOUNT_LOCKED', 'accountRestricted'],
-  ['ACCOUNT_DISABLED', 'accountRestricted'],
   ['ACCOUNT_DEACTIVATED', 'accountDeactivated'],
   ['ACCOUNT_TEMPORARILY_LOCKED', 'temporarilyLocked'],
   ['EMAIL_ALREADY_EXISTS', 'emailTaken'],

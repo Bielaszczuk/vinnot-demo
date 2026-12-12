@@ -62,9 +62,7 @@ jest.mock("expo-router", () => ({
 }));
 
 jest.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string, fallback?: string) => fallback ?? key,
-  }),
+  useTranslation: () => ({ t: (key: string) => key }),
 }));
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -274,12 +272,12 @@ describe("wine comparison route", () => {
     expect(screen.getByTestId("remove-wine-A")).toBeTruthy();
     expect(screen.getByTestId("remove-wine-B")).toBeTruthy();
     // The remove action is translated, never hard-coded Spanish.
-    expect(screen.getByTestId("remove-wine-B").props.accessibilityLabel).toEqual({ label: expect.any(String) });
+    expect(screen.getByTestId("remove-wine-B").props.accessibilityLabel).toBe("compare.removeWine");
 
     fireEvent.press(screen.getByTestId("remove-wine-B"));
 
     expect(screen.getByTestId("comparison-search")).toBeTruthy();
-    expect(screen.getByText("Buscar vino B")).toBeTruthy();
+    expect(screen.getByText("compare.searchWineB")).toBeTruthy();
     expect(screen.queryByTestId("remove-wine-B")).toBeNull();
   });
 

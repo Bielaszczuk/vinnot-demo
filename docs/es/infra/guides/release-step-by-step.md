@@ -349,14 +349,18 @@ El script muestra cada paso y se detiene en el primer error:
 
 1. Se niega si falta un comando o un archivo, si otra operación de producción tiene el
    bloqueo, si `/opt/vinnot-prod/production-runtime-grants.sql` no coincide con el hash
-   indicado o si `flyway_schema_history` tiene filas fallidas.
+   indicado, si `flyway_schema_history` tiene filas fallidas o si una transacción de
+   `vinnot_prod` lleva más de 5 minutos abierta (muestra su pid, antigüedad y consulta:
+   terminarla, por ejemplo con `pg_terminate_backend(<pid>)`, y repetir el mismo comando).
 2. Backup previo con `vinnot-prod-backup.service`; exige que la marca del backup avance
    y muestra la clave en S3. La restauración está en
    [Backup y recuperación](../operations/backup-and-disaster-recovery.md).
 3. Login en el registro (`aws ecr get-login-password | docker login`) y descarga de la
    imagen.
 4. Login de un solo uso para `vinnot_prod_migrator`: una contraseña aleatoria que solo
-   vive en `migration.env`.
+   vive en `migration.env`. El rol mantiene `lock_timeout = '30s'`: una migración que no
+   consigue sus bloqueos en 30 s falla y PostgreSQL la revierte, en vez de frenar las
+   lecturas encoladas detrás; repetir la ventana cuando ya no haya bloqueo.
 5. Flyway migrate con el servicio `migrate`, mostrando toda su salida. El migrador vuelve
    a quedar bloqueado (`NOLOGIN PASSWORD NULL`) y `migration.env` se borra aunque la
    migración falle, y se verifica el bloqueo.
@@ -561,7 +565,7 @@ cd ../.. && git worktree remove ../vinnot-ota
 
 **1. Versión nueva** (en la rama del cambio, antes del PR):
 
-- Subir `version` en `frontend-mobile/app.config.ts` (por ejemplo `0.2.2` → `0.2.3`).
+- Subir `version` en `frontend-mobile/app.config.ts` (por ejemplo `0.2.3` → `0.2.4`).
 - Actualizar la versión esperada en `frontend-mobile/scripts/test/native-runtime-sdk.test.mjs`
   y `frontend-mobile/scripts/test/content-links.test.mjs`, y el párrafo de la versión en
   [Distribución móvil](../../frontend-mobile/guides/distribution.md).
@@ -702,14 +706,14 @@ npx eas-cli@25.3.0 update:republish --group <id-del-grupo-anterior>
 | El preflight se queda quieto varios minutos en un test de backend | Testcontainers perdió la conexión con su Postgres. Cortar el preflight (`Ctrl+C`) y volver a correrlo. |
 | El preflight se detiene con «Metro is running from …» | Metro corre desde la app de esta misma carpeta y el `npm ci` del preflight le borraría `node_modules`. Cortar Metro (`Ctrl+C`), correr el preflight y volver a abrirlo; o correr el preflight desde otro worktree. |
 | El simulador queda en el splash después de recargar | La app quedó esperando un bundle que Metro ya no sirve. Cerrarla con `xcrun simctl terminate booted com.vinnot.app.dev` y abrirla de nuevo; si se repite, reiniciar Metro con `npx expo start --clear`. |
-| El preflight falla en `expo-doctor` con versiones esperadas distintas | Expo publicó parches nuevos. Actualizarlos con `npx expo install --fix` implica build nativo (8.B). Si la entrega tiene que salir por OTA, se puede postergar agregando el paquete a `expo.install.exclude` en `frontend-mobile/package.json` y sacarlo en el próximo build nativo. Hoy están excluidos `react-native` (se espera 0.88.1, el proyecto usa 0.88.0) y, desde #489, los parches de SDK 58 `expo` 58.0.22, `expo-build-properties` 58.0.12, `expo-dev-client` 58.0.18, `expo-router` 58.0.29, `expo-updates` 58.0.20 y `react-native-screens` 4.30.1 y, desde #504, `expo-constants` 58.0.15, `expo-linking` 58.0.16, `expo-notifications` 58.1.8, `expo-splash-screen` 58.0.13, `jest-expo` 58.0.14 y `react-native-safe-area-context` 5.11.1 (el proyecto usa el parche o la versión menor anterior de cada uno). |
+| El preflight falla en `expo-doctor` con versiones esperadas distintas | Expo publicó parches nuevos. Actualizarlos con `npx expo install --fix` implica build nativo (8.B). Si la entrega tiene que salir por OTA, se puede postergar agregando el paquete a `expo.install.exclude` en `frontend-mobile/package.json` y sacarlo en el próximo build nativo. Hoy no hay ninguno excluido: el build nativo de #556 tomó `react-native` 0.88.1 (#484) y los parches de SDK 58 postergados en #489 y #504. |
 | `Local preflight requires Node 22` | `nvm use 22` y repetir. |
 | La validación de iOS en CI falla compilando `ExpoModulesJSI` | El runner tiene un Xcode más viejo que el que pide Expo. Revisar `DEVELOPER_DIR` y `runs-on` en `.github/workflows/ios-native-validation.yml`. |
 | `prepare` falla en su primer paso con `baseline_candidate_run_id ...` | El mensaje dice por qué: no es un `prepare` exitoso en `main`, el artefacto venció o no existe, o no es ancestro de `approved_sha`. Usar el último `prepare` publicado, o dejar el campo vacío para reconstruir todo. |
 | `publish` termina en verde con `Production publish stopped before the host` | Es lo esperado: el candidato necesita preparar el servidor. Paso 7, después `publish` con `host_prepared=true`. |
 | `publish` falla con `Schema history differs` o `Runtime files differ` | El servidor no estaba preparado para ese candidato (o el candidato se selló antes de que existiera el plan): paso 7. |
 | `publish` falla con `Baseline compatibility changed; operator reconciliation required` | El esquema, los archivos del servidor o `runtime.env` cambiaron desde el último release sin registrarse en `release-state/current.json`. Si se refrescó la configuración, paso 7.5; si cambió el esquema o los archivos, paso 7. |
-| `migrate-production.sh` se detiene con `REFUSED: ...` | No se migró nada; el mensaje nombra el requisito que falta (archivo, comando, hash de permisos, filas fallidas de Flyway, backup que no avanzó). Corregirlo y repetir el mismo comando. |
+| `migrate-production.sh` se detiene con `REFUSED: ...` | No se migró nada; el mensaje nombra el requisito que falta (archivo, comando, hash de permisos, filas fallidas de Flyway, una transacción abierta hace más de 5 minutos, backup que no avanzó). Corregirlo y repetir el mismo comando. |
 | `eas:update:production` rechaza la publicación | Leer el mensaje: commit fuera de `main`, cambios de backend sin publicar o `--api-revision` distinta de la de producción. |
 | El envío a App Store Connect sigue «Queued» | Cola gratuita de Expo, normal hasta unos 45 minutos. Estado en expo.dev › **Submissions**. |
 | El despliegue de `vinnot-docs` queda en cola o falla al clonar | Cancelar y reintentar en Cloudflare (paso 9). |

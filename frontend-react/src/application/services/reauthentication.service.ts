@@ -9,6 +9,19 @@ let pending: Pending | undefined
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach(listener => listener())
 
+/** The person closed the identity confirmation: the protected action did not run and nothing failed. */
+export class IdentityConfirmationCancelledError extends Error {
+  constructor() {
+    super('Identity confirmation cancelled')
+    this.name = 'IdentityConfirmationCancelledError'
+  }
+}
+
+/** True when an action stopped only because the person cancelled the identity confirmation. */
+export function isIdentityConfirmationCancelled(error: unknown): boolean {
+  return error instanceof IdentityConfirmationCancelledError
+}
+
 /** Presentation subscribes to a challenge; the transport receives only an opaque proof. */
 export const reauthenticationService = {
   subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
@@ -32,7 +45,7 @@ export const reauthenticationService = {
   cancel(): void {
     const challenge = pending
     pending = undefined
-    challenge?.reject(new Error('Identity confirmation cancelled'))
+    challenge?.reject(new IdentityConfirmationCancelledError())
     notify()
   },
 }

@@ -7,9 +7,11 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.Formula;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -54,6 +56,11 @@ public class EventJpaEntity {
 
     @Column(name = "location_city")
     private String locationCity;
+
+    /** The city for staff ordering: an empty or blank city counts as none, so it goes last. Read-only. */
+    @Formula("NULLIF(BTRIM(location_city), '')")
+    @Setter(AccessLevel.NONE)
+    private String locationCitySortKey;
 
     @Column(name = "location_region")
     private String locationRegion;

@@ -35,7 +35,7 @@
 
 ## Business rules
 
-- The search ignores case; it also takes a country filter, by name (`Argentina`, as the staff web and app send it) or by ISO code (`ar`), and a region-name filter; both filters ignore case.
+- The search ignores case but not accents (unlike the wine catalog search, "lopez" does not find "López"); it also takes a country filter, by name (`Argentina`, as the staff web and app send it) or by ISO code (`ar`), and a region-name filter; both filters ignore case.
 - The page size goes from 1 to 100; outside that range it answers 422 `INVALID_PAGINATION`.
 - The web has no winery list: each page is reached from wines and routes.
 

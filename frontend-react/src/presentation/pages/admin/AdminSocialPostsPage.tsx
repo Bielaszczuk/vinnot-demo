@@ -4,6 +4,7 @@
  *
  * Architecture: page → view-model hooks → query hooks → service → client → http
  */
+import { EmptyState } from '@components/ui/EmptyState'
 import { AdminBackLink } from '@components/features/admin/AdminBackLink'
 import { AdminPageHeader } from '@components/features/admin/AdminPageHeader'
 import { AdminQueryError } from '@components/features/admin/AdminQueryError'
@@ -87,7 +88,7 @@ export function AdminSocialPostsPage() {
 
         <section className={`${CARD} p-5`} aria-live="polite">
           {!vm.selectedId ? (
-            <p className="p-8 text-center text-sm text-gray-500">{t('admin.socialPosts.detail.empty')}</p>
+            <EmptyState compact illustration="community" title={t('admin.socialPosts.detail.empty')} />
           ) : vm.isDetailError ? (
             <AdminQueryError retry={vm.refetchDetail} />
           ) : vm.isDetailLoading || !vm.post ? (
@@ -100,6 +101,7 @@ export function AdminSocialPostsPage() {
               saving={vm.working}
               onChange={vm.updateDraft}
               onSlideChange={vm.updateSlide}
+              onSlideDesignChange={vm.updateSlideDesign}
               onAddSlide={vm.addSlide}
               onRemoveSlide={vm.removeSlide}
               onSave={vm.saveEdit}
@@ -113,13 +115,15 @@ export function AdminSocialPostsPage() {
               working={vm.working || schedule.busy}
               canRequestIllustration={vm.canRequestIllustration}
               rejecting={vm.rejecting}
-              reason={vm.reason}
+              rejectReason={vm.rejectReason}
+              rejectNote={vm.rejectNote}
               formatDate={vm.formatDate}
               formatNumber={publications.formatNumber}
               retryingNetwork={publications.retryingNetwork}
               onApprove={vm.approve}
               onStartReject={vm.startReject}
-              onReasonChange={vm.setReason}
+              onRejectReasonChange={vm.setRejectReason}
+              onRejectNoteChange={vm.setRejectNote}
               onConfirmReject={vm.confirmReject}
               onCancelReject={vm.cancelReject}
               onEdit={vm.startEdit}

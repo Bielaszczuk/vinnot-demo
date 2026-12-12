@@ -9,7 +9,8 @@ import jakarta.validation.constraints.Size;
 
 public record AcceptanceRequest(
         @NotBlank @Size(max = 40) String version,
-        @Pattern(regexp = "es|en") @NotNull String locale,
+        // es or en; any other value reaches LegalAgreementService, which answers 422 LEGAL_LOCALE_INVALID.
+        @NotNull @Size(max = 35) String locale,
         @Pattern(regexp = "[a-f0-9]{64}") @NotNull String contentHash,
         @AssertTrue boolean accepted) {
     public TermsSelection selection() {

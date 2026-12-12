@@ -1,9 +1,11 @@
 package com.vinnot.winery.application.command.handler;
 
+import com.vinnot.shared.domain.exception.BusinessRuleViolationException;
 import com.vinnot.shared.domain.exception.EntityNotFoundException;
 import com.vinnot.shared.domain.valueobject.Coordinates;
 import com.vinnot.winery.application.command.model.UpdateWineryCommand;
 import com.vinnot.winery.application.port.in.UpdateWineryUseCase;
+import com.vinnot.winery.application.port.out.WineryLocationReferencePort;
 import com.vinnot.winery.application.port.out.WineryRepositoryPort;
 import com.vinnot.winery.domain.model.Winery;
 import com.vinnot.winery.domain.valueobject.ContactInfo;
@@ -26,12 +28,19 @@ import com.vinnot.shared.domain.exception.DomainException;
 public class UpdateWineryCommandHandler implements UpdateWineryUseCase {
 
     private final WineryRepositoryPort wineryRepository;
+    private final WineryLocationReferencePort locationReferences;
 
     @Override
     @Transactional
     public void execute(UpdateWineryCommand command) {
         Winery winery = wineryRepository.findById(command.wineryId())
                 .orElseThrow(() -> new EntityNotFoundException("Winery", command.wineryId()));
+        if (Objects.nonNull(command.countryId()) && !locationReferences.countryExists(command.countryId())) {
+            throw new BusinessRuleViolationException("COUNTRY_NOT_FOUND", "The selected country does not exist");
+        }
+        if (Objects.nonNull(command.regionId()) && !locationReferences.regionExists(command.regionId())) {
+            throw new BusinessRuleViolationException("REGION_NOT_FOUND", "The selected region does not exist");
+        }
 
         FieldUpdates updates = new FieldUpdates(command.clearFields(), Set.of(
                 "descriptionEs", "descriptionEn", "regionId", "subregion", "address",

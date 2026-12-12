@@ -24,6 +24,7 @@ Event organizers and the Vinnot team have their own manuals; this one covers wha
 - [Wine routes and maps](#wine-routes-and-maps)
 - [Share and open links](#share-and-open-links)
 - [Choose your notifications](#choose-your-notifications)
+- [Follow people and your public profile](#follow-people-and-your-public-profile)
 - [Report or block](#report-or-block)
 - [Your account](#your-account)
 - [Help and contact](#help-and-contact)
@@ -309,7 +310,7 @@ The taste quiz is five illustrated questions that build a first taste profile wh
 > - Tap “Skip” on any question if you would rather not take it: the app does not offer it again, and you can take it later from your profile.
 > - If you leave while retaking the quiz, your previous answers are kept.
 > - Your taste card says “Based on your taste quiz” while the profile relies on the quiz. The taste wheel appears once you rate 5 wines; until then, a locked wheel with a padlock holds its place.
-> - The taste wheel is a flower of watercolor petals, one for each grape, style or region; the better you rated it, the longer the petal. It shows one thing at a time: “Grapes” (when it opens), “Styles” or “Regions”. Tap a petal, or its name below, to highlight it: the centre shows what it is, its average score and how many wines you rated. Tap it again to let go. Red grapes come in garnet and violet shades, white grapes in golds and greens, and rosé grapes in pinks.
+> - The taste wheel is a ring of watercolor wedges, one for each grape, style or region; the better you rated it, the further its wedge reaches toward the edge. It shows one thing at a time: “Grapes” (when it opens), “Styles” or “Regions”. Tap a wedge, or its name below, to highlight it: the centre shows what it is, its average score and how many wines you rated. Tap it again to let go. Red grapes come in garnet and violet shades, white grapes in golds and greens, and rosé grapes in pinks.
 > - If your answers cannot be saved, tap “Try again”: you do not need to answer again.
 
 ### Adjust your palate
@@ -372,6 +373,7 @@ You can fine-tune the structure of your palate (acidity, body, tannin and sweetn
 > - Returning from Mercado Pago does not confirm the payment: it is confirmed when Vinnot verifies it. If the receipt says it is pending, do not pay again.
 > - A registration already paid online cannot be cancelled from the app: contact the organizer to cancel it and request the refund.
 > - If the organizer cancels the event, your ticket says so and online payments are refunded.
+> - A ticket still awaiting payment offers “Pay with Mercado Pago” right there. When Mercado Pago declined or cancelled your last attempt, the ticket and your registration say “Payment declined” or “Payment cancelled” instead of “Pending”: you can pay again before the reservation expires.
 > - The 12-character reference identifies your ticket; there is no QR code.
 
 Use cases: [UC-EVT-01](../modules/events/use-cases/uc-evt-01-discover-events.md), [UC-EVT-02](../modules/events/use-cases/uc-evt-02-view-event.md), [UC-EVT-03](../modules/events/use-cases/uc-evt-03-register-for-event.md), [UC-EVT-04](../modules/events/use-cases/uc-evt-04-confirm-attendance.md), [UC-EVT-05](../modules/events/use-cases/uc-evt-05-cancel-registration.md), [UC-EVT-06](../modules/events/use-cases/uc-evt-06-my-tickets.md), [UC-PAY-01](../modules/payments/use-cases/uc-pay-01-pay-registration.md), [UC-PAY-02](../modules/payments/use-cases/uc-pay-02-checkout-return.md).
@@ -434,6 +436,39 @@ You decide which alerts you get by “Email” and by “App” in each category
 
 Use cases: [UC-NOT-01](../modules/notifications/use-cases/uc-not-01-manage-preferences.md), [UC-EVT-07](../modules/events/use-cases/uc-evt-07-event-area.md), [UC-NOT-06](../modules/notifications/use-cases/uc-not-06-receive-email.md).
 
+## Follow people and your public profile
+
+Follow the members whose taste interests you and read their new reviews on Home.
+
+### Open a public profile
+
+1. Tap the name or photo of a review's author, a row in a followers or following list, a suggestion or a review in your feed. Your own is in Profile → “My public profile”.
+2. The profile shows the photo, name, @username, seal and bio; the “Followers”, “Following”, “Reviews” and “Cellar wines” counters; “Follows you” when that member follows you; and the taste match with you as a percentage.
+3. Below are their taste profile and their reviews; the cellar tab shows their cellar when they share it with you.
+
+### Follow and unfollow
+
+1. Tap “Follow” on a profile, a list row or a suggestion. The button changes to “Following”.
+2. Tap “Following” to stop following.
+3. Tap the “Followers” or “Following” counter to see those lists.
+
+### Your feed and suggestions
+
+1. On Home, “From people you follow” shows the newest reviews of the people you follow. Tap “See all” to read every one.
+2. “People to follow” suggests up to ten members with at least five rated wines whose taste is close to yours, with their match and number of reviews.
+
+### Edit your public profile
+
+1. Tap “Edit profile” on your profile or on your public profile.
+2. Write a bio of up to 160 characters.
+3. In “Who can see your cellar?”, choose “Public”, “Followers only” or “Private”, and save.
+
+> - Following needs no approval. You cannot follow yourself, an inactive account or someone you blocked or who blocked you.
+> - Your notes and purchase prices are never shown. You always see your own cellar.
+> - The answers of your taste quiz, and anything derived from them, are only shown to you.
+
+Use cases: [UC-COM-05](../modules/community/use-cases/uc-com-05-follow-member.md), [UC-COM-06](../modules/community/use-cases/uc-com-06-view-public-profile.md), [UC-COM-07](../modules/community/use-cases/uc-com-07-view-follow-lists.md), [UC-COM-08](../modules/community/use-cases/uc-com-08-following-feed-and-suggestions.md), [UC-COM-09](../modules/community/use-cases/uc-com-09-edit-public-profile.md).
+
 ## Report or block
 
 If something breaks the community rules, you can report it. If you do not want to interact with someone, you can block them.
@@ -459,7 +494,7 @@ If something breaks the community rules, you can report it. If you do not want t
 
 > - Only the moderation team sees your identity and the report details.
 > - You cannot report your own content. You can send up to 10 reports per day. If something fails, the app tells you why: limit reached, too many attempts in a row or content that is no longer available.
-> - Blocking hides reviews, comments and profiles between both accounts and prevents new likes and comments. Events and routes stay visible.
+> - Blocking hides reviews, comments and profiles between both accounts, prevents new likes and comments and ends the follows in both directions. Events and routes stay visible.
 > - Closed reports disappear from the list after 90 days.
 > - To ask for a decision to be reviewed, write through Contact with the report reference.
 

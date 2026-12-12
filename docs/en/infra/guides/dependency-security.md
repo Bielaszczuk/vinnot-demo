@@ -117,8 +117,8 @@ untracked local files; review the diff before publication as well.
 ## Findings and exceptions
 
 The gate blocks by default and does not use `--ignore-unfixed`, `--vex` or
-suppressions. It recognizes only the hash-verified local mobile repairs described
-below. An unpatched high/critical advisory blocks until it is resolved, or until
+suppressions. It recognizes only the hash-verified local repairs and the reviewed,
+expiring temporary exception described below. An unpatched high/critical advisory blocks until it is resolved, or until
 an explicit exception is approved through review. Such an exception must identify
 the advisory, package, version, path/artifact, preconditions, non-applicability or
 mitigation evidence, owner, issue and expiration; never exclude a whole dependency
@@ -142,6 +142,38 @@ artifact and a dated advisory database, not a permanent guarantee.
 The npm locks use `source-map-js@1.2.2` and, on mobile, `compression@1.8.2` to fix
 GHSA-68fv-2mgg-jv7q and GHSA-vc2v-76pw-4v95 respectively with compatible patches.
 Mobile backport exceptions are not broadened.
+
+### Temporary exception: picomatch GHSA-fc5q-39xc-vjpf — #564
+
+`scripts/audit-npm-dependencies.mjs` lists the exception in
+`temporaryAdvisoryExceptions`:
+
+- **Advisory:** [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
+  (CVE-2026-112366, npm source 1247710), high: ReDoS through single-branch
+  repeated extglobs in picomatch `<=4.0.7`. It reached npm audit on 2026-11-17.
+  No fixed picomatch release exists, and none of the upstream fixes is merged.
+- **Packages, versions and paths:** only the reviewed install paths, each pinned
+  to its lockfile version:
+  - `frontend-react`: `node_modules/picomatch` 4.0.7.
+  - `frontend-mobile`: `node_modules/picomatch` 4.0.7, plus 2.3.2 under
+    `anymatch`, `jest-util`, `micromatch` and `readdirp`.
+  - `docs-site`: `node_modules/picomatch` 2.3.2.
+- **Why it does not apply:** picomatch runs only in build and test tooling
+  (Vite, Vitest, ESLint, Metro, Jest, micromatch/anymatch). It is not part of
+  the web bundle or the app. The globs it parses come from repository
+  configuration, never from user input.
+- **What the gate still enforces:**
+  - **Advisory fields:** any other advisory, severity, range or source blocks.
+  - **Install paths:** a different path or version blocks.
+  - **Projects:** a project the exception does not list blocks.
+  - **Mixed packages:** a package that also reaches a backported root still
+    needs the verified backport proof.
+  - **Report:** the decision file reports `exception: true` and keeps the raw
+    npm report.
+- **Owner and expiry:** the repository owner, issue #564. The exception expires
+  on 2026-12-31; from 2027-01-01 the gate blocks again. When picomatch
+  publishes a fixed version, upgrade and remove the exception; do not renew it
+  instead.
 
 ### Verified local security backports — #177 / PR #178
 

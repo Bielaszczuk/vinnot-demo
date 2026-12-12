@@ -27,7 +27,7 @@
 
 ## Alternative flows
 
-- 1a. Some value comes from the taste quiz: the card says so with "Based on your taste quiz" on the own profile or "Based on the taste quiz" on someone else's ([UC-COM-12](uc-com-12-take-taste-quiz.md)).
+- 1a. Some value comes from the taste quiz: only on the own profile, where the card says so with "Based on your taste quiz" ([UC-COM-12](uc-com-12-take-taste-quiz.md)).
 - 2a. The member rated fewer than five wines but has quiz traits or adjusted values: a compact notice with the emblem and a lock takes the wheel's place, and the traits are shown anyway.
 - 2b. There is no wheel and there are no traits: on someone else's profile the card shows only the locked state, explaining that the profile appears after five rated wines; on the own profile the lock sits next to "Structure" so the member can set it (3a).
 - 3a. A trait lacks enough data: the trait is left out; with no trait at all, the "Structure" section does not appear except on the own profile, which offers to adjust it ([UC-COM-13](uc-com-13-adjust-palate.md)).
@@ -39,10 +39,10 @@
 - The wines the member likes are their non-rejected reviews and their cellar ratings without a review rated at least 3.5, the 200 most recent, weighted by the rating.
 - A structure trait uses the catalog score or, when it is missing, the AI profile score; with fewer than three wines with data it is left out.
 - A family is the weighted share of wines with an AI profile that have at least one note of that family; a family at 0% is left out.
-- Each trait takes, in order, the hand-set value, the computed value and the completed quiz value; computed families replace the quiz families when they exist.
+- Each trait takes, in order, the hand-set value, the computed value and, on the own profile only, the completed quiz value; computed families replace the quiz families when they exist.
 - The level is low below 34, medium below 67 and high from 67.
 - The illustrations are decorative: the text carries the meaning.
-- The quiz answers never appear on the public profile.
+- The quiz answers never appear on the public profile, and other members see nothing derived from them: neither quiz scores nor quiz families.
 
 ## Diagram
 

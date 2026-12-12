@@ -82,3 +82,22 @@ it("keeps the iOS keyboard padding and leaves a visible field where it is", () =
     screen.unmount();
   });
 });
+
+it("scrolls back to the top banner each time a new form error arrives", () => {
+  withPlatform("ios", () => {
+    const layout = (error: string | null) => (
+      <AuthLayout heroTitle="Create account" heroSubtitle="Join" scrollToTopOn={error}>
+        <Text>Form</Text>
+      </AuthLayout>
+    );
+    const screen = render(layout(null));
+    const scroll = screen.UNSAFE_getByType(ScrollView).instance as unknown as ScrollViewInstance;
+    const scrollTo = jest.spyOn(scroll, "scrollTo").mockImplementation(() => undefined);
+    screen.rerender(layout("authErrors.emailAlreadyExists"));
+    expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: true });
+    scrollTo.mockClear();
+    screen.rerender(layout(null));
+    expect(scrollTo).not.toHaveBeenCalled();
+    screen.unmount();
+  });
+});

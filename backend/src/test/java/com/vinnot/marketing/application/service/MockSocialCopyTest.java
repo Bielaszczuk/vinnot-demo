@@ -3,6 +3,8 @@ package com.vinnot.marketing.application.service;
 import com.vinnot.marketing.domain.model.PostCopies;
 import com.vinnot.marketing.domain.model.PostCopy;
 import com.vinnot.marketing.domain.model.PostLanguage;
+import com.vinnot.marketing.domain.model.SlideLayout;
+import com.vinnot.marketing.domain.model.SpotKey;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -54,5 +56,17 @@ class MockSocialCopyTest {
         assertThat(copies.illustration()).isNotBlank().hasSizeLessThanOrEqualTo(PostCopy.ILLUSTRATION_MAX).contains("International Merlot Day");
         assertThat(copies.en().illustration()).isEqualTo(copies.es().illustration());
         assertThat(mock.write(MarketingFixtures.CURIOUS_FACT, null, LocalDate.of(2026, 11, 3)).illustration()).contains("Curious fact");
+    }
+
+    @Test
+    void theMockSlidesShowEveryLayoutInBothLanguages() {
+        PostCopies copies = mock.write(MarketingFixtures.CURIOUS_FACT, null, LocalDate.of(2026, 11, 3));
+        for (PostCopy copy : new PostCopy[] {copies.es(), copies.en()}) {
+            assertThat(copy.slides()).extracting(PostCopy.Slide::layout).containsExactly(SlideLayout.SPOT, SlideLayout.CHART, SlideLayout.VERSUS);
+            assertThat(copy.slides().get(0).spot()).isEqualTo(SpotKey.GLASS_RED);
+            assertThat(copy.slides().get(1).chart().rows()).hasSize(2);
+            assertThat(copy.slides().get(2).versusSpot()).isEqualTo(SpotKey.GRAPE_CABERNET_SAUVIGNON);
+        }
+        assertThat(copies.en().slides().get(1).chart().rows().get(0).label()).isEqualTo("Body");
     }
 }

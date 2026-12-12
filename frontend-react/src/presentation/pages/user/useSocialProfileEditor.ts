@@ -4,7 +4,7 @@ import { useAuth } from '@hooks/useAuth'
 import { useToast } from '@hooks/useToast'
 import { useUpdateSocialProfile } from '@hooks/queries/social/useUpdateSocialProfile'
 import { CELLAR_VISIBILITIES, type CellarVisibility } from '@domain/social/social.types'
-import { BIO_MAX_LENGTH } from '@domain/social/social.validators'
+import { BIO_MAX_LENGTH, bioLength, clampBio } from '@domain/social/social.validators'
 
 function errorCode(error: unknown): string | undefined {
   return typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : undefined
@@ -16,7 +16,9 @@ export function useSocialProfileEditor() {
   const { user } = useAuth()
   const { addToast } = useToast()
   const mutation = useUpdateSocialProfile()
-  const [bio, setBio] = useState(() => user?.bio ?? '')
+  const [bio, setBioText] = useState(() => user?.bio ?? '')
+  // Counted and cut in characters (code points) like the server, so 160 emoji fit and none is split.
+  const setBio = useCallback((value: string) => setBioText(clampBio(value)), [])
   const [cellarVisibility, setCellarVisibility] = useState<CellarVisibility>(() => user?.cellarVisibility ?? 'PUBLIC')
 
   const save = useCallback(async () => {
@@ -38,6 +40,7 @@ export function useSocialProfileEditor() {
     userId: user?.id,
     bio,
     setBio,
+    bioLength: bioLength(bio),
     bioMax: BIO_MAX_LENGTH,
     cellarVisibility,
     setCellarVisibility,

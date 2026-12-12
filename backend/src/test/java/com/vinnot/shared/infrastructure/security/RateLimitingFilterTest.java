@@ -242,6 +242,84 @@ class RateLimitingFilterTest {
     }
 
     @Test
+    void aPercentEncodedScanPathSpendsTheWineScanQuota() throws Exception {
+        RateLimitProperties properties = new RateLimitProperties();
+        properties.setWineScan(new RateLimitProperties.Limit(1, 1, Duration.ofHours(1)));
+        RateLimitingFilter filter = filter(properties, new ObjectMapper());
+
+        MockHttpServletResponse plain = execute(filter, "POST", "/api/wines/scan");
+        MockHttpServletResponse encoded = execute(filter, "POST", "/api/wines/%73can");
+
+        assertThat(plain.getStatus()).isEqualTo(200);
+        assertThat(encoded.getHeader("X-RateLimit-Limit")).isEqualTo("1");
+        assertThat(encoded.getStatus()).as("an encoded letter must not escape to the general policy").isEqualTo(429);
+    }
+
+    @Test
+    void aPercentEncodedScanPathIsDecodedAsUtf8WhateverTheRequestEncoding() throws Exception {
+        RateLimitProperties properties = new RateLimitProperties();
+        properties.setWineScan(new RateLimitProperties.Limit(1, 1, Duration.ofHours(1)));
+        RateLimitingFilter filter = filter(properties, new ObjectMapper());
+
+        MockHttpServletResponse plain = execute(filter, "POST", "/api/wines/scan");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/wines/%73can");
+        request.setContextPath("/api");
+        request.setRemoteAddr("203.0.113.7");
+        request.setCharacterEncoding("UTF-16");
+        MockHttpServletResponse encoded = new MockHttpServletResponse();
+        filter.doFilter(request, encoded, new MockFilterChain());
+
+        assertThat(plain.getStatus()).isEqualTo(200);
+        assertThat(encoded.getHeader("X-RateLimit-Limit"))
+                .as("the path is decoded as UTF-8, like Spring MVC, not with the body encoding")
+                .isEqualTo("1");
+        assertThat(encoded.getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    void aPercentEncodedLoginPathSpendsTheCredentialQuota() throws Exception {
+        RateLimitProperties properties = new RateLimitProperties();
+        properties.setCredential(new RateLimitProperties.Limit(1, 1, Duration.ofHours(1)));
+        ObjectMapper objectMapper = new ObjectMapper();
+        RateLimitingFilter filter = filter(properties, objectMapper);
+
+        MockHttpServletResponse plain = execute(filter, "POST", "/api/auth/login");
+        MockHttpServletResponse encoded = execute(filter, "POST", "/api/auth/%6Cogin");
+
+        assertThat(plain.getStatus()).isEqualTo(200);
+        assertThat(encoded.getStatus()).isEqualTo(429);
+        assertThat(objectMapper.readTree(encoded.getContentAsString()).get("path").asText())
+                .as("the error body keeps the path the client sent")
+                .isEqualTo("/api/auth/%6Cogin");
+    }
+
+    @Test
+    void aPercentEncodedCatalogPathCountsTowardTheDailyCatalogQuota() throws Exception {
+        RateLimitingFilter filter = filter(dailyCatalogQuotaOf(1), new ObjectMapper());
+        signIn("ROLE_USER");
+
+        MockHttpServletResponse plain = execute(filter, "GET", "/api/wines");
+        MockHttpServletResponse encoded = execute(filter, "GET", "/api/%77ines/" + UUID.randomUUID());
+
+        assertThat(plain.getStatus()).isEqualTo(200);
+        assertThat(encoded.getStatus()).isEqualTo(429);
+        assertThat(suspended).containsExactly(USER_ID);
+    }
+
+    @Test
+    void aMalformedEscapeFallsBackToTheGeneralPolicy() throws Exception {
+        RateLimitProperties properties = new RateLimitProperties();
+        properties.setGeneral(new RateLimitProperties.Limit(1, 1, Duration.ofMinutes(1)));
+        RateLimitingFilter filter = filter(properties, new ObjectMapper());
+
+        MockHttpServletResponse first = execute(filter, "GET", "/api/reference/%zz");
+        MockHttpServletResponse second = execute(filter, "GET", "/api/reference/wine-types");
+
+        assertThat(first.getStatus()).isEqualTo(200);
+        assertThat(second.getStatus()).isEqualTo(429);
+    }
+
+    @Test
     void healthAndVersionStayOutsideRateLimiting() throws Exception {
         RateLimitProperties properties = new RateLimitProperties();
         properties.setGeneral(new RateLimitProperties.Limit(1, 1, Duration.ofMinutes(1)));

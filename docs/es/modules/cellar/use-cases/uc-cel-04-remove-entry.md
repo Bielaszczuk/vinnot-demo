@@ -30,7 +30,7 @@
 
 - 2a. La persona cancela: no se elimina nada.
 - 4a. La entrada es de otra persona: la API responde 422 `CELLAR_ENTRY_OWNERSHIP`.
-- 4b. La entrada ya no existe: la API responde 404.
+- 4b. La entrada ya no existe: la API responde 404; la web avisa que el vino ya no estaba en la cava y la app lo cuenta como quitado; la cava se actualiza.
 
 ## Reglas de negocio
 

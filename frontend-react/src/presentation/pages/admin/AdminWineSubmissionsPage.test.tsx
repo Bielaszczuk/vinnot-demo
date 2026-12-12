@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { illustrations } from '@shared/illustrations'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminWineSubmissionsPage } from './AdminWineSubmissionsPage'
@@ -68,6 +69,14 @@ beforeEach(() => {
   lookups.wines.mockReturnValue({ data: { items: [], totalItems: 0 }, isFetching: false })
 })
 
+describe('wine submission list dates', () => {
+  it('shows the sent date like the other admin tables, without the time', () => {
+    renderPage({ submissions: [submission] })
+    const expected = new Date(submission.createdAt).toLocaleDateString('es-AR', { year: 'numeric', month: 'short', day: 'numeric' })
+    expect(within(screen.getByRole('table')).getByText(expected)).toBeInTheDocument()
+  })
+})
+
 describe('wine submission author presentation', () => {
   it.each(['wine.contributor', null])('shows the author in the list and detail, including missing accounts (%s)', (username) => {
     const dialog = renderPage({ submission: { ...submission, submittedByUsername: username }, submissions: [{ ...submission, submittedByUsername: username }] })
@@ -131,12 +140,12 @@ describe('wine submission reasons', () => {
   })
 
   it('asks for free text only under Other, limited to 500 characters, with its error inline', () => {
-    const dialog = renderPage({ reasonCode: 'OTHER', errors: { reason: 'admin.submissions.errors.reasonRequired' } })
+    const dialog = renderPage({ reasonCode: 'OTHER', errors: { reason: 'admin.submissions.errors.reasonInvalid' } })
     const note = dialog.getByRole('textbox', { name: 'admin.submissions.reasonNote' })
     expect(note).toHaveAttribute('maxLength', '500')
     fireEvent.change(note, { target: { value: 'Label from another winery' } })
     expect(actions.setReasonNote).toHaveBeenCalledWith('Label from another winery')
-    expect(dialog.getByText('admin.submissions.errors.reasonRequired')).toBeInTheDocument()
+    expect(dialog.getByText('admin.submissions.errors.reasonInvalid')).toBeInTheDocument()
     expect(dialog.getByRole('alert')).toHaveTextContent('admin.submissions.errors.summary')
   })
 })
@@ -239,4 +248,25 @@ describe('wine submission typed corrections', () => {
     expect(lookups.winerySearch.setQuery).toHaveBeenCalledWith('Ca')
     expect(actions.setCatalogOverride).toHaveBeenCalledWith('wineryName', '')
   })
+})
+
+describe('wine submission decision reason', () => {
+  it('shows the reason of a reviewed submission and hides the row otherwise', () => {
+    const dialog = renderPage({ decisionReasonText: 'Esta propuesta ya fue enviada' })
+    expect(dialog.getByText('admin.submissions.decisionReason')).toBeInTheDocument()
+    expect(dialog.getByText('Esta propuesta ya fue enviada')).toBeInTheDocument()
+    cleanup()
+    const pending = renderPage({ decisionReasonText: null })
+    expect(pending.queryByText('admin.submissions.decisionReason')).not.toBeInTheDocument()
+  })
+})
+
+it('shows the compact wine illustration when the queue is empty', () => {
+  viewModel.mockReturnValue({
+    t: (key: string) => key, status: 'NEEDS_REVIEW', search: '', submissions: [], selectedId: null, submission: null,
+    page: 0, totalPages: 0, totalItems: 0, image: { url: null }, catalogValues: [], decisionReasons: [], errors: {},
+    ...actions,
+  })
+  render(<MemoryRouter><AdminWineSubmissionsPage /></MemoryRouter>)
+  expect(screen.getByRole('heading', { name: 'admin.submissions.empty' }).parentElement?.querySelector('img')).toHaveAttribute('src', illustrations.noWines)
 })

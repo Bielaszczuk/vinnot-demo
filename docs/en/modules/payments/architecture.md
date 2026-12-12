@@ -113,7 +113,10 @@ Switching to another seller when the account already has operations returns
    transaction during the call or retrying on its own. `MercadoPagoCheckoutAdapter`
    creates the preference with `marketplace_fee`, the attempt reference, the notification
    address and a return carrying the encrypted receipt, and only accepts a link to
-   `https://www.mercadopago.com.ar/checkout/v1/redirect`.
+   `https://www.mercadopago.com.ar/checkout/v1/redirect`. A failed call or acknowledgement is
+   logged with the attempt and the exception type only, never its message. Once `READY` is
+   stored the link is returned without rechecking the reservation: a reservation cancelled
+   meanwhile has its payment refunded by the settlement, and later requests recheck it first.
 
 Starting a checkout marks the registration as provider-managed
 (`externally_managed_payment`): from then on the payment cannot be reported or approved by hand.
@@ -154,7 +157,9 @@ forward. `ReconcilePaymentsService` reads the attempt's payments (up to 20) from
 provider API with the seller's credentials, and validates environment, seller,
 currency, exact amount and fee. The queue (`PostgresPaymentReconciliationQueue`) uses
 `FOR UPDATE SKIP LOCKED` with a 15-minute lease; the scheduler processes up to ten jobs
-per cycle.
+per cycle. `PaymentReconciliationScheduler` runs only with `app.payments.enabled` and
+`app.payments.settlement-enabled`, on the `paymentTaskScheduler` pool, with initial delay
+`app.payments.initial-delay-ms` (60000) and fixed delay `app.payments.poll-delay-ms` (60000).
 
 `ReconciliationSchedule`: every 5 minutes until one hour after the expiry (after an
 error, one minute later); then every 30 minutes on the first day, every 6 hours in the
@@ -167,10 +172,17 @@ in one transaction:
 
 | Situation | Effect |
 |---|---|
-| Payment approved before the expiry | Confirms the registration and sends `PAYMENT_RECEIPT` |
+| Payment approved before the expiry, even if processed after the hold ended | Confirms the registration and sends `PAYMENT_RECEIPT`; a hold the expiry job already released takes its places again only if they are still free |
 | Credited payment whose registration is no longer confirmed, or whose event was cancelled | Requests the full refund and sends `PAYMENT_REFUND_REQUESTED` |
-| Late payment or second payment for the same registration | Requests its refund without taking a place |
+| Payment approved after the expiry, approved in time but whose released places were taken, or second payment for the same registration | Requests its refund without taking a place |
 | Partial refund, chargeback or mediation | Cancels the registration, puts the case under review and sends `PAYMENT_REFUNDED` or `PAYMENT_CHARGEBACK` |
+| Payment rejected or still pending | Changes nothing: the registration stays `AWAITING_PAYMENT`, the buyer can pay again with a new checkout while the hold lasts, and the expiry job releases the places when it ends |
+
+Time rules are judged at the payment's `approvedAt`, not at processing time:
+`CheckoutEligibility.verifyApproval` rechecks the reservation at that instant, and a registration
+already `EXPIRED` is readmitted (`Event.readmitAttendees`) only when its places are free and the
+buyer has no newer active registration. Starting or handing out a checkout (`verify`) still
+requires a live hold.
 
 Each attempt credits at most one payment, and older or repeated evidence does not repeat
 effects. Notices are queued in the same transaction, so a rolled-back settlement sends nothing.
@@ -267,7 +279,9 @@ flowchart TD
 60-second lease, outside transactions. A revoked or expired authorization leaves the
 account needing reconnection; `RenewalFailureRecorder` stores the failure and queues
 `PAYMENT_ACCOUNT_RECONNECT_REQUIRED` (email and push) once per connection (`V58`).
-Temporary failures are retried after five minutes.
+Temporary failures are retried after five minutes. `PaymentCredentialRenewalScheduler` runs only
+with `app.payments.enabled`, with initial delay `app.payments.initial-delay-ms` (30000 by
+default for this job) and fixed delay `app.payments.renewal-delay-ms` (300000).
 
 ### Data
 

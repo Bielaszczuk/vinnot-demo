@@ -113,12 +113,9 @@ dependencia están en el [catálogo de tecnologías](../architecture/technologie
 - **Producción.** El primer release a producción fue el 29 de septiembre de 2026. La
   web, la API y la app funcionan en producción
   ([Cronograma](../gantt/README.md)).
-- **Alcance funcional.** 16 módulos con casos de uso y requisitos: 117 casos de uso,
-  169 requisitos web, 193 requisitos de la app y 497 casos de prueba trazados
-  ([Matriz de trazabilidad](../modules/traceability.md)). Otros dos módulos,
-  [Actividad](../modules/activity/README.md) y
-  [Puntos y sellos](../modules/gamification/README.md), se documentan sin casos de uso
-  propios.
+- **Alcance funcional.** 19 módulos con casos de uso y requisitos: 145 casos de uso,
+  233 requisitos web, 239 requisitos de la app y 696 casos de prueba trazados
+  ([Matriz de trazabilidad](../modules/traceability.md)).
 - **Cobro de entradas.** Implementado con Mercado Pago y una comisión de plataforma del
   3 % ([Pagos](../modules/payments/README.md) y
   [Monetización](../business/monetization.md)).

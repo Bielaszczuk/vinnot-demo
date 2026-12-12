@@ -93,4 +93,27 @@ class PublicWineCatalogAccessPolicyTest {
                 .isInstanceOfSatisfying(DomainException.class, exception ->
                         assertThat(exception.getCode()).isEqualTo("INVALID_RESULT_LIMIT"));
     }
+    @Test
+    void searchTotalIsALowerBoundWhileMoreWinesFollow() {
+        PageResult<String> firstOfMore = PageResult.of(items(20), 0, 20, 21);
+
+        assertThat(policy.isSearchTotalExact(firstOfMore)).isFalse();
+    }
+
+    @Test
+    void searchTotalIsExactOnTheLastPage() {
+        assertThat(policy.isSearchTotalExact(PageResult.of(items(7), 2, 20, 47))).isTrue();
+        assertThat(policy.isSearchTotalExact(PageResult.of(List.of(), 0, 20, 0))).isTrue();
+    }
+
+    @Test
+    void searchTotalIsNotExactForAnEstimateAPageBeyondTheEndOrACappedWindow() {
+        assertThat(policy.isSearchTotalExact(PageResult.of(items(20), 0, 20, 1_720_000))).isFalse();
+        assertThat(policy.isSearchTotalExact(PageResult.of(List.of(), 3, 20, 60))).isFalse();
+        assertThat(policy.isSearchTotalExact(PageResult.of(items(5), 25, 20, 505))).isFalse();
+    }
+
+    private static List<String> items(int count) {
+        return IntStream.range(0, count).mapToObj(index -> "wine-" + index).toList();
+    }
 }

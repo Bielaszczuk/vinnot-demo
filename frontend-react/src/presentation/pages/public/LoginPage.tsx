@@ -11,11 +11,15 @@ import { AlertBanner } from '@components/feedback/AlertBanner'
 import { useLoginViewModel } from './useLoginViewModel'
 import { AuthSocialButtons } from '@components/auth/AuthSocialButtons'
 import { fieldErrorMessage } from '@presentation/feedback/fieldErrorMessage'
+import { illustrationAspectRatio, illustrations } from '@shared/illustrations'
+
+const SESSION_ART_HEIGHT = 112
 
 export function LoginPage() {
   const {
     t,
     isAuthenticated,
+    isSessionExpired,
     authenticatedDestination,
     registerPath,
     serverError,
@@ -55,9 +59,22 @@ export function LoginPage() {
             </div>
           </div>
 
+          {isSessionExpired && (
+            <div className="mb-5 flex flex-col items-center text-center">
+              <img
+                src={illustrations.sessionExpired}
+                alt=""
+                width={Math.round(SESSION_ART_HEIGHT * illustrationAspectRatio('sessionExpired'))}
+                height={SESSION_ART_HEIGHT}
+                className="h-28 w-auto object-contain"
+              />
+              <p role="status" className="mt-3 text-sm font-medium text-wine-800">{t('auth.sessionExpired')}</p>
+            </div>
+          )}
+
           <div className="mb-6 sm:mb-8">
             <h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">
-              {t('auth.welcomeTo')} <span className="text-wine-700">vinnot</span>
+              {t('auth.welcomeTo')} <span className="text-wine-700">Vinnot</span>
             </h1>
             <p className="mt-1 text-sm text-gray-500">{t('auth.signInToContinue')}</p>
           </div>
@@ -88,7 +105,7 @@ export function LoginPage() {
               label={t('auth.email')}
               type="email"
               autoComplete="email"
-              placeholder="your@email.com"
+              placeholder={t('common.examples.email')}
               error={fieldErrorMessage(t, errors.email)}
               {...register('email')}
             />
@@ -103,7 +120,7 @@ export function LoginPage() {
             />
 
             <div className="flex items-center justify-end">
-              <Link to="/forgot-password" className="text-xs font-medium text-wine-600 transition-colors hover:text-wine-700" tabIndex={-1}>
+              <Link to="/forgot-password" className="text-xs font-medium text-wine-600 transition-colors hover:text-wine-700">
                 {t('auth.forgotPassword')}
               </Link>
             </div>
@@ -112,7 +129,8 @@ export function LoginPage() {
 
             {verificationEmail && (
               <Link
-                to={`/register/success?email=${encodeURIComponent(verificationEmail)}`}
+                to="/register/success"
+                state={{ email: verificationEmail }}
                 className="block text-center text-xs font-semibold text-wine-700 hover:text-wine-800"
               >
                 {t('auth.resendVerification')}

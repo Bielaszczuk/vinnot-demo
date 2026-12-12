@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type ScrollViewInstance,
 } from "react-native";
 import { X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
@@ -15,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { lightTokens, radii, wine } from "@/shared/theme/tokens";
 import { textStyles } from "@/shared/theme/typography";
 import { useModalAnimation } from "@/presentation/components/ui/motion/reducedMotion";
+import { ModalToastOutlet } from "@/presentation/providers/ModalToastOutlet";
 import { ReauthenticationHost } from "../auth/ReauthenticationDialog";
 
 /** Shared presentation shell; callers own the selected item and decision workflow. */
@@ -24,6 +26,7 @@ export function AdminDetailSheet({
   subtitle,
   busy = false,
   onClose,
+  revealEndKey = null,
   children,
 }: {
   visible: boolean;
@@ -31,11 +34,26 @@ export function AdminDetailSheet({
   subtitle?: string;
   busy?: boolean;
   onClose: () => void;
+  /**
+   * Each new non-null value scrolls to the end once the content grows, for a confirmation
+   * panel that opens at the bottom of a long sheet, below the fold.
+   */
+  revealEndKey?: string | null;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const animationType = useModalAnimation("slide");
+  const scroll = useRef<ScrollViewInstance>(null);
+  const revealPending = useRef(false);
+  useEffect(() => {
+    revealPending.current = revealEndKey != null;
+  }, [revealEndKey]);
+  const revealEnd = () => {
+    if (!revealPending.current) return;
+    revealPending.current = false;
+    scroll.current?.scrollToEnd({ animated: true });
+  };
   return (
     <ReauthenticationHost visible={visible} onRecovery={onClose}>
       {({ confirming, cancelConfirmation, confirmation }) => (
@@ -88,6 +106,8 @@ export function AdminDetailSheet({
                 </Pressable>
               </View>
               <ScrollView
+                ref={scroll}
+                onContentSizeChange={revealEnd}
                 style={styles.scroll}
                 automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
                 keyboardShouldPersistTaps="handled"
@@ -96,6 +116,9 @@ export function AdminDetailSheet({
               >
                 {children}
               </ScrollView>
+              {/* The modal covers the root toast host, so this sheet's errors draw here; inside
+                  the sheet, because VoiceOver skips siblings of an accessibility-modal view. */}
+              <ModalToastOutlet />
             </View>
             {confirmation}
           </KeyboardAvoidingView>

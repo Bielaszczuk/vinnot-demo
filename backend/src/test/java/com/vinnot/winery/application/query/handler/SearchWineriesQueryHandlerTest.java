@@ -1,9 +1,12 @@
 package com.vinnot.winery.application.query.handler;
 
+import com.vinnot.shared.application.query.ListSort;
+import com.vinnot.shared.domain.exception.BusinessRuleViolationException;
 import com.vinnot.shared.domain.valueobject.PageQuery;
 import com.vinnot.shared.domain.valueobject.PageResult;
 import com.vinnot.winery.application.port.out.WineryRepositoryPort;
 import com.vinnot.winery.application.query.model.SearchWineriesQuery;
+import com.vinnot.winery.application.query.model.WinerySortField;
 import com.vinnot.winery.domain.model.Winery;
 import org.junit.jupiter.api.Test;
 
@@ -12,6 +15,8 @@ import java.util.UUID;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
@@ -52,5 +57,30 @@ class SearchWineriesQueryHandlerTest {
         var result = handler.execute(new SearchWineriesQuery(null, null, null, 0, 10));
 
         assertThat(result.content()).extracting("establishedYear").containsExactly(1902, null);
+    }
+
+    @Test
+    void theWineryPageSizeCapAppliesEvenWhenASortIsRequested() {
+        var sorted = new SearchWineriesQuery(null, null, null, 0, 150,
+                new ListSort<>(WinerySortField.NAME, PageQuery.SortDirection.DESC));
+
+        assertThatThrownBy(() -> handler.execute(sorted))
+                .isInstanceOf(BusinessRuleViolationException.class)
+                .extracting("code").isEqualTo("INVALID_PAGINATION");
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void aSortWithinTheCapReadsThePageInTheRequestedOrder() {
+        var sorted = new SearchWineriesQuery(null, null, null, 2, 100,
+                new ListSort<>(WinerySortField.ESTABLISHED_YEAR, PageQuery.SortDirection.DESC));
+        PageQuery expected = PageQuery.sorted(2, 100, "establishedYear", PageQuery.SortDirection.DESC, true);
+        when(repository.search(null, null, null, expected)).thenReturn(PageResult.of(List.of(), 2, 100, 0));
+        when(repository.countActiveWinesByWineryIds(List.of())).thenReturn(Map.of());
+
+        var result = handler.execute(sorted);
+
+        assertThat(result.content()).isEmpty();
+        verify(repository).search(null, null, null, expected);
     }
 }

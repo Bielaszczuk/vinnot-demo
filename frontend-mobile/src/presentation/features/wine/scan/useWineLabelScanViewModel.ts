@@ -88,14 +88,12 @@ export function useWineLabelScanViewModel({ addWineIntent = false }: WineLabelSc
     let imageCaptured = false;
     try {
       const camera = cameraRef.current;
-      const imageUri = await camera?.capture();
+      const imageUri = await captureFrom(camera);
       if (generation !== requestGeneration.current) {
         if (imageUri) releaseImage(imageUri);
         return;
       }
-      if (!camera || !imageUri) {
-        throw new Error("Camera did not return a captured image");
-      }
+      if (!camera || !imageUri) throw cameraUnavailable();
       if (backLabelScanRef.current) {
         imageCaptured = true;
         await analyzeBackLabel(camera, imageUri, generation);
@@ -301,6 +299,7 @@ export function useWineLabelScanViewModel({ addWineIntent = false }: WineLabelSc
       normalizedQuery.length >= 2 &&
       (!searchEnabled || manualSearch.isFetching),
     isManualSearchError: searchEnabled && manualSearch.isError,
+    manualSearchError: searchEnabled ? manualSearch.error : null,
     retryManualSearch: () => {
       if (searchEnabled) void manualSearch.refetch();
     },
@@ -330,8 +329,27 @@ function isAborted(error: unknown): boolean {
   );
 }
 
+const CAMERA_UNAVAILABLE = "CAMERA_UNAVAILABLE";
+
+function cameraUnavailable(): Error {
+  return Object.assign(new Error("The camera did not return a photo"), { code: CAMERA_UNAVAILABLE });
+}
+
+/**
+ * A camera that is missing or fails to shoot (a simulator, another app using it) gives no photo.
+ * Coded failures (a photo too dark, a cancelled capture) keep their own message.
+ */
+async function captureFrom(camera: WineLabelCameraHandle | null): Promise<string | null | undefined> {
+  try {
+    return await camera?.capture();
+  } catch (error) {
+    throw isAborted(error) || readErrorCode(error) ? error : cameraUnavailable();
+  }
+}
+
 function resolveScanErrorKey(error: unknown): string {
   const code = readErrorCode(error);
+  if (code === CAMERA_UNAVAILABLE) return "scan.cameraUnavailable";
   const message = readErrorMessage(error).toLowerCase();
   const status = readErrorStatus(error);
   if (code === "LABEL_IMAGE_TOO_DARK") return "scan.imageTooDark";

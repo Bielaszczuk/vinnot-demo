@@ -6,9 +6,11 @@ import com.vinnot.event.application.port.in.RegisterForEventUseCase;
 import com.vinnot.event.application.port.out.EventRegistrationRepositoryPort;
 import com.vinnot.event.application.port.out.EventRepositoryPort;
 import com.vinnot.event.application.query.response.EventRegistrationResponse;
+import com.vinnot.event.application.service.EventContactActionUrl;
 import com.vinnot.event.domain.model.Event;
 import com.vinnot.event.domain.model.EventRegistration;
 import com.vinnot.event.domain.valueobject.EventApprovalMode;
+import com.vinnot.event.domain.valueobject.EventRegistrationNoteCode;
 import com.vinnot.event.domain.valueobject.EventRegistrationSettings;
 import com.vinnot.shared.domain.exception.BusinessRuleViolationException;
 import com.vinnot.shared.domain.exception.EntityNotFoundException;
@@ -19,12 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
-import com.vinnot.event.application.port.out.EventNotificationPreferences;
 import com.vinnot.event.application.port.out.PaidEventAvailability;
 
 @Service
@@ -36,7 +35,6 @@ public class RegisterForEventCommandHandler implements RegisterForEventUseCase {
     private final UserRepositoryPort userRepository;
     private final PhoneNumberNormalizer phoneNumbers;
     private final PaidEventAvailability paidEvents;
-    private final EventNotificationPreferences notificationPreferences;
     private final ProfilePointsPort profilePoints;
 
     @Override
@@ -83,10 +81,11 @@ public class RegisterForEventCommandHandler implements RegisterForEventUseCase {
                 command.note(),
                 command.companionNames(),
                 settings.getCurrency(),
-                totalAmount);
+                totalAmount,
+                command.notificationLanguage());
 
         if (!event.hasAvailableCapacity(command.attendeeCount())) {
-            registration.waitlist("The requested group exceeds currently available capacity");
+            registration.waitlist(EventRegistrationNoteCode.GROUP_EXCEEDS_CAPACITY, null);
         } else if (totalAmount.signum() > 0 || settings.getApprovalMode() == EventApprovalMode.AUTOMATIC) {
             approveAutomatically(event, registration, settings, totalAmount);
         }
@@ -95,7 +94,6 @@ public class RegisterForEventCommandHandler implements RegisterForEventUseCase {
             registration.requireProviderVerification();
         }
         EventRegistration saved = registrationRepository.save(registration);
-        notificationPreferences.setLanguage(saved.getId(), command.notificationLanguage());
         eventRepository.save(event);
         if (command.saveContactPhone()) {
             user.updatePhoneNumber(contactPhone);
@@ -104,7 +102,7 @@ public class RegisterForEventCommandHandler implements RegisterForEventUseCase {
         }
         return EventRegistrationResponse.fromDomain(
                 saved,
-                buildContactActionUrl(event, saved, command.notificationLanguage()));
+                EventContactActionUrl.of(event, saved));
     }
 
     private void approveAutomatically(
@@ -125,23 +123,6 @@ public class RegisterForEventCommandHandler implements RegisterForEventUseCase {
         registration.approveFree(
                 settings.holdUntil(Instant.now(), event.getDateRange().getStartDate()),
                 settings.isAttendeeConfirmationRequired());
-    }
-
-    private String buildContactActionUrl(Event event, EventRegistration registration, String language) {
-        if (Objects.nonNull(event.getContactPhone()) && !event.getContactPhone().isBlank()) {
-            String digits = event.getContactPhone().replaceAll("[^0-9]", "");
-            String message = ("en".equals(language) ? "I registered for \"" : "Me inscribí a \"") + event.getTitle()
-                    + ("en".equals(language) ? "\". My reference is " : "\". Mi referencia es ") + registration.getId() + ".";
-            return "https://wa.me/" + digits + "?text="
-                    + URLEncoder.encode(message, StandardCharsets.UTF_8);
-        }
-        if (Objects.nonNull(event.getContactEmail()) && !event.getContactEmail().isBlank()) {
-            String subject = URLEncoder.encode(
-                    ("en".equals(language) ? "Registration for " : "Inscripción a ") + event.getTitle(),
-                    StandardCharsets.UTF_8);
-            return "mailto:" + event.getContactEmail() + "?subject=" + subject;
-        }
-        return null;
     }
 
     private String firstText(String preferred, String guaranteedFallback) {

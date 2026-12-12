@@ -99,6 +99,28 @@ describe('rendering media polling', () => {
     cache.clear()
   })
 
+  it('refetches the selected post while it publishes, stops once it ends and refreshes the queue', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { cache, wrapper } = setup()
+    const publishing = { ...post, status: 'SCHEDULED' as const }
+    const failed = { ...post, status: 'FAILED' as const }
+    const getPost = vi.spyOn(adminSocialPostsService, 'getPost').mockResolvedValueOnce(publishing).mockResolvedValue(failed)
+    const invalidate = vi.spyOn(cache, 'invalidateQueries')
+
+    const { result, unmount } = renderHook(() => useAdminSocialPost('p1'), { wrapper })
+    await waitFor(() => expect(result.current.data).toEqual(publishing))
+    expect(invalidate).not.toHaveBeenCalled()
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(MEDIA_POLL_INTERVAL_MS) })
+    await waitFor(() => expect(result.current.data).toEqual(failed))
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: socialPostKeys.lists() })
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(MEDIA_POLL_INTERVAL_MS * 3) })
+    expect(getPost).toHaveBeenCalledTimes(2)
+    unmount()
+    cache.clear()
+  })
+
   it('never polls a post without media or with failed media', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { cache, wrapper } = setup()
@@ -131,7 +153,7 @@ describe('admin social post mutations', () => {
   type ReviewHook = () => { mutateAsync: (input: never) => Promise<SocialPost> }
   const cases: Array<[('approve' | 'reject' | 'regenerate' | 'newIllustration' | 'reschedule' | 'publishNow'), ReviewHook, unknown, unknown[]]> = [
     ['approve', useApproveSocialPost, 'p1', ['p1']],
-    ['reject', useRejectSocialPost, { id: 'p1', reason: 'Tono' }, ['p1', 'Tono']],
+    ['reject', useRejectSocialPost, { id: 'p1', rejection: { reason: 'OFF_TONE', detail: null } }, ['p1', { reason: 'OFF_TONE', detail: null }]],
     ['regenerate', useRegenerateSocialPost, 'p1', ['p1']],
     ['newIllustration', useNewSocialPostIllustration, 'p1', ['p1']],
     ['reschedule', useRescheduleSocialPost, { id: 'p1', date: '2026-11-10', time: '09:30' }, ['p1', { date: '2026-11-10', time: '09:30' }]],
@@ -189,7 +211,7 @@ describe('admin social post mutations', () => {
 describe('publication retry and pillar switches (#510)', () => {
   const pillar = (code: string, overrides: Partial<ContentPillarSettings> = {}): ContentPillarSettings => ({
     code, nameEs: code, nameEn: code, weight: 1, active: true, autoApprove: false,
-    performance: { measuredPosts: 0, views: 0, interactions: 0, factor: 1 }, ...overrides,
+    performance: { measuredPosts: 0, views: 0, interactions: 0, factor: 1 }, autoApproveGloballyEnabled: true, ...overrides,
   })
 
   it('retries a network and reads the post and the queue again', async () => {

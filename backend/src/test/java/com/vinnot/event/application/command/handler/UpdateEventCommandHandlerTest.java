@@ -1,5 +1,6 @@
 package com.vinnot.event.application.command.handler;
 
+import com.vinnot.event.application.service.EventLinkPolicy;
 import tools.jackson.databind.ObjectMapper;
 import com.vinnot.event.application.command.model.UpdateEventCommand;
 import com.vinnot.event.application.port.out.EventRepositoryPort;
@@ -42,7 +43,7 @@ class UpdateEventCommandHandlerTest {
         when(repository.findByIdForUpdate(event.getId())).thenReturn(Optional.of(event));
         var command = new ObjectMapper().convertValue(Map.of(
                 "eventId", event.getId().toString(), "isAdmin", true, "title", "Updated"), UpdateEventCommand.class);
-        new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), mock(EventCancellationService.class), mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class)).execute(command);
+        new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), mock(EventCancellationService.class), mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class), links()).execute(command);
         assertThat(event.getTitle()).isEqualTo("Updated");
         assertThat(event.getPrice()).isEqualByComparingTo("12000");
         assertThat(event.getContactEmail()).isEqualTo("organizer@example.com");
@@ -50,7 +51,7 @@ class UpdateEventCommandHandlerTest {
         verify(repository).save(event);
         var invalidCoordinates = new ObjectMapper().convertValue(Map.of(
                 "eventId", event.getId().toString(), "isAdmin", true, "latitude", 0), UpdateEventCommand.class);
-        assertThatThrownBy(() -> new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), mock(EventCancellationService.class), mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class)).execute(invalidCoordinates))
+        assertThatThrownBy(() -> new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), mock(EventCancellationService.class), mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class), links()).execute(invalidCoordinates))
                 .isInstanceOf(DomainException.class)
                 .extracting("code").isEqualTo("INVALID_COORDINATES");
     }
@@ -65,7 +66,7 @@ class UpdateEventCommandHandlerTest {
         doThrow(new BusinessRuleViolationException("EVENT_PAYMENTS_UNAVAILABLE", "Unavailable"))
                 .when(availability).requireAvailable(any(), any(), any(), any());
         var command = new ObjectMapper().convertValue(Map.of("eventId", event.getId().toString(), "isAdmin", true, "status", "PUBLISHED"), UpdateEventCommand.class);
-        assertThatThrownBy(() -> new UpdateEventCommandHandler(repository, coverImages(), availability, mock(EventCancellationService.class), mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class)).execute(command))
+        assertThatThrownBy(() -> new UpdateEventCommandHandler(repository, coverImages(), availability, mock(EventCancellationService.class), mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class), links()).execute(command))
                 .isInstanceOf(DomainException.class);
         verify(repository, never()).save(any());
     }
@@ -81,7 +82,7 @@ class UpdateEventCommandHandlerTest {
         UUID admin = UUID.randomUUID();
         when(repository.findByIdForUpdate(event.getId())).thenReturn(Optional.of(event));
         var handler = new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class),
-                cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class));
+                cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class), links());
         for (boolean isAdmin : new boolean[] {true, false}) {
             var command = new ObjectMapper().convertValue(Map.of("eventId", event.getId().toString(), "isAdmin", isAdmin,
                     "requestingUserId", (isAdmin ? admin : event.getOrganizerId()).toString(),
@@ -111,7 +112,7 @@ class UpdateEventCommandHandlerTest {
                 UpdateEventCommand.class);
 
         new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class),
-                cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class)).execute(command);
+                cancellations, mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class), links()).execute(command);
 
         assertThat(event.getStatus()).isEqualTo(EventStatus.CANCELLED);
         assertThat(event.getDescription()).isEqualTo("Postponed sine die");
@@ -136,7 +137,7 @@ class UpdateEventCommandHandlerTest {
 
         new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class),
                 mock(EventCancellationService.class), mock(EventScheduleChangeService.class),
-                mock(AnnounceNewEventNearbyService.class)).execute(command);
+                mock(AnnounceNewEventNearbyService.class), links()).execute(command);
 
         assertThat(event.getStatus()).isEqualTo(EventStatus.SOLD_OUT);
         assertThat(event.getTitle()).isEqualTo("Renamed");
@@ -156,7 +157,7 @@ class UpdateEventCommandHandlerTest {
 
         assertThatThrownBy(() -> new UpdateEventCommandHandler(repository, coverImages(),
                 mock(PaidEventAvailability.class), mock(EventCancellationService.class),
-                mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class)).execute(command))
+                mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class), links()).execute(command))
                 .isInstanceOf(DomainException.class)
                 .extracting("code").isEqualTo("INVALID_EVENT_STATUS");
         assertThat(event.getStatus()).isEqualTo(EventStatus.PUBLISHED);
@@ -175,7 +176,7 @@ class UpdateEventCommandHandlerTest {
 
         new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class),
                 mock(EventCancellationService.class), mock(EventScheduleChangeService.class),
-                mock(AnnounceNewEventNearbyService.class)).execute(command);
+                mock(AnnounceNewEventNearbyService.class), links()).execute(command);
 
         assertThat(event.getStatus()).isEqualTo(EventStatus.PUBLISHED);
         verify(repository).save(event);
@@ -190,7 +191,7 @@ class UpdateEventCommandHandlerTest {
         when(repository.findByIdForUpdate(event.getId())).thenReturn(Optional.of(event));
         var command = new ObjectMapper().convertValue(Map.of(
                 "eventId", event.getId().toString(), "isAdmin", true, "type", "dinner"), UpdateEventCommand.class);
-        new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), mock(EventCancellationService.class), mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class)).execute(command);
+        new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class), mock(EventCancellationService.class), mock(EventScheduleChangeService.class), mock(AnnounceNewEventNearbyService.class), links()).execute(command);
         assertThat(event.getEventType()).isEqualTo(EventType.DINNER);
         verify(repository).save(event);
     }
@@ -208,10 +209,58 @@ class UpdateEventCommandHandlerTest {
                 "startDate", start.plusSeconds(7200).toString(), "endDate", start.plusSeconds(10800).toString(),
                 "locationName", "New hall"), UpdateEventCommand.class);
         new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class),
-                mock(EventCancellationService.class), scheduleChanges, mock(AnnounceNewEventNearbyService.class)).execute(command);
+                mock(EventCancellationService.class), scheduleChanges, mock(AnnounceNewEventNearbyService.class), links()).execute(command);
         verify(repository).save(event);
         verify(scheduleChanges).announce(event, new EventScheduleChangeService.Schedule(before, null, 0));
         assertThat(event.getScheduleVersion()).isEqualTo(2);
+    }
+
+    @Test
+    void changedLinksMustBeHttpsWhileStoredLegacyLinksStillSave() {
+        var repository = mock(EventRepositoryPort.class);
+        Instant start = Instant.now().plusSeconds(86400);
+        Event event = Event.create("Tasting", EventType.TASTING,
+                EventDateRange.of(start, start.plusSeconds(3600)), UUID.randomUUID());
+        event.updateContactInfo(null, null, "http://legacy.example");
+        event.updateImageUrl("http://legacy.example/cover.jpg");
+        when(repository.findByIdForUpdate(event.getId())).thenReturn(Optional.of(event));
+        var handler = new UpdateEventCommandHandler(repository, coverImages(), mock(PaidEventAvailability.class),
+                mock(EventCancellationService.class), mock(EventScheduleChangeService.class),
+                mock(AnnounceNewEventNearbyService.class), links());
+        var mapper = new ObjectMapper();
+
+        var resent = mapper.convertValue(Map.of("eventId", event.getId().toString(), "isAdmin", true,
+                "title", "Renamed", "websiteUrl", "http://legacy.example",
+                "imageUrl", "http://legacy.example/cover.jpg"), UpdateEventCommand.class);
+        handler.execute(resent);
+        assertThat(event.getTitle()).isEqualTo("Renamed");
+        assertThat(event.getWebsiteUrl()).isEqualTo("http://legacy.example");
+        assertThat(event.getImageUrl()).isEqualTo("http://legacy.example/cover.jpg");
+        verify(repository).save(event);
+
+        clearInvocations(repository);
+        var insecure = mapper.convertValue(Map.of("eventId", event.getId().toString(), "isAdmin", true,
+                "title", "Again", "websiteUrl", "http://other.example"), UpdateEventCommand.class);
+        assertThatThrownBy(() -> handler.execute(insecure))
+                .isInstanceOf(DomainException.class)
+                .extracting("code").isEqualTo("EVENT_URL_NOT_HTTPS");
+        var foreignImage = mapper.convertValue(Map.of("eventId", event.getId().toString(), "isAdmin", true,
+                "imageUrl", "https://evil.example/cover.png"), UpdateEventCommand.class);
+        assertThatThrownBy(() -> handler.execute(foreignImage))
+                .isInstanceOf(DomainException.class)
+                .extracting("code").isEqualTo("EVENT_IMAGE_HOST_NOT_ALLOWED");
+        assertThat(event.getTitle()).isEqualTo("Renamed");
+        assertThat(event.getWebsiteUrl()).isEqualTo("http://legacy.example");
+        verify(repository, never()).save(any());
+
+        var secure = mapper.convertValue(Map.of("eventId", event.getId().toString(), "isAdmin", true,
+                "websiteUrl", "https://winery.example", "paymentQrUrl", "https://pay.example/qr",
+                "imageUrl", "https://images.vinnot.com/events/new.webp"), UpdateEventCommand.class);
+        handler.execute(secure);
+        assertThat(event.getWebsiteUrl()).isEqualTo("https://winery.example");
+        assertThat(event.getRegistrationSettings().getPaymentQrUrl()).isEqualTo("https://pay.example/qr");
+        assertThat(event.getImageUrl()).isEqualTo("https://images.vinnot.com/events/new.webp");
+        verify(repository).save(event);
     }
 
     private CoverImageUseCase coverImages() {
@@ -222,4 +271,7 @@ class UpdateEventCommandHandlerTest {
         return images;
     }
 
+    private static EventLinkPolicy links() {
+        return new EventLinkPolicy("https://images.vinnot.com", "cdn.example.com");
+    }
 }

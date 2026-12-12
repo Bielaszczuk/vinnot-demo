@@ -75,15 +75,16 @@ class LoginAttemptRecorderTest {
     }
 
     @Test
-    void aRightPasswordClearsTheCountUnlessALockIsRunning() {
-        when(attempts.activeLock(user.getId(), NOW)).thenReturn(Optional.empty());
+    void aRightPasswordClearsTheCountUnlessALockIsRunningInOneStatement() {
+        when(attempts.clearFailuresUnlessLocked(user.getId(), NOW)).thenReturn(Optional.empty());
         assertThat(recorder.succeeded(user)).isEmpty();
-        verify(attempts).clearFailures(user.getId(), NOW);
 
         User locked = User.create("bea", Email.of("bea@vinnot.com"), Password.fromHash("hash"), "Bea", "Paz");
-        when(attempts.activeLock(locked.getId(), NOW)).thenReturn(Optional.of(UNTIL));
+        when(attempts.clearFailuresUnlessLocked(locked.getId(), NOW)).thenReturn(Optional.of(UNTIL));
         assertThat(recorder.succeeded(locked)).contains(UNTIL);
-        verify(attempts, never()).clearFailures(locked.getId(), NOW);
+
+        verify(attempts, never()).activeLock(any(), any());
+        verifyNoInteractions(events, locks);
     }
 
     @Test

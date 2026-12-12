@@ -44,8 +44,8 @@ public class LoginCommandHandler implements LoginUserUseCase {
         }
 
         if (user.isLocked()) {
-            throw new BusinessRuleViolationException(
-                    "ACCOUNT_LOCKED", "Account is locked: " + user.getLockReason());
+            // The lock reason is staff data ("CODE: detail"); the person only learns that the account is locked.
+            throw new BusinessRuleViolationException("ACCOUNT_LOCKED", "Account is locked");
         }
 
         reactivateIfRequested(user, command.reactivate());

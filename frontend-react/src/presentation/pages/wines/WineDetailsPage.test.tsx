@@ -16,7 +16,7 @@ vi.mock('@components/features/wine', () => ({
 async function mount(overrides: Record<string, unknown>) {
   const i18n = createInstance()
   await i18n.use(initReactI18next).init({ lng: 'es-AR', resources: { 'es-AR': { translation: es } } })
-  vm.current = { t: i18n.t, isLoading: false, loadFailed: false, loadError: null, retry: vi.fn(), wine: undefined, ...overrides }
+  vm.current = { t: i18n.t, isLoading: false, loadFailed: false, loadError: null, retry: vi.fn(), wine: undefined, allergenLabels: [], alcoholLabel: null, grapeLabels: [], altitudeLabel: null, ...overrides }
   render(<I18nextProvider i18n={i18n}><MemoryRouter><WineDetailsPage /></MemoryRouter></I18nextProvider>)
 }
 
@@ -46,6 +46,31 @@ it('keeps the not-found state with a link to the catalogue for a missing wine', 
 })
 
 const wine = { id: 'w1', name: 'Reserva', type: 'RED', winery: 'Bodega', grapeVarieties: [], reviewCount: 0 }
+
+it('shows the grape composition with its percents in the hero, the wine data and the grape card', async () => {
+  await mount({ wine: { ...wine, grapeVarieties: ['Merlot', 'Pinot Noir'] }, id: 'w1', grapeLabels: ['70% Merlot', '30% Pinot Noir'] })
+  expect(screen.getByText('70% Merlot · 30% Pinot Noir')).toBeInTheDocument()
+  expect(screen.getByText('70% Merlot, 30% Pinot Noir')).toBeInTheDocument()
+  expect(screen.getByText('70% Merlot')).toBeInTheDocument()
+  expect(screen.getByText('30% Pinot Noir')).toBeInTheDocument()
+})
+
+it('keeps showing the grape names when there are no percents', async () => {
+  await mount({ wine: { ...wine, grapeVarieties: ['Malbec', 'Syrah'] }, id: 'w1', grapeLabels: ['Malbec', 'Syrah'] })
+  expect(screen.getByText('Malbec · Syrah')).toBeInTheDocument()
+  expect(screen.getByText('Malbec, Syrah')).toBeInTheDocument()
+})
+
+it('shows the vineyard altitude among the wine data only when the wine has one', async () => {
+  await mount({ wine, id: 'w1', altitudeLabel: '1.100–1.300 m' })
+  expect(screen.getByText(es.wines.vineyardAltitude)).toBeInTheDocument()
+  expect(screen.getByText('1.100–1.300 m')).toBeInTheDocument()
+})
+
+it('leaves the altitude out when the wine has none', async () => {
+  await mount({ wine, id: 'w1' })
+  expect(screen.queryByText(es.wines.vineyardAltitude)).toBeNull()
+})
 
 it('keeps Share, Compare and Add to Cellar working beside the review shortcut', async () => {
   const shareWine = vi.fn()

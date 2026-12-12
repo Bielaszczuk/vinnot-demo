@@ -2,7 +2,7 @@
 
 ## Notación y alcance
 
-Este DER describe el esquema acumulado de Flyway V1–V89. Presenta columnas
+Este DER describe el esquema acumulado de Flyway V1–V105. Presenta columnas
 relevantes para identidad, relaciones e invariantes; el diccionario completo de
 atributos está en el [modelo de datos](../data/database-model.md) y en las
 migraciones. No es un diagrama de clases JPA.
@@ -407,6 +407,12 @@ negocio y la lista JSONB de uvas no se relacionan con ellos mediante FK.
 - V10–V11: submissions, revisor, cuarentena y estados.
 - V12–V13: idiomas canónicos, comparación y leases.
 - V14–V16: read model, índices y estadísticas de búsqueda.
+- V17–V18: versiones de sesión y efectos externos durables.
+- V19–V20: revisión del catálogo y recibos de soporte público.
+- V21–V22: aceptación versionada de términos e historial de publicación de eventos.
+- V23: reservas de gasto de IA.
+- V24–V26: reportes de comunidad, bloqueos de cuentas, conservación de casos cerrados y decisiones de publicación.
+- V27: inventario y presupuestos de imágenes gestionadas.
 - V28: teléfono privado del usuario.
 - V29–V38: pagos online, inscripciones gestionadas por el proveedor, índice de asistente, notificaciones de inscripción, canales de retorno y triggers que despiertan la conciliación.
 - V39: idioma preferido y zona horaria del usuario.
@@ -435,12 +441,30 @@ negocio y la lista JSONB de uvas no se relacionan con ellos mediante FK.
 - V67: motor de engagement e índice de zona horaria de usuarios.
 - V68: reinicio único de `push_devices.last_seen_at`.
 - V69: versión mínima de la app por plataforma y su historial de cambios.
-- V78–V81: agente de redes sociales (días del vino, pilares, publicaciones, media y texto bilingüe); ver [Marketing en redes](../../modules/marketing/README.md#datos).
+- V70: puntos, premios, movimientos y registro de escaneos de etiquetas.
+- V71: puntaje de cava con un decimal.
+- V72–V73: bloqueo del inicio de sesión y eventos de seguridad de las cuentas.
+- V74–V77: comisión configurable, términos 2026-10-29, roles sin uso eliminados e historial de pagos conservado al borrar la cuenta.
+- V78, V80–V81: agente de redes sociales (días del vino, pilares, publicaciones, media y texto bilingüe); ver [Marketing en redes](../../modules/marketing/README.md#datos).
+- V79: estadísticas de entrega de anuncios y el anuncio de cada recibo de push.
 - V82: publicaciones por red, métricas diarias, cuentas conectadas con tokens cifrados, aprobación automática por pilar y registro de publicación.
 - V83: pilares que se pueden apagar.
 - V84: seis pilares refinados y `HUMOR` inactivo.
 - V85: índices trigram de nombres de vinos y bodegas inactivos para la búsqueda tolerante a errores del equipo.
 - V86: read models de búsqueda con filtros (`wine_catalog_filter_search`, `wine_grape_search`, `wine_grape_keys`) mantenidos por triggers.
+- V87–V89: seguimientos, bio pública, visibilidad de la cava, test de gustos y ajustes manuales del paladar.
+- V90–V93: búsqueda del catálogo sin acentos, embeddings de imágenes de etiquetas, feedback de escaneos, códigos de barras confirmados por miembros y reportes de calidad del catálogo.
+- V94: briefs de pilares en lenguaje simple (solo datos).
+- V95: Madagascar nombrado en lugar de su código ISO importado (solo datos).
+- V96: agregados de puntaje de vinos recalculados desde las reseñas aprobadas (solo datos).
+- V97: índices `(user_id, updated_at)` en reseñas y cava para el recálculo bajo demanda de afinidades de gusto.
+- V98: nota del organizador como código de motivo en las inscripciones.
+- V99: detalle opcional del rechazo de una publicación en redes.
+- V100: índice de vinos con precio e índices de páginas de ranking que terminan en `id`.
+- V101: motivo de la decisión sobre una solicitud de vino guardado como código (`review_reason_code`).
+- V102: índices parciales por año de fundación de bodegas para el orden del admin.
+- V103: agregados de puntaje de vinos que V96 no seleccionó, recalculados (solo datos).
+- V104: índices de nombre para un orden de búsqueda retirado; V105 los borra (sin cambio neto de esquema).
 
 Fuentes: `backend/src/main/resources/db/migration/`. Los índices y presupuestos
 SQL se explican en [rendimiento de consultas](../data/query-performance.md).
@@ -480,6 +504,27 @@ erDiagram
 [Ver diagrama de «Control de sesión y efectos externos» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-relational-model-1f72df54a46a.svg)
 
 EXTERNAL_EFFECTS no lleva FK al recurso de negocio: debe sobrevivir a su eliminación para limpiar referencias externas.
+
+## Recibos de soporte público (V20)
+
+```mermaid
+erDiagram
+ SUPPORT_REQUEST_RECEIPTS {
+  uuid id PK
+  varchar content_hash
+  timestamptz created_at
+ }
+ EXTERNAL_EFFECTS {
+  uuid id PK
+  varchar kind
+  varchar deduplication_key UK
+  timestamptz created_at
+ }
+```
+
+[Ver diagrama de «Recibos de soporte público (V20)» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-relational-model-a9b32279674a.svg)
+
+`support_request_receipts` no tiene FK: visitantes sin cuenta pueden escribir a soporte. Guarda solo el UUID de la consulta, el `content_hash` SHA-256 de 64 caracteres y `created_at`, indexado para el vencimiento a los 30 días; nunca un nombre, un email ni el mensaje. El mensaje viaja como un trabajo de `external_effects` con la clave `support:<UUID>`, una clave lógica y no una FK, así la entrega puede borrar el trabajo mientras el recibo sigue deduplicando. V20 agrega también el índice parcial `idx_support_outbox_expiry` sobre `external_effects(created_at) WHERE kind = 'SUPPORT_REQUEST'`. Ver [consultas públicas de soporte](../data/database-model.md#consultas-públicas-de-soporte).
 
 ## Evidencia contractual
 
@@ -835,6 +880,33 @@ erDiagram
 
 `organizer_push_digests` tiene FKs CASCADE a evento y organizador, contadores con CHECK no negativo y se borra al enviarse. `announcements` registra cada envío del equipo y es el cursor de su entrega por lotes (`last_user_id`, `completed_at`): `kind` admite NEWS o SERVICE, un CHECK exige al menos un canal y al menos un título. `audience_region_id` y `audience_country_id` no tienen FK; `sent_by` es SET NULL y `sent_by_email` conserva el autor. `legal_terms_announcements` no tiene FKs: una fila por revisión de aceptación guarda el cursor del correo de actualización de términos.
 
+### Estadísticas de entrega de anuncios (V79)
+
+```mermaid
+erDiagram
+ ANNOUNCEMENTS { uuid id PK }
+ ANNOUNCEMENT_DELIVERY_STATS {
+  uuid announcement_id PK,FK
+  bigint emails_sent
+  bigint emails_failed
+  bigint pushes_sent
+  bigint pushes_failed
+  bigint pushes_opened
+ }
+ PUSH_RECEIPTS {
+  varchar ticket_id PK
+  varchar token
+  varchar notification_type "NULL"
+  uuid announcement_id "NULL"
+  timestamptz created_at
+ }
+ ANNOUNCEMENTS ||--o| ANNOUNCEMENT_DELIVERY_STATS : announcement_id
+```
+
+[Ver diagrama de «Estadísticas de entrega de anuncios (V79)» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-relational-model-3b8a456da8f7.svg)
+
+`announcement_delivery_stats` guarda una fila de contadores por anuncio, creada por su primer conteo; cada contador es `bigint NOT NULL DEFAULT 0` y cambia con un incremento atómico. Su PK es también la FK a `announcements` con CASCADE. Los anuncios enviados antes de V79 no tienen fila, que se lee como cero. V79 agrega también `push_receipts.announcement_id` sin FK, así un recibo no entregado que se lee después cuenta contra su anuncio; los demás tickets no lo tienen.
+
 ## Áreas de eventos cercanos (V50)
 
 ```mermaid
@@ -964,6 +1036,172 @@ erDiagram
 
 Ambas FKs a usuario son SET NULL. `platform` admite IOS o ANDROID. Una plataforma sin fila, o con `minimum_version` NULL, no tiene mínima; la fila se crea con el primer cambio. Un CHECK limita `minimum_version` a `mayor.menor.parche`, de uno a cuatro dígitos por parte. `app_minimum_version_changes` es el historial de cambios: `platform` es texto sin FK a la fila actual, y `changed_by_email` conserva el autor después del borrado de la cuenta. Índices: `app_minimum_version_changes(changed_at DESC)` y los parciales de `updated_by` y `changed_by`.
 
+## Puntos y sellos (V70)
+
+```mermaid
+erDiagram
+ USERS { uuid id PK }
+ USER_POINTS {
+  uuid user_id PK,FK
+  integer points
+  varchar current_tier
+  varchar highest_tier_reached
+  varchar highest_tier_celebrated
+  boolean welcome_seen
+  timestamptz updated_at
+ }
+ USER_POINT_AWARDS {
+  uuid user_id FK
+  varchar source
+  varchar source_key
+  integer points
+  varchar subject_type "NULL"
+  uuid subject_id "NULL"
+  boolean active
+  timestamptz awarded_at
+  timestamptz revoked_at "NULL"
+ }
+ USER_POINT_MOVEMENTS {
+  uuid id PK
+  uuid user_id FK
+  varchar source
+  varchar source_key
+  integer points
+  varchar subject_type "NULL"
+  uuid subject_id "NULL"
+  timestamptz created_at
+ }
+ USERS ||--o| USER_POINTS : user_id
+ USERS ||--o{ USER_POINT_AWARDS : user_id
+ USERS ||--o{ USER_POINT_MOVEMENTS : user_id
+```
+
+[Ver diagrama de «Puntos y sellos (V70)» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-relational-model-1a9599b88f1a.svg)
+
+Las tres tablas son del módulo de gamificación y se borran en cascada con el usuario, así el borrado definitivo de la cuenta elimina los puntos de la persona. `user_points` es el estado de la persona: `points` (CHECK `>= 0`), los niveles actual, máximo alcanzado y máximo celebrado (`BROTE` por defecto) y si ya vio la tarjeta de bienvenida. `user_point_awards` no tiene PK: la restricción única `(user_id, source, source_key)` otorga cada premio una sola vez (CHECK `points > 0`), y una revocación pone `active = false` y `revoked_at`. `user_point_movements` es el registro de asientos con signo (CHECK `points <> 0`; las revocaciones son asientos negativos), indexado por `(user_id, created_at DESC)`. `subject_type` y `subject_id` nombran el vino o el evento que dio los puntos, sin FK. V70 completa premios y movimientos desde los datos existentes. Ver [puntos y sellos](../../modules/gamification/README.md).
+
+## Escaneo de etiquetas (V70, V91–V93)
+
+```mermaid
+erDiagram
+ USERS { uuid id PK }
+ WINES { uuid id PK }
+ WINE_LABEL_SCANS {
+  uuid id PK
+  uuid user_id FK
+  uuid wine_id FK "NULL"
+  varchar outcome
+  timestamptz scanned_at
+  varchar barcode "NULL"
+  varchar feedback "NULL"
+  uuid feedback_wine_id FK "NULL"
+  timestamptz feedback_at "NULL"
+ }
+ WINE_BARCODE_CONFIRMATIONS {
+  varchar barcode PK
+  uuid user_id PK,FK
+  uuid wine_id FK
+  timestamptz confirmed_at
+ }
+ WINE_IMAGE_EMBEDDINGS {
+  uuid wine_id PK,FK
+  text image_url
+  varchar model
+  smallint dimensions
+  real scale
+  bytea embedding
+  timestamptz embedded_at
+ }
+ USERS ||--o{ WINE_LABEL_SCANS : user_id
+ WINES |o--o{ WINE_LABEL_SCANS : wine_id
+ WINES |o--o{ WINE_LABEL_SCANS : feedback_wine_id
+ USERS ||--o{ WINE_BARCODE_CONFIRMATIONS : user_id
+ WINES ||--o{ WINE_BARCODE_CONFIRMATIONS : wine_id
+ WINES ||--o| WINE_IMAGE_EMBEDDINGS : wine_id
+```
+
+[Ver diagrama de «Escaneo de etiquetas (V70, V91–V93)» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-relational-model-71a6073c1b1e.svg)
+
+`wine_label_scans` (V70) registra cada escaneo de un miembro: `user_id` es cascade, `wine_id` (el vino encontrado) usa SET NULL y `outcome` es EXACT_MATCH, POSSIBLE_MATCHES o NO_MATCH según la aplicación, sin CHECK; hay índices por `(user_id, scanned_at DESC)` y el parcial por `wine_id`. V92 agrega el código de barras leído con el escaneo y el último veredicto del miembro: `feedback` (CHECK CONFIRMED, CORRECTED o NOT_IN_CATALOG), `feedback_wine_id` (SET NULL, indexado) y `feedback_at`. `wine_barcode_confirmations` (V92) guarda una confirmación por miembro y código (PK `(barcode, user_id)`, gana la última), con ambas FK en CASCADE e índices por `wine_id` y `user_id`. `wine_image_embeddings` (V91) guarda un embedding de imagen cuantizado por vino cuya etiqueta aloja Vinnot (CASCADE; un CHECK exige `dimensions > 0` y un `embedding` de exactamente `dimensions` bytes). V93 permite que `community_reports` apunte a un `WINE` con el motivo `CATALOG_QUALITY`, `reporter_id` NULL y el nuevo `related_target_id` (el vino que eligió el miembro, sin FK); el índice único parcial `community_report_open_catalog_pair` admite un reporte abierto por par de vinos en cualquier sentido. Ver [escaneo de etiquetas](../data/database-model.md#escaneo-de-etiquetas-v90v93).
+
+## Seguridad de la cuenta (V72–V73)
+
+```mermaid
+erDiagram
+ USERS {
+  uuid id PK
+  integer failed_login_attempts
+  timestamptz login_locked_until "NULL"
+ }
+ SECURITY_EVENTS {
+  bigint id PK
+  uuid user_id FK "NULL"
+  varchar event_type
+  varchar ip_address "NULL"
+  varchar user_agent "NULL"
+  timestamptz created_at
+ }
+ USERS |o--o{ SECURITY_EVENTS : user_id
+```
+
+[Ver diagrama de «Seguridad de la cuenta (V72–V73)» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-relational-model-942854f2ecd6.svg)
+
+V72 agrega a `users` el bloqueo temporal del inicio de sesión: `failed_login_attempts` (`NOT NULL`, 0 por defecto, CHECK `>= 0`) y el opcional `login_locked_until`. `security_events` (V73) es la auditoría de seguridad de las cuentas: `user_id` usa SET NULL (un inicio de sesión fallido con un identificador desconocido no lo tiene), `event_type` tiene un CHECK sobre doce tipos, e `ip_address` (45) y `user_agent` (256) son opcionales. Hay índices por `(user_id, created_at)` y por `created_at` para la purga diaria de las filas de más de 180 días. Ver [`security_events`](../data/database-model.md#security_events-v73).
+
+## Agente de redes sociales (V78, V80–V81, V94, V99)
+
+```mermaid
+erDiagram
+ USERS { uuid id PK }
+ WINE_DAYS {
+  varchar code PK
+  varchar name_es
+  varchar name_en
+  varchar kind
+  varchar date_rule
+  smallint priority
+  char country_code "NULL"
+ }
+ CONTENT_PILLARS {
+  varchar code PK
+  varchar name_es
+  varchar name_en
+  smallint weight
+  text brief
+  text brief_en
+  smallint sort_order UK
+  boolean auto_approve
+  boolean active
+ }
+ SOCIAL_POSTS {
+  uuid id PK
+  varchar status
+  timestamptz scheduled_for UK
+  varchar language
+  varchar pillar_code FK
+  varchar wine_day_code FK "NULL"
+  jsonb copy "NULL"
+  jsonb generation "NULL"
+  jsonb media "NULL"
+  jsonb publishing "NULL"
+  uuid reviewed_by FK "NULL"
+  timestamptz reviewed_at "NULL"
+  text review_reason "NULL"
+  text review_reason_detail "NULL"
+  uuid edited_by FK "NULL"
+  timestamptz created_at
+  timestamptz updated_at
+ }
+ CONTENT_PILLARS ||--o{ SOCIAL_POSTS : pillar_code
+ WINE_DAYS |o--o{ SOCIAL_POSTS : wine_day_code
+ USERS |o--o{ SOCIAL_POSTS : reviewed_by
+ USERS |o--o{ SOCIAL_POSTS : edited_by
+```
+
+[Ver diagrama de «Agente de redes sociales (V78, V80–V81, V94, V99)» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-relational-model-b47bf77e6d75.svg)
+
+Estas tablas son del módulo de marketing. `wine_days` es el calendario de días del vino que carga V78: `kind` tiene CHECK (GRAPE, STYLE, PROFESSION, NATIONAL, GENERIC), `priority` va de 1 a 3 y `date_rule` resuelve la fecha de cada año. `content_pillars` guarda los temas de las publicaciones: `weight` tiene CHECK `>= 1`, `sort_order` es único, V81 agrega `brief_en` (`NOT NULL` después de completarlo) y V94 reescribe ambos briefs en lenguaje simple (solo datos). `social_posts` tiene una fila por turno (`scheduled_for` es único) y CHECK de `status` (DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, SCHEDULED, PUBLISHED, FAILED). Las FK a pilar y a día del vino no tienen acción de borrado; `reviewed_by` y `edited_by` usan SET NULL. V80 agrega `media`, V81 guarda el texto en español e inglés en `copy` (desde entonces `language` no se usa) y V82 agrega `publishing`. Desde V99 un rechazo guarda un código predefinido en `review_reason` y, solo para OTHER, un detalle opcional de hasta 500 caracteres (validado por la aplicación) en `review_reason_detail`; los rechazos anteriores conservan su texto escrito en `review_reason`. Hay índices por `(status, scheduled_for)`, `pillar_code`, `wine_day_code`, `reviewed_by` y `edited_by`. Ver [marketing en redes](../../modules/marketing/README.md#datos).
+
 ## Publicación en redes (V82–V84)
 
 ```mermaid
@@ -1063,4 +1301,4 @@ erDiagram
 
 [Ver diagrama de «Social y perfil de gustos (V87–V89)» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-relational-model-70494a1e7e66.svg)
 
-Las tres tablas son del módulo de comunidad y referencian `users` con `ON DELETE CASCADE`. `user_follows` (V87) guarda un seguimiento asimétrico, sin aprobación: la PK `(follower_id, followee_id)` impide repetirlo, un CHECK impide seguirse a uno mismo, la PK sirve para «a quién sigo» e `idx_user_follows_followee (followee_id, created_at DESC)` para «quién me sigue», del más reciente al más antiguo. Un bloqueo de `user_blocks` ([Comunidad y evidencia privada](#comunidad-y-evidencia-privada-v24)) borra los seguimientos del par en ambos sentidos en la misma transacción; es una regla del caso de uso, no una FK. `user_taste_quiz` (V88) tiene una fila por miembro: `status` COMPLETED o SKIPPED y `answers` (objeto de clave de pregunta a clave de opción) presente si y solo si es COMPLETED, ambos con CHECK; sin fila, el test está pendiente. `user_taste_adjustments` (V89) guarda el puntaje manual del paladar, uno por miembro y rasgo: PK `(user_id, trait)`, CHECK de `trait` (ACIDITY, BODY, TANNIN o SWEETNESS) y de `score` (0 a 100); sin fila, el rasgo muestra su valor calculado. El perfil público combina estas tablas con `user_taste_affinities` ([Engagement y actividad](#engagement-y-actividad-v52-v66v67)) y con los perfiles IA de los vinos; ese cálculo no se persiste. Las tres migraciones son aditivas.
+Las tres tablas son del módulo de comunidad y referencian `users` con `ON DELETE CASCADE`. `user_follows` (V87) guarda un seguimiento asimétrico, sin aprobación: la PK `(follower_id, followee_id)` impide repetirlo, un CHECK impide seguirse a uno mismo, la PK sirve para «a quién sigo» e `idx_user_follows_followee (followee_id, created_at DESC)` para «quién me sigue», del más reciente al más antiguo. Un bloqueo de `user_blocks` ([Comunidad y evidencia privada](#comunidad-y-evidencia-privada-v24)) borra los seguimientos del par en ambos sentidos en la misma transacción; es una regla del caso de uso, no una FK. `user_taste_quiz` (V88) tiene una fila por miembro: `status` COMPLETED o SKIPPED y `answers` (objeto de clave de pregunta a clave de opción) presente si y solo si es COMPLETED, ambos con CHECK; sin fila, el test está pendiente. `user_taste_adjustments` (V89) guarda el puntaje manual del paladar, uno por miembro y rasgo: PK `(user_id, trait)`, CHECK de `trait` (ACIDITY, BODY, TANNIN o SWEETNESS) y de `score` (0 a 100); sin fila, el rasgo muestra su valor calculado. El perfil combina estas tablas con `user_taste_affinities` ([Engagement y actividad](#engagement-y-actividad-v52-v66v67)) y con los perfiles IA de los vinos; ese cálculo no se persiste. La semilla del test solo llega al perfil de su dueño: los demás miembros ven los rasgos de los vinos puntuados y los ajustes manuales, nunca las respuestas del test ni su semilla (#556). Antes de leer un perfil, las sugerencias o el estado del test, cada miembro involucrado recalcula sus filas de `user_taste_affinities` solo cuando una de sus reseñas o entradas de cava cambió después de `computed_at` (los índices de V97 resuelven esa verificación); el porcentaje de afinidad entre quien mira y otro miembro se calcula en cada lectura y nunca se guarda. Las tres migraciones son aditivas.

@@ -32,6 +32,12 @@ describe("native community actions", () => {
     expect(screen.queryByLabelText("community.moreOptions")).toBeNull();
     expect(screen.queryByLabelText("community.details")).toBeNull();
   });
+  it("names the inline report on a user Report user", () => {
+    render(<CommunityActions targetType="USER" targetId="author" authorId="author" />);
+    expect(screen.getByText("community.reportUser")).toBeTruthy();
+    expect(screen.queryByText("community.report")).toBeNull();
+  });
+
   it("confirms a sent report inline", () => {
     Object.assign(mockState.report, { isSuccess: true });
     render(<CommunityActions targetType="EVENT" targetId="event" allowBlock={false} />);

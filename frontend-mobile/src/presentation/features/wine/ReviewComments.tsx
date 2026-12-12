@@ -52,12 +52,12 @@ export function ReviewComments({ wineId, reviewId }: ReviewCommentsProps) {
 
   const confirmDelete = (commentId: string) => {
     Alert.alert(
-      t("wines.deleteComment", "Eliminar comentario"),
-      t("wines.deleteCommentConfirm", "¿Querés eliminar este comentario?"),
+      t("wines.deleteComment"),
+      t("wines.deleteCommentConfirm"),
       [
         { text: t("common.cancel"), style: "cancel" },
         {
-          text: t("common.delete", "Eliminar"),
+          text: t("common.delete"),
           style: "destructive",
           onPress: () => {
             setDeletingId(commentId);
@@ -121,7 +121,7 @@ export function ReviewComments({ wineId, reviewId }: ReviewCommentsProps) {
             {canDelete && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t("wines.deleteComment", "Eliminar comentario")}
+                accessibilityLabel={t("wines.deleteComment")}
                 accessibilityState={{ disabled: deletingId === comment.id }}
                 disabled={deletingId === comment.id}
                 onPress={() => confirmDelete(comment.id)}
@@ -142,13 +142,13 @@ export function ReviewComments({ wineId, reviewId }: ReviewCommentsProps) {
             onChangeText={setContent}
             multiline
             textAlignVertical="top"
-            accessibilityLabel={t("wines.commentPlaceholder", "Escribí un comentario…")}
-            placeholder={t("wines.commentPlaceholder", "Escribí un comentario…")}
+            accessibilityLabel={t("wines.commentPlaceholder")}
+            placeholder={t("wines.commentPlaceholder")}
             placeholderTextColor={vinnotColors.placeholder}
             style={styles.input}
           />
           <Button size="sm" onPress={submit} loading={createComment.isPending} disabled={!content.trim()}>
-            {t("common.send", "Enviar")}
+            {t("common.send")}
           </Button>
         </View>
       )}

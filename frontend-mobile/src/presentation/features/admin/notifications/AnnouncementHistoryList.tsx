@@ -14,12 +14,15 @@ export function AnnouncementHistoryList({
   records,
   loading,
   failed,
+  error,
   retry,
   onOpen,
 }: {
   records: AnnouncementRecord[];
   loading: boolean;
   failed: boolean;
+  /** The failed read, so the illustration names the kind of failure. */
+  error?: unknown;
   retry: () => unknown;
   onOpen: (id: string) => void;
 }) {
@@ -30,7 +33,7 @@ export function AnnouncementHistoryList({
       <Text style={notificationStyles.heading}>{t("admin.notifications.history.heading")}</Text>
       <Text style={notificationStyles.help}>{t("admin.notifications.history.help")}</Text>
       {failed ? (
-        <AdminQueryError retry={retry} />
+        <AdminQueryError compact error={error} retry={retry} />
       ) : loading ? (
         <View style={styles.list}>
           {[0, 1, 2].map((key) => (

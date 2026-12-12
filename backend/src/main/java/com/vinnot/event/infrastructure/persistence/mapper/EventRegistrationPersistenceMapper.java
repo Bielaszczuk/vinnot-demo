@@ -3,6 +3,7 @@ package com.vinnot.event.infrastructure.persistence.mapper;
 import com.vinnot.event.domain.model.EventRegistration;
 import com.vinnot.event.domain.valueobject.EventPaymentMethod;
 import com.vinnot.event.domain.valueobject.EventPaymentStatus;
+import com.vinnot.event.domain.valueobject.EventRegistrationNoteCode;
 import com.vinnot.event.domain.valueobject.EventRegistrationStatus;
 import com.vinnot.event.infrastructure.persistence.entity.EventRegistrationJpaEntity;
 
@@ -25,6 +26,7 @@ public final class EventRegistrationPersistenceMapper {
                 .contactPhone(entity.getContactPhone())
                 .note(entity.getNote())
                 .companionNames(entity.getCompanionNames())
+                .notificationLanguage(entity.getNotificationLanguage())
                 .status(EventRegistrationStatus.valueOf(entity.getStatus().name()))
                 .paymentStatus(EventPaymentStatus.valueOf(entity.getPaymentStatus().name()))
                 .paymentMethod(Objects.isNull(entity.getPaymentMethod())
@@ -34,6 +36,9 @@ public final class EventRegistrationPersistenceMapper {
                 .totalAmount(entity.getTotalAmount())
                 .currency(entity.getCurrency())
                 .organizerNote(entity.getOrganizerNote())
+                .organizerNoteCode(Objects.isNull(entity.getOrganizerNoteCode())
+                        ? null
+                        : EventRegistrationNoteCode.valueOf(entity.getOrganizerNoteCode()))
                 .expiresAt(entity.getExpiresAt())
                 .approvedAt(entity.getApprovedAt())
                 .confirmedAt(entity.getConfirmedAt())
@@ -55,6 +60,7 @@ public final class EventRegistrationPersistenceMapper {
         entity.setContactPhone(registration.getContactPhone());
         entity.setNote(registration.getNote());
         entity.setCompanionNames(List.copyOf(registration.getCompanionNames()));
+        entity.setNotificationLanguage(registration.getNotificationLanguage());
         entity.setStatus(EventRegistrationJpaEntity.RegistrationStatusEnum.valueOf(
                 registration.getStatus().name()));
         entity.setPaymentStatus(EventRegistrationJpaEntity.PaymentStatusEnum.valueOf(
@@ -67,6 +73,9 @@ public final class EventRegistrationPersistenceMapper {
         entity.setTotalAmount(registration.getTotalAmount());
         entity.setCurrency(registration.getCurrency());
         entity.setOrganizerNote(registration.getOrganizerNote());
+        entity.setOrganizerNoteCode(Objects.isNull(registration.getOrganizerNoteCode())
+                ? null
+                : registration.getOrganizerNoteCode().name());
         entity.setExpiresAt(registration.getExpiresAt());
         entity.setApprovedAt(registration.getApprovedAt());
         entity.setConfirmedAt(registration.getConfirmedAt());

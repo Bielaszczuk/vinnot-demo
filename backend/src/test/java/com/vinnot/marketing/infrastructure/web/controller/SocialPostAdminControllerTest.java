@@ -1,6 +1,7 @@
 package com.vinnot.marketing.infrastructure.web.controller;
 
 import com.vinnot.legal.application.port.in.LegalAgreementUseCase;
+import com.vinnot.marketing.application.model.ContentPillarResponse;
 import com.vinnot.marketing.application.model.EditSocialPostCommand;
 import com.vinnot.marketing.application.model.PlanResult;
 import com.vinnot.marketing.application.model.SocialPostAdminResponse;
@@ -16,12 +17,16 @@ import com.vinnot.marketing.domain.exception.SocialPostScheduleNotFutureExceptio
 import com.vinnot.marketing.domain.exception.InvalidPostCopyException;
 import com.vinnot.marketing.domain.exception.InvalidPostTransitionException;
 import com.vinnot.marketing.domain.exception.InvalidPublicationTransitionException;
+import com.vinnot.marketing.domain.exception.InvalidRejectReasonException;
 import com.vinnot.marketing.domain.model.FactCheck;
+import com.vinnot.marketing.domain.model.MiniChart;
 import com.vinnot.marketing.domain.model.PostLanguage;
 import com.vinnot.marketing.domain.model.PublicationStatus;
 import com.vinnot.marketing.domain.model.SocialNetwork;
 import com.vinnot.marketing.domain.model.SocialPostMedia;
+import com.vinnot.marketing.domain.model.SlideLayout;
 import com.vinnot.marketing.domain.model.SocialPostStatus;
+import com.vinnot.marketing.domain.model.SpotKey;
 import com.vinnot.shared.domain.valueobject.PageResult;
 import com.vinnot.shared.infrastructure.config.SecurityConfig;
 import com.vinnot.shared.infrastructure.security.JwtAuthenticationFilter;
@@ -147,15 +152,52 @@ class SocialPostAdminControllerTest {
         mvc.perform(post("/admin/social-posts/" + postId + "/approve").with(authentication(admin)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"));
 
-        when(review.reject(eq(postId), eq(adminId), eq("Muy largo"), any()))
+        when(review.reject(eq(postId), eq(adminId), eq("Muy largo"), eq(null), any()))
                 .thenThrow(new InvalidPostTransitionException(SocialPostStatus.REJECTED, "reject"));
         mvc.perform(post("/admin/social-posts/" + postId + "/reject").with(authentication(admin))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Muy largo\"}"))
                 .andExpect(status().isConflict());
 
-        when(review.reject(eq(postId), eq(adminId), eq(null), any())).thenReturn(response(SocialPostStatus.REJECTED));
+        when(review.reject(eq(postId), eq(adminId), eq(null), eq(null), any())).thenReturn(response(SocialPostStatus.REJECTED));
         mvc.perform(post("/admin/social-posts/" + postId + "/reject").with(authentication(admin)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REJECTED"));
+    }
+
+    @Test
+    void aRejectionSendsItsPresetReasonAndDetailAndAnInvalidOneIsABadRequest() throws Exception {
+        when(review.reject(eq(postId), eq(adminId), eq("OTHER"), eq("Habla de pizza."), any())).thenReturn(response(SocialPostStatus.REJECTED));
+        mvc.perform(post("/admin/social-posts/" + postId + "/reject").with(authentication(admin))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"OTHER\",\"detail\":\"Habla de pizza.\"}"))
+                .andExpect(status().isOk());
+        verify(review).reject(eq(postId), eq(adminId), eq("OTHER"), eq("Habla de pizza."), any());
+
+        when(review.reject(eq(postId), eq(adminId), eq("OTHER"), eq("  "), any()))
+                .thenThrow(new InvalidRejectReasonException("the detail of a rejection cannot be only spaces"));
+        mvc.perform(post("/admin/social-posts/" + postId + "/reject").with(authentication(admin))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"OTHER\",\"detail\":\"  \"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REJECT_REASON"));
+    }
+
+    @Test
+    void aPostShowsItsRejectionReasonAndDetailAndEachPillarWhetherAutoApprovalRuns() throws Exception {
+        when(browse.get(postId)).thenReturn(new SocialPostAdminResponse(postId, SocialPostStatus.REJECTED, SLOT, PILLAR, WINE_DAY,
+                new SocialPostAdminResponse.Copies(SPANISH, null), GENERATION,
+                new SocialPostAdminResponse.Review(adminId, "ana@vinnot.com", SLOT, "OTHER", adminId, "ana@vinnot.com", false,
+                        "Habla de pizza.", "ana_admin", "ana_admin"),
+                null, null, List.of(), SLOT, SLOT, false, false, List.of()));
+        mvc.perform(get("/admin/social-posts/{id}", postId).with(authentication(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.review.reason").value("OTHER"))
+                .andExpect(jsonPath("$.review.reasonDetail").value("Habla de pizza."))
+                .andExpect(jsonPath("$.review.editedByEmail").value("ana@vinnot.com"))
+                .andExpect(jsonPath("$.review.editedByName").value("ana_admin"))
+                .andExpect(jsonPath("$.review.reviewedByEmail").value("ana@vinnot.com"))
+                .andExpect(jsonPath("$.review.reviewedByName").value("ana_admin"));
+
+        when(browse.pillars()).thenReturn(List.of(new ContentPillarResponse("QUIZ", "Quiz", "Quiz", 1, true, true,
+                new ContentPillarResponse.Performance(0, 0, 0, 1.0), false)));
+        mvc.perform(get("/admin/social-posts/pillars").with(authentication(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].autoApprove").value(true))
+                .andExpect(jsonPath("$[0].autoApproveGloballyEnabled").value(false));
     }
 
     @Test
@@ -229,6 +271,70 @@ class SocialPostAdminControllerTest {
 
         when(review.regenerate(eq(postId), any())).thenReturn(response(SocialPostStatus.PENDING_APPROVAL));
         mvc.perform(post("/admin/social-posts/" + postId + "/regenerate").with(authentication(admin))).andExpect(status().isOk());
+    }
+
+    @Test
+    void anEditCarriesEachSlideDesignTypedAndAnUnknownSpotLayoutOrChartKindIsABadRequest() throws Exception {
+        when(review.edit(eq(postId), any(), eq(adminId), any())).thenReturn(response(SocialPostStatus.PENDING_APPROVAL));
+        String body = """
+                {"language":"es","hook":"Hola","slides":[
+                  {"title":"El suelo","body":"guarda el agua.","layout":"SPOT","spot":"soil-clay"},
+                  {"title":"El Merlot","body":"cuerpo medio.","layout":"chart","chart":{"kind":"SCALE","from":"Ligero","to":"Intenso",
+                   "rows":[{"label":"Merlot","value":3}]}},
+                  {"title":"Merlot vs Cabernet","body":"otro cuerpo.","layout":"VERSUS","spot":"grape-merlot",
+                   "versusSpot":"grape-cabernet-sauvignon","chart":{"kind":"DOTS","rows":[{"label":"Cuerpo","value":3,"versus":5}]}},
+                  {"title":"D","body":"d"}],
+                 "caption":"Texto","hashtags":["#vinnot","#vino","#tinto","#copa","#malbec"],"altText":"Alt","cta":"¿Y vos?"}
+                """;
+        mvc.perform(put("/admin/social-posts/" + postId).with(authentication(admin)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+        ArgumentCaptor<EditSocialPostCommand> command = ArgumentCaptor.forClass(EditSocialPostCommand.class);
+        verify(review).edit(eq(postId), command.capture(), eq(adminId), any());
+        assertThat(command.getValue().slides()).containsExactly(
+                new EditSocialPostCommand.Slide("El suelo", "guarda el agua.", SlideLayout.SPOT, SpotKey.SOIL_CLAY, null, null),
+                new EditSocialPostCommand.Slide("El Merlot", "cuerpo medio.", SlideLayout.CHART, null, null,
+                        new MiniChart(MiniChart.Kind.SCALE, "Ligero", "Intenso", List.of(new MiniChart.Row("Merlot", 3)))),
+                new EditSocialPostCommand.Slide("Merlot vs Cabernet", "otro cuerpo.", SlideLayout.VERSUS, SpotKey.GRAPE_MERLOT,
+                        SpotKey.GRAPE_CABERNET_SAUVIGNON, new MiniChart(MiniChart.Kind.DOTS, null, null, List.of(new MiniChart.Row("Cuerpo", 3, 5)))),
+                new EditSocialPostCommand.Slide("D", "d"));
+
+        for (String bad : List.of("\"layout\":\"SPOT\",\"spot\":\"food-pizza\"", "\"layout\":\"GRID\"",
+                "\"layout\":\"CHART\",\"chart\":{\"kind\":\"PIE\",\"rows\":[{\"label\":\"a\",\"value\":1}]}",
+                "\"layout\":\"CHART\",\"chart\":{\"kind\":\"DOTS\",\"rows\":[{\"label\":\"a\"}]}",
+                "\"layout\":\"CHART\",\"chart\":{\"kind\":\"DOTS\",\"rows\":[null]}",
+                "\"layout\":\"CHART\",\"chart\":{\"kind\":\"DOTS\",\"rows\":[{\"label\":\"a\",\"value\":1},null]}")) {
+            mvc.perform(put("/admin/social-posts/" + postId).with(authentication(admin)).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"language\":\"es\",\"hook\":\"Hola\",\"slides\":[{\"title\":\"A\",\"body\":\"a\"," + bad
+                                    + "}],\"caption\":\"T\",\"hashtags\":[\"#vinnot\"],\"altText\":\"A\",\"cta\":\"C\"}"))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_POST_COPY"));
+        }
+        verify(review, times(1)).edit(any(), any(), any(), any());
+    }
+
+    @Test
+    void theResponseCarriesEachSlideDesignWithSpotCodesAndNullsForASlideWithout() throws Exception {
+        SocialPostAdminResponse.Copy designed = new SocialPostAdminResponse.Copy("Hola", List.of(
+                new SocialPostAdminResponse.Slide("Merlot vs Cabernet", "otro cuerpo.", SlideLayout.VERSUS, "grape-merlot",
+                        "grape-cabernet-sauvignon", new SocialPostAdminResponse.Chart(MiniChart.Kind.DOTS, null, null,
+                        List.of(new SocialPostAdminResponse.ChartRow("Cuerpo", 3, 5)))),
+                new SocialPostAdminResponse.Slide("A", "a")), "Texto", List.of("#vinnot"), "Alt", "¿Y tú?", null);
+        when(browse.get(postId)).thenReturn(new SocialPostAdminResponse(postId, SocialPostStatus.PENDING_APPROVAL, SLOT, PILLAR, WINE_DAY,
+                new SocialPostAdminResponse.Copies(designed, null), GENERATION, null, null, null, List.of(), SLOT, SLOT, true, false,
+                NETWORK_SCHEDULE));
+
+        mvc.perform(get("/admin/social-posts/{id}", postId).with(authentication(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.copies.es.slides[0].layout").value("VERSUS"))
+                .andExpect(jsonPath("$.copies.es.slides[0].spot").value("grape-merlot"))
+                .andExpect(jsonPath("$.copies.es.slides[0].versusSpot").value("grape-cabernet-sauvignon"))
+                .andExpect(jsonPath("$.copies.es.slides[0].chart.kind").value("DOTS"))
+                .andExpect(jsonPath("$.copies.es.slides[0].chart.rows[0].label").value("Cuerpo"))
+                .andExpect(jsonPath("$.copies.es.slides[0].chart.rows[0].value").value(3))
+                .andExpect(jsonPath("$.copies.es.slides[0].chart.rows[0].versus").value(5))
+                .andExpect(jsonPath("$.copies.es.slides[1].title").value("A"))
+                .andExpect(jsonPath("$.copies.es.slides[1].layout").value(nullValue()))
+                .andExpect(jsonPath("$.copies.es.slides[1].spot").value(nullValue()))
+                .andExpect(jsonPath("$.copies.es.slides[1].chart").value(nullValue()));
     }
 
     @Test

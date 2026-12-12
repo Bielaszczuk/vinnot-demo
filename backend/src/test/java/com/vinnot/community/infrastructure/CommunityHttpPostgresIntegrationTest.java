@@ -259,6 +259,44 @@ class CommunityHttpPostgresIntegrationTest {
     }
 
     @Test
+    void repeatingAnOpenReportKeepsItsReceiptAndStoresTheNewReasonAndDescription() throws Exception {
+        Account reporter = account("USER"), author = account("USER"), moderator = account("MODERATOR");
+        UUID wine = wine(author.id()), review = review(wine, author.id());
+        var first = request("POST", "/community/reports", bearer(reporter),
+                Map.of("targetType", "REVIEW", "targetId", review, "reason", "SPAM", "description", "first words"));
+        UUID id = UUID.fromString(json(first).get("id").asText());
+
+        var restated = request("POST", "/community/reports", bearer(reporter),
+                Map.of("targetType", "REVIEW", "targetId", review, "reason", "HARASSMENT",
+                        "description", "  insults in the note  "));
+        assertThat(restated.statusCode()).isEqualTo(200);
+        assertThat(json(restated).get("id").asText()).isEqualTo(id.toString());
+        assertThat(json(restated).get("status").asText()).isEqualTo("OPEN");
+        assertThat(jdbc.queryForMap("SELECT reason, description FROM community_reports WHERE id=?", id))
+                .containsEntry("reason", "HARASSMENT").containsEntry("description", "insults in the note");
+
+        var invalid = request("POST", "/community/reports", bearer(reporter),
+                Map.of("targetType", "REVIEW", "targetId", review, "reason", "OTHER", "description", " "));
+        assertThat(invalid.statusCode()).isEqualTo(422);
+        assertThat(json(invalid).get("code").asText()).isEqualTo("INVALID_REPORT_DESCRIPTION");
+        assertThat(jdbc.queryForObject("SELECT reason FROM community_reports WHERE id=?", String.class, id))
+                .isEqualTo("HARASSMENT");
+
+        assertThat(request("PATCH", "/admin/community/reports/" + id, bearer(moderator),
+                Map.of("status", "IN_REVIEW", "decision", "Investigating")).statusCode()).isEqualTo(200);
+        assertThat(request("POST", "/community/reports", bearer(reporter),
+                Map.of("targetType", "REVIEW", "targetId", review, "reason", "OTHER", "description", "more context"))
+                .statusCode()).isEqualTo(200);
+        assertThat(jdbc.queryForMap("SELECT reason, description, status FROM community_reports WHERE id=?", id))
+                .containsEntry("reason", "OTHER").containsEntry("description", "more context")
+                .containsEntry("status", "IN_REVIEW");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM community_reports WHERE reporter_id=?", Long.class,
+                reporter.id())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM community_report_actions WHERE report_id=?", Long.class,
+                id)).isEqualTo(2);
+    }
+
+    @Test
     void blockHidesBothDirectionsBeforePaginationAndRejectsInteractionsButKeepsEvents()
             throws Exception {
         Account reader = account("USER"), author = account("USER"), other = account("USER");

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Controller, type Control, type FieldErrors } from "react-hook-form";
-import { CircleCheck, Mail, TriangleAlert } from "lucide-react-native";
+import { CircleCheck, TriangleAlert } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { localizeMessage } from "@/shared/i18n/localizeMessage";
 import type { EmailActionInput, ResetPasswordInput } from "@/domain/user/user.validators";
@@ -11,8 +11,10 @@ import { AuthTextField } from "./AuthTextField";
 import { PasswordStrengthBar } from "./PasswordStrengthBar";
 import { authColors, authFonts } from "./authTheme";
 import { BackButton } from "@/presentation/components/ui/BackButton";
+import { ImageWithFallback } from "@/presentation/components/ui/ImageWithFallback";
+import { illustrations } from "@/shared/illustrations";
 import { fontSizes } from "@/shared/theme/typography";
-import { iconStrokes, radii, lightTokens } from "@/shared/theme/tokens";
+import { radii, lightTokens } from "@/shared/theme/tokens";
 
 type MessageProps = {
   kind: "error" | "success";
@@ -38,10 +40,16 @@ function ActionMessage({ kind, children }: MessageProps) {
   );
 }
 
-function MailBadge() {
+/** Decorative letter art: the hero heading above carries the meaning. */
+function MailArt() {
   return (
-    <View style={styles.iconBadge}>
-      <Mail size={25} color={authColors.brand} strokeWidth={iconStrokes.thin} />
+    <View
+      style={styles.art}
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <ImageWithFallback fallbackSource={illustrations.emailLetter} style={styles.artImage} />
     </View>
   );
 }
@@ -73,7 +81,7 @@ export function ForgotPasswordScreenView({
       heroSubtitle={t("auth.forgotPasswordDescription")}
     >
       <BackButton onPress={onBack} />
-      <MailBadge />
+      <MailArt />
       {message ? <ActionMessage kind="success">{message}</ActionMessage> : null}
       {error ? <ActionMessage kind="error">{error}</ActionMessage> : null}
       {!message ? (
@@ -144,7 +152,10 @@ export function ResetPasswordScreenView({
       heroSubtitle={t("auth.resetPasswordDescription")}
     >
       <BackButton onPress={onBack} />
+      {/* Only once the form is gone, so the art never pushes its button down. */}
+      {message || linkUnavailable ? <MailArt /> : null}
       {message ? <ActionMessage kind="success">{message}</ActionMessage> : null}
+      {message ? <AuthButton onPress={onBack}>{t("auth.signIn")}</AuthButton> : null}
       {error ? <ActionMessage kind="error">{error}</ActionMessage> : null}
       {isCheckingLink ? <Text style={styles.checkingText}>{t("auth.validatingResetLink")}</Text> : null}
       {linkUnavailable && onRequestNewLink ? (
@@ -207,6 +218,8 @@ type VerificationProps = {
   onPrimary: () => void;
   secondaryLabel?: string;
   onSecondary?: () => void;
+  /** Fields shown above the buttons, such as the email a new link is sent to. */
+  children?: ReactNode;
 };
 
 export function VerificationStatusScreenView({
@@ -219,13 +232,15 @@ export function VerificationStatusScreenView({
   onPrimary,
   secondaryLabel,
   onSecondary,
+  children,
 }: VerificationProps) {
   return (
     <AuthLayout heroTitle={title} heroSubtitle={description}>
-      <MailBadge />
+      <MailArt />
       {message ? <ActionMessage kind="success">{message}</ActionMessage> : null}
       {error ? <ActionMessage kind="error">{error}</ActionMessage> : null}
       <View style={styles.fields}>
+        {children}
         <AuthButton onPress={onPrimary} loading={isLoading} disabled={isLoading}>
           {primaryLabel}
         </AuthButton>
@@ -243,18 +258,8 @@ const styles = StyleSheet.create({
   fields: {
     gap: 17,
   },
-  iconBadge: {
-    width: 56,
-    height: 56,
-    borderRadius: radii.md,
-    alignSelf: "center",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: authColors.brandSoft,
-    borderWidth: 1,
-    borderColor: lightTokens.brandSecondaryStrong,
-    marginVertical: 24,
-  },
+  art: { width: "100%", alignItems: "center", marginVertical: 12 },
+  artImage: { width: "100%", maxWidth: 240, height: 120 },
   message: {
     flexDirection: "row",
     alignItems: "flex-start",

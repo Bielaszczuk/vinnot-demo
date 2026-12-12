@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/presentation/components/ui/Button";
 import { TextField } from "@/presentation/components/ui/TextField";
+import { FeedbackNotice } from "@/presentation/components/ui/FeedbackNotice";
 import { lightTokens, radii } from "@/shared/theme/tokens";
 import { textStyles } from "@/shared/theme/typography";
 import { ReauthenticationHost } from "../auth/ReauthenticationDialog";
@@ -67,6 +68,7 @@ export function DeleteAccountDialog({
                   autoComplete="off"
                   returnKeyType="done"
                 />
+                {confirmation.error ? <FeedbackNotice variant="error" message={confirmation.error} /> : null}
                 <Button
                   variant="danger"
                   disabled={!confirmation.matches}

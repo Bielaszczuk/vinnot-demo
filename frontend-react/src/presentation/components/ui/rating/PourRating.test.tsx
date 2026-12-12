@@ -28,7 +28,10 @@ import {
   wineSurfaceY,
 } from './pourGeometry'
 import { BOTTLE_ART, ratingLook } from './ratingLook'
-import { ratingGestureStorage } from '@/infrastructure/storage/ratingGesture.storage'
+
+/** The persisted count of ratings made with the pour control (read as the browser stores it). */
+const gestureCountKey = 'vinnot.rating-gesture-count.v1'
+const gestureCount = () => Number(localStorage.getItem(gestureCountKey))
 
 async function mount(ui: React.ReactElement, lng: 'en-US' | 'es-AR' = 'en-US') {
   const i18n = createInstance()
@@ -529,7 +532,7 @@ describe('PourRating guidance for new raters', () => {
     fireEvent.pointerDown(screen.getByRole('slider'), { clientX: 0 })
     expect(screen.queryByText('Drag the bottle or the bar to rate')).toBeNull()
     cleanup()
-    ratingGestureStorage.writeCount(3)
+    localStorage.setItem(gestureCountKey, '3')
     await mount(<PourRating value={0} onChange={() => {}} />)
     expect(screen.getByText('Drag the bottle or the bar to rate')).toBeInTheDocument()
     expect(ghost()).toBeNull()
@@ -544,7 +547,7 @@ describe('PourRating guidance for new raters', () => {
       fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowRight' })
       fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowRight' })
       // One opening counts once, however many times it is rated.
-      expect(ratingGestureStorage.readCount()).toBe(lesson)
+      expect(gestureCount()).toBe(lesson)
       opening.unmount()
     }
     await mount(<PourRating value={0} onChange={() => {}} />)

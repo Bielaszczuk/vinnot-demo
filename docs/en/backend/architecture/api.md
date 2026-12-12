@@ -58,8 +58,13 @@ The browser adapter adds POST `/auth/web/login`, `/auth/web/social`,
 never JSON. Logout returns 204. Refresh without a cookie or legacy credential
 returns 204 with no body or Set-Cookie (normal anonymous startup); a valid session
 returns access/tokenType/expiresIn/user and rotates the cookie. A present invalid
-credential still fails with INVALID_TOKEN; it is not treated as absence and the
-response does not revoke another cookie. Login/social return access/tokenType/expiresIn/user.
+credential still fails with 422 INVALID_TOKEN; it is not treated as absence. When
+the token can never refresh again (unknown, expired, ended by sign-out, a password
+change or a newer session version, or an account that is deactivated, locked or
+unverified, with that code instead) the response also expires the cookie, so
+anonymous loads stop retrying it; a rotated token that is still live, which may be
+a parallel refresh that lost the race, keeps the cookie, and so does an ended token
+sent in the legacy body rather than as the cookie. Login/social return access/tokenType/expiresIn/user.
 POST `/auth/reauthenticate` requires a session and one credential (password or a
 fresh linked Google/Apple token), returning a five-minute `{proof}` for
 `X-Admin-Reauthentication`. See the
@@ -105,24 +110,33 @@ already signed access JWT.
 | `GET` | `/users/me/event-area` | User | "Events near you" area `{kind: REGION\|APPROXIMATE, regionId, regionName}`; never a location (204 when none) |
 | `PUT` | `/users/me/event-area` | User | Set the area: `{regionId}` from `/regions`, or `{latitude, longitude}` rounded server-side to 0.1° (~11 km) (204; 400 for both/neither, 404 unknown region) |
 | `DELETE` | `/users/me/event-area` | User | Stop "events near you" (204) |
-| `POST` | `/users/me/activity/views` | User | Record that a detail was opened `{kind: WINE\|ROUTE\|EVENT\|WINERY, id}` (204; 400 for an invalid `kind` or `id`; an unknown `id` is stored anyway and never matches). See [activity](../../modules/activity/README.md) |
+| `POST` | `/users/me/activity/views` | User | Record that a detail was opened `{kind: WINE\|ROUTE\|EVENT\|WINERY, id}` (204; 400 for an invalid `kind` or `id`; 404, storing nothing, when no content of that kind has the `id`). See [activity](../../modules/activity/README.md) |
 | `POST` | `/users/me/activity/app-open` | User | Record an app open, optional `{}` body (204; the server keeps at most one per user every 30 minutes) |
 | `POST` | `/users/me/push-opens` | User | Record that a push was opened `{ref, type}`: `ref` is the push key (at most 180 characters), `type` a `NotificationType` (204; once per `ref`; also counts as an app open; 400 when `ref` is missing or the type is unknown) |
 | `GET` | `/users/me/points` | User | Points and seal: `{points, tier, nextTier, nextTierAt, tierFloor, todayEarned, dailyCap, pendingCelebration, showWelcome, recent}`; `recent` holds the last 20 entries `{id, source, points, createdAt, label}` (revocations as negative entries). See [points and seals](../../modules/gamification/README.md) |
 | `POST` | `/users/me/points/celebrations` | User | `{tier}` marks that tier and any lower one as celebrated; `{welcome: true}` dismisses the welcome card (204) |
 | `POST` | `/notifications/unsubscribe?token=` | Public (signed token) | One-click unsubscribe from one promotional category |
-| `PATCH` | `/users/me` | User | Username, names and editable profile data |
+| `PATCH` | `/users/me` | User | Username, names (a blank first name when the account has one answers 400 `FIRST_NAME_REQUIRED`) and editable profile data, plus the optional social fields `bio` (at most 160 characters, 400 `BIO_TOO_LONG`) and `cellarVisibility` (`PUBLIC`, `FOLLOWERS` or `PRIVATE`, 400 `INVALID_CELLAR_VISIBILITY`) |
 | `PATCH` | `/users/me/preferences` | User | Stores `preferredLanguage` (`es`/`en`) and IANA `timezone`; omitted fields are kept |
 | `POST` | `/users/me/onboarding` | User | Completes/skips initial social-account setup |
 | `POST` | `/users/me/avatar` | User, multipart | Validates and stores avatar |
 | `POST` | `/users/me/change-password` | User | Requires the valid current password and a new 8–100 character password |
 | `POST` | `/users/me/email-change` | User | Requests verification of a new email |
-| `GET` | `/users/{id}/profile` | User | Deliberately limited public profile |
+| `GET` | `/users/{id}/profile` | User | Deliberately limited public profile with the social fields `bio`, `tier`, `followersCount`, `followingCount`, `reviewsCount`, `cellarCount` (`null` when the cellar is hidden from the viewer), `cellarVisible`, `following`, `followsYou`, `affinityPercent`, `tasteWheel` and `tasteTraits` (quiz-derived values only on the caller's own profile); no `roles`, email or phone; 404 for a missing or inactive account or a block either way. Field rules: [users](../../modules/users/architecture.md) |
+| `GET` | `/users/{userId}/reviews` | User | The member's approved reviews (`UserReviewResponse`), newest first; `page`, `size` (at most 50) |
+| `GET` | `/users/{userId}/cellar` | User | The member's cellar (`PublicCellarWineResponse` `{id, wine, vintage, rating, addedAt}`), newest first; `page`, `size` (at most 50); 403 `CELLAR_NOT_VISIBLE` when the owner's setting hides it |
+| `GET` | `/users/me/taste-quiz` | User | The caller's taste quiz wrapped as `{data, timestamp}`: `{status, answers, shouldPrompt}` |
+| `PUT` | `/users/me/taste-quiz` | User | Body `{answers}` with an option for each of the five questions (204; a retake overwrites; 400 `INVALID_TASTE_QUIZ`) |
+| `POST` | `/users/me/taste-quiz/skip` | User | Records `SKIPPED` only when the caller has no quiz yet (204) |
+| `PUT` | `/users/me/taste-traits` | User | Body `{structure}`: a trait key to a whole score from 0 to 100, or `null` to clear it; traits left out are kept (204; 400 `INVALID_TASTE_ADJUSTMENT`) |
+| `DELETE` | `/users/me/taste-traits` | User | Clears every manual trait value of the caller (204, idempotent) |
 | `DELETE` | `/users/me` | User | Reversible deactivation and refresh revocation |
 | `DELETE` | `/users/me/permanent` | User | Deletes the account; a linked Apple identity requires `appleAuthorizationCode` and `appleClientId`, revokes Apple, then deletes |
 
 Email and avatar are not changed through generic `PATCH`. See the complete
-[identity lifecycle](authentication-and-identity.md).
+[identity lifecycle](authentication-and-identity.md). Member reviews, cellar, taste quiz and
+taste traits are served by the community module; their rules are in
+[community](../../modules/community/architecture.md).
 
 ## Wines — `/wines`
 
@@ -130,25 +144,44 @@ Email and avatar are not changed through generic `PATCH`. See the complete
 |---|---|---|---|
 | `GET` | `/wines` | User | Main search, effective criteria and pagination |
 | `GET` | `/wines/search` | User | Search alias using the same use case |
-| `GET` | `/wines/{id}` | User | Enriched wine detail |
+| `GET` | `/wines/{id}` | User | Enriched wine detail; `foodPairingLanguage` names the language of the free-text `foodPairing` (`"es"` or `null`), and `profileOverview` carries pairings per language. #568 adds `grapeComposition: [{grape, percent\|null}]\|null` (highest share first; `grapes` keeps the same names) and the wine's own `vineyardAltitudeMinMeters`/`vineyardAltitudeMaxMeters` (nullable); `GET /admin/wines/{id}` answers the same fields |
 | `GET` | `/wines/highlights` | User | Bounded list: average DESC, review count DESC, ID ASC; default limit 4, maximum 10 |
-| `GET` | `/wines/featured` | User | Paginated featured wines |
-| `GET` | `/wines/top-rated` | User | Highest rated wines |
-| `GET` | `/wines/recent` | User | Recent additions |
-| `GET` | `/wines/popular` | User | Popularity ranking |
-| `GET` | `/wines/recommended` | User | Current recommendations |
+| `GET` | `/wines/featured` | User | Paginated featured wines, ID ASC |
+| `GET` | `/wines/top-rated` | User | Highest rated wines: average DESC, ID ASC |
+| `GET` | `/wines/recent` | User | Recent additions: creation DESC, ID ASC |
+| `GET` | `/wines/popular` | User | Popularity ranking: review count DESC, average DESC, ID ASC |
+| `GET` | `/wines/recommended` | User | Current recommendations: featured first, average DESC, review count DESC, ID ASC |
 | `GET` | `/wines/{id}/similar` | User | Similar wines for detail |
-| `POST` | `/wines` | `WINE_CREATE` | Creates wine and returns ID/message |
-| `PATCH` | `/wines/{id}` | `WINE_UPDATE` | Partial update |
+| `POST` | `/wines` | `WINE_CREATE` | Creates wine and returns ID/message; `vintage` from 1900 (an earlier one answers 400 `INVALID_VINTAGE` with `details[0].field` = `vintage`; after 2100, 400 `E1001`); same rules on `POST /admin/wines` |
+| `PATCH` | `/wines/{id}` | `WINE_UPDATE` | Partial update; same `vintage` rules, applied only when the request changes the stored vintage, so a wine stored before 1900 still saves with its vintage sent back unchanged; same rules on `PATCH /admin/wines/{id}` |
 | `DELETE` | `/wines/{id}` | `WINE_DELETE` | Physical `deleteById`; relations follow Flyway foreign keys |
 | `PATCH` | `/wines/{id}/toggle-featured` | `WINE_UPDATE` | Toggles featured state |
 | `POST` | `/wines/scan` | User, multipart | Recognizes label and ranks catalog; optional `barcode`; returns `scanId` |
 | `POST` | `/wines/scans/{scanId}/feedback` | User, JSON | Stores the verdict on one of the caller's scans; 204 |
 | `POST` | `/wines/{id}/label-image` | User, multipart | Completes a missing image after identity/safety validation |
 
-Effective search criteria are text, type, country, region, winery and grape.
-The handler passes these fields and pagination to searchAdvanced; public policy
-caps size at 20 and the window at 500. The read model combines wine/winery and
+Effective search criteria are text, type, country, region, winery and grape,
+plus the optional refinements `vintage` (exact, 1800 to 2100), `minPrice` and
+`maxPrice` (zero or more, `minPrice` not above `maxPrice`; the wine's price range
+must reach `minPrice` and start at or below `maxPrice`, so wines without a price
+are left out), `minRating` (0 to 5, average rating at least that value) and
+`featured` (`true` only featured wines, `false` only the others). `sortBy`
+(`name`, `vintage`, `price` or `priceMin`, `priceMax`, `rating` or
+`ratingAverage`, `created_at` or `createdAt`, case-insensitive) with
+`sortDirection` (`asc`, the default, or `desc`) replaces the default order
+(relevance with text, name without it); ties follow relevance, then name, then
+ID (a creation-date order without text ties by ID only), and wines without a
+vintage or price go last. A value outside its range
+answers 422 `INVALID_SEARCH_RANGE`; an unknown `sortBy` or `sortDirection`
+answers 422 `INVALID_SEARCH_OPTION`. The handler passes these fields and
+pagination to searchAdvanced; public policy caps size at 20 and the window at
+500. A country or region name that matches no reference row returns an empty
+page. `GET /wines` and `GET /wines/search` answer the usual page fields plus
+`totalExact`: search totals are counted only up to the page that was read, so
+`totalItems` is a lower bound (or the 500 cap, or a statistics estimate without
+filters) while `totalExact` is `false`, and the exact count once it is `true`
+(last page reached within the window). Clients show a non-exact total as
+"more than". The read model combines wine/winery and
 uses containment first when any word is up to three characters. See
 [search](../../modules/wines/architecture.md) and
 [backend scanning](../../modules/wines/architecture.md).
@@ -157,7 +190,7 @@ Label scanning contract ([UC-WIN-05](../../modules/wines/use-cases/uc-win-05-sca
 
 | Operation | Contract | Errors |
 |---|---|---|
-| `POST /wines/scan` | Parts `image`, repeatable `observedText` and optional `barcode` (8, 12, 13 or 14 digits with a valid GS1 check digit). A barcode confirmed for one active wine by at least two members, and by more members than any other wine, answers `EXACT_MATCH` without AI. The response `{outcome, confidence, wine, suggestions, candidates, extractedData, scanId}` carries `scanId` (`null` when the scan was not recorded) | 400 `INVALID_LABEL_BARCODE`, `INVALID_LABEL_IMAGE`, `INVALID_LABEL_TEXT`; 429; 503 `IMAGE_PROCESSING_BUSY` (after waiting up to 2 s), `AI_CAPACITY_EXCEEDED` (after waiting up to 4 s), `LABEL_SCAN_TIMEOUT`, `LABEL_RECOGNITION_UNAVAILABLE` |
+| `POST /wines/scan` | Parts `image`, repeatable `observedText` and optional `barcode` (8, 12, 13 or 14 digits with a valid GS1 check digit). A barcode confirmed for one active wine by at least two members, and by more members than any other wine, answers `EXACT_MATCH` without AI. The response `{outcome, confidence, wine, suggestions, candidates, extractedData, scanId}` carries `scanId` (`null` when the scan was not recorded) | 400 `INVALID_LABEL_BARCODE`, `INVALID_LABEL_IMAGE`, `LABEL_IMAGE_RESOLUTION_TOO_LOW` (short edge under 320 px or long edge under 720 px), `LABEL_IMAGE_TOO_DARK`, `LABEL_IMAGE_TOO_BRIGHT`, `LABEL_IMAGE_OUT_OF_FOCUS`, `INVALID_LABEL_TEXT`; 429; 503 `IMAGE_PROCESSING_BUSY` (after waiting up to 2 s), `AI_CAPACITY_EXCEEDED` (after waiting up to 4 s), `LABEL_SCAN_TIMEOUT`, `LABEL_CATALOG_UNAVAILABLE`, `LABEL_RECOGNITION_UNAVAILABLE` |
 | `POST /wines/scans/{scanId}/feedback` | Body `{"verdict": "CONFIRMED" \| "CORRECTED" \| "NOT_IN_CATALOG", "wineId": "<uuid or null>"}`. `wineId` is required for `CONFIRMED` and `CORRECTED` and must be `null` for `NOT_IN_CATALOG`; `CONFIRMED` must name the scan's exact match. Sending it again replaces the previous verdict. Only `CONFIRMED` records the caller's barcode confirmation; `CORRECTED` on an exact match files a catalog quality report | 400 `INVALID_SCAN_FEEDBACK`; 404 `SCAN_NOT_FOUND` (unknown or another member's scan), `WINE_NOT_FOUND` (unknown or inactive wine) |
 
 ## Wine proposals — `/wines/submissions`
@@ -177,7 +210,7 @@ correction requests are later decisions of the administrative endpoint.
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| `GET` | `/wineries` | User | Searches and pages active wineries |
+| `GET` | `/wineries` | User | Searches and pages active wineries; `%`, `_` and `\` in the text match literally |
 | `GET` | `/wineries/{id}` | User | Detail with location and metrics |
 | `POST` | `/wineries` | `WINERY_CREATE` | Creates winery |
 | `PUT` | `/wineries/{id}` | `WINERY_UPDATE` | Updates supported full data |
@@ -185,6 +218,9 @@ correction requests are later decisions of the administrative endpoint.
 | `DELETE` | `/wineries/{id}` | `WINERY_DELETE` | Deletes winery |
 
 Coordinate update is focused and does not silently replace existing coordinates.
+Create and update (here and under `/admin/wineries`) answer 422 `COUNTRY_NOT_FOUND`
+or `REGION_NOT_FOUND` for an unknown `countryId` or `regionId`, and 400
+`INVALID_COORDINATES` when only one of latitude and longitude is sent.
 
 ## Reviews — `/wines/{wineId}/reviews`
 
@@ -195,8 +231,8 @@ Coordinate update is focused and does not silently replace existing coordinates.
 | `POST` | `` | `REVIEW_CREATE` | Creates one review per user/wine and publishes it as `APPROVED`; optional tasted `vintage` |
 | `PATCH` | `/{id}` | Author or Admin | Changes rating/title/comment/vintage; an approved review stays `APPROVED`, a pending or rejected one returns to `PENDING` |
 | `DELETE` | `/{id}` | `REVIEW_DELETE[_OWN]` | Deletes and recalculates metrics |
-| `POST` | `/{id}/like` | User | Creates unique like |
-| `DELETE` | `/{id}/like` | User | Removes own like |
+| `POST` | `/{id}/like` | User | Creates unique like; idempotent, answers `{message, liked, likesCount}` |
+| `DELETE` | `/{id}/like` | User | Removes own like; idempotent, answers `{message, liked, likesCount}`; without an own like, a review not approved or behind a block answers 404 |
 | `GET` | `/{id}/comments` | User | Lists approved comments; authors also see their own pending/rejected content |
 | `POST` | `/{id}/comments` | User | Adds a 1–2000 character comment, published as `APPROVED` |
 | `DELETE` | `/{id}/comments/{commentId}` | Author or authorized moderator | Deletes comment |
@@ -226,8 +262,14 @@ loaded in batch per page.
 | `GET` | `/community/blocks` | User | Blocks created by the user |
 | `PUT` | `/community/blocks/{userId}` | User | Idempotent block |
 | `DELETE` | `/community/blocks/{userId}` | User | Idempotent unblock |
+| `PUT` | `/community/follows/{userId}` | User | Idempotent follow (204); 400 `SELF_FOLLOW` for yourself; 404 for a missing, inactive or blocked member |
+| `DELETE` | `/community/follows/{userId}` | User | Idempotent unfollow (204); 400 `SELF_FOLLOW` for yourself |
+| `GET` | `/community/users/{userId}/followers` | User | Followers (`FollowUserResponse` `{id, username, displayName, avatarUrl, tier, following}`), newest follow first, without members blocked either way; `page`, `size` (at most 50) |
+| `GET` | `/community/users/{userId}/following` | User | Members the user follows, same shape and rules as followers |
+| `GET` | `/community/suggestions?size` | User | Members to follow (`SuggestedUserResponse` `{id, username, displayName, avatarUrl, tier, affinityPercent, reviewsCount}`); `size` 1 to 20, default 10 |
+| `GET` | `/community/feed` | User | Approved reviews of followed members (`UserReviewResponse`), newest first; `page`, `size` (at most 50) |
 
-Review and comment publication, blocking and retention are defined in
+Review and comment publication, blocking, follows and retention are defined in
 [community](../../modules/community/architecture.md). Blocking does not hide events/routes
 and does not replace authorization: product reads require a session. Being MODERATOR does not grant review editing.
 
@@ -248,7 +290,7 @@ and does not replace authorization: product reads require a session. Being MODER
 | Method | Path | Access | Purpose |
 |---|---|---|---|
 | `GET` | `/events` | User | Future catalog by text/type/location |
-| `GET` | `/events/{id}` | User | Detail; `publiclyVisible` says whether the event has a public page (published at least once and not a draft) |
+| `GET` | `/events/{id}` | User | Detail; `publiclyVisible` says whether the event has a public page (published at least once and not a draft); `organizerName` is the organizer account's display name (`null` when the account is gone); `websiteUrl`, `contactEmail` and `contactPhone` are the organizer contact |
 | `GET` | `/events/upcoming` | User | Upcoming events |
 | `GET` | `/events/nearby` | User | Latitude/longitude/radius search |
 | `GET` | `/events/discovery` | User | Nearby or distance-ordered alternatives |
@@ -256,17 +298,23 @@ and does not replace authorization: product reads require a session. Being MODER
 | `POST` | `/events` | `EVENT_CREATE` | Creates with organizer from JWT |
 | `PATCH` | `/events/{id}` | `EVENT_UPDATE[_OWN]` | Updates with ownership; asking for `CANCELLED` answers 400 `USE_CANCEL_ENDPOINT` |
 | `PATCH` | `/events/{id}/publish` | `EVENT_UPDATE[_OWN]` | Publishes |
-| `PATCH` | `/events/{id}/cancel` | `EVENT_UPDATE[_OWN]` | Cancels |
+| `PATCH` | `/events/{id}/cancel` | `EVENT_UPDATE[_OWN]` | Cancels; optional body `{"reasonCode", "note"}` (`reason` still read as its earlier name); an unknown code answers 400 `E1001` with field `details` |
 | `DELETE` | `/events/{id}` | `EVENT_DELETE[_OWN]` | Deletes/cancels under domain rules |
 | `GET` | `/events/{eventId}/registrations` | Organizer/Admin | Reviews paginated requests |
-| `GET` | `/events/{eventId}/registrations/me` | User | Own active registration |
+| `GET` | `/events/{eventId}/registrations/me` | User | Own active registration, with the same `contactActionUrl` the registration returned (`null` without event contact data) and `lastPaymentAttemptStatus` |
 | `POST` | `/events/{eventId}/register` | User | Requests capacity for a party |
-| `PATCH` | `/events/{eventId}/registrations/{registrationId}` | Organizer/Admin | Approves, rejects, waitlists or validates payment |
+| `PATCH` | `/events/{eventId}/registrations/{registrationId}` | Organizer/Admin | Approves, rejects, waitlists or validates payment; body `action`, optional `organizerNoteCode` (preset reason for `REJECT`/`WAITLIST`; otherwise 400 `INVALID_ORGANIZER_NOTE_CODE`) and free-text `organizerNote` |
 | `POST` | `/events/registrations/{registrationId}/confirm-attendance` | Owner | Confirms temporary hold |
 | `POST` | `/events/registrations/{registrationId}/report-payment` | Owner | Reports transfer/QR payment |
 | `DELETE` | `/events/{eventId}/register` | Owner | Cancels registration and releases capacity |
 | `GET` | `/me/tickets` | User | Paginated own tickets (`page`, `size`, default 20) |
 | `GET` | `/me/tickets/{id}` | User | Own ticket detail |
+
+Tickets and `/events/{eventId}/registrations/me` carry a nullable `lastPaymentAttemptStatus`: the Mercado Pago status of the registration's latest observed payment (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`, `REFUNDED`, `CHARGED_BACK`, `IN_MEDIATION`). The credited payment wins over a later declined duplicate; `null` means no payment was observed. A declined card leaves the registration in `AWAITING_PAYMENT`/`PENDING` with `lastPaymentAttemptStatus: "REJECTED"`, so clients can say the payment was rejected. The list reads it in the same query, without one lookup per ticket.
+
+Event detail and summaries return `currentAttendees` (confirmed), `heldAttendees` (held while awaiting payment or attendee confirmation) and `availableSpots` (`maxAttendees` minus both, `null` without a limit); an event with `availableSpots` 0 is full even when `currentAttendees` is below the limit.
+
+Event links on create and update (`POST /events`, `PATCH /events/{id}`, `POST /partner/events`, `PUT /partner/events/{id}` and the administrative event endpoints): `websiteUrl` and `paymentQrUrl` must be `https` URLs, otherwise 400 `EVENT_URL_NOT_HTTPS`. `imageUrl` must be a managed cover (`/api/uploads/covers/<id>.webp`) or an `https` URL whose host is the storage public host (`app.storage.r2.public-base-url`) or one listed in `app.events.image-hosts` (`EVENT_IMAGE_HOSTS`); otherwise 400 `EVENT_URL_NOT_HTTPS` (not `https`) or 400 `EVENT_IMAGE_HOST_NOT_ALLOWED`. A value equal to the one already stored is accepted as is, so events saved before these rules keep their links; reads never rewrite them.
 
 ## Payments — Mercado Pago
 
@@ -306,6 +354,15 @@ requires `app.payments.checkout-enabled`. Responses use `Cache-Control: no-store
 | `POST` | `/wine-routes` | `WINE_ROUTE_CREATE` | Creates draft |
 | `POST` | `/wine-routes/{routeId}/stops` | `WINE_ROUTE_UPDATE[_OWN]` | Adds a stop and persists the route |
 
+Route responses name the stored `PUBLISHED` status `active` (`draft`, `active`,
+`archived`); requests accept `published` or `active`. Every stop of a published
+route needs latitude and longitude: publishing, replacing its stops or adding a
+stop without them answers 422 `ROUTE_STOP_COORDINATES_REQUIRED` (also under
+`/admin/routes`). When the stops of an already published route are replaced, a stop
+without coordinates sent back unchanged from a stored one (same name, description,
+type, address and duration, in any position) is kept, so routes published before this
+rule keep saving; a new or changed stop still needs them.
+
 ## AI — profiles and comparisons
 
 | Method | Path | Access | Purpose |
@@ -325,9 +382,9 @@ all supported languages in one operation.
 | Method | Path | Access | Purpose |
 |---|---|---|---|
 | `GET` | `/partner/events?search=&page=&size=` | `EVENT_CREATE` | Owned events in any state, newest first; the optional `search` is trimmed and matches the title, venue, city, region or country ignoring case, and a blank one lists every owned event |
-| `POST` | `/partner/events` | `EVENT_CREATE` | Creates through event domain |
+| `POST` | `/partner/events` | `EVENT_CREATE` | Creates through event domain; links follow the event rules (400 `EVENT_URL_NOT_HTTPS`, `EVENT_IMAGE_HOST_NOT_ALLOWED`) |
 | `PUT` | `/partner/events/{id}` | `EVENT_UPDATE[_OWN]` | Updates owned event; `clearFields` empties optional fields; asking for `CANCELLED` answers 400 `USE_CANCEL_ENDPOINT` |
-| `DELETE` | `/partner/events/{id}` | `EVENT_DELETE[_OWN]` | Cancels owned event |
+| `DELETE` | `/partner/events/{id}` | `EVENT_DELETE[_OWN]` | Cancels owned event; same optional body as `PATCH /events/{id}/cancel` |
 
 ## Administration — `/admin`
 
@@ -339,11 +396,11 @@ apply within the use case.
 
 | Resource | Operations |
 |---|---|
-| `/admin/stats` | `GET` aggregate dashboard |
+| `/admin/stats` | `GET` aggregate dashboard; `totalUsers`, `activeUsers` and `users` are `null` unless the caller is `ADMIN` |
 | `/admin/catalog-images` | `POST` JPEG/PNG dataUrl; returns imageUrl; ADMIN or MODERATOR |
-| `/admin/wines` | `GET` list, `GET /{id}`, `POST`, `PATCH /{id}`, `DELETE /{id}`, `POST /{id}/toggle-featured`, `POST /{id}/toggle-active` |
+| `/admin/wines` | `GET` list, `GET /{id}`, `POST`, `PATCH /{id}`, `DELETE /{id}`, `POST /{id}/toggle-featured`, `POST /{id}/toggle-active`. #568: `POST` and `PATCH` accept optional `grapeComposition: [{grape, percent}]` (percent integer 1-100 or null, total at most 100, no repeated grape; when present it also sets `grapes`, highest share first; `[]` means the wine has no grapes and removes both) and `vineyardAltitudeMinMeters`/`vineyardAltitudeMaxMeters` (0-6000, min at most max, both or neither; one value is min = max). 400 `INVALID_GRAPE_COMPOSITION` or `INVALID_VINEYARD_ALTITUDE`. On `PATCH`, `clearFields` may name `grapeComposition` (the grapes stay) and the two altitude fields; sending only one altitude end keeps the stored other end |
 | `/admin/wineries` | `GET` list, `GET /{id}`, `POST`, `PATCH /{id}`, `DELETE /{id}` |
-| `/admin/events` | `GET` list, `GET /{id}`, `POST`, `PATCH /{id}` (asking for `CANCELLED` answers 400 `USE_CANCEL_ENDPOINT`), `DELETE /{id}`, `PATCH /{id}/publish`, `PATCH /{id}/cancel` |
+| `/admin/events` | `GET` list, `GET /{id}`, `POST`, `PATCH /{id}` (asking for `CANCELLED` answers 400 `USE_CANCEL_ENDPOINT`), `DELETE /{id}` and `PATCH /{id}/cancel` (same optional cancellation body as `/events/{id}/cancel`), `PATCH /{id}/publish` |
 | `/admin/routes` | `GET` list, `GET /{id}`, `POST`, `PATCH /{id}`, `DELETE /{id}`, `POST /{routeId}/stops`, `PATCH /{id}/publish`, `PATCH /{id}/archive` |
 | `/admin/users` | `GET` list (each user adds `points` and `badgeTier`), `GET /{id}`, `PATCH /{id}`, `DELETE /{id}`, `PUT /{id}/role`, `POST /{id}/assign-role`, `/ban`, `/unban` |
 | `/admin/notifications/push` | `GET` provider, switches and recent changes, `PUT /types/{type}` `{enabled}`, `GET /metrics?days=1\|7\|30`, `GET /engagement?days=1\|7\|30` (engagement pushes sent, opened, opted out and held out per type; served by `EngagementAdministrationController` in the `engagement` module) |
@@ -352,8 +409,9 @@ apply within the use case.
 | `/admin/reviews` | `GET` list (the author adds `badgeTier`), `GET /{id}`, `DELETE /{id}` |
 | `/admin/community/reports` | `GET` queue (each case adds nullable `authorUsername`, `reviewerUsername`, `targetLabel`, `relatedTargetId` and `relatedTargetLabel`; catalog quality reports have no reporter and name the other wine in `relatedTargetId`), `GET /overview`, `PATCH /{id}`, `POST /{id}/remove-content` |
 | `/admin/review-publications` | `GET` pending content (each item adds nullable `authorUsername` and `wineName`), `POST /{type}/{id}` decision with expected revision and, for a rejection, a preset `reasonCode` |
-| `/admin/wine-submissions` | `GET` list, `GET /{id}`, `GET /{id}/image`, `PATCH /{id}/decision` |
-| `/admin/social-posts` | `ADMIN` only (#489, #492, #497, #510). `GET ?status=&from=&to=&page=0&size=20` social post queue ordered by `scheduledFor` (all filters optional), `GET /{id}`, `POST /plan` plans the next 14 days and answers `{created, from, to}`, `POST /{id}/approve`, `POST /{id}/reject` optional `{reason}`, `PUT /{id}` replaces one language's copy `{language: es\|en, hook, slides: [{title, body}], caption, hashtags, altText, cta}` (400 `INVALID_POST_COPY` when a limit breaks, 400 `INVALID_POST_LANGUAGE` without a valid language), `POST /{id}/regenerate`, `POST /{id}/illustration` requests a new illustration (202), `POST /{id}/publications/{network}/retry` publishes again on a failed network (`network` case-insensitive: `instagram`, `facebook`, `threads`, `tiktok`; 202 with the post; 409 `INVALID_PUBLICATION_TRANSITION` when that network is not `FAILED`, 409 `INVALID_POST_TRANSITION` when the slides are not ready, 409 `SOCIAL_PUBLISHING_OFF` with publishing or the network off, 400 `INVALID_REQUEST` for an unknown network, 404 without a publication on that network); an action that does not fit the status answers 409 `INVALID_POST_TRANSITION` (also editing, regenerating, rejecting or requesting an illustration on a `SCHEDULED` or `PUBLISHED` post). `GET /wine-days?year=` the year's calendar with resolved `date`. `GET /pillars` pillars in rotation order `{code, nameEs, nameEn, weight, active, autoApprove, performance: {measuredPosts, views, interactions, factor}}` (`factor` 1.0 is neutral); `PUT /pillars/{code}/auto-approve` and `PUT /pillars/{code}/active` with `{enabled: boolean}` answer 200 with the pillar, 400 without `enabled`, 404 for an unknown code and, when switching off the last active rotating pillar, 409 `LAST_ROTATING_PILLAR`. Each post: `{id, status, scheduledFor, pillar, wineDay, copies: {es, en}, generation, review, media, publishing, publications, createdAt, updatedAt}`; `review` adds `automatic` (approved by its pillar, no reviewer, `reason = AUTO_APPROVED`); `media` is `{status: PENDING\|READY\|FAILED, source: AI\|FALLBACK, error, illustrationReason, heroUrl, slides: {es, en}, updatedAt}` with `{instagram[], tiktok[], renderedFor}` per language, or `null`; `publishing` is `{startedAt, finishedAt, error}` or `null` until it starts; `publications[]` is `{network, status: QUEUED\|PUBLISHING\|PUBLISHED\|DRAFT_SENT\|FAILED, externalId, permalink, attempts, error, publishedAt, metrics}` with `metrics` `{views, reach, likes, comments, saves, shares, follows}` (a null value is a metric the network does not give) or `null` before the first reading |
+| `/admin/wine-submissions` | `GET` list, `GET /{id}`, `GET /{id}/image`, `PATCH /{id}/decision` with `{decision, reasonCode, note?}` (`reason` still read as the earlier free text); an unknown code or one for another decision answers 400 `E1001` with field `reasonCode`; the es/en preset labels sent as `reason` map to their codes; details add nullable `decisionReasonCode`, and a preset stored without text fills `reviewReason` in the `Accept-Language` language (es by default) ([Proposed wines](../../modules/wines/submissions.md#administrative-decisions)) |
+| `/admin/wine-catalog-suggestions` | #563. `GET ?page=0&size=20` (size up to 100, else 422 `INVALID_PAGINATION`) pending AI catalog suggestions, oldest first, as a page of `{id, wineId, wineName, wineryName, field: GRAPES\|REGION\|COUNTRY\|ALTITUDE, proposedValue, proposedValues[], proposedComposition: [{grape, percent\|null}]\|null, proposedAltitude: {minMeters, maxMeters}\|null, sources: [{url, title\|null}], confidence: HIGH\|MEDIUM, status, catalogMatch: {id, name}\|null, createdAt, reviewedAt}`; `catalogMatch` is the single catalog region or country the proposed name matches (always null for grapes and altitudes). #568: every suggestion carries at least one verified source; `HIGH` means sources on two or more sites, `MEDIUM` one; approving `GRAPES` writes the shares and the grapes, approving `ALTITUDE` the wine's vineyard range. `POST /{id}/approve` optional body `{catalogId}` applies the value to the wine and answers the suggestion `APPROVED`; `POST /{id}/reject` answers it `REJECTED`. 404 unknown suggestion; 422 `CATALOG_SUGGESTION_ALREADY_REVIEWED`, `CATALOG_SUGGESTION_OUTDATED` (the wine already has that field) or `CATALOG_SUGGESTION_UNRESOLVED` (no single catalog match: send `catalogId`); 400 `INVALID_CATALOG_SUGGESTION_CHOICE` (unknown `catalogId`, a region of another country than the wine, or `catalogId` on grapes or an altitude) ([AI architecture](../../modules/ai/architecture.md#catalog-suggestions-for-missing-data)) |
+| `/admin/social-posts` | `ADMIN` only (#489, #492, #497, #510). `GET ?status=&from=&to=&page=0&size=20` social post queue ordered by `scheduledFor` (all filters optional), `GET /{id}`, `POST /plan` plans the next 14 days and answers `{created, from, to}`, `POST /{id}/approve`, `POST /{id}/reject` optional `{reason, detail}` (#556: `reason` one of `FACT_ERROR`, `CONFUSING`, `OFF_TONE`, `REPETITIVE`, `WEAK_VISUALS`, `WRONG_TIMING`, `OTHER`; `detail` only with `OTHER`, optional, up to 500 characters and never only spaces; a `reason` that is not a code is kept as `OTHER` with that text as `detail`, cut at a word boundary to fit 500 characters, so older clients keep working; otherwise 400 `INVALID_REJECT_REASON`), `PUT /{id}` replaces one language's copy `{language: es\|en, hook, slides: [SLIDE], caption, hashtags, altText, cta}` (400 `INVALID_POST_COPY` when a limit breaks or a slide design is invalid; a `VERSUS` slide without both `spot` and `versusSpot` answers it with `details: [{field: "slides[i]", reason: "SLIDE_VERSUS_SPOTS", message}]`, checked on write only, so posts stored or generated without them keep loading; 400 `INVALID_POST_LANGUAGE` without a valid language), `POST /{id}/regenerate`, `POST /{id}/illustration` requests a new illustration (202), `PUT /{id}/schedule` `{scheduledFor}` moves a post that has not started publishing to a future ISO-8601 instant (200 with the post; 400 without a valid instant, 400 `SOCIAL_POST_SCHEDULE_NOT_FUTURE`, 409 `SOCIAL_POST_DATE_TAKEN` when another post goes out that Argentina date, 409 `INVALID_POST_TRANSITION` for a `SCHEDULED`, `PUBLISHED` or `FAILED` post), `POST /{id}/publish-now` starts publishing an `APPROVED` post on every enabled network at once, ignoring the networks' not-before times (202 with the post `SCHEDULED`; 409 `SOCIAL_PUBLISHING_OFF`, `INVALID_POST_TRANSITION` or `SOCIAL_POST_MEDIA_NOT_READY`), `POST /{id}/publications/{network}/retry` publishes again on a failed network (`network` case-insensitive: `instagram`, `facebook`, `threads`, `tiktok`; 202 with the post; 409 `INVALID_PUBLICATION_TRANSITION` when that network is not `FAILED`, 409 `INVALID_POST_TRANSITION` when the slides are not ready, 409 `SOCIAL_PUBLISHING_OFF` with publishing or the network off, 400 `INVALID_REQUEST` for an unknown network, 404 without a publication on that network); an action that does not fit the status answers 409 `INVALID_POST_TRANSITION` (also editing, regenerating, rejecting or requesting an illustration on a `SCHEDULED` or `PUBLISHED` post). `GET /wine-days?year=` the year's calendar with resolved `date`. `GET /pillars` pillars in rotation order `{code, nameEs, nameEn, weight, active, autoApprove, performance: {measuredPosts, views, interactions, factor}, autoApproveGloballyEnabled}` (`factor` 1.0 is neutral; `autoApproveGloballyEnabled`, #556, is whether the auto-approval job runs at all, `MARKETING_AUTO_APPROVE_ENABLED` with marketing on: while false a pillar's `autoApprove` approves nothing); `PUT /pillars/{code}/auto-approve` and `PUT /pillars/{code}/active` with `{enabled: boolean}` answer 200 with the pillar, 400 without `enabled`, 404 for an unknown code and, when switching off the last active rotating pillar, 409 `LAST_ROTATING_PILLAR`. Each post: `{id, status, scheduledFor, pillar, wineDay, copies: {es, en}, generation, review, media, publishing, publications, createdAt, updatedAt}`; each copy is `{hook, slides: [SLIDE], caption, hashtags, altText, cta, illustration}` and SLIDE (#556) is `{title, body, layout: SPOT\|CHART\|VERSUS\|null, spot, versusSpot, chart: {kind: DOTS\|BARS\|SCALE, from, to, rows: [{label, value, versus}]}\|null}`: `title` is the headline (≤ 40) and `body` the caption strip (≤ 160); a slide without `layout` has no design (stored before #556) and the other design fields are null; `spot` (any layout) and `versusSpot` (only `VERSUS`) are codes of the closed spot catalog (`soil-limestone`, `soil-clay`, `soil-granite`, `soil-slate`, `sun-climate`, `relief-altitude`, `rain`, `barrel`, `steel-tank`, `map-vineyard`, `vine-spring`, `vine-summer`, `vine-autumn`, `vine-winter`, `thermometer`, `grape-malbec`, `grape-cabernet-sauvignon`, `grape-merlot`, `grape-syrah`, `grape-tempranillo`, `grape-pinot-noir`, `grape-chardonnay`, `grape-sauvignon-blanc`, `grape-torrontes`, `glass-white`, `glass-rose`, `glass-red`, `glass-orange`, `aroma-red-fruit`, `aroma-black-fruit`, `aroma-citrus`, `aroma-floral`, `aroma-spice`, `aroma-wood`, `food-cheese`, `food-red-meat`, `food-poultry`, `food-fish`, `food-vegetables`, `food-dessert`); `chart` is required on `CHART` (rows without `versus`), optional on `VERSUS` (`DOTS` or `BARS`, every row with `versus`) and absent on `SPOT`, with 1 to 5 rows, labels and scale ends ≤ 24, values 1 to 5 and `from`/`to` required on `SCALE`; on `PUT` the layout and chart kind are case-insensitive and an unknown layout, spot or chart kind is 400 `INVALID_POST_COPY`; `review` adds `automatic` (approved by its pillar, no reviewer, `reason = AUTO_APPROVED`), nullable `reviewedByName` and `editedByName` (the reviewer's and editor's usernames, beside `reviewedByEmail` and `editedByEmail`) and `reasonDetail` (#556: a rejection's `reason` is its code and `reasonDetail` the detail of `OTHER`, else null; a rejection stored before #556 answers `OTHER` with the text typed then as `reasonDetail`); `media` is `{status: PENDING\|READY\|FAILED, source: AI\|FALLBACK, error, illustrationReason, heroUrl, slides: {es, en}, updatedAt}` with `{instagram[], tiktok[], renderedFor}` per language, or `null`; `publishing` is `{startedAt, finishedAt, error}` or `null` until it starts; `publications[]` is `{network, status: QUEUED\|PUBLISHING\|PUBLISHED\|DRAFT_SENT\|FAILED, externalId, permalink, attempts, error, publishedAt, metrics}` with `metrics` `{views, reach, likes, comments, saves, shares, follows}` (a null value is a metric the network does not give) or `null` before the first reading |
 | `/admin/social-accounts` | `ADMIN` only (#510). `GET` one row per network, always the four: `{network, mode: CONFIG\|OAUTH, configured, connected, accountId, displayName, status: CONNECTED\|REFRESH_FAILED\|null, expiresAt, lastError}`, never a token; `GET /{network}/connect` returns `{authorizeUrl}` for Threads or TikTok (422 `SOCIAL_ACCOUNT_NOT_OAUTH` for Instagram and Facebook, 422 `SOCIAL_ACCOUNT_NOT_CONFIGURED` without the network's app, 422 `SOCIAL_ACCOUNT_ENCRYPTION_KEY_MISSING` without an encryption key); `DELETE /{network}` removes the connected account (204; 404 when there was none; 409 `SOCIAL_ACCOUNT_CONFIGURED_BY_SECRETS` for Instagram and Facebook); an unknown network answers 404 |
 
 The social media agent's OAuth redirect is public: `GET /public/social-accounts/{network}/callback?code=&state=&error=`
@@ -365,13 +423,48 @@ the `state` or a token. It is the redirect URI registered in Threads and TikTok
 Submission decisions can approve as new wine, merge with existing, reject or
 request corrections. Reviewer, reason and timestamp are audited.
 
+API-only operations: the web and the app do not call `PATCH /admin/events/{id}/publish`,
+`PATCH /admin/events/{id}/cancel`, `POST /admin/routes/{routeId}/stops`,
+`PATCH /admin/routes/{id}/publish` or `PATCH /admin/routes/{id}/archive`. Both clients publish
+and archive through `PATCH /{id}` with the new `status`, cancel events through `DELETE /{id}`
+and edit stops by sending the full list in `PATCH /admin/routes/{id}`. These endpoints remain
+for Swagger and scripts, with the same authorization and domain rules
+([administration](../../modules/admin/architecture.md)).
+
+### Staff list order
+
+The paginated staff lists accept two optional parameters (#556): `sortBy`, one of the list's column keys below,
+and `sortDirection`, `asc` (default) or `desc`; both ignore case. The order covers the whole result before
+`page` and `size` cut it, and ties end with the row ID, so offset pages neither repeat nor skip rows. Fields
+marked "empty last" put rows without a value last in both directions, and a text that is empty or only spaces
+counts as no value; status and type columns order by their code. Without `sortBy` each list keeps its previous order and `sortDirection` is ignored, whatever its value. An unknown key, or an unknown direction sent with a `sortBy`, answers 400 `E1001`
+with `details[0].field` = `sortBy` or `sortDirection` and `details[0].message` listing the accepted values.
+
+| List | Default order | `sortBy` keys |
+|---|---|---|
+| `GET /admin/wines` | name | `name`, `wineType` (then name), `ratingAverage`, `isActive` (ascending: inactive first, then name) |
+| `GET /admin/wineries` | name | `name`, `establishedYear` (empty last) |
+| `GET /admin/events` | soonest start, then newest | `title`, `type`, `status`, `startDate`, `locationCity` (empty last), `currentAttendees` |
+| `GET /admin/routes` | newest | `name`, `status`, `estimatedDuration` (the Duration column: category Short, Medium, Long, then minutes; routes without a category last) |
+| `GET /admin/users` | username | `username`, `email`, `status` (lock flag then active flag; ascending: disabled, active, locked), `lastLoginAt` (never signed in last) |
+| `GET /admin/reviews` | newest | `rating`, `title` (empty last), `likesCount`, `createdAt` |
+| `GET /admin/wine-submissions` | newest | `wineName`, `wineryName`, `status`, `createdAt` |
+
+Columns computed from other modules (user points and role, review author and wine, winery wine count, route
+stop count, submission author) and composite columns (country/region, days/km, price range, wine winery) are
+not sortable. The announcement history, push metrics and engagement tables are not paginated, so the web sorts
+them in the browser. With text or a filter, a wine order applies to the matching wines; the unfiltered staff
+wine list merges active and inactive wines read through partial indexes (see
+[query performance](../data/query-performance.md)).
+
 ## Terms and acceptance — `/legal`
 
 `GET /legal/terms/current` and `GET /legal/terms/versions/{version}` are public
 and accept `locale=es|en`. `GET /legal/acceptance` and
 `POST /legal/acceptance` require a session. Selection contains version,
 language, hash and affirmative acceptance. `POST /auth/register` accepts the
-same object in `termsAcceptance`. No target account is accepted from the
+same object in `termsAcceptance`. In both, a language other than `es` or `en`
+answers 422 `LEGAL_LOCALE_INVALID` and stores nothing. No target account is accepted from the
 client; identity comes from the authenticated principal.
 
 Full contracts and gradual rollout:
@@ -396,12 +489,12 @@ every request, so a change made in `/admin/app-versions` applies without a deplo
 | `GET` | `/reference/event-statuses` | User | Event statuses |
 | `GET` | `/grape-types` | User | Active grapes |
 | `GET` | `/regions/countries` | User | Countries |
-| `GET` | `/regions` | User | Regions |
+| `GET` | `/regions` | User | Regions; each adds nullable `averageAltitudeMeters` (#563) and the vineyard altitude range `altitudeMinMeters`, `altitudeMaxMeters`, `altitudeTypicalMeters` (#567, nullable until a reviewed seed fills them) |
 | `GET` | `/regions/country/{countryId}` | User | Country regions |
 | `GET` | `/uploads/avatars/{filename}` | Public, validated | Serves a public avatar from private storage |
 | `GET` | `/uploads/wine-labels/{filename}` | Public, validated | Serves published label |
 | `POST` | `/uploads/covers` | Event or route create/update permission according to `kind` | Multipart `kind=EVENT\|WINE_ROUTE` and `file`; returns ID, URL and WebP dimensions |
-| `GET` | `/uploads/covers/{id}.webp` | Resource visibility/owner/staff | Managed cover; `no-store`; private drafts return 404 without access |
+| `GET` | `/uploads/covers/{id}.webp` | Resource visibility/owner/staff | Managed cover; `no-store`; private drafts return 404 without access, and so does a name that is not a cover ID |
 | `GET` | `/uploads/social/{key}` | Public, validated | Social post slide or illustration with local or S3 storage (#492); `image/jpeg` or `image/png`, public immutable one-year cache; an invalid or missing key returns 404. With R2 the `images.vinnot.com` Worker serves them |
 | `GET` | `/health` | Public | Application health |
 | `GET` | `/version` | Public | Name/version/timestamp |
@@ -415,7 +508,7 @@ credentials use public-visibility checks. [Image contract](../use-cases/uploads-
 
 ## Error response
 
-The `GlobalExceptionHandler.ErrorResponse` body contains `timestamp`, `path`, `status`, `code`, `message` and `details`. Bean Validation adds field details. `requestId` is not a field of this record: correlation is returned in `X-Request-ID` and used in logs/MDC. Pre-MVC filters have their own writers. Exact mappings are described in [errors](errors-transactions-and-consistency.md).
+The `GlobalExceptionHandler.ErrorResponse` body contains `timestamp`, `path`, `status`, `code`, `message` and `details`. Bean Validation adds field details; a JSON field or parameter with a value of the wrong type (such as an unknown enum name) answers 400 `INVALID_REQUEST` with `details` naming the field and the accepted values. A `DomainException` that names what broke its rule answers it in `details` too (`field`, `reason`, `message`; for example `SLIDE_VERSUS_SPOTS` under `INVALID_POST_COPY`); other domain errors keep `details` null. Unparseable dates answer 400 `INVALID_DATE`, uploads over the multipart limit 413 `REQUEST_BODY_TOO_LARGE`, a unique violation 409 `DUPLICATE_ENTRY` and any other integrity violation 409 `DATA_INTEGRITY_VIOLATION`. `requestId` is not a field of this record: correlation is returned in `X-Request-ID` and used in logs/MDC. Pre-MVC filters have their own writers. Exact mappings are described in [errors](errors-transactions-and-consistency.md).
 
 ## Catalog maintenance
 

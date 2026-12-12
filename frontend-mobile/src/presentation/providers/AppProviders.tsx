@@ -8,6 +8,7 @@
  *   AuthProvider                 ← boot session restore + http DI
  *   LanguagePreferenceProvider   ← persisted locale -> i18next
  *   AccountLocaleSync            ← signed-in language/time zone -> backend
+ *   LocalizedQueryRefresh        ← language switch -> refetch backend-localized queries
  *   ThemeProvider                ← design tokens
  *   I18nProvider                 ← (initialized synchronously before render)
  *   ToastProvider                ← polished imperative toast API
@@ -20,6 +21,7 @@ import { Provider as ReduxProvider } from "react-redux";
 import { AuthProvider } from "./AuthProvider";
 import { LanguagePreferenceProvider } from "./LanguagePreferenceProvider";
 import { AccountLocaleSync } from "./AccountLocaleSync";
+import { LocalizedQueryRefresh } from "./LocalizedQueryRefresh";
 import { ThemeProvider } from "./ThemeProvider";
 import { ToastProvider } from "./ToastProvider";
 import { WineLabelCameraProvider } from "./WineLabelCameraProvider";
@@ -34,6 +36,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
           <AuthProvider>
             <LanguagePreferenceProvider>
               <AccountLocaleSync />
+              <LocalizedQueryRefresh />
               <ThemeProvider>
                 <ToastProvider>
                   <WineLabelCameraProvider>

@@ -25,12 +25,22 @@ authorization; preview is not file publication.
 
 ## Language resolution
 
-i18next starts in the saved language (`vinnot.language.v1` in localStorage) or,
-when none is supported, in `es-AR`; it falls back to `es-AR` and registers
-`es-AR`/`en-US` resources. Each language change is persisted through
+i18next starts in the saved language (`vinnot.language.v1` in localStorage);
+without a supported saved choice it starts from the first browser language
+(`navigator.languages`) that maps to `es-AR` (any `es-*`) or `en-US` (any
+`en-*`), and otherwise in `es-AR` (`initialLanguage.ts`). Each locale file is a separate chunk loaded
+on demand: the app renders after the active language arrives (`i18nReady`), and
+a switch downloads the other language before the interface changes. A tab left
+open across a deploy still asks for the previous build's chunks, which are gone: on
+Vite's `vite:preloadError` the page reloads once to load the new build
+(`infrastructure/platform/staleBundleReload.ts`). A mark in sessionStorage stops a
+loop (no second reload within a minute), and with blocked storage the error is left
+alone. Both files
+carry the same keys (checked by `i18n.test.ts`), so no fallback language is
+loaded. Each language change is persisted through
 `languagePreference.storage.ts` and mirrored on `<html lang>`; with blocked
-storage the change applies to the current view only. This is not automatic
-browser-language detection. AI hooks map the
+storage the change applies to the current view only. The browser language only
+picks the first language; it is never persisted until the visitor switches. AI hooks map the
 active language's `en` prefix to `en`, otherwise to `es`.
 
 ### Account language and time zone
@@ -43,7 +53,10 @@ different browser time zone. The service maps the UI language with `toPreferredL
 (`en-*` to `en`, otherwise `es`), reads the browser zone through
 `timezoneGateway` (`Intl.DateTimeFormat().resolvedOptions().timeZone`) and sends
 `PATCH /users/me/preferences`. If the server rejects the zone
-(`INVALID_TIMEZONE`) it retries with the language only. Failures are swallowed:
+(`INVALID_TIMEZONE`) it retries with the language only. The first check of a
+session sends nothing when the account (`GET /auth/me`: `preferredLanguage`,
+`timezone`) already stores that language and zone (`accountLocaleUpToDate` in
+`@domain/user/accountLocale`). Failures are swallowed:
 the sync never blocks login or the language switch, and the next login retries.
 The backend uses these values as the notification locale and time zone.
 
@@ -67,16 +80,29 @@ displayed text: wine search, wineries, routes and their sidebar, wine cards and
 details, events nearby, the event area, and the admin pickers and tables. Values sent
 back to the API (filters, form values, ids) keep the stored name.
 
+The wine detail shows allergens in the interface language: a stored code
+(`SULFITES`) or a Spanish or English word (`wine.allergens.ts`) resolves to the
+code and its label; an unknown value is shown as stored. The alcohol percentage
+uses the interface decimal separator, like the rating. The free-text catalog
+pairing is shown as stored only when its `foodPairingLanguage` matches the
+interface language (or the API sends no language); otherwise the detail shows the
+pairings of the AI profile in the interface language (`wine.quick-info.ts`), or no
+pairing when that profile has none.
+
 ### Form validation messages
 
 The schemas in `domain/user/user.validators.ts` (sign-in, registration, password
-recovery and change, username) report i18n keys (`auth.*`) instead of text, with no
+recovery, username) report i18n keys (`auth.*`) instead of text, with no
 i18next dependency. Pages translate them where they are shown with `fieldErrorMessage`
 (`presentation/feedback/fieldErrorMessage.ts`), which also translates the field error
 set from a server response (`auth.errors.invalidField`). The password strength meter
 uses `auth.passwordWeak`, `auth.passwordMedium` and `auth.passwordStrong`. Server error
 messages are never shown: the `presentation/feedback` helpers pick a key from the code
-and status.
+and status. Messages kept in state (sign-in, registration and account-action results,
+upload, map and payment-connection errors) are stored as how to translate them
+(`useLocalizedMessage`), never as translated text, so switching the language also
+switches a message already on screen. Example placeholders (`common.examples.*`) are
+localized too.
 
 ### Administrative panel language
 
@@ -165,7 +191,7 @@ Validation, requests, field errors and business confirmations are unchanged.
 ## Shared visual identity with native
 
 `VinnotBrand` uses the grape cluster and Vinnot wordmark from the owner's SVGs
-kept in `frontend-mobile/assets/images/illustrations`; transparent PNG
+kept in `frontend-mobile/assets/brand`; transparent PNG
 derivatives under 30 KB each are served from `images/brand`. CSS masks apply
 theme color without distorting artwork; the accessible name is “Vinnot”. Header,
 menu, footer and account screens use this brand. PNG/ICO favicons derive from
@@ -176,8 +202,56 @@ from native artwork, with a burgundy contrast overlay. The four categories use
 the WebP glasses in `src/shared/assets/glasses` and preserve the existing `type`
 filters. `brandAssets` centralizes hero, glasses and brand (`mark`/`wordmark` in
 `public/images/brand`); a test verifies byte equality of glasses and brand
-against the mobile originals. Glasses are lazy
-loaded; the hero receives high fetch priority.
+against the mobile originals, and of the hero against the app's
+`common/main.webp`. Glasses are lazy loaded; the hero receives high fetch priority.
+
+State and section illustrations come from `src/shared/illustrations.ts` (30
+keys). Mobile declares the same keys for the same files, and a test verifies key
+names, byte equality with the app copies, the 260 kB budget, transparency and
+the real proportion of each image. The 2026-11 audit added `updateRequired`,
+`paymentNotCompleted`, `cameraPermission` and `sessionExpired` (4:3 scenes) and
+`paymentConfirmed`, `refund`, `emailLetter`, `privateCellar`, `aiProfileEmpty`,
+`mapUnavailable` and `eventCancelled` (1:1 still lifes).
+`illustrationAspectRatio` gives the width/height of each key, so
+`IllustratedState` reserves the real box instead of a list of square kinds; the
+`session` state shows `sessionExpired`. Illustrations are decorative (`alt=""`):
+the heading and description beside them carry the meaning.
+
+Error states reuse them. `RouteErrorBoundary` wraps both the AppShell outlet and
+the whole route tree, so a render failure on a page outside the shell (sign-in,
+payment return, partner payments) shows the 500 scene with Retry instead of a
+blank page. A failed read shows the scene of its kind (`stateIllustration` in
+`presentation/feedback/illustratedState.ts`): through `QueryErrorState` (Home
+social sections) or, when the block keeps its own copy, through `EmptyState`
+(tickets, terms, wine comparison, `AdminQueryError`). `EmptyState compact` keeps
+small blocks such as admin tables close to their previous size. Every not-found
+state uses `notFound` (wine, winery, route, event, ticket). Sign-in shows
+`sessionExpired` with "Your session has expired" when the previous session ended
+because its refresh was rejected, never on a first visit.
+
+Waiting, empty and action states use them too. The payment return shows one
+scene per receipt: `paymentConfirmed`, `timeout` (pending or under review),
+`paymentNotCompleted`, `refund` (refund pending or refunded) and `server` when
+the receipt cannot be read. `AuthActionLayout` takes an optional `illustration`:
+`emailLetter` on email verification, the check-your-email page, password
+recovery, email change confirmation and unsubscribe, and `winery` on onboarding.
+The AI profile shows `aiProfileEmpty` before a profile exists and the scene of
+the failure kind on errors; the taste quiz save error shows `server`; an empty
+compare slot shows `noWines`; the map box shows `mapUnavailable` inside its
+reserved height; `EventStateNotice` marks cancelled (`eventCancelled`) and
+postponed (`timeout`) events and tickets. Compact empty states cover the blocked
+users list and the admin tables and panels (wines, wineries, events, routes,
+reviews, users, submissions, social post queue and detail, announcement history,
+push engagement and app version changes). Small inline hints keep text only.
+On the public profile, the reviews and cellar sections show `QueryErrorState`
+with Retry when they fail to load, and a hidden cellar shows `privateCellar`;
+an empty comment thread shows a compact `noReviews`. The partner payments page
+passes its state to `AuthActionLayout`: `paymentConfirmed` when connected or the
+Mercado Pago return succeeded, `timeout` while the return is finishing,
+`paymentNotCompleted` after a failed connection, and `partnerEvents` before
+connecting; signing in stays plain. In the event editor, `PaymentAccountStatus`
+marks a connected account with a small `paymentConfirmed` and a failed status
+check with a small `server`.
 
 Poppins 400/500/600/700 is hosted in `public/fonts/poppins`, with
 `font-display: swap` and its licence included. No external font provider is
@@ -199,7 +273,13 @@ focus/visibility return; dates use the active locale. Zero coordinates are valid
 missing coordinates are null and are not converted to (0,0).
 
 `Modal` manages a stack, initial/trapped/restored focus, top-modal Escape,
-inert/aria-hidden background and scroll locking. The cellar, add-to-cellar,
+inert/aria-hidden background and scroll locking. When the control that opened a dialog
+is gone on close, or disappears right after (a rejected registration, a cancelled
+event), focus moves to the nearest control still on the page instead of the document
+body. Leaving the palate sliders returns focus to «Adjust». The header language and
+account menus announce their popup (`aria-haspopup`, `aria-expanded`,
+`aria-controls`), close on Escape returning focus to their button, and close on an
+outside click. Each «Unblock» button names the person it unblocks. The cellar, add-to-cellar,
 compare-search and admin overlays (forms, AI confirmations, user actions and
 submission detail) use `Modal`; `AdminFormDialog` ignores outside clicks so forms
 are not discarded. The profile avatar is a keyboard-operable button. Tests do not replace a real

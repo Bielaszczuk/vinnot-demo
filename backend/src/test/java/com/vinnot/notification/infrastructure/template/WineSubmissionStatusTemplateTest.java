@@ -68,6 +68,36 @@ class WineSubmissionStatusTemplateTest {
     }
 
     @Test
+    void moderatorPresetCodesRenderAsLocalizedCopyAndOtherShowsTheNoteAsWritten() {
+        var spanish = template.render(request("Ana", NotificationLocale.ES, Map.of("wineName", "Malbec",
+                "status", "REJECTED", "reason", "", "decisionReasonCode", "NOT_A_WINE")));
+        assertThat(spanish.text()).contains("«Rechazado». La foto no corresponde a un vino.");
+        assertThat(spanish.html()).contains("<strong style=\"color:#382b33;\">Observaciones</strong><br>"
+                + "La foto no corresponde a un vino.</p>");
+        var english = template.render(request("Ana", NotificationLocale.EN, Map.of("wineName", "Malbec",
+                "status", "CHANGES_REQUESTED", "reason", "", "decisionReasonCode", "LABEL_UNREADABLE")));
+        assertThat(english.text()).contains("\"Changes requested\". The label photo is hard to read.");
+        var other = template.render(request("Ana", NotificationLocale.EN, Map.of("wineName", "Malbec",
+                "status", "REJECTED", "reason", "Es un vermut", "decisionReasonCode", "OTHER")));
+        assertThat(other.text()).contains("\"Rejected\". Es un vermut");
+        var otherWithoutNote = template.render(request("Ana", NotificationLocale.ES, Map.of("wineName", "Malbec",
+                "status", "REJECTED", "reason", "", "decisionReasonCode", "OTHER")));
+        assertThat(otherWithoutNote.text()).contains("«Rechazado». Sin observaciones adicionales");
+        for (String code : new String[] {"VERIFIED_LABEL", "NEW_TO_CATALOG", "ALREADY_IN_CATALOG", "SAME_WINE_OTHER_NAME",
+                "NOT_A_WINE", "DUPLICATE_SUBMISSION", "INAPPROPRIATE", "LABEL_UNREADABLE", "MISSING_DETAILS",
+                "WRONG_DETAILS"}) {
+            for (NotificationLocale locale : NotificationLocale.values()) {
+                assertThat(template.render(request("Ana", locale, Map.of("wineName", "Malbec", "status", "REJECTED",
+                        "reason", "", "decisionReasonCode", code))).text())
+                        .doesNotContain(code).doesNotContain("Sin observaciones adicionales", "No additional notes");
+            }
+        }
+        assertThat(template.render(request("Ana", NotificationLocale.ES, Map.of("wineName", "Malbec",
+                "status", "REJECTED", "reason", "", "decisionReasonCode", "SOMETHING_NEW"))).text())
+                .contains("Sin observaciones adicionales").doesNotContain("SOMETHING_NEW");
+    }
+
+    @Test
     void anUnknownReasonCodeFallsBackToNoObservations() {
         var rendered = template.render(request("Ana", NotificationLocale.ES, Map.of("wineName", "Malbec",
                 "status", "NEEDS_REVIEW", "reason", "", "reasonCode", "SOMETHING_NEW")));

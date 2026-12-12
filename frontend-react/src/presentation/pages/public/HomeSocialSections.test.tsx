@@ -59,4 +59,39 @@ describe('HomeSocialSections', () => {
     mount()
     expect(await screen.findByText('social.suggestionsEmpty')).toBeInTheDocument()
   })
+
+  it('promises similar taste only when some suggestion has a taste match', async () => {
+    mount()
+    expect(await screen.findByText('Sol')).toBeInTheDocument()
+    expect(screen.getByText('social.suggestionsSubtitle')).toBeInTheDocument()
+  })
+
+  it('presents suggestions without a taste match as active people, not as people with similar taste', async () => {
+    vi.mocked(socialService.suggestions).mockResolvedValue([{ ...suggestion, affinityPercent: null }])
+    mount()
+    expect(await screen.findByText('Sol')).toBeInTheDocument()
+    expect(screen.getByText('social.suggestionsSubtitleActive')).toBeInTheDocument()
+    expect(screen.queryByText('social.suggestionsSubtitle')).toBeNull()
+  })
+
+  it('shows the illustrated error with a retry when the feed fails to load', async () => {
+    vi.mocked(socialService.feed).mockRejectedValueOnce({ status: 503 })
+    mount()
+    const feed = section('social.homeFeedTitle')
+    expect(await within(feed).findByRole('heading', { name: 'El servicio no está disponible' })).toBeInTheDocument()
+    fireEvent.click(within(feed).getByRole('button', { name: /^common.retry/ }))
+    expect(await within(feed).findByText('Fresco y frutado')).toBeInTheDocument()
+    expect(socialService.feed).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows the illustrated error with a retry when the suggestions fail to load', async () => {
+    vi.mocked(socialService.suggestions).mockRejectedValueOnce({ code: 'NETWORK_ERROR' })
+    mount()
+    const people = section('social.suggestionsTitle')
+    expect(await within(people).findByRole('heading', { name: 'No pudimos conectarnos' })).toBeInTheDocument()
+    fireEvent.click(within(people).getByRole('button', { name: /^common.retry/ }))
+    expect(await within(people).findByText('Sol')).toBeInTheDocument()
+    expect(socialService.suggestions).toHaveBeenCalledTimes(2)
+  })
 })
+

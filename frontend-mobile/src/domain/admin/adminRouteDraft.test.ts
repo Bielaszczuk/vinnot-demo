@@ -46,6 +46,16 @@ describe("route draft", () => {
     expect(toAdminRouteDraft()).toMatchObject({ name: "", status: "draft", difficulty: "medium", recommendedWineTypes: [] });
   });
 
+  it("leaves the length empty when editing a route that has none, and saves it as null", () => {
+    const draft = toAdminRouteDraft({ ...route, difficulty: null });
+    expect(draft.difficulty).toBe("");
+    expect(toAdminRoutePayload(draft, []).difficulty).toBeNull();
+  });
+
+  it("keeps the stored length when editing a route that has one", () => {
+    expect(toAdminRouteDraft(route).difficulty).toBe("long");
+  });
+
   it("requires a name and a country", () => {
     expect(validateAdminRouteDraft(toAdminRouteDraft())).toEqual([
       { field: "name", code: "nameRequired" },

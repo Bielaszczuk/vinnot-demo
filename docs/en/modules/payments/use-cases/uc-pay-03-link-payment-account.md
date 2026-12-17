@@ -30,6 +30,7 @@
 ## Alternative flows
 
 - 4a. Linking started on the app: the return page goes back to the app through `vinnot://payments/connected` and the editor checks the status again.
+- 4b. Mercado Pago returns an error, or the person refuses the permission or cancels: on a phone, the return page still offers to go back to the app through `vinnot://payments/connected?result=error`; the app returns to the event screen that started the link and the editor says the account could not be linked.
 - 5a. More than 10 minutes passed or the state was already used: the API answers `PAYMENT_CONNECTION_EXPIRED`.
 - 5b. Switching to another seller when the account already has operations: the API answers `PAYMENT_ACCOUNT_HAS_OPERATIONS`; reconnecting the same seller is allowed.
 - 5c. Mercado Pago does not respond: the API answers 503 `PAYMENT_PROVIDER_UNAVAILABLE`.

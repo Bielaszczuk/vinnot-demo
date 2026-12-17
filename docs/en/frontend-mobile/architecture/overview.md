@@ -75,8 +75,9 @@ invalidates a whole family. See
 
 ## Session and transport
 
-The central Axios transport adds the access token. AI clients explicitly send
-`language` in parameters or request bodies; there is no global locale header. When concurrent
+The central Axios transport adds the access token and the `Accept-Language`
+header with the current app language (`configureHttpLanguage`); AI clients also
+send `language` explicitly in parameters or request bodies. When concurrent
 requests receive `401`, one refresh runs and the rest wait in a queue.
 `AuthProvider` injects callbacks into transport so infrastructure never imports
 the store. A failed refresh clears the session and prevents authentication

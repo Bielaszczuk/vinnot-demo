@@ -66,11 +66,11 @@ sequenceDiagram
 stateDiagram-v2
     [*] --> Idle
     Idle --> Refreshing: first eligible 401
-    Refreshing --> Refreshing: additional 401 / enqueue
     Refreshing --> Replaying: refresh succeeds
     Replaying --> Idle: queue replayed
     Refreshing --> Clearing: refresh fails
     Clearing --> Anonymous: storage and cache cleared
+    note left of Refreshing: Each additional 401 is queued
 ```
 
-[View the full “Refresh queue” diagram](https://images.vinnot.com/docs/diagrams/v1/en/frontend-mobile-diagrams-navigation-and-session-c9cf1430801e.svg)
+[View the full “Refresh queue” diagram](https://images.vinnot.com/docs/diagrams/v1/en/frontend-mobile-diagrams-navigation-and-session-16c3f14a2659.svg)

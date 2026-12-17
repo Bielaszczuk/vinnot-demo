@@ -8,11 +8,11 @@
 | Actores | Sistema, Proveedor de IA |
 | IDs en Lucidchart | Ninguno |
 | Requisitos | Ninguno |
-| Casos de prueba | [`CP-AI-15`](../testing.md), [`CP-AI-16`](../testing.md), [`CP-AI-17`](../testing.md), [`CP-AI-18`](../testing.md), [`CP-AI-19`](../testing.md) |
+| Casos de prueba | [`CP-AI-15`](../testing.md), [`CP-AI-16`](../testing.md), [`CP-AI-17`](../testing.md), [`CP-AI-18`](../testing.md), [`CP-AI-19`](../testing.md), [`CP-AI-21`](../testing.md) |
 
 ## Precondiciones
 
-- Una función pide una llamada paga a la IA: perfil, comparación, lectura de etiquetas o moderación.
+- Una función pide una llamada paga a la IA: perfil, comparación, lectura de etiquetas, moderación o búsqueda de sugerencias de catálogo.
 
 ## Postcondiciones
 
@@ -30,6 +30,7 @@
 
 - 1a. Las llamadas pagas están pausadas: se rechaza con 503.
 - 2a. No hay lugar libre: se rechaza con 503.
+- 2b. La llamada es de baja prioridad, como la búsqueda de sugerencias de catálogo con Gemini: toma el carril dedicado de menor prioridad (`acquireLowPriority`), fuera de los lugares simultáneos, con una sola llamada así a la vez. Si el carril está ocupado, falla enseguida sin esperar y quien llamó omite la búsqueda; nunca le quita un lugar a un perfil, una comparación o un escaneo. El carril comparte los presupuestos mensual y diario.
 - 3a. El presupuesto no alcanza: se rechaza con 503.
 - 4a. No se sabe si la llamada se cobró: el costo queda reservado como desconocido.
 

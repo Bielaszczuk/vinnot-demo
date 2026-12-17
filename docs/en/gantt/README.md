@@ -48,9 +48,10 @@ gantt
     App 0.2.0 on Expo SDK 58                        :milestone, h3, 2026-10-25, 0d
     App 0.2.1                                       :milestone, h4, 2026-10-27, 0d
     App 0.2.2                                       :milestone, h5, 2026-10-28, 0d
+    App 0.2.3                                       :milestone, h6, 2026-11-14, 0d
 ```
 
-[View the full “Timeline” diagram](https://images.vinnot.com/docs/diagrams/v1/en/gantt-readme-88d3a99a62a1.svg)
+[View the full “Timeline” diagram](https://images.vinnot.com/docs/diagrams/v1/en/gantt-readme-d9783e386726.svg)
 
 ## Stages
 
@@ -73,6 +74,7 @@ gantt
 | App 0.2.0 on Expo SDK 58 submitted to the stores | October 25, 2026 |
 | App 0.2.1: Expo SDK 58 native patches (`expo` 58.0.20 and its modules) and Skia pre-installed so the animated wax seals ship by OTA | October 27, 2026 |
 | App 0.2.2: the next Expo SDK 58 native patches (`expo` 58.0.21 and 15 modules) | October 28, 2026 |
+| App 0.2.3: React Native 0.88.1, the Expo SDK 58.0.25 patches and localized iOS permission prompts | November 14, 2026 |
 
 Each new native version has its own OTA runtime: binaries of an earlier version do not
 receive the next version's bundles. The details are in
@@ -126,14 +128,14 @@ gantt
 
 | Deliverable | Dates | Depends on | Status |
 |---|---|---|---|
-| Release of batch #519 to development and production, with migration V85 at low traffic | November 9 and 10 | — | Planned |
+| Release of batch #519 to development and production, with migration V85 at low traffic | November 9 and 10 | — | Implemented on November 6, 2026: on development with PR #520 and on `main` with PR #521 |
 | Security audit: code scan, OWASP ASVS level 1 and OWASP ZAP against development | November 11 to 13 | Release of batch #519 | Planned |
 | Code-quality audit by module: architecture, SOLID, patterns, tests and technical debt | November 16 to 18 | Security audit | Planned |
 | Fix the critical and high findings of both audits | November 19 to 25 | Code-quality audit | Planned |
 | Observability: Sentry on the backend and the web, Grafana Cloud with Alloy and dashboards, a k6 load baseline, Semgrep and OWASP ZAP in CI | November 26 to December 4 | Fix of findings | Planned |
-| Social backend: follows, public profile, cellar visibility (public by default, followers only or private), follower points with anti-abuse controls, taste-affinity percentage, people to follow, new-follower notification and following feed | December 7 to 16 | Observability | Planned |
+| Social backend: follows, public profile, cellar visibility (public by default, followers only or private), follower points with anti-abuse controls, taste-affinity percentage, people to follow, new-follower notification and following feed | December 7 to 16 | Observability | Implemented on November 10, 2026 (commit `70225c18`, on `main` with PR #543) |
 | December native build: Sentry in the app and store review; React Native 0.88.1 (#484) moved forward to app 0.2.3 | December 14 to 18 | Observability | Planned (React Native 0.88.1 implemented in app 0.2.3) |
-| Social web and app UI: public profile, animated taste wheel, follower lists and feed | December 17 to 30 | Social backend | Planned |
+| Social web and app UI: public profile, animated taste wheel, follower lists and feed | December 17 to 30 | Social backend | Implemented on November 10, 2026 (commits `a171a0bd` on the web and `02cb3932` in the app, on `main` with PR #543) |
 | New data collection: optional age range, optional price paid and place when rating, aggregated internal search logging, privacy policy and store privacy labels | January 4 to 6 | Social UI | Planned |
 | Winery backend: WINERY role (includes PARTNER), winery members, verified profile claim, ownership guard on own wines, audit, verified-winery badge and official reply to reviews | January 7 to 18 | New data collection | Planned |
 | Winery panel on the web and the app, free plan: profile, own wines, events and basic metrics | January 19 to 27 | Winery backend | Planned |
@@ -190,27 +192,30 @@ each task starts the working day after the previous one ends. The tasks of that 
 zero slack and carry the `crit` tag in the diagrams; a delay in any of them moves the
 launch by the same number of working days.
 
-| Order | Task | Dates | Working days | Depends on | Slack |
-|---|---|---|---|---|---|
-| 1 | Release of batch #519 | November 9 and 10 | 2 | — | 0 |
-| 2 | Security audit | November 11 to 13 | 3 | 1 | 0 |
-| 3 | Code-quality audit | November 16 to 18 | 3 | 2 | 0 |
-| 4 | Fix critical and high findings | November 19 to 25 | 5 | 3 | 0 |
-| 5 | Observability | November 26 to December 4 | 7 | 4 | 0 |
-| 6 | Social backend | December 7 to 16 | 8 | 5 | 0 |
-| 7 | Social web and app UI | December 17 to 30 | 8 | 6 | 0 |
-| 8 | New data collection | January 4 to 6 | 3 | 7 | 0 |
-| 9 | Winery backend | January 7 to 18 | 8 | 8 | 0 |
-| 10 | Winery panel | January 19 to 27 | 7 | 9 | 0 |
-| 11 | QR tickets and check-in | January 28 to February 2 | 4 | 10 | 0 |
-| 12 | Winery reports | February 3 to 16 | 10 | 11 | 0 |
-| 13 | In-app subscription and February native build | February 17 to 24 | 6 | 12 | 0 |
-| 14 | Store review of the subscription products | February 25 and 26 | 2 | 13 | 0 |
-| 15 | Pro plan launch | March 1, 2027 | — | 14 | 0 |
+| Order | Task | Dates | Working days | Depends on | Slack | Status |
+|---|---|---|---|---|---|---|
+| 1 | Release of batch #519 | November 9 and 10 | 2 | — | 0 | Implemented on November 6, 2026 |
+| 2 | Security audit | November 11 to 13 | 3 | 1 | 0 | Planned |
+| 3 | Code-quality audit | November 16 to 18 | 3 | 2 | 0 | Planned |
+| 4 | Fix critical and high findings | November 19 to 25 | 5 | 3 | 0 | Planned |
+| 5 | Observability | November 26 to December 4 | 7 | 4 | 0 | Planned |
+| 6 | Social backend | December 7 to 16 | 8 | 5 | 0 | Implemented on November 10, 2026 |
+| 7 | Social web and app UI | December 17 to 30 | 8 | 6 | 0 | Implemented on November 10, 2026 |
+| 8 | New data collection | January 4 to 6 | 3 | 7 | 0 | Planned |
+| 9 | Winery backend | January 7 to 18 | 8 | 8 | 0 | Planned |
+| 10 | Winery panel | January 19 to 27 | 7 | 9 | 0 | Planned |
+| 11 | QR tickets and check-in | January 28 to February 2 | 4 | 10 | 0 | Planned |
+| 12 | Winery reports | February 3 to 16 | 10 | 11 | 0 | Planned |
+| 13 | In-app subscription and February native build | February 17 to 24 | 6 | 12 | 0 | Planned |
+| 14 | Store review of the subscription products | February 25 and 26 | 2 | 13 | 0 | Planned |
+| 15 | Pro plan launch | March 1, 2027 | — | 14 | 0 | Planned |
 
 The subscription products are set up in the stores from February 17, alongside task 13;
 their review stays on the critical path because it can only finish once the February
 native build is approved.
+
+Tasks 1, 6 and 7 finished before their planned dates, according to the repository history.
+The planned dates stay as a reference; the rest of the chain keeps its dates.
 
 ### External constraints
 

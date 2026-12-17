@@ -338,7 +338,9 @@ attempt without links is handled like this:
   with the flag on. `PaymentAccountPage` → `usePaymentAccountConnection` →
   `paymentAccountService`. The callback removes the code from the URL, keeps it only in
   memory and completes linking through the public return; a double click does not
-  repeat the exchange. `PaymentAccountStatus` shows the status in the event editor.
+  repeat the exchange. If linking fails, is refused or is cancelled, a phone still gets
+  the way back to the app through `vinnot://payments/connected?result=error`.
+  `PaymentAccountStatus` shows the status in the event editor.
 - **Refunds.** `EventRegistrationsManagerModal` loads payments with
   `useOrganizerPayments` → `organizerPaymentsService` and offers “Refund” when
   `canRefund` is true, with a confirmation that shows the total. With a `REJECTED`
@@ -360,7 +362,8 @@ attempt without links is handled like this:
   `EventEditorFields` uses `usePaymentAccountSetup` → `paymentAccountSetupService` →
   `paymentAccountClient` with `returnToApp: true`. Linking comes back through
   `vinnot://payments/connected` (`paymentReturnNavigation.ts`) and the editor checks the
-  status when it returns to the foreground.
+  status when it returns to the foreground. With `result=error`, the app goes back to the
+  event screen that started the link and the editor says the account could not be linked.
 - **Refunds.** `EventRegistrationsManagerSheet` uses `useOrganizerPayments` and asks for
   confirmation before refunding. With a `REJECTED` refund (`refundCanBeRetried`) it
   offers “Retry refund” with its own confirmation.

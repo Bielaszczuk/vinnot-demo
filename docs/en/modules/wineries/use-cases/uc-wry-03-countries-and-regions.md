@@ -35,7 +35,7 @@
 - The lists are not paged and come ordered by name, ignoring case.
 - Countries and regions are loaded by the reference migrations and are not edited from the application.
 - Each region carries a nullable `averageAltitudeMeters`, the average vineyard altitude seeded by V106 for wine regions with a reliable figure (#563); AI profiles use it as a regional reference.
-- Each region also carries nullable `altitudeMinMeters`, `altitudeMaxMeters` and `altitudeTypicalMeters` (V110, #567): the sourced vineyard altitude range, filled only from reviewed research. AI profiles prefer a wine's own vineyard altitude, then this range, then the average.
+- Each region also carries nullable `altitudeMinMeters`, `altitudeMaxMeters` and `altitudeTypicalMeters` (V110, #567): the sourced vineyard altitude range, filled only from reviewed research; `V111` seeds the reviewed ranges of 425 regions, matched by their production ID, so on a database with other IDs it changes no rows. AI profiles prefer a wine's own vineyard altitude, then this range, then the average.
 - The web caches these lists for 30 minutes.
 - They are used by the [wines](../../wines/README.md), [events](../../events/README.md) and [wine routes](../../wine-routes/README.md) filters.
 

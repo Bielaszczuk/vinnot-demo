@@ -41,7 +41,7 @@
 - Las reseñas son las aprobadas de vinos activos, de la más reciente a la más antigua.
 - El perfil nunca incluye el correo, el teléfono ni los roles del miembro, ni ningún valor derivado de su test de gustos; la política de privacidad («Tu perfil público») detalla qué ven las demás personas.
 - La cava `PUBLIC` la ve cualquier miembro, `FOLLOWERS` solo quienes siguen al dueño y `PRIVATE` nadie; el dueño siempre la ve. La lista nunca incluye notas privadas ni precios de compra.
-- En la app, el menú de tres puntos del perfil permite denunciar o bloquear la cuenta ([UC-COM-01](uc-com-01-report-content.md), [UC-COM-02](uc-com-02-block-user.md)), y el perfil propio se abre desde «Accesos rápidos» › «Mi perfil público».
+- En la web y en la app, el menú de tres puntos de un perfil ajeno permite denunciar o bloquear la cuenta ([UC-COM-01](uc-com-01-report-content.md), [UC-COM-02](uc-com-02-block-user.md)), y el perfil propio se abre desde «Accesos rápidos» › «Mi perfil público».
 - Las páginas admiten hasta 50 elementos; un tamaño mayor responde 422 `INVALID_PAGINATION`.
 
 ## Diagrama

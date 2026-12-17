@@ -22,7 +22,7 @@
 
 1. La persona abre «Vinos»; la lista incluye los inactivos y permite buscar y paginar.
 2. Elige crear o editar; para editar, el cliente carga el detalle por ID.
-3. Completa bodega, nombre, tipo, añada, uvas, descripciones en español e inglés, alcohol, precios, temperatura, imagen y puntajes sensoriales, y marca si está activo o destacado.
+3. Completa bodega, nombre, tipo, añada, uvas con el porcentaje de cada una cuando se conoce, la altitud mínima y máxima de los viñedos, descripciones en español e inglés, alcohol, precios, temperatura, imagen y puntajes sensoriales, y marca si está activo o destacado.
 4. Si eligió una imagen nueva, el cliente la sube con `POST /admin/catalog-images` y usa la URL devuelta.
 5. El cliente envía `POST /admin/wines` o `PATCH /admin/wines/{id}` y, si sale bien, actualiza listas, detalle y estadísticas.
 
@@ -30,13 +30,15 @@
 
 - 2a. La persona elige borrar y confirma un aviso que explica que el borrado es permanente e incluye sus reseñas, su perfil de IA y las entradas en Mi Bodega: el cliente envía `DELETE /admin/wines/{id}` y el vino se borra con sus reseñas, su cava y su perfil IA.
 - 4a. La subida de la imagen falla: no se guarda el vino.
-- 5a. Un dato no es válido, como un puntaje mayor a 100 o un precio negativo: la API responde 400.
+- 5a. Un dato no es válido, como un puntaje mayor a 100 o un precio negativo: la API responde 400. Unos porcentajes de uvas inválidos responden 400 `INVALID_GRAPE_COMPOSITION` y una altitud inválida, 400 `INVALID_VINEYARD_ALTITUDE`.
 
 ## Reglas de negocio
 
 - Bodega, nombre y tipo son obligatorios al crear.
 - Un vino inactivo no aparece en el catálogo público.
 - Un campo opcional vaciado se envía como borrado explícito; un campo que no se envía conserva su valor.
+- Porcentajes de uvas (`grapeComposition`): de 1 a 50 uvas, porcentajes enteros de 1 a 100 que suman como máximo 100 y ninguna uva repetida; una uva puede no tener porcentaje. La composición fija también la lista de uvas, de mayor a menor porcentaje. El cliente envía la composición solo si se escribió un porcentaje o el vino ya guarda una.
+- Altitud del viñedo (`vineyardAltitudeMinMeters` y `vineyardAltitudeMaxMeters`): ambos extremos son obligatorios, de 0 a 6000 m, y la mínima no supera a la máxima; una sola altitud se guarda con los dos extremos iguales.
 - Solo un administrador borra, con confirmación y con la identidad confirmada en los últimos 5 minutos ([UC-USR-12](../../users/use-cases/uc-usr-12-reauthenticate.md)).
 - La edición del perfil IA está en [Perfiles y comparaciones IA](../../ai/README.md).
 

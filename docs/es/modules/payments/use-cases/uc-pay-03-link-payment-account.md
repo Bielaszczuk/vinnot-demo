@@ -30,6 +30,7 @@
 ## Flujos alternativos
 
 - 4a. La vinculación empezó en la app: la página de regreso vuelve a la app por `vinnot://payments/connected` y el editor consulta el estado otra vez.
+- 4b. Mercado Pago devuelve un error, la persona rechaza el permiso o cancela: en un teléfono, la página de regreso igual ofrece volver a la app por `vinnot://payments/connected?result=error`; la app regresa a la pantalla del evento que inició la vinculación y el editor avisa que la cuenta no se pudo vincular.
 - 5a. Pasaron más de 10 minutos o el estado ya se usó: la API responde `PAYMENT_CONNECTION_EXPIRED`.
 - 5b. Se intenta cambiar a otro vendedor y la cuenta ya tiene operaciones: la API responde `PAYMENT_ACCOUNT_HAS_OPERATIONS`; reconectar el mismo vendedor está permitido.
 - 5c. Mercado Pago no responde: la API responde 503 `PAYMENT_PROVIDER_UNAVAILABLE`.

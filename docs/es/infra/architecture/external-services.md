@@ -85,7 +85,8 @@ flowchart LR
 
 | Servicio | Para qué | Integración | Plan | Si falla |
 |---|---|---|---|---|
-| OpenAI | Perfiles y comparaciones de vinos, lectura de etiquetas, moderación | HTTP propio, sin SDK | API de pago con tope mensual del proyecto | 503 sin margen de presupuesto; la función deja de estar disponible |
+| OpenAI | Perfiles y comparaciones de vinos, lectura de etiquetas, moderación | HTTP propio, sin SDK | crédito prepago sin recarga automática; límite del proyecto de USD 15 | 503 sin margen de presupuesto; la función deja de estar disponible |
+| Google Gemini | Embeddings de etiquetas (`gemini-embedding-2`) e investigación de catálogo con Google Search (`gemini-3.8-flash`) | HTTP propio, sin SDK | crédito prepago de Google AI Studio | con saldo 0 responde 402: se pausan la indexación visual y las sugerencias de catálogo; los escaneos usan la búsqueda por texto |
 | Mercado Pago | Cobro de entradas, cuenta del organizador, devoluciones | HTTP propio, sin SDK | sin costo fijo; comisión por venta | el aviso se recupera por conciliación programada |
 | Google Maps Platform | Distancias de las rutas y mapas | HTTP en el backend; JavaScript API en la web; SDK nativo en Android | cuenta de facturación de Google Cloud | sin clave, la ruta queda sin distancia |
 | Apple Maps | Mapas en iOS | SDK nativo vía `react-native-maps` | incluido en iOS | — |
@@ -199,7 +200,10 @@ flowchart LR
   espera `WINE_LABEL_VISUAL_INDEX_PASS_INTERVAL` (24 horas), así las imágenes que no se pueden leer se
   reintentan una vez por día en vez de cada minuto.
 - **Cuando falla:** 3 s para conectar y 8 s por pedido. Sin clave, o si una llamada falla, los
-  escaneos usan solo la búsqueda por texto y nunca informan un error por eso.
+  escaneos usan solo la búsqueda por texto y nunca informan un error por eso. Gemini se paga con
+  crédito prepago: con saldo 0 responde HTTP 402, y la indexación visual de etiquetas y las
+  sugerencias de catálogo quedan en pausa hasta que se recarga el saldo. Mientras tanto, los
+  escaneos de etiquetas siguen con la búsqueda por texto.
 
 ### Investigación de catálogo con Google Search (#568)
 

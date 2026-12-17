@@ -107,7 +107,7 @@ flowchart LR
 | Fuente del Canvas | Estado en octubre de 2026 | Detalle |
 |---|---|---|
 | Comisión por reservas y experiencias | Implementado para entradas de eventos | 3 % del total de cada entrada paga, cobrado con el split de Mercado Pago ([Pagos](../modules/payments/README.md)). El aumento a 8 % y a 12 % está planificado ([Monetización y planes](monetization.md)). La reserva de visitas a bodegas no existe |
-| Planes profesionales para bodegas y partners | Planificado | Plan gratuito con perfil, vinos propios, eventos y métricas básicas, y plan Pro de 20 USD por mes con informes; lanzamiento objetivo el 01-03-2027 ([Monetización y planes](monetization.md)) |
+| Planes profesionales para bodegas y partners | Planificado | Plan gratuito con perfil, vinos propios, eventos y métricas básicas, y plan Pro de 30 USD por mes con informes; lanzamiento objetivo el 01-03-2027 ([Monetización y planes](monetization.md)) |
 | Servicios B2B de presencia y analítica agregada | Planificado dentro del plan pago | Pulso semanal e informe mensual con el interés, la opinión y la audiencia de los vinos de cada bodega; ninguna cifra se presenta como venta ([Informes para bodegas](winery-reports.md)) |
 | Suscripción Premium para personas usuarias | Hipótesis | Sin planificar; depende de validar antes una capa Premium |
 | Promoción destacada identificada | Hipótesis | Sin planificar; exige separar la promoción del ranking orgánico ([FODA](swot.md#cruce-estratégico)) |

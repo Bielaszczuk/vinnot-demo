@@ -12,7 +12,7 @@
 
 ## Preconditions
 
-- The person is signed in and sees a review, a comment, an event or a wine route of someone else.
+- The person is signed in and sees a review, a comment, an event, a wine route or the public profile of someone else.
 
 ## Postconditions
 
@@ -20,7 +20,7 @@
 
 ## Main flow
 
-1. The person chooses “Report” on the content or, on a review or a comment, “Report user” for its author. On reviews and comments these actions sit in the three-dots menu at the top right.
+1. The person chooses “Report” on the content or, on a review or a comment, “Report user” for its author. On reviews and comments these actions sit in the three-dots menu at the top right; on someone else's public profile, the three-dots menu offers “Report user”.
 2. They pick a reason: spam, harassment, hate, sexual content, violence, privacy, misinformation or other.
 3. They can add a description of up to 2000 characters.
 4. The client sends `POST /community/reports` with the content type and ID, the reason and the description.

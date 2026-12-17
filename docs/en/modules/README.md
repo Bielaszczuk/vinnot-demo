@@ -27,7 +27,7 @@ logic of Notifications lives in `engagement`. Each module page names its package
 | [Social media marketing](marketing/README.md) | `MKT` | Wine-day calendar, weekly post planner, AI-written copy in Spanish and English, illustration and Instagram and TikTok slides per language, and approval queue for social media. |
 | [Support and public information](support/README.md) | `SUP` | Contact, help center and public information pages. |
 | [Partners](partner/README.md) | `PAR` | Organizers who publish and manage their own events and registrations. |
-| [Administration and moderation](admin/README.md) | `ADM` | Team panel: catalog management, moderation, users, announcements, push control and the work digest for the moderation team. |
+| [Administration and moderation](admin/README.md) | `ADM` | Team panel: catalog management, review of the AI's catalog suggestions, moderation, users, announcements, push control and the work digest for the moderation team. |
 
 ## Identifiers
 

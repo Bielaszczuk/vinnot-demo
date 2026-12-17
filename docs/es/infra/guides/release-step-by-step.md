@@ -191,6 +191,11 @@ existiendo (los artefactos vencen a los 30 días) y su revisión tiene que ser a
 `approved_sha`. Cada caso falla con su propio mensaje; con una base vencida, dejar el
 campo vacío y se reconstruye todo.
 
+Cada `prepare` deja un candidato de unos 318 MB durante 30 días, y el almacenamiento de
+artefactos de Actions se puede llenar. Para liberarlo, borrar los candidatos viejos con
+`gh api` y conservar solo el del último `prepare` publicado, que es la base de este paso
+([Almacenamiento de artefactos de Actions](ci-cd.md#almacenamiento-de-artefactos-de-actions)).
+
 En la lista de corridas de Production Release, un `prepare` es la corrida con el job
 **Prepare production candidate** en verde y **Publish approved production candidate**
 omitido. Anotar el ID del `prepare` publicado al cerrar cada release: es la base del

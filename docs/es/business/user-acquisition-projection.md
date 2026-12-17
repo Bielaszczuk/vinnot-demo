@@ -86,7 +86,7 @@ Cifras públicas consultadas en noviembre de 2026.
 | De la ficha de la tienda a la instalación | App Store 25 %, Google Play 27,3 %; comida y bebida 12,1 y 18,5 % | Estados Unidos, 2024 | [Adapty](https://adapty.io/blog/app-store-conversion-rate/) |
 | Costo por mil impresiones en Meta | unos USD 3,7, frente a USD 20,15 global | Argentina, 2025 y 2026 | [Superads](https://www.superads.ai/facebook-ads-costs/cpm-cost-per-mille/argentina) |
 | Costo por instalación en Meta | USD 6,65 de mediana | Argentina, noviembre de 2025 | [Superads](https://www.superads.ai/facebook-ads-costs/cost-per-app-install/argentina) |
-| Interacción orgánica | TikTok 2,5 %; Instagram 0,45 % | Global, 2025 | [Socialinsider](https://www.socialinsider.io/data-geeks/benchmarks_2025.pdf) |
+| Interacción orgánica | TikTok 2,5 %; Instagram 0,45 % | Global, 2025 | [Socialinsider](https://www.socialinsider.io/social-media-benchmarks) |
 | Retención al día 30 | 5 a 7 % en todas las apps; comida y bebida 3,6 % en iOS y 2,9 % en Android | Global, 2025 y 2026 | [Phiture](https://phiture.com/mobilegrowthstack/managing-retention-rate-benchmarks-and-expectations/) y [Braze](https://www.braze.com/resources/articles/mobile-app-retention) |
 | Asistencia a ferias | Vinos y Bodegas, entre 9.000 y más de 12.000; Wine Expo Mendoza, unas 4.000; un evento de Vendimia, más de 8.000 | Argentina, 2015 a 2025 | [Mercado](https://mercado.com.ar/protagonistas/mas-de-12-000-personas-en-vinos-bodegas) e [Infobae](https://www.infobae.com/inhouse/2025/02/28/vinos-y-experiencias-asi-se-vivio-un-evento-de-la-vendimia-que-convoco-a-mas-de-8000-personas-en-mendoza/) |
 | Vivino | más de 71 millones de usuarios registrados y 200.000 suscriptores Premium | Global, 2025 | [Vivino](https://www.vivino.com/en/about) |

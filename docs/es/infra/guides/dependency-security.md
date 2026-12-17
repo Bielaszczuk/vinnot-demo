@@ -51,7 +51,11 @@ el modo offline no omite la actualización de la base de vulnerabilidades.
 
 Las bases de build/runtime del Dockerfile están fijadas por digest multiarquitectura.
 Actualizar esos digests requiere reconstruir y escanear la imagen; no asumir que
-`--pull` actualiza una base fijada. La revisión semanal detecta avisos nuevos,
+`--pull` actualiza una base fijada. Cuando la base de runtime fijada queda atrás de una
+actualización de seguridad de Ubuntu, la etapa de runtime refresca esos paquetes heredados
+con `backend/docker/apt-install.sh` y el build falla si la versión instalada es menor que
+la corregida; hoy OpenSSL, Brotli, glibc (CVE-2026-136270) y shadow (CVE-2026-150246).
+La revisión semanal detecta avisos nuevos,
 pero no modifica automáticamente las dependencias ni aprueba excepciones.
 
 - Spring Boot está en la línea 4.1 (Spring Framework 7.0, Tomcat 11, Jackson 3).
@@ -73,7 +77,11 @@ pero no modifica automáticamente las dependencias ni aprueba excepciones.
 - Mobile usa Expo SDK 58 y React Native 0.88 (Metro 0.87, que ya trae el
   decoder de imágenes corregido, por eso se retiró el override de Metro). Los
   overrides están acotados a PostCSS de `@expo/metro-config` y a `zod` dentro de
-  `@expo/cli`, alineado con el `zod` corregido de la app. Sus pruebas verifican las llamadas reales de
+  `@expo/cli`, alineado con el `zod` corregido de la app. Desde el 17-12-2026 también
+  fijan `cross-spawn@7.1.2`, `ws@8.23.3` (dentro de `@expo/cli` y `jsdom`) y `ws@7.5.15`
+  (dentro de `metro`, `react-devtools-core` y `react-native`), por avisos high y críticos
+  de ese día; son herramientas de Node (Metro, Expo CLI, devtools, ESLint, Jest) que no
+  llegan al bundle ni al binario, así que no requieren build nativo ni OTA. Sus pruebas verifican las llamadas reales de
   Expo/Metro con buffers y archivos, dimensiones y entradas vacías. No aplicar `npm audit fix --force` ni overrides
   globales sin revisar CommonJS/ESM, SDK, plugins y código nativo.
 - Android aplica `plugins/withAndroidSecurityDependencies.cjs` durante prebuild.
@@ -240,7 +248,13 @@ no reporta hallazgos high ni critical en web, mobile ni docs-site.
 `docs-site/` (Docusaurus) pasa por el mismo gate npm que web y mobile. Sus
 `overrides` fijan `serialize-javascript@7.1.2` y `tinypool@2.2.0`, versiones
 corregidas de dependencias transitivas con avisos críticos en las versiones que
-declara Docusaurus 3.10.2. La única raíz high restante es braces 3.0.3, que recibe
+declara Docusaurus 3.10.2. Desde el 17-12-2026 también fijan, dentro de los rangos que
+declaran sus dependientes, `cross-spawn@7.1.2` (de `execa`), `dompurify@3.5.1` (de
+`mermaid`, el único que llega al navegador), `http-proxy-middleware@2.0.12`,
+`websocket-driver@0.8.3` y `ws@8.23.3` (de `webpack-dev-server`) y `ws@7.5.15` (de
+`webpack-bundle-analyzer`), por avisos high y críticos publicados ese día. Salvo
+`dompurify`, son dependencias de `docusaurus start` y del análisis del bundle, no del
+sitio publicado. La única raíz high restante es braces 3.0.3, que recibe
 el mismo backport [Braces PR72](https://github.com/micromatch/braces/pull/72) que
 mobile, byte a byte.
 

@@ -1,6 +1,6 @@
 # Requisitos funcionales
 
-Requisitos funcionales del módulo, separados por plataforma. La columna «ID anterior» conserva el identificador que tenían en la especificación por plataforma.
+Requisitos funcionales del módulo, separados por plataforma. La columna «ID anterior» conserva el identificador que tenían en la especificación por plataforma. Los requisitos de la revisión de las sugerencias de catálogo (`RF-WEB-ADM-35`, `RF-APK-ADM-34`) están en [`UC-ADM-16`](../admin/use-cases/uc-adm-16-review-catalog-suggestions.md).
 
 ## Web
 

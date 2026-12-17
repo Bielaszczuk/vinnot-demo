@@ -373,7 +373,8 @@ The paginated staff lists (wines, wineries, events, routes, users, reviews, wine
 `sortBy` and `sortDirection` parameters (#556; keys in the [API reference](../../backend/architecture/api.md)).
 The web adapter `SortParameters` maps them to a `ListSort` of the list's `SortableField` enum (an application
 value: the column key and the model field) and rejects anything else with 400 `E1001`
-(`SortParameterExceptionHandler`). The handler turns the `ListSort` into a `PageQuery`; without one it keeps the
+(`SortParameterExceptionHandler`). Without `sortBy`, `sortDirection` is ignored whatever its value: the list
+answers 200 in its default order. The handler turns the `ListSort` into a `PageQuery`; without one it keeps the
 list's default order. Persistence adapters order through `PageMapper`, which ends every order with the ID and
 puts empty values last for nullable fields. Events, routes and wineries moved their default order from the JPQL
 `ORDER BY` to the adapter, with the same columns, so a requested order replaces it. The wine list passes the
@@ -498,7 +499,9 @@ UpdateWineCommandHandler loads by UUID or throws EntityNotFoundException. It app
 |---|---|
 | name, vintage, style, descriptionEs, descriptionEn | `updateBasicInfo` and `replaceDescriptions`, preserving omitted values; a changed vintage before 1900 answers 400 `INVALID_VINTAGE`, an unchanged stored one is kept |
 | alcohol, serving temperature, price range | `updateServingInfo` with value objects combining changes and existing values |
-| grapes, allergens, imageUrl | updates supplied fields; empty arrays clear collections |
+| grapes, allergens, imageUrl | updates supplied fields; empty arrays clear collections. Sending `grapes` with other names drops the stored composition; the same names keep it |
+| grapeComposition | applied after `grapes` through `updateGrapeShares`: the composition (`GrapeComposition`: 1 to 50 grapes, whole percentages from 1 to 100 adding up to at most 100, no repeated grape; otherwise 400 `INVALID_GRAPE_COMPOSITION`) also sets the grape list, highest share first; `[]` clears both the grapes and the composition; `clearFields` with `grapeComposition` removes only the shares and keeps the grapes |
+| vineyardAltitudeMinMeters, vineyardAltitudeMaxMeters | combines the sent ends with the stored range into a `VineyardAltitude` (both ends, from 0 to 6000 m, the lowest not above the highest; otherwise 400 `INVALID_VINEYARD_ALTITUDE`); clearing both ends removes the altitude |
 | wineryId, wineType | applies only when nonnull |
 | isFeatured, isActive | changes flags when included in the command |
 | taste scores | when any is supplied, combines provided and existing values |

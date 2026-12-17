@@ -26,7 +26,11 @@ depth only; it is neither a roadmap nor an issue register.
 | cellar | [Cellar](../modules/cellar/architecture.md) | deep |
 | documents and versioned acceptance | [Legal](../modules/legal/architecture.md) | deep |
 | support and durable delivery | [Support](../modules/support/architecture.md) | deep |
-| prior approval, reports and blocking | [Community](../modules/community/architecture.md) | deep |
+| follows, public profiles, following feed, reports and blocking | [Community](../modules/community/architecture.md) | deep |
+| notifications and personalized suggestions (`notification` and `engagement` modules) | [Notifications](../modules/notifications/architecture.md#backend), [engagement pushes](../modules/notifications/architecture.md#engagement-pushes) | deep |
+| social media marketing (`marketing` module) | [Social media marketing](../modules/marketing/architecture.md#backend) | deep |
+| points and seals (`gamification` module) | [Points and seals](../modules/gamification/architecture.md#backend) | deep |
+| activity signals (`activity` module) | [Activity](../modules/activity/architecture.md#backend) | deep |
 | reviews/comments/likes | [Reviews](../modules/reviews/architecture.md) | deep |
 | events/registrations | [Events](../modules/events/README.md) | covered; states detailed in diagrams |
 | payments (`payment` module): checkout, webhooks, reconciliation and refunds | [Payments](../modules/payments/README.md) | covered in its module chapter |

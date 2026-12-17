@@ -148,6 +148,7 @@ Integrations are configured in [`application.yml`](../../../../backend/src/main/
 |---|---|---|---|
 | Mercado Pago | — | Ticket payments, organizer account linking and refunds | [Payments](../../modules/payments/README.md) |
 | OpenAI | gpt-6-luna (text) · gpt-4o-mini (vision) · omni-moderation-latest | Wine profiles and comparisons, label reading and image moderation, with a monthly spending cap | [AI](../../modules/ai/README.md) |
+| Google Gemini (Google AI Studio) | gemini-embedding-2 (embeddings) · gemini-3.8-flash (research) | Label image embeddings for the scan visual search and grounded web research for catalog suggestions; prepaid credit | [`GeminiImageEmbeddingAdapter.java`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/visual/GeminiImageEmbeddingAdapter.java), [`GeminiWineCatalogResearchAdapter.java`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/ai/GeminiWineCatalogResearchAdapter.java) |
 | Google Maps Platform | Directions API · Maps SDK | Route distances and maps on the web and app | [`GoogleMapsDistanceService.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/maps/GoogleMapsDistanceService.java) |
 | Expo Push · FCM · APNs | — | Sending push notifications | [`PushConfiguration.java`](../../../../backend/src/main/java/com/vinnot/notification/infrastructure/push/PushConfiguration.java) |
 | Google · Apple · Facebook | — | Sign-in with external accounts (Facebook off in production) | [Users](../../modules/users/README.md) |

@@ -1,6 +1,6 @@
 # Casos de uso
 
-Casos de uso del equipo de Vinnot: el panel, la gestión del catálogo (vinos, bodegas, eventos y rutas), la revisión de vinos propuestos, denuncias, publicaciones y reseñas, la gestión de usuarios, los anuncios, el control de los push, el resumen de trabajo para el equipo de moderación y la versión mínima de la app. Cada caso vale para las plataformas indicadas.
+Casos de uso del equipo de Vinnot: el panel, la gestión del catálogo (vinos, bodegas, eventos y rutas), la revisión de vinos propuestos, denuncias, publicaciones y reseñas, la gestión de usuarios, los anuncios, el control de los push, el resumen de trabajo para el equipo de moderación, la versión mínima de la app y la revisión de las sugerencias de catálogo de la IA. Cada caso vale para las plataformas indicadas.
 
 | ID | Caso de uso | Plataformas | Actores |
 |---|---|---|---|
@@ -19,6 +19,7 @@ Casos de uso del equipo de Vinnot: el panel, la gestión del catálogo (vinos, b
 | `UC-ADM-13` | [Controlar los push por tipo](uc-adm-13-control-push.md) | Web, APK | Administrador |
 | `UC-ADM-14` | [Avisar al equipo de moderación del trabajo nuevo](uc-adm-14-moderation-digest.md) | Solo backend | Sistema (tareas programadas) |
 | `UC-ADM-15` | [Exigir una versión mínima de la app](uc-adm-15-minimum-app-version.md) | Web, APK | Administrador, Visitante o usuario autenticado |
+| `UC-ADM-16` | [Revisar sugerencias de catálogo](uc-adm-16-review-catalog-suggestions.md) | Web, APK | Equipo de moderación (administrador o moderador) |
 
 ## Diagrama de casos de uso
 
@@ -43,6 +44,7 @@ flowchart LR
     U13(["UC-ADM-13 Controlar los push por tipo"])
     U14(["UC-ADM-14 Avisar al equipo de moderación del trabajo nuevo"])
     U15(["UC-ADM-15 Exigir una versión mínima de la app"])
+    U16(["UC-ADM-16 Revisar sugerencias de catálogo"])
     A1 --- U01
     A1 --- U02
     A1 --- U03
@@ -52,6 +54,7 @@ flowchart LR
     A1 --- U07
     A1 --- U08
     A1 --- U09
+    A1 --- U16
     A2 --- U10
     A2 --- U11
     A2 --- U12
@@ -61,7 +64,7 @@ flowchart LR
     U15 --- A4
 ```
 
-[Ver diagrama de «Casos de uso · Diagrama de casos de uso» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-admin-use-cases-readme-5cdfb59e54e3.svg)
+[Ver diagrama de «Casos de uso · Diagrama de casos de uso» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-admin-use-cases-readme-696507d058f9.svg)
 
 ## Equivalencia con Lucidchart
 
@@ -82,3 +85,4 @@ flowchart LR
 | `UC-ADM-13` | [APK UC-ADM-08](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit) |
 | `UC-ADM-14` | Ninguno |
 | `UC-ADM-15` | Ninguno |
+| `UC-ADM-16` | Ninguno |

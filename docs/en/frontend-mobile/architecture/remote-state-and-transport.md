@@ -63,6 +63,7 @@ still show it refresh.
 | Wineries, routes, cellar, user, partner and references | `Wineries`, `WineRoutes`, `Cellar`, `User`, `Partner`, `References` families |
 | Community: receipts, blocks, overviews and queues | `Community` family |
 | Social: public profile, followers, following, feed, suggestions, a profile's reviews and cellar | `Social` family; follow/unfollow, block, review, cellar and own-profile edits invalidate it |
+| Current user's points and badges (`user.points`) | `Points` family; its own actions (`user.points.*`) invalidate it, as do the actions that can award or revoke points (review, like, comment, scan, add to cellar, register for an event, cancel a registration, confirm attendance or report a payment, edit the profile or avatar; `pointsTags`) |
 | Comparison | No automatic invalidation tags |
 
 Partner event creation/editing/deletion refreshes Partner, public events, the

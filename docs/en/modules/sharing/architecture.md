@@ -118,7 +118,8 @@ filters with automatic verification for `/share`, `/share/` and each kind's pref
 (`domain/navigation/nativeIntent.ts`): it discards links longer than 4096 characters or
 with control characters, accepts `vinnot://{kind}/{id}` and HTTPS only from
 `vinnot.com` and `dev.vinnot.com` without credentials or port, takes `/share` to Home and
-`/share/{kind}/{id}` to `/wines/{id}`, `/events/{id}` or `/routes/{id}`; any other link
-opens Home. Without a session, `AuthGuard` remembers the destination and returns to it
+`/share/{kind}/{id}` to `/wines/{id}`, `/events/{id}` or `/routes/{id}`. A link of a known
+kind with a malformed id opens the not-found screen; any other invalid `/share` link opens
+Home, and every other path passes unchanged to Expo Router. Without a session, `AuthGuard` remembers the destination and returns to it
 after login. The domain association is native: it requires a store build and an OTA
 does not add it.

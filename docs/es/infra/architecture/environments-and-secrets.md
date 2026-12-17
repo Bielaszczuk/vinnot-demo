@@ -116,7 +116,8 @@ Referencia: [privilegios y membresías de PostgreSQL](https://www.postgresql.org
 
 Las bases remotas corren dentro de Docker y no publican `5432` en EC2. TablePlus
 se conecta a `127.0.0.1` mediante un túnel AWS Session Manager al contenedor del
-entorno elegido; no se conecta al dominio de la API ni a un RDS histórico.
+entorno elegido; no se conecta al dominio de la API. No existe ninguna instancia RDS: la
+última se eliminó el 03-12-2026.
 El túnel requiere AWS CLI, Session Manager Plugin y un principal autorizado para
 `ssm:StartSession` sobre la instancia y el documento de port forwarding remoto.
 El rol OIDC del release y el rol del host no son credenciales personales de TablePlus.

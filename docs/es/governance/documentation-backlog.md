@@ -26,7 +26,11 @@ profundidad documental; no funciona como roadmap ni registro de incidencias.
 | cellar | [Cava](../modules/cellar/architecture.md) | profunda |
 | documentos y aceptación versionada | [Legal](../modules/legal/architecture.md) | profunda |
 | soporte y entrega durable | [Soporte](../modules/support/architecture.md) | profunda |
-| revisión previa, denuncias y bloqueo | [Comunidad](../modules/community/architecture.md) | profunda |
+| seguimientos, perfiles públicos, feed de seguidos, denuncias y bloqueo | [Comunidad](../modules/community/architecture.md) | profunda |
+| notificaciones y sugerencias personalizadas (módulos `notification` y `engagement`) | [Notificaciones](../modules/notifications/architecture.md#backend), [push de engagement](../modules/notifications/architecture.md#push-de-engagement) | profunda |
+| marketing en redes (módulo `marketing`) | [Marketing en redes](../modules/marketing/architecture.md#backend) | profunda |
+| puntos y sellos (módulo `gamification`) | [Puntos y sellos](../modules/gamification/architecture.md#backend) | profunda |
+| señales de actividad (módulo `activity`) | [Actividad](../modules/activity/architecture.md#backend) | profunda |
 | reviews/comments/likes | [Reseñas](../modules/reviews/architecture.md) | profunda |
 | events/registrations | [Eventos](../modules/events/README.md) | cubierta; estados detallados en diagramas |
 | pagos (módulo `payment`): checkout, webhooks, conciliación y reembolsos | [Pagos](../modules/payments/README.md) | cubierta en su capítulo de módulo |

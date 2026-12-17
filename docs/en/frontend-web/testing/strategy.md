@@ -35,7 +35,12 @@ It includes browser session, safe return navigation and brand/social-button
 components and assets. It also includes payment account linking
 (`usePaymentAccountConnection`, `paymentAuthorization.browser`), the event editor
 and draft (`eventEditor`, `eventDraft`), `contactPhone`,
-`useEventRegistrationForm`, `public/share-assets/*.js` and `src/domain/sharing/*.ts`. The exact list is in
+`useEventRegistrationForm`, `public/share-assets/*.js` and `src/domain/sharing/*.ts`. Other included groups are
+image cropping (`imageCrop`, `ImageCropDialog`), base UI components (`Button`,
+`Input`, `Select`, `Pagination` and others), admin list sorting
+(`adminListSort`, `useUrlSort`, `SortableHeader`), `acceptLanguage`,
+`initialLanguage`, the AI process components (`aiProcess`) and stale-bundle
+reload (`staleBundleReload`). The exact list is in
 `vitest.config.ts`; these groups do not imply full presentation coverage.
 
 Configured thresholds:
@@ -65,11 +70,13 @@ npm run build
 `npm ci` installs lockfile dependencies. Coverage writes local reports
 and build generates web artifacts.
 
-To execute Playwright locally, start `npm run dev:mock -- --port 5174` in
-another terminal, then run `npm run test:e2e`. The server must be available
-at `http://localhost:5174`, the `webServer.url` and `use.baseURL` address,
-for local reuse. For a real API use `npm run dev -- --port 5174` and prepare
-data. MSW scenarios verify interaction against simulated contracts, not
+`npm run test:e2e` starts `npm run dev -- --port 5174 --strictPort` itself
+(`webServer` in `playwright.config.ts`), unless a server is already listening
+on `http://localhost:5174` (local reuse; in CI it always starts its own) or
+`PLAYWRIGHT_BASE_URL` is set, which replaces `use.baseURL` and disables
+`webServer`. That server uses the real API, whose data must be prepared. To
+use mocks, first start `npm run dev:mock -- --port 5174` in another terminal,
+then run `npm run test:e2e`. MSW scenarios verify interaction against simulated contracts, not
 real-provider behavior.
 
 ## Workflow criteria

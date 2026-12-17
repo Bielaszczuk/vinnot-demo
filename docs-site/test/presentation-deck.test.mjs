@@ -7,6 +7,7 @@ import {
   countAt,
   eased,
   formatClock,
+  stepMarks,
   formatNumber,
   hashFor,
   progress,
@@ -177,5 +178,17 @@ describe('formatClock', () => {
 
   it('never shows negative time', () => {
     assert.equal(formatClock(-5000), '00:00');
+  });
+});
+
+describe('stepMarks', () => {
+  it('marks the steps already shown and the ones still to reveal', () => {
+    assert.deepEqual(stepMarks(0, 4), [true, false, false, false]);
+    assert.deepEqual(stepMarks(2, 4), [true, true, true, false]);
+    assert.deepEqual(stepMarks(3, 4), [true, true, true, true]);
+  });
+
+  it('shows nothing on a slide without steps', () => {
+    assert.deepEqual(stepMarks(0, 1), []);
   });
 });

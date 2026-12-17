@@ -9,9 +9,9 @@ CI runs `mvn -B clean verify`. The JaCoCo agent uses `append=false`: each execut
 |---|---|---|
 | BUNDLE | included classes | LINE >= 90%, BRANCH >= 65% |
 | PACKAGE | com.vinnot.*.application.service, com.vinnot.*.domain.service | LINE = 100%, METHOD = 100% |
-| CLASS | com.vinnot.*.application.command.handler.*, com.vinnot.*.application.query.handler.* | LINE = 100% |
+| CLASS | com.vinnot.*.application.command.handler.*, com.vinnot.*.application.query.handler.* and selected infrastructure classes (see the CLASS `<rule>` in backend/pom.xml) | LINE = 100% |
 
-Instrumentation covers domain/model, domain/valueobject, domain/service, application/service, command/handler, query/handler, query/*Handler* and application/util. The CLASS rule uses only its two patterns; bundle inclusion does not automatically apply the per-class gate. There is no universal 100% branch threshold. Web/mobile have separate selections outside JaCoCo.
+Instrumentation covers domain/model, domain/valueobject, domain/service, application/service, command/handler, query/handler, query/*Handler* and application/util, plus selected infrastructure classes (for example `payment/infrastructure`, `marketing/infrastructure/social`, `shared/infrastructure/http` and `OpenAiClient`); the current list is the JaCoCo plugin's `<includes>` block in backend/pom.xml. The CLASS rule uses only the patterns in its own `<includes>`; bundle inclusion does not automatically apply the per-class gate. There is no universal 100% branch threshold. Web/mobile have separate selections outside JaCoCo.
 
 Beyond coverage, evaluation includes invariants, errors, ownership, concurrency, contracts and persistence. A mirrored test file alone does not establish behavior coverage.
 
@@ -113,7 +113,8 @@ Critical examples:
 - `Event` and `EventRegistration`: capacity, holds, approval, payment,
   confirmation, cancellation, and expiration;
 - `WineSubmission`: terminal states and valid decisions;
-- `WineLabelMatcher`: positive evidence, contradictions, threshold, and margin;
+- `WineLabelMatchScorer`: positive evidence, contradictions, threshold, and margin;
+  `WineLabelCatalogMatcher` covers the catalog lookup that uses that score;
 - `User`: roles, lock, activation, onboarding, and identity;
 - `Review`: authorship, rating, and counters;
 - `WineRoute`: stops, order, publication, and archive.
@@ -203,7 +204,7 @@ connections do not use these files.
 
 ### Suites and evidence scope
 
-DatabaseIndexContractPostgresIntegrationTest, WineSubmissionPostgresIntegrationTest and WinePersistenceAdapterPostgresIntegrationTest use PostgreSQL Testcontainers with disabledWithoutDocker=true. Inspect skipped tests: a build without Docker does not certify those integrations. WineSubmissionMultipartContractTest covers web-adapter multipart. OpenAiClientContractTest uses a local fake HTTP server, not the real provider. SecurityConfigAccessTest uses probe controllers and mocked filters, so it does not replace real-endpoint ownership tests. JacksonJsonContractTest pins the HTTP JSON wire format of the application mapper (ISO dates, enum names, explicit nulls, BigDecimal scale, `isActive` naming, declaration order, null primitives, trailing content); a Jackson or Spring Boot upgrade must keep it green. On Spring Boot 4 the slices live in their technology modules (`spring-boot-webmvc-test`, `spring-boot-data-jpa-test`, `spring-boot-jdbc-test`), `@SpringBootTest` needs `@AutoConfigureTestRestTemplate` for `TestRestTemplate`, and Testcontainers 2 uses `org.testcontainers.postgresql.PostgreSQLContainer`.
+PostgreSQL integration suites follow the `*PostgresIntegrationTest` convention (about 100 suites, for example DatabaseIndexContractPostgresIntegrationTest, WineSubmissionPostgresIntegrationTest and WinePersistenceAdapterPostgresIntegrationTest) and use PostgreSQL Testcontainers with disabledWithoutDocker=true. Inspect skipped tests: a build without Docker does not certify those integrations. WineSubmissionMultipartContractTest covers web-adapter multipart. OpenAiClientContractTest uses a local fake HTTP server, not the real provider. SecurityConfigAccessTest uses probe controllers and mocked filters, so it does not replace real-endpoint ownership tests. JacksonJsonContractTest pins the HTTP JSON wire format of the application mapper (ISO dates, enum names, explicit nulls, BigDecimal scale, `isActive` naming, declaration order, null primitives, trailing content); a Jackson or Spring Boot upgrade must keep it green. On Spring Boot 4 the slices live in their technology modules (`spring-boot-webmvc-test`, `spring-boot-data-jpa-test`, `spring-boot-jdbc-test`), `@SpringBootTest` needs `@AutoConfigureTestRestTemplate` for `TestRestTemplate`, and Testcontainers 2 uses `org.testcontainers.postgresql.PostgreSQLContainer`.
 
 ## Backend: web, security, and contracts
 

@@ -22,20 +22,21 @@ describe('presets', () => {
   it('offers the implemented 3 % and the planned 8 % and 12 %', () => {
     assert.deepEqual(COMMISSION_PRESETS, [3, 8, 12]);
     assert.deepEqual(STORE_FEE_PRESETS, [15, 30]);
-    assert.equal(SUBSCRIPTION_PRICE_USD, 20);
+    assert.equal(SUBSCRIPTION_PRICE_USD, 30);
+    assert.equal(DEFAULTS.subscriptionUsd, 30);
     assert.equal(DEFAULTS.commissionPercent, 3);
     assert.equal(DEFAULTS.proWineries, 0);
   });
 
   it('takes the cost presets from the cost model', () => {
     assert.deepEqual(COST_PRESETS.map(preset => [preset.id, preset.usd]), [
-      ['today', 83.31],
-      ['users-1000', 80.68],
-      ['users-5000', 124.71],
-      ['users-10000', 153.21],
-      ['users-50000', 716.89],
+      ['today', 82.77],
+      ['users-1000', 82.8],
+      ['users-5000', 126.83],
+      ['users-10000', 155.33],
+      ['users-50000', 719.01],
     ]);
-    assert.equal(DEFAULTS.monthlyCostUsd, 83.31);
+    assert.equal(DEFAULTS.monthlyCostUsd, 82.77);
   });
 });
 
@@ -69,10 +70,11 @@ describe('commissionRevenue', () => {
 });
 
 describe('subscriptionNet', () => {
-  it('leaves USD 17 per winery at 15 % and USD 14 at 30 %', () => {
-    assert.deepEqual(subscriptionNet({ wineries: 10, priceUsd: 20, storeFeePercent: 15 }), { perSubscriberUsd: 17, monthlyUsd: 170, annualUsd: 2040 });
-    assert.equal(subscriptionNet({ wineries: 1, priceUsd: 20, storeFeePercent: 30 }).perSubscriberUsd, 14);
-    assert.equal(subscriptionNet({ wineries: 1, priceUsd: 20, storeFeePercent: 150 }).perSubscriberUsd, 0);
+  it('leaves USD 25.50 per winery at 15 % and USD 21 at 30 %', () => {
+    assert.deepEqual(subscriptionNet({ wineries: 10, priceUsd: 30, storeFeePercent: 15 }), { perSubscriberUsd: 25.5, monthlyUsd: 255, annualUsd: 3060 });
+    assert.equal(subscriptionNet({ wineries: 1, priceUsd: 30, storeFeePercent: 30 }).perSubscriberUsd, 21);
+    assert.equal(subscriptionNet({ wineries: 50, priceUsd: 30, storeFeePercent: 15 }).monthlyUsd, 1275);
+    assert.equal(subscriptionNet({ wineries: 1, priceUsd: 30, storeFeePercent: 150 }).perSubscriberUsd, 0);
   });
 });
 
@@ -80,12 +82,12 @@ describe('breakEven', () => {
   it('compares revenue with costs', () => {
     const result = breakEven(DEFAULTS);
     assert.equal(result.revenue, 49.66);
-    assert.equal(result.cost, 83.31);
-    assert.equal(result.margin, -33.65);
-    assert.equal(result.annualMargin, -403.8);
+    assert.equal(result.cost, 82.77);
+    assert.equal(result.margin, -33.11);
+    assert.equal(result.annualMargin, -397.32);
     assert.equal(Math.round(result.covered * 100), 60);
-    assert.equal(result.ticketsNeeded, 202);
-    assert.equal(result.wineriesNeeded, 5);
+    assert.equal(result.ticketsNeeded, 201);
+    assert.equal(result.wineriesNeeded, 4);
   });
 
   it('caps the covered share at 100 % and handles a zero cost', () => {
@@ -96,13 +98,15 @@ describe('breakEven', () => {
   it('gives the break-even of each scenario at each rate', () => {
     const tickets = (percent, cost) => breakEven({ ...DEFAULTS, commissionPercent: percent, monthlyCostUsd: cost }).ticketsNeeded;
     assert.deepEqual(COST_PRESETS.map(preset => [3, 8, 12].map(percent => tickets(percent, preset.usd))), [
-      [202, 76, 51],
-      [195, 74, 49],
-      [302, 114, 76],
-      [371, 139, 93],
-      [1733, 650, 434],
+      [201, 76, 51],
+      [201, 76, 51],
+      [307, 115, 77],
+      [376, 141, 94],
+      [1738, 652, 435],
     ]);
-    assert.deepEqual(COST_PRESETS.map(preset => breakEven({ ...DEFAULTS, monthlyCostUsd: preset.usd }).wineriesNeeded), [5, 5, 8, 10, 43]);
+    const wineries = fee => COST_PRESETS.map(preset => breakEven({ ...DEFAULTS, storeFeePercent: fee, monthlyCostUsd: preset.usd }).wineriesNeeded);
+    assert.deepEqual(wineries(15), [4, 4, 5, 7, 29]);
+    assert.deepEqual(wineries(30), [4, 4, 7, 8, 35]);
   });
 });
 
@@ -151,8 +155,8 @@ describe('revenueLabels', () => {
     assert.equal(en.covered(0.6), 'Revenue covers 60% of the costs.');
     assert.equal(es.ticketsSold(1200), '1.200 entradas por mes');
     assert.equal(en.ticketsSold(1200), '1,200 tickets per month');
-    assert.equal(es.perSubscriber('USD 17'), 'Neto por bodega: USD 17');
-    assert.equal(en.perSubscriber('USD 17'), 'Net per winery: USD 17');
+    assert.equal(es.perSubscriber('USD 25,50'), 'Neto por bodega: USD 25,50');
+    assert.equal(en.perSubscriber('USD 25.50'), 'Net per winery: USD 25.50');
     assert.equal(es.costPresets.users(5000), '5.000 usuarios');
     assert.equal(en.costPresets.users(5000), '5,000 users');
     assert.equal(revenueLabels('fr').title, 'Revenue simulator');

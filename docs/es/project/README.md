@@ -99,8 +99,8 @@ El detalle de cada pieza, de la red y de los contenedores está en
 | Plataforma | Tecnología | Código | Estado |
 |---|---|---|---|
 | Web | React 19, Vite y TypeScript | [`frontend-react/`](../../../frontend-react/package.json) | Implementada, en producción en [vinnot.com](https://vinnot.com) |
-| iOS | Expo SDK 58 y React Native | [`frontend-mobile/`](../../../frontend-mobile/app.config.ts) | Implementada, versión 0.2.2 en el App Store |
-| Android | Expo SDK 58 y React Native | [`frontend-mobile/`](../../../frontend-mobile/app.config.ts) | Implementada, versión 0.2.2 en Google Play |
+| iOS | Expo SDK 58 y React Native | [`frontend-mobile/`](../../../frontend-mobile/app.config.ts) | Implementada, versión 0.2.3 en el App Store |
+| Android | Expo SDK 58 y React Native | [`frontend-mobile/`](../../../frontend-mobile/app.config.ts) | Implementada, versión 0.2.3 en Google Play |
 | API | Spring Boot 4.1 y Java 25 | [`backend/`](../../../backend/pom.xml) | Implementada, en producción en `api.vinnot.com` |
 | Documentación | Docusaurus | [`docs-site/`](../../../docs-site/docusaurus.config.ts) | Publicada con acceso restringido |
 
@@ -113,8 +113,8 @@ dependencia están en el [catálogo de tecnologías](../architecture/technologie
 - **Producción.** El primer release a producción fue el 29 de septiembre de 2026. La
   web, la API y la app funcionan en producción
   ([Cronograma](../gantt/README.md)).
-- **Alcance funcional.** 19 módulos con casos de uso y requisitos: 145 casos de uso,
-  233 requisitos web, 239 requisitos de la app y 696 casos de prueba trazados
+- **Alcance funcional.** 19 módulos con casos de uso y requisitos: 146 casos de uso,
+  234 requisitos web, 240 requisitos de la app y 704 casos de prueba trazados
   ([Matriz de trazabilidad](../modules/traceability.md)).
 - **Cobro de entradas.** Implementado con Mercado Pago y una comisión de plataforma del
   3 % ([Pagos](../modules/payments/README.md) y

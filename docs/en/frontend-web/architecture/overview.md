@@ -27,7 +27,9 @@ presentation, app providers or domain.
 | `src/app` | composition, providers, router and layouts |
 | `src/presentation/pages` | visual use-case entry points |
 | `src/presentation/hooks` | server state, mutations and UI coordination |
+| `src/presentation/stores` | Redux client state (auth and UI slices, store and typed hooks) |
 | `src/application/services` | product operations and mapping |
+| `src/application/ports` | contracts infrastructure implements (event draft storage, organizer payments and payment account linking) |
 | `src/domain` | pure module types, mappers and validators |
 | `src/infrastructure/api` | DTOs, paths, params and HTTP contracts |
 | `src/infrastructure/http` | Axios, base URL, token, refresh and errors |
@@ -75,8 +77,10 @@ smallest necessary set. Login/logout/identity changes clear private cache.
 
 ## HTTP and session
 
-Transport adds the token and normalizes errors. AI clients explicitly send
-`language`, without a global locale header. Transport performs
+Transport adds the token and normalizes errors. Every API request carries
+`Accept-Language` (`es` or `en`) from the active language, through the
+`withAcceptLanguage` interceptor (`acceptLanguage.ts`, registered in `http.ts`);
+AI clients also send `language` explicitly. Transport performs
 single-flight refresh. Concurrent requests await one promise; a retried `401`
 does not loop. Refresh failure clears session and rejects the queue.
 

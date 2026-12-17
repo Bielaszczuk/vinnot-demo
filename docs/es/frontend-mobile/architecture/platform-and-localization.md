@@ -78,7 +78,12 @@ Los componentes los leen ligados al idioma actual mediante `useFormatters`.
 Las pantallas que todavía llaman a `Intl` o `toLocale*` directamente (sobre todo
 admin) también pasan el idioma de la app, nunca un locale fijo.
 
-No existe cabecera HTTP global de idioma. Disponer de diccionarios no certifica
+Cada request al API envía la cabecera `Accept-Language` con el idioma actual
+(`es`/`en`): `AuthProvider` registra mediante `configureHttpLanguage`
+(`src/infrastructure/api/http.ts`) un getter que resuelve el idioma de i18next
+con `resolveAccountLanguage`, y el interceptor la agrega salvo que la request ya
+la traiga. El backend localiza con ella algunos textos, como las etiquetas de
+motivos; los métodos IA envían además `language`. Disponer de diccionarios no certifica
 que todo texto de cada componente use i18n. El alcance se verifica por claves
 y consumidores; no se traducen automáticamente nombres comerciales o input
 del usuario.

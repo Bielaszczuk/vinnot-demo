@@ -115,11 +115,11 @@ export const perHundred = shops => ({ scans: 100 * shops.scan, installs: 100 * s
  */
 export const PRICING = {
   founderSeats: 50,
-  lockMonths: 24,
+  lockMonths: 12,
   phases: [
-    { key: 'founders', from: 1, usd: 20, mau: 0 },
-    { key: 'growth', from: 7, usd: 35, mau: 1500 },
-    { key: 'scale', from: 13, usd: 50, mau: 2500 },
+    { key: 'founders', from: 1, usd: 30, mau: 0 },
+    { key: 'growth', from: 7, usd: 45, mau: 1500 },
+    { key: 'scale', from: 13, usd: 60, mau: 2500 },
   ],
 };
 

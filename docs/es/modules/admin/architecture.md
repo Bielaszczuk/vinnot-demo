@@ -378,7 +378,7 @@ Las listas paginadas del panel (vinos, bodegas, eventos, rutas, usuarios, reseñ
 los parámetros opcionales `sortBy` y `sortDirection` (#556; claves en la
 [referencia de API](../../backend/architecture/api.md)). El adaptador web `SortParameters` los traduce a un
 `ListSort` del enum `SortableField` de la lista (un valor de aplicación: la clave de columna y el campo del
-modelo) y rechaza cualquier otro valor con 400 `E1001` (`SortParameterExceptionHandler`). El handler convierte el
+modelo) y rechaza cualquier otro valor con 400 `E1001` (`SortParameterExceptionHandler`). Sin `sortBy`, `sortDirection` se ignora, cualquiera sea su valor: la lista responde 200 con su orden por defecto. El handler convierte el
 `ListSort` en un `PageQuery`; sin él conserva el orden por defecto de la lista. Los adaptadores de persistencia
 ordenan con `PageMapper`, que termina todo orden en el ID y deja los vacíos al final en los campos que admiten
 nulos. Eventos, rutas y bodegas pasaron su orden por defecto del `ORDER BY` del JPQL al adaptador, con las mismas
@@ -504,7 +504,9 @@ UpdateWineCommandHandler carga por UUID o lanza EntityNotFoundException. Aplica 
 |---|---|
 | name, vintage, style, descriptionEs, descriptionEn | `updateBasicInfo` y `replaceDescriptions`, conservando valores omitidos; una añada cambiada anterior a 1900 responde 400 `INVALID_VINTAGE`, una guardada sin cambios se conserva |
 | alcohol, serving temperature, price range | `updateServingInfo` con value objects que combinan cambios y valores actuales |
-| grapes, allergens, imageUrl | actualiza campos presentes; arrays vacíos vacían la colección |
+| grapes, allergens, imageUrl | actualiza campos presentes; arrays vacíos vacían la colección. Enviar `grapes` con otros nombres descarta la composición guardada; con los mismos nombres la conserva |
+| grapeComposition | se aplica después de `grapes` con `updateGrapeShares`: la composición (`GrapeComposition`: de 1 a 50 uvas, porcentajes enteros de 1 a 100 que suman como máximo 100, sin uvas repetidas; si no, 400 `INVALID_GRAPE_COMPOSITION`) fija también la lista de uvas, de mayor a menor porcentaje; `[]` vacía las uvas y la composición; `clearFields` con `grapeComposition` quita solo los porcentajes y conserva las uvas |
+| vineyardAltitudeMinMeters, vineyardAltitudeMaxMeters | combina los extremos enviados con el rango guardado en un `VineyardAltitude` (ambos extremos, de 0 a 6000 m, la mínima no mayor que la máxima; si no, 400 `INVALID_VINEYARD_ALTITUDE`); borrar los dos extremos quita la altitud |
 | wineryId, wineType | aplica sólo si no es null |
 | isFeatured, isActive | cambia flags cuando el command los incluye |
 | taste scores | si llega alguno, combina valores presentes con los existentes |

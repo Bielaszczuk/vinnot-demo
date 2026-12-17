@@ -19,12 +19,16 @@ LABEL org.opencontainers.image.revision=${APP_REVISION}
 
 WORKDIR /app
 
-# Refresh the packages inherited from the pinned base: OpenSSL (CVE-2026-84782) and Brotli (CVE-2026-111497).
+# Refresh the packages inherited from the pinned base: OpenSSL (CVE-2026-84782), Brotli (CVE-2026-111497),
+# glibc (CVE-2026-136270) and shadow (CVE-2026-150246).
 # apt-install.sh falls back to Ubuntu mirrors on other domains when ubuntu.com does not resolve (#544).
 RUN --mount=type=bind,source=docker/apt-install.sh,target=/tmp/apt-install.sh \
     sh /tmp/apt-install.sh curl libssl3t64 openssl openssl-provider-legacy webp libbrotli1 \
+        libc6 libc-bin libc-gconv-modules-extra locales passwd login.defs \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libssl3t64)" ge '3.5.5-1ubuntu3.6' \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libbrotli1)" ge '1.2.0-3ubuntu0.1' \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libc6)" ge '2.43-2ubuntu2.8' \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' passwd)" ge '1:4.17.4-2ubuntu3.2' \
     && rm -rf /var/lib/apt/lists/*
 
 # Nothing installs packages after this point, so drop APT instead of shipping it (CVE-2026-109518).

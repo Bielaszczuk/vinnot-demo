@@ -76,7 +76,12 @@ Components read them bound to the current language through `useFormatters`.
 Screens that still call `Intl` or `toLocale*` directly (mostly admin) pass the
 app language too, never a fixed locale.
 
-There is no global HTTP language header. Available dictionaries do not certify
+Every API request sends the `Accept-Language` header with the current language
+(`es`/`en`): `AuthProvider` registers, through `configureHttpLanguage`
+(`src/infrastructure/api/http.ts`), a getter that resolves the i18next language
+with `resolveAccountLanguage`, and the interceptor adds the header unless the
+request already carries one. The backend localizes some texts from it, such as
+reason labels; AI methods also send `language`. Available dictionaries do not certify
 that every component string uses i18n. Scope is verified through keys and
 consumers; commercial names and user input are not automatically translated.
 

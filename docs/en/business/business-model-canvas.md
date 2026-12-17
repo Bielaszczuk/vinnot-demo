@@ -106,7 +106,7 @@ flowchart LR
 | Canvas source | Status in October 2026 | Detail |
 |---|---|---|
 | Commission on bookings and experiences | Implemented for event tickets | 3% of each paid ticket's total, charged with Mercado Pago's split ([Payments](../modules/payments/README.md)). The increase to 8% and to 12% is planned ([Monetization and plans](monetization.md)). Booking winery visits does not exist |
-| Professional plans for wineries and partners | Planned | Free plan with profile, own wines, events and basic metrics, and a Pro plan at USD 20 per month with reports; target launch on 2027-03-01 ([Monetization and plans](monetization.md)) |
+| Professional plans for wineries and partners | Planned | Free plan with profile, own wines, events and basic metrics, and a Pro plan at USD 30 per month with reports; target launch on 2027-03-01 ([Monetization and plans](monetization.md)) |
 | B2B presence and aggregated analytics services | Planned within the paid plan | A weekly pulse and a monthly report on the interest, opinion and audience of each winery's wines; no figure is presented as a sale ([Winery reports](winery-reports.md)) |
 | Premium subscription for users | Hypothesis | Not planned; it depends on first validating a Premium tier |
 | Labeled featured promotion | Hypothesis | Not planned; it requires keeping promotion apart from the organic ranking ([SWOT](swot.md#strategic-crossover)) |

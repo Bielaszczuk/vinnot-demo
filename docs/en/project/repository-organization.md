@@ -6,10 +6,12 @@ integration checks.
 
 ## One monorepo
 
-The whole product lives in one GitHub repository,
-[`Bielaszczuk/vinnot-demo`](https://github.com/Bielaszczuk/vinnot-demo): the API, the web, the
-app, the infrastructure, the scripts and this documentation. A change that touches
-several parts is reviewed and published together.
+The whole product lives in one GitHub repository, the private working repository
+`Bielaszczuk/vinnot`: the API, the web, the app, the infrastructure, the scripts and this
+documentation. A change that touches several parts is reviewed and published together.
+[`Bielaszczuk/vinnot-demo`](https://github.com/Bielaszczuk/vinnot-demo) is a public copy of the
+code on `main`, refreshed by
+[`scripts/sync-public-demo.mjs`](../../../scripts/sync-public-demo.mjs).
 
 | Folder | Contents | Documentation |
 |---|---|---|
@@ -62,7 +64,7 @@ wines module:
 | `infrastructure` | `web`, `persistence`, `ai`, `config` and others | Controllers, HTTP requests, JPA entities, native SQL and external adapters |
 
 The backend modules are `activity`, `admin`, `ai`, `cellar`, `community`, `engagement`,
-`event`, `gamification`, `legal`, `notification`, `partner`, `payment`, `region`,
+`event`, `gamification`, `legal`, `marketing`, `notification`, `partner`, `payment`, `region`,
 `review`, `sharing`, `support`, `user`, `wine`, `wineroute` and `winery`, plus `shared`
 for common code
 ([`backend/src/main/java/com/vinnot`](../../../backend/src/main/java/com/vinnot/VinnotApplication.java)).

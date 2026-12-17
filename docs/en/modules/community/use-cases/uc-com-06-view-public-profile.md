@@ -41,7 +41,7 @@
 - The reviews are the approved ones on active wines, newest first.
 - The profile never includes the member's email, phone or roles, nor any value derived from their taste quiz; the privacy policy ("Your public profile") lists what other members see.
 - A `PUBLIC` cellar is visible to every member, `FOLLOWERS` only to the owner's followers and `PRIVATE` to nobody; the owner always sees it. The list never includes private notes or purchase prices.
-- In the app, the profile's three-dot menu lets the person report or block the account ([UC-COM-01](uc-com-01-report-content.md), [UC-COM-02](uc-com-02-block-user.md)), and the own profile opens from "Quick access" › "My public profile".
+- On the web and in the app, the three-dot menu on someone else's profile lets the person report or block the account ([UC-COM-01](uc-com-01-report-content.md), [UC-COM-02](uc-com-02-block-user.md)), and the own profile opens from "Quick access" › "My public profile".
 - Pages hold up to 50 items; a larger size answers 422 `INVALID_PAGINATION`.
 
 ## Diagram

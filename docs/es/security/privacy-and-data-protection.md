@@ -55,6 +55,7 @@ explica a las personas.
 | Google / Apple | Nada adicional: Vinnot solo verifica el ID token que la persona obtuvo | Login social | [contraseñas y autenticación](passwords-and-authentication.md#inicio-de-sesión-con-google-y-apple) |
 | Mercado Pago | Para iniciar el cobro: nombre del evento, cantidad, precio, moneda, comisión de Vinnot y una referencia interna; no recibe el nombre ni el correo de la persona. Los datos de pago, como la tarjeta, se ingresan directamente en Mercado Pago | Cobro de entradas | [Pagos](../modules/payments/architecture.md) |
 | OpenAI | Datos del vino, texto y, en el escaneo, la captura de la etiqueta; también contenido a moderar | Perfiles IA, reconocimiento y moderación | [OpenAiClient.java](../../../backend/src/main/java/com/vinnot/shared/infrastructure/ai/OpenAiClient.java), [protección de recursos](../backend/architecture/resource-protection.md#admisión-presupuesto-y-transporte-ia) |
+| Google Gemini | En el escaneo, la foto de la etiqueta tomada por la persona, para la búsqueda visual; en las sugerencias de catálogo, los datos del vino y la imagen de etiqueta que aloja Vinnot | Búsqueda visual de etiquetas y sugerencias de catálogo | [servicios externos](../infra/architecture/external-services.md#google-gemini) |
 | Google Maps | Consultas de lugares y coordenadas | Mapas de rutas y eventos | [entornos y secretos](../infra/architecture/environments-and-secrets.md#google-maps-credenciales-y-consumo) |
 
 ## Desactivar y borrar la cuenta

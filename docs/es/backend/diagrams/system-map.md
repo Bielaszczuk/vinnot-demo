@@ -145,7 +145,7 @@ flowchart LR
     IN --> HANDLER["Command/Query handler"]
     HANDLER --> DOMAIN["Aggregate / VO / domain service"]
     HANDLER --> OUT["Output port"]
-    OUT --> ADAPTER["JPA / R2 / S3 / OpenAI / Maps adapter"]
+    OUT --> ADAPTER["JPA / R2 / S3 / OpenAI / Gemini / SQS / Maps adapter"]
     ADAPTER --> TECH["DB o servicio externo"]
 
     style DOMAIN fill:#fceef2,stroke:#b51f55
@@ -153,7 +153,7 @@ flowchart LR
     style OUT fill:#f7f7f7,stroke:#555
 ```
 
-[Ver diagrama de «Corte hexagonal de un módulo» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-system-map-9c189559d814.svg)
+[Ver diagrama de «Corte hexagonal de un módulo» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-system-map-ca1a575b2845.svg)
 
 La dependencia de código apunta hacia dominio/aplicación. El flujo de ejecución
 puede continuar hacia afuera mediante un puerto, pero el handler sólo conoce la

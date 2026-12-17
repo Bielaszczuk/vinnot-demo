@@ -38,7 +38,7 @@ per use case are in Lucidchart.
 Each use case has its sequence diagram on its page. By module:
 
 - [Activity](../modules/activity/use-cases/README.md): 3 use cases
-- [Administration and moderation](../modules/admin/use-cases/README.md): 15 use cases
+- [Administration and moderation](../modules/admin/use-cases/README.md): 16 use cases
 - [AI profiles and comparisons](../modules/ai/use-cases/README.md): 4 use cases
 - [Cellar](../modules/cellar/use-cases/README.md): 6 use cases
 - [Community](../modules/community/use-cases/README.md): 13 use cases

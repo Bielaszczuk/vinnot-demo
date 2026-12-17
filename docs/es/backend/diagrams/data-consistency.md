@@ -126,7 +126,7 @@ sin un consumidor asíncrono que introduzca lag.
 
 - documentar isolation/locking cuando una regla depende de concurrencia;
 - usar unique/check constraints como última barrera;
-- no capturar `OptimisticLockException` como “no encontrado”;
+- no capturar `OptimisticLockingFailureException` como “no encontrado”;
 - no hacer side effects irreversibles antes de validaciones;
 - garantizar idempotencia de retries;
 - observar tiempo esperando locks y tasa de conflictos;

@@ -119,11 +119,25 @@
     "typescript": "~6.0.3"
   },
   "overrides": {
+    "@expo/cli": {
+      "ws": "8.23.3",
+      "zod": "$zod"
+    },
     "@expo/metro-config": {
       "postcss": "8.5.28"
     },
-    "@expo/cli": {
-      "zod": "$zod"
+    "cross-spawn": "7.1.2",
+    "jsdom": {
+      "ws": "8.23.3"
+    },
+    "metro": {
+      "ws": "7.5.15"
+    },
+    "react-devtools-core": {
+      "ws": "7.5.15"
+    },
+    "react-native": {
+      "ws": "7.5.15"
     }
   },
   "jest": {

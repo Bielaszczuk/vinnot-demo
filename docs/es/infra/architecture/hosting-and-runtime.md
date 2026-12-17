@@ -73,7 +73,7 @@ flowchart LR
         SES["SES"]
         CW["CloudWatch y alarmas"]
     end
-    EXT["OpenAI, Mercado Pago, Google Maps, Expo Push"]
+    EXT["OpenAI, Google Gemini, Mercado Pago, Google Maps, Expo Push"]
     USER --> DNS
     DNS -->|"vinnot.com"| CDN --> WEB
     DNS -->|"api.vinnot.com, proxy y WAF"| CADDY --> API --> PG
@@ -86,7 +86,7 @@ flowchart LR
     EC2 --> CW
 ```
 
-[Ver diagrama de «Producción de punta a punta» completo](https://images.vinnot.com/docs/diagrams/v1/es/infra-architecture-hosting-and-runtime-3ab56d1b7984.svg)
+[Ver diagrama de «Producción de punta a punta» completo](https://images.vinnot.com/docs/diagrams/v1/es/infra-architecture-hosting-and-runtime-7f21f3851d6e.svg)
 
 ### Desarrollo de punta a punta
 
@@ -280,18 +280,7 @@ hace crecer.
 | Secrets Manager | Un secreto de runtime por entorno | prod y dev | por secreto y mes | [`refresh-runtime-env.sh`](../../../../infra/aws-low-cost/refresh-runtime-env.sh) |
 | IAM y STS | Rol del servidor, rol OIDC `vinnot-production-release` y límite del deployer de desarrollo | prod y dev | sin cargo | [`production-release-stack.json`](../../../../infra/aws-low-cost/iam/production-release-stack.json) |
 | CloudFormation | Stacks de producción, web, correo, release y monitoreo | prod | sin cargo | [`production-stack.json`](../../../../infra/aws-low-cost/production-stack.json) |
-| RDS | **Sin uso.** Queda la instancia detenida `vinnot-dev-postgres` (db.t4g.micro) de una topología anterior | dev | almacenamiento y copias, aunque esté detenida | verificado en la consola de AWS el 29-10-2026 |
-
-### Hallazgo: RDS sobrante
-
-El código no usa RDS: la base de cada entorno es el contenedor de
-[`compose.postgres.yml`](../../../../infra/aws-low-cost/compose.postgres.yml). La instancia
-detenida `vinnot-dev-postgres` sigue cobrando almacenamiento y copias.
-
-- **Estado:** programada para eliminación; la borra el dueño a mano.
-- **Acción:** confirmar que no guarda datos necesarios, tomar un snapshot final si hace falta
-  y eliminar la instancia y sus copias automáticas. Ten en cuenta que AWS vuelve a encender
-  una instancia RDS detenida a los 7 días.
+| RDS | **Sin uso y sin recursos.** La instancia de desarrollo `vinnot-dev-postgres` (db.t4g.micro), de una topología anterior, y todos sus snapshots se eliminaron el 03-12-2026. La base de cada entorno es el contenedor de [`compose.postgres.yml`](../../../../infra/aws-low-cost/compose.postgres.yml) | — | sin cargo desde diciembre de 2026 | verificado en la consola de AWS el 03-12-2026 |
 
 ## Decisiones de plataforma
 
@@ -312,8 +301,6 @@ Son decisiones tomadas a conciencia, no deudas pendientes.
   es privado. Además, el collector los valida al arrancar para asegurarse de que corre en el
   host correcto ([`collector.py`](../../../../infra/aws-low-cost/monitoring/collector.py)). Las
   credenciales nunca van al repositorio.
-- **RDS sobrante.** La instancia detenida `vinnot-dev-postgres` está programada para que el
-  dueño la elimine; ver [Hallazgo: RDS sobrante](#hallazgo-rds-sobrante).
 
 ## Borde y TLS
 

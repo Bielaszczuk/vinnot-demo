@@ -30,7 +30,8 @@
 - 2a. No hay app o el sistema no reconoce el dominio: se abre la vista previa, que ofrece «Abrir en Vinnot» (`vinnot://{tipo}/{id}`) y las descargas.
 - 2b. La persona elige «Continuar en la web»: la web abre `/{tipo}/{id}`.
 - 4a. No hay sesión: la app o la web pide iniciar sesión y después vuelve al contenido.
-- 3a. El enlace es inválido, demasiado largo o de otro dominio: la app abre Inicio.
+- 3a. El enlace es demasiado largo, tiene caracteres de control o es un `/share` de otro dominio: la app abre Inicio.
+- 3b. El enlace es de un tipo conocido (`/share/wines`, `/share/events` o `/share/wine-routes`) pero el identificador está mal formado: la app abre la pantalla de contenido no encontrado.
 
 ## Reglas de negocio
 

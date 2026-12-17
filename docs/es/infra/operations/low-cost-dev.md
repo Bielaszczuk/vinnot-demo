@@ -13,9 +13,9 @@ y transferencias pueden aumentarlo.
 - Elastic IP para API.
 - S3 para web, uploads y backups; ECR para imágenes.
 - Secrets Manager y SSM.
-- El runtime usa EC2/Compose, sin RDS, ECS ni ALB en su camino de servicio.
-  Si quedan recursos de una topología anterior, inventariarlos y comprobar que
-  no estén activos ni generen cargos innecesarios.
+- El runtime usa EC2/Compose, sin RDS, ECS ni ALB. No quedan recursos de la
+  topología anterior: la última instancia RDS, `vinnot-dev-postgres`, se eliminó
+  con todos sus snapshots el 03-12-2026.
 - Ventana automática: detener 02:00 e iniciar 09:00 en zona Argentina.
 
 ## Operación
@@ -82,7 +82,8 @@ restauración; que un dump exista no prueba que sea recuperable.
 ## Guardrails
 
 - No reducir el host por debajo del tamaño validado para JVM + PostgreSQL.
-- Mantener ventana de apagado y budget alert.
+- Mantener ventana de apagado y el AWS Budget de USD 45 por mes. Es una alerta, no un
+  corte: AWS avisa al superar el monto, pero no detiene ningún recurso.
 - Mantener lifecycle ECR y retención de backups.
 - Mantener margen de disco en el host: el deploy sólo depura imágenes backend antiguas.
 - Evitar NAT Gateway, ALB o RDS activos en este perfil.

@@ -118,7 +118,8 @@ tipo. `app/+native-intent.tsx` atiende primero el regreso de pagos y luego
 `safeNativeIntent` (`domain/navigation/nativeIntent.ts`): descarta enlaces de más de
 4096 caracteres o con caracteres de control, acepta `vinnot://{tipo}/{id}` y HTTPS solo
 de `vinnot.com` y `dev.vinnot.com` sin credenciales ni puerto, lleva `/share` al inicio
-y `/share/{tipo}/{id}` a `/wines/{id}`, `/events/{id}` o `/routes/{id}`; cualquier otro
-enlace abre el inicio. Sin sesión, `AuthGuard` recuerda el destino y vuelve a él después
+y `/share/{tipo}/{id}` a `/wines/{id}`, `/events/{id}` o `/routes/{id}`. Un enlace de tipo
+conocido con identificador mal formado abre la pantalla de contenido no encontrado; otro
+`/share` inválido abre el inicio y el resto de las rutas pasa sin cambios a Expo Router. Sin sesión, `AuthGuard` recuerda el destino y vuelve a él después
 del login. La asociación de dominio es nativa: requiere un build de tienda y una OTA no
 la agrega.

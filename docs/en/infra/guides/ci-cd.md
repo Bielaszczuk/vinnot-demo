@@ -400,4 +400,36 @@ a new candidate or recover a verified complete archive. Deploys never delete ass
 or release archives; cleanup requires an inventory, a minimum 30-day window and
 preservation of active/previous releases.
 
+### Actions artifact storage
+
+On 2026-12-03 the Actions artifact storage filled up with about 21
+`production-candidate-*` candidates (about 318 MB each, 6.5 GB in total) and was cleaned
+by hand. While the storage is full, workflows cannot upload new artifacts.
+
+| Artifact | Uploaded by | Retention |
+|---|---|---|
+| `production-candidate-<run_id>`, about 318 MB | `production-release.yml`, `prepare` operation | 30 days |
+| `production-publication-<run_id>` | `production-release.yml`, `publish` and `rollback` operations | 30 days |
+| `deploy-superseded-backend-*` and `deploy-superseded-web-*` | `deploy-backend-dev.yml` and `deploy-frontend-dev.yml` | 90 days |
+
+The other artifacts (security evidence and CI markers) expire after 7 or 14 days. To free
+space:
+
+1. Keep the candidate of the latest published `prepare`: the next `prepare` downloads it
+   as `baseline_candidate_run_id` ([Step-by-step release](release-step-by-step.md)). That
+   candidate expires 30 days after its release; after that, run the next `prepare`
+   without a baseline and everything is rebuilt.
+2. List the candidates with their IDs:
+
+   ```bash
+   gh api --paginate 'repos/{owner}/{repo}/actions/artifacts?per_page=100' \
+     --jq '.artifacts[] | select(.name | startswith("production-candidate-")) | [.id, .name, .size_in_bytes, .created_at] | @tsv'
+   ```
+
+3. Delete each older candidate by its ID, never the one you keep:
+
+   ```bash
+   gh api -X DELETE 'repos/{owner}/{repo}/actions/artifacts/<artifact_id>'
+   ```
+
 The local `optimize-static-artwork.py` generator validates web and mobile without resolving native dependencies; `preview_transactional_emails.py` validates backend. These scripts alone do not publish artifacts: committed generated files determine the corresponding deployments.

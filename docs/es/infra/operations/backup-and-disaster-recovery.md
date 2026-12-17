@@ -131,9 +131,11 @@ canónicas y actualizar el runbook si revela pasos faltantes.
 
 ## Migración desde/hacia RDS
 
-Scripts de migración verifican conectividad, versión, dump/restore y conteos. No
-se destruye fuente hasta completar verificación y período de observación. Volver
-a RDS es una opción de escalado/HA, no un restore improvisado.
+Hoy no hay ninguna instancia RDS (la última, `vinnot-dev-postgres`, se eliminó con sus
+snapshots el 03-12-2026) ni herramientas de migración en el repositorio. Pasar a RDS es
+una opción futura de escalado/HA, no un restore improvisado. Cuando se implemente, la
+migración debe verificar conectividad, versión, dump/restore y conteos, y no destruir la
+fuente hasta completar la verificación y un período de observación.
 
 ## Criterios de aceptación
 

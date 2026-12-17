@@ -74,11 +74,12 @@ describe('perHundred', () => {
 
 describe('pricing', () => {
   it('raises the list price by phase', () => {
-    assert.deepEqual([0, 1, 6, 7, 12, 13, 24].map(month => listPriceAt(month, PRICING.phases)), [20, 20, 20, 35, 35, 50, 50]);
+    assert.deepEqual([0, 1, 6, 7, 12, 13, 24].map(month => listPriceAt(month, PRICING.phases)), [30, 30, 30, 45, 45, 60, 60]);
   });
 
-  it('saves a founder winery USD 450 during the 24-month lock', () => {
-    assert.equal(founderSavings(PRICING), 450);
+  it('saves a founder winery USD 90 during the 12-month lock', () => {
+    assert.equal(PRICING.lockMonths, 12);
+    assert.equal(founderSavings(PRICING), 90);
   });
 
   it('only raises the price once the base scenario has the audience of the phase', () => {
@@ -95,6 +96,6 @@ describe('documentation', () => {
     const pricing = { es: page('es', 'winery-pricing-roadmap'), en: page('en', 'winery-pricing-roadmap') };
     assert.ok(projection.es.includes('16.301') && projection.es.includes('2.729'));
     assert.ok(projection.en.includes('16,301') && projection.en.includes('2,729'));
-    assert.ok(pricing.es.includes('USD 450') && pricing.en.includes('USD 450'));
+    assert.ok(pricing.es.includes('USD 90') && pricing.en.includes('USD 90'));
   });
 });

@@ -163,7 +163,7 @@ legal está **planificada** del 01-12-2026 al 19-12-2026.
 | Ley 25.326, art. 11, inc. 3, e) | La cesión no requiere consentimiento si se aplicó un procedimiento de disociación que vuelve inidentificables a los titulares | Si la disociación se cumple, entregar el informe no requiere consentimiento de cada persona |
 | Ley 25.326, art. 11, inc. 4 | Quien cede y quien recibe responden en forma solidaria | Si la disociación falla, Vinnot responde junto con la bodega |
 | Ley 25.326, art. 28 | Excluye de la ley las estadísticas que no pueden atribuirse a una persona | Refuerza el criterio de no identificabilidad |
-| LGPD, art. 12 (Brasil) ([UFRGS](https://www.ufrgs.br/proprivacidade/anonimizacao)) | Excluye los datos anonimizados salvo que la anonimización se pueda revertir con esfuerzo razonable; trata como personales los datos usados para el perfil de comportamiento de una persona identificada | Nunca entregar perfiles individuales |
+| LGPD, art. 12 (Brasil) ([Lei 13.709, Planalto](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm)) | Excluye los datos anonimizados salvo que la anonimización se pueda revertir con esfuerzo razonable; trata como personales los datos usados para el perfil de comportamiento de una persona identificada | Nunca entregar perfiles individuales |
 | WP216 (usuarios europeos) | Evalúa la anonimización por singularización, vinculación e inferencia; agregar sobre grupos chicos facilita la inferencia | Fundamenta las salvaguardas de la tabla anterior |
 
 La Ley 25.326 sigue vigente: el proyecto de reemplazo perdió estado parlamentario

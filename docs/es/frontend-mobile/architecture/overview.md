@@ -78,8 +78,9 @@ invalida una familia completa. Véase
 
 ## Sesión y transporte
 
-El transporte Axios central agrega el access token. Los clientes IA envían
-`language` explícitamente en parámetros o body; no hay una cabecera global de locale. Si dos requests
+El transporte Axios central agrega el access token y la cabecera
+`Accept-Language` con el idioma actual de la app (`configureHttpLanguage`); los
+clientes IA envían además `language` explícitamente en parámetros o body. Si dos requests
 reciben `401` simultáneamente, una sola renovación se ejecuta y el resto espera
 en cola. `AuthProvider` inyecta callbacks al transporte para evitar que
 infraestructura importe el store. Un refresh fallido limpia la sesión y evita

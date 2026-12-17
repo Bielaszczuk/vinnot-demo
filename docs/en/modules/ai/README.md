@@ -17,6 +17,7 @@ sure every paid AI call respects capacity and budget.
 | Signed-in user | Reads or generates a wine's profile and compares two wines |
 | Administrator or moderator | Edits the profile by hand or regenerates it |
 | OpenAI | Generates profiles and comparisons |
+| Google Gemini | After a profile is saved, looks up the catalog data the wine lacks with Google Search and proposes only what it verifies on the cited pages |
 | System | Reserves capacity and budget before each paid call |
 
 ## Business rules
@@ -31,7 +32,8 @@ sure every paid AI call respects capacity and budget.
 | Comparison | Two different wines the person can see; order does not matter | [`WineComparisonService.java`](../../../../backend/src/main/java/com/vinnot/ai/application/service/WineComparisonService.java) |
 | Comparison validation | Up to 6 items per list, 8 attributes and 2000 characters, no placeholder text; tasting notes, choose-if, pairings, serving and aging are required | [`WineComparisonContentValidator.java`](../../../../backend/src/main/java/com/vinnot/ai/application/service/WineComparisonContentValidator.java) |
 | One generation at a time | The same profile or comparison is never generated twice in parallel | [`AiGenerationCoordinator.java`](../../../../backend/src/main/java/com/vinnot/ai/application/service/AiGenerationCoordinator.java) |
-| Cost | 3 concurrent calls and 10 USD a month by default; without room, 503 | [`AiProviderAdmissionService.java`](../../../../backend/src/main/java/com/vinnot/ai/application/service/AiProviderAdmissionService.java) |
+| Cost | By default, 3 concurrent calls, 10 USD a month and a 2 USD daily cap (`ai.spending.daily-limit-usd`; 0 turns it off); without room, 503. Catalog suggestion research uses a separate lower-priority lane, outside those slots, that fails fast when busy | [`AiProviderAdmissionService.java`](../../../../backend/src/main/java/com/vinnot/ai/application/service/AiProviderAdmissionService.java) |
+| Catalog suggestions | A suggestion from the Gemini research never changes the catalog by itself: only an administrator's or moderator's approval applies it ([`UC-ADM-16`](../admin/use-cases/uc-adm-16-review-catalog-suggestions.md)) | [`ReviewWineCatalogSuggestionCommandHandler.java`](../../../../backend/src/main/java/com/vinnot/wine/application/command/handler/ReviewWineCatalogSuggestionCommandHandler.java) |
 | Per-person limit | 20 generations or comparisons an hour | [`RateLimitPolicyResolver.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/security/RateLimitPolicyResolver.java) |
 | Edit permissions | Editing and regenerating require `WINE_UPDATE` (administrators and moderators) | [`AiProfileController.java`](../../../../backend/src/main/java/com/vinnot/ai/infrastructure/web/controller/AiProfileController.java) |
 

@@ -340,7 +340,9 @@ Un intento sin vínculos se trata así:
   el flag activo. `PaymentAccountPage` → `usePaymentAccountConnection` →
   `paymentAccountService`. El callback quita el código de la URL, lo guarda solo en
   memoria y completa la vinculación por el regreso público; un doble clic no repite el
-  canje. `PaymentAccountStatus` muestra el estado en el editor de eventos.
+  canje. Si la vinculación falla, se rechaza o se cancela, en un teléfono igual ofrece
+  volver a la app por `vinnot://payments/connected?result=error`.
+  `PaymentAccountStatus` muestra el estado en el editor de eventos.
 - **Devoluciones.** `EventRegistrationsManagerModal` pide los pagos con
   `useOrganizerPayments` → `organizerPaymentsService` y ofrece «Devolver» cuando
   `canRefund` es verdadero, con una confirmación que muestra el total. Con una devolución
@@ -362,6 +364,8 @@ Un intento sin vínculos se trata así:
   usa `usePaymentAccountSetup` → `paymentAccountSetupService` → `paymentAccountClient`
   con `returnToApp: true`. La vinculación vuelve por `vinnot://payments/connected`
   (`paymentReturnNavigation.ts`) y el editor consulta el estado al volver a primer plano.
+  Con `result=error`, la app vuelve a la pantalla del evento que inició la vinculación y
+  el editor avisa que la cuenta no se pudo vincular.
 - **Devoluciones.** `EventRegistrationsManagerSheet` usa `useOrganizerPayments` y pide
   confirmación antes de devolver. Con una devolución `REJECTED` (`refundCanBeRetried`)
   ofrece «Reintentar devolución» con su propia confirmación.

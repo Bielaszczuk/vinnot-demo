@@ -85,7 +85,8 @@ flowchart LR
 
 | Service | What for | Integration | Plan | When it fails |
 |---|---|---|---|---|
-| OpenAI | Wine profiles and comparisons, label reading, moderation | own HTTP calls, no SDK | paid API with a monthly project limit | 503 without budget headroom; the feature becomes unavailable |
+| OpenAI | Wine profiles and comparisons, label reading, moderation | own HTTP calls, no SDK | prepaid credit without auto-reload; project limit of USD 15 | 503 without budget headroom; the feature becomes unavailable |
+| Google Gemini | Label embeddings (`gemini-embedding-2`) and catalog research grounded in Google Search (`gemini-3.8-flash`) | own HTTP calls, no SDK | prepaid Google AI Studio credit | at a zero balance it answers 402: visual indexing and catalog suggestions pause; scans use text search |
 | Mercado Pago | Ticket payments, organizer account, refunds | own HTTP calls, no SDK | no fixed cost; fee per sale | a missing notice is recovered by scheduled reconciliation |
 | Google Maps Platform | Route distances and maps | HTTP on the backend; JavaScript API on the web; native SDK on Android | Google Cloud billing account | without a key, the route has no distance |
 | Apple Maps | Maps on iOS | native SDK through `react-native-maps` | included in iOS | — |
@@ -196,7 +197,10 @@ flowchart LR
   the catalog, the next one waits `WINE_LABEL_VISUAL_INDEX_PASS_INTERVAL` (24 hours), so images that cannot
   be read are retried once a day instead of every minute.
 - **When it fails:** 3 s connect and 8 s request timeouts. Without a key, or when a call fails,
-  scans use text retrieval only and never report an error for it.
+  scans use text retrieval only and never report an error for it. Gemini is paid with prepaid
+  credit: at a zero balance it answers HTTP 402, and label visual indexing and catalog
+  suggestions pause until the balance is topped up. Meanwhile, label scans keep using text
+  search.
 
 ### Catalog research with Google Search (#568)
 

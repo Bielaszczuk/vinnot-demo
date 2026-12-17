@@ -12,7 +12,7 @@
 
 ## Precondiciones
 
-- La persona tiene sesión iniciada y ve una reseña, un comentario, un evento o una ruta del vino de otra persona.
+- La persona tiene sesión iniciada y ve una reseña, un comentario, un evento, una ruta del vino o el perfil público de otra persona.
 
 ## Postcondiciones
 
@@ -20,7 +20,7 @@
 
 ## Flujo principal
 
-1. La persona elige «Denunciar» en el contenido o, en una reseña o un comentario, «Denunciar usuario» para quien lo escribió. En reseñas y comentarios estas acciones están en el menú de tres puntos arriba a la derecha.
+1. La persona elige «Denunciar» en el contenido o, en una reseña o un comentario, «Denunciar usuario» para quien lo escribió. En reseñas y comentarios estas acciones están en el menú de tres puntos arriba a la derecha; en un perfil público ajeno, el menú de tres puntos ofrece «Denunciar usuario».
 2. Elige un motivo: spam, acoso, odio, contenido sexual, violencia, privacidad, desinformación u otro.
 3. Puede sumar una descripción de hasta 2000 caracteres.
 4. El cliente envía `POST /community/reports` con el tipo y el ID del contenido, el motivo y la descripción.

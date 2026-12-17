@@ -63,7 +63,12 @@ The backend uses these values as the notification locale and time zone.
 react-i18next resolves UI resources. Backend selects semantic AI content through
 `language`; components do not translate it.
 
-There is no global HTTP language header. Available dictionaries do not certify
+Every API request sends the `Accept-Language` header with the active language
+(`en-*` to `en`, everything else to `es`): `I18nProvider` injects the i18next
+language through `configureHttpLanguage`, and the `withAcceptLanguage`
+interceptor (`acceptLanguage.ts`) adds it on every axios instance. The backend
+localizes some texts from it, such as reason labels; AI methods also send
+`language`. Available dictionaries do not certify
 that every component string uses i18n. Scope is verified through keys and
 consumers; commercial names and user input are not automatically translated.
 

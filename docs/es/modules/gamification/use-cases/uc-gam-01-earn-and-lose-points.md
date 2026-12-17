@@ -20,7 +20,7 @@
 
 ## Flujo principal
 
-1. La persona hace una acción que suma, por ejemplo publicar una reseña aprobada.
+1. La persona hace una acción que suma, por ejemplo publicar una reseña.
 2. El caso de uso del módulo dueño (reseñas, cava, vinos, eventos, usuarios o comunidad) llama a su puerto de puntos; su adaptador `Gamification*PointsAdapter` lo traduce en un `AwardPointsCommand` con la fuente y la clave de origen.
 3. `AwardPointsCommandHandler` bloquea la cuenta de puntos de la persona.
 4. Si ya existe un premio activo con la misma persona, fuente y clave, termina sin cambios.

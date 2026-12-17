@@ -3,7 +3,7 @@ You are working on the Vinnot project.
 Core project context:
 - Vinnot is a wine discovery and management platform.
 - The product includes a backend API, a React web frontend, a React Native / Expo mobile frontend, infrastructure configuration, import scripts, and living documentation.
-- Main product areas may evolve, but the current domain includes wines, wineries, reviews, cellar, wine routes, events, event payments and tickets (Mercado Pago), public sharing, community, legal acceptance, support, users/auth, admin, partner flows, AI wine profiles/comparisons, and mobile label scanning.
+- Main product areas may evolve, but the current domain includes wines, wineries, reviews, cellar, wine routes, events, event payments and tickets (Mercado Pago), public sharing, community, legal acceptance, support, users/auth, admin, partner flows, AI wine profiles/comparisons, mobile label scanning, social media marketing, notifications and engagement suggestions, and points/gamification.
 - Do not assume the module list, docs list, or file names are fixed forever. Always inspect the current repository structure before making claims or changes.
 
 Primary working rule:

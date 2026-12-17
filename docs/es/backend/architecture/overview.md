@@ -72,12 +72,12 @@ flowchart LR
     HANDLER["Command / query handler"] --> IN
     HANDLER --> DOMAIN["Aggregate / VO / domain service"]
     HANDLER --> OUT["Output port"]
-    ADAPTER["JPA / SQL / R2 / S3 / OpenAI / SES / Maps"] --> OUT
+    ADAPTER["JPA / SQL / R2 / S3 / OpenAI / Gemini / SES / SQS / Maps"] --> OUT
     ADAPTER --> DOMAIN
     ADAPTER --> TECH["PostgreSQL / external SDK"]
 ```
 
-[Ver diagrama de «Hexágono por módulo» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-architecture-overview-e076bbc7ce61.svg)
+[Ver diagrama de «Hexágono por módulo» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-architecture-overview-0b390135f088.svg)
 
 En runtime, la inyección enlaza driver → input port → handler → output port → adapter. La llamada sale hacia infraestructura, pero la dependencia de código del handler termina en la interfaz interna. Dominio no importa Spring, JPA, HTTP ni proveedores.
 
@@ -110,7 +110,7 @@ autoriza imports de controllers, entidades JPA o clients concretos.
 - controllers y requests HTTP;
 - security filters y autorización de borde;
 - entidades, repositories JPA, SQL nativo y mappers;
-- adapters de R2/S3/filesystem, OpenAI/mock, OAuth, SES, Maps y Mercado Pago;
+- adapters de R2/S3/filesystem, OpenAI/mock, Gemini (investigación de catálogo y embeddings de etiquetas), OAuth, SES, SQS (poller de feedback de SES), Maps y Mercado Pago;
 - configuración Spring, métricas y health.
 
 La infraestructura valida forma de transporte y traduce errores tecnológicos;

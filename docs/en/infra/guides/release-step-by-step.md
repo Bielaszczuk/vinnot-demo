@@ -192,6 +192,11 @@ successful `prepare` on `main`, its `production-candidate-<id>` artifact must st
 Each case fails with its own message; with an expired baseline, leave the field empty and
 everything is rebuilt.
 
+Each `prepare` leaves a candidate of about 318 MB for 30 days, and the Actions artifact
+storage can fill up. To free it, delete the old candidates with `gh api` and keep only the
+one from the latest published `prepare`, which is the baseline for this step
+([Actions artifact storage](ci-cd.md#actions-artifact-storage)).
+
 In the Production Release run list, a `prepare` is the run with the
 **Prepare production candidate** job green and **Publish approved production candidate**
 skipped. Note the published `prepare` ID when closing each release: it is the next

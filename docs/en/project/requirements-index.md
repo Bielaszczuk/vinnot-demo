@@ -51,12 +51,12 @@ Counted from each requirements and testing page. They match the summary of the
 | [Notifications](../modules/notifications/README.md) | `NOT` | [7](../modules/notifications/use-cases/README.md) | 9 | 14 | 23 | [43](../modules/notifications/testing.md) | [Requirements](../modules/notifications/requirements.md) |
 | [Activity](../modules/activity/README.md) | `ACT` | [3](../modules/activity/use-cases/README.md) | 0 | 4 | 4 | [16](../modules/activity/testing.md) | [Requirements](../modules/activity/requirements.md) |
 | [Points and seals](../modules/gamification/README.md) | `GAM` | [4](../modules/gamification/use-cases/README.md) | 8 | 9 | 17 | [24](../modules/gamification/testing.md) | [Requirements](../modules/gamification/requirements.md) |
-| [AI profiles and comparisons](../modules/ai/README.md) | `AI` | [4](../modules/ai/use-cases/README.md) | 8 | 10 | 18 | [20](../modules/ai/testing.md) | [Requirements](../modules/ai/requirements.md) |
+| [AI profiles and comparisons](../modules/ai/README.md) | `AI` | [4](../modules/ai/use-cases/README.md) | 8 | 10 | 18 | [21](../modules/ai/testing.md) | [Requirements](../modules/ai/requirements.md) |
 | [Social media marketing](../modules/marketing/README.md) | `MKT` | [12](../modules/marketing/use-cases/README.md) | 37 | 8 | 45 | [87](../modules/marketing/testing.md) | [Requirements](../modules/marketing/requirements.md) |
 | [Support and public information](../modules/support/README.md) | `SUP` | [3](../modules/support/use-cases/README.md) | 5 | 5 | 10 | [10](../modules/support/testing.md) | [Requirements](../modules/support/requirements.md) |
 | [Partners](../modules/partner/README.md) | `PAR` | [6](../modules/partner/use-cases/README.md) | 7 | 7 | 14 | [23](../modules/partner/testing.md) | [Requirements](../modules/partner/requirements.md) |
-| [Administration and moderation](../modules/admin/README.md) | `ADM` | [15](../modules/admin/use-cases/README.md) | 34 | 33 | 67 | [64](../modules/admin/testing.md) | [Requirements](../modules/admin/requirements.md) |
-| **Total** | | **145** | **233** | **239** | **472** | **696** | |
+| [Administration and moderation](../modules/admin/README.md) | `ADM` | [16](../modules/admin/use-cases/README.md) | 35 | 34 | 69 | [71](../modules/admin/testing.md) | [Requirements](../modules/admin/requirements.md) |
+| **Total** | | **146** | **234** | **240** | **474** | **704** | |
 
 All 19 modules have their own requirements page. Activity has no web requirements: its signals are
 recorded by the app, and its reading is part of the personalized suggestions in

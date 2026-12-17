@@ -251,13 +251,14 @@ the Spanish and English copy, and V82–V84 the publishing tables (see
   `idx_wine_catalog_suggestions_pending_created` serves the review queue and
   `idx_wine_catalog_suggestions_reviewed_by` indexes the reviewer foreign key.
 
-#568 and #567 add V108–V110 (additive; no new foreign key or index):
+#568 and #567 add V108–V111 (additive; no new foreign key or index):
 
 | Migration | Change |
 |-----------|--------|
 | V108 | `wines.grape_composition` (nullable jsonb array of `{"grape", "percent"}`, percent 1-100 or null, highest share first; `wines.grapes` keeps the same names in the same order) and `wines.vineyard_altitude_min_m` / `_max_m` (nullable integers, 0 to 6000, both or neither, min ≤ max): the wine's own vineyard altitude. |
 | V109 | `wine_catalog_suggestions` gains `sources` (jsonb array of `{"url", "title"}`, default `[]`), `proposed_composition` (jsonb array, GRAPES), `proposed_altitude_min_m` / `_max_m` (ALTITUDE, same checks as the wine) and the field value `ALTITUDE`. It deletes the `PENDING` rows without sources: the unverified knowledge-only suggestions. Reviewed rows stay. |
-| V110 | `regions.altitude_min_m`, `altitude_max_m`, `altitude_typical_m` (nullable integers, 0 to 6000, min ≤ typical ≤ max, typical only with a range) and `altitude_sources` (nullable jsonb array). No seed: values come later from reviewed research. `average_altitude_m` (V106) stays. |
+| V110 | `regions.altitude_min_m`, `altitude_max_m`, `altitude_typical_m` (nullable integers, 0 to 6000, min ≤ typical ≤ max, typical only with a range) and `altitude_sources` (nullable jsonb array). No seed: values come later from reviewed research (V111). `average_altitude_m` (V106) stays. |
+| V111 | Data only: seeds the reviewed altitude ranges of 425 regions (`altitude_min_m`, `altitude_max_m`, `altitude_typical_m`, `altitude_sources`), each with at least one source. Every `UPDATE` matches the region by its production id, so on databases with other ids it changes no rows. |
 
 V97, V100 and V102 run with a 16MB `maintenance_work_mem`, no parallel workers and a 30 s
 `lock_timeout`; each index build blocks writes to its table until the commit while

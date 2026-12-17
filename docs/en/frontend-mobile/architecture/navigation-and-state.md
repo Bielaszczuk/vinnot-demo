@@ -14,6 +14,8 @@
 | product | wineries, wine-routes | `(app)` shell AuthGuard |
 | social | `/users/[id]`, `/users/[id]/followers`, `/users/[id]/following`, `/feed`, `/taste-quiz` | `(app)` shell AuthGuard |
 | tickets | `/my-tickets`, `/my-tickets/[id]`; opened from Profile and not a tab (there are still five tabs) | `(app)` shell AuthGuard |
+| points and own submissions | `/points` (points and badges; also a push notification target) and `/my-submissions` (submitted wine proposals, opened from Profile) | `(app)` shell AuthGuard |
+| wine AI profile (staff) | `wines/[id]/ai-profile-editor` (editor opened from the AI profile, inside the wines stack so it stays above the scanner modal) and `admin/wines/[id]/ai-profile` | shell AuthGuard and `RoleGuard` ADMIN or MODERATOR |
 | account onboarding | complete-profile | authenticated user with incomplete profile |
 | partner | dashboard and owned events | PARTNER or ADMIN per layout |
 | admin | dashboard, wines, wineries, events, routes, reviews, submissions, catalog-suggestions, publications, community | ADMIN or MODERATOR |

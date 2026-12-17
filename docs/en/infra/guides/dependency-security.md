@@ -50,7 +50,11 @@ does not skip vulnerability database updates.
 
 Dockerfile build/runtime bases are pinned by multi-architecture digest. Updating
 those digests requires rebuilding and scanning the image; `--pull` does not
-advance a pinned base. The weekly check detects new advisories but does not
+advance a pinned base. When the pinned runtime base lags behind an Ubuntu security
+update, the runtime stage refreshes those inherited packages with
+`backend/docker/apt-install.sh` and fails the build if the installed version is below the
+fixed one; today OpenSSL, Brotli, glibc (CVE-2026-136270) and shadow (CVE-2026-150246).
+The weekly check detects new advisories but does not
 automatically change dependencies or approve exceptions.
 
 - Spring Boot is on the 4.1 line (Spring Framework 7.0, Tomcat 11, Jackson 3).
@@ -72,7 +76,11 @@ automatically change dependencies or approve exceptions.
 - Mobile is on Expo SDK 58 and React Native 0.88 (Metro 0.87, which already
   ships the patched image decoder, so the former Metro override is gone).
   Overrides are scoped to PostCSS under `@expo/metro-config` and to `zod` under
-  `@expo/cli`, aligned with the app's own patched `zod`. Tests exercise actual
+  `@expo/cli`, aligned with the app's own patched `zod`. Since 2026-12-17 they also
+  pin `cross-spawn@7.1.2`, `ws@8.23.3` (under `@expo/cli` and `jsdom`) and `ws@7.5.15`
+  (under `metro`, `react-devtools-core` and `react-native`), for high and critical
+  advisories published that day; they are Node tooling (Metro, Expo CLI, devtools, ESLint,
+  Jest) that reaches neither the bundle nor the binary, so no native build or OTA is needed. Tests exercise actual
   Expo/Metro calls with buffers and files, dimensions and empty inputs. Do not apply `npm audit fix --force` or global
   overrides without reviewing CommonJS/ESM, SDK, plugins and native code.
 - Android applies `plugins/withAndroidSecurityDependencies.cjs` during prebuild.
@@ -234,7 +242,13 @@ finding in web, mobile or docs-site.
 `docs-site/` (Docusaurus) goes through the same npm gate as web and mobile. Its
 `overrides` pin `serialize-javascript@7.1.2` and `tinypool@2.2.0`, fixed versions
 of transitive dependencies with critical advisories in the versions Docusaurus
-3.10.2 declares. The only remaining high root is braces 3.0.3, which receives the
+3.10.2 declares. Since 2026-12-17 they also pin, within the ranges their dependents declare,
+`cross-spawn@7.1.2` (from `execa`), `dompurify@3.5.1` (from `mermaid`, the only one that
+reaches the browser), `http-proxy-middleware@2.0.12`, `websocket-driver@0.8.3` and
+`ws@8.23.3` (from `webpack-dev-server`) and `ws@7.5.15` (from `webpack-bundle-analyzer`),
+for high and critical advisories published that day. Except `dompurify`, they are
+dependencies of `docusaurus start` and bundle analysis, not of the published site.
+The only remaining high root is braces 3.0.3, which receives the
 same [Braces PR72](https://github.com/micromatch/braces/pull/72) backport as
 mobile, byte for byte.
 

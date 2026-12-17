@@ -190,7 +190,7 @@
       "node_modules/globby": "11.1.0"
     },
     "http-proxy-middleware": {
-      "node_modules/http-proxy-middleware": "2.0.10"
+      "node_modules/http-proxy-middleware": "2.0.12"
     },
     "micromatch": {
       "node_modules/micromatch": "4.0.8"

@@ -127,7 +127,7 @@ asynchronous consumer lag.
 
 - document isolation/locking when a rule depends on concurrency;
 - use unique/check constraints as the final barrier;
-- never map `OptimisticLockException` to “not found”;
+- never map `OptimisticLockingFailureException` to “not found”;
 - avoid irreversible effects before validation;
 - make retries idempotent;
 - observe lock wait and conflict rates;

@@ -35,7 +35,12 @@ Incluye sesión de navegador, retorno seguro de navegación y componentes/assets
 marca y botones sociales. También incluye la vinculación de cuenta de cobro
 (`usePaymentAccountConnection`, `paymentAuthorization.browser`), el editor y
 borrador de eventos (`eventEditor`, `eventDraft`), `contactPhone`,
-`useEventRegistrationForm`, `public/share-assets/*.js` y `src/domain/sharing/*.ts`. La lista exacta está en
+`useEventRegistrationForm`, `public/share-assets/*.js` y `src/domain/sharing/*.ts`. Otros grupos incluidos son
+el recorte de imágenes (`imageCrop`, `ImageCropDialog`), los componentes base de UI
+(`Button`, `Input`, `Select`, `Pagination` y otros), el orden de listas de
+administración (`adminListSort`, `useUrlSort`, `SortableHeader`), `acceptLanguage`,
+`initialLanguage`, los componentes de proceso IA (`aiProcess`) y la recarga de
+bundles desactualizados (`staleBundleReload`). La lista exacta está en
 `vitest.config.ts`; estos grupos no implican cobertura de toda presentación.
 
 Los umbrales configurados son:
@@ -66,11 +71,13 @@ npm run build
 `npm ci` instala dependencias del lockfile. Cobertura genera reportes locales
 y build genera los artefactos web.
 
-Para ejecutar Playwright localmente, iniciar en otra terminal
-`npm run dev:mock -- --port 5174` y luego ejecutar `npm run test:e2e`.
-El servidor debe estar disponible en `http://localhost:5174`, dirección de
-`webServer.url` y `use.baseURL`, para su reutilización local. Para API real usar
-`npm run dev -- --port 5174` y preparar sus datos. Un escenario MSW verifica
+`npm run test:e2e` inicia por sí mismo `npm run dev -- --port 5174 --strictPort`
+(`webServer` en `playwright.config.ts`), salvo que ya haya un servidor
+escuchando en `http://localhost:5174` (reutilización local; en CI siempre inicia
+el suyo) o que esté definida `PLAYWRIGHT_BASE_URL`, que reemplaza `use.baseURL`
+y desactiva `webServer`. Ese servidor usa la API real, cuyos datos deben
+prepararse. Para usar mocks, iniciar antes en otra terminal
+`npm run dev:mock -- --port 5174` y luego ejecutar `npm run test:e2e`. Un escenario MSW verifica
 interacción contra contratos simulados, no el comportamiento del proveedor real.
 
 ## Criterios por circuito

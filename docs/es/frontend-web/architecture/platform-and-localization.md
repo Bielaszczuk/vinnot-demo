@@ -66,7 +66,12 @@ notificaciones.
 react-i18next resuelve recursos de UI. El contenido semántico IA se selecciona
 en backend por `language`, no se traduce en el componente.
 
-No existe cabecera HTTP global de idioma. Disponer de diccionarios no certifica
+Cada request al API envía la cabecera `Accept-Language` con el idioma activo
+(`en-*` a `en`, el resto a `es`): `I18nProvider` inyecta el idioma de i18next
+mediante `configureHttpLanguage` y el interceptor `withAcceptLanguage`
+(`acceptLanguage.ts`) la agrega en todas las instancias de axios. El backend
+localiza con ella algunos textos, como las etiquetas de motivos; los métodos IA
+envían además `language`. Disponer de diccionarios no certifica
 que todo texto de cada componente use i18n. El alcance se verifica por claves
 y consumidores; no se traducen automáticamente nombres comerciales o input
 del usuario.

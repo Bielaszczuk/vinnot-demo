@@ -10,7 +10,7 @@ Los planes del negocio se citan como decisiones del negocio, no como hechos del 
 |---|---|---|
 | [Comisión sobre entradas de eventos](#comisión-sobre-entradas) | Implementado | 3 % del total de cada compra, cobrado con el split de Mercado Pago |
 | [Aumento de la comisión](#hoja-de-ruta-de-la-comisión) | Planificado | 8 % cuando crezca la base de usuarios y 12 % hacia octubre de 2027 |
-| [Suscripción para bodegas](#suscripción-para-bodegas) | Planificado | Plan Free con perfil, vinos propios, eventos y métricas básicas; plan Pro de USD 20 por mes con informes, cobrado por App Store y Google Play; lanzamiento objetivo el 01-03-2027 |
+| [Suscripción para bodegas](#suscripción-para-bodegas) | Planificado | Plan Free con perfil, vinos propios, eventos y métricas básicas; plan Pro desde USD 30 por mes con informes, cobrado por App Store y Google Play; lanzamiento objetivo el 01-03-2027 |
 | [Otras fuentes del Canvas](#otras-fuentes-de-ingreso) | Hipótesis | Promoción identificada, Premium para personas usuarias, servicios B2B |
 
 Para probar combinaciones de tasa, volumen y suscripciones, usa el
@@ -150,7 +150,10 @@ El paso a paso técnico está en la [arquitectura de pagos](../modules/payments/
 **Estado: planificado.** La oferta se acordó el 06-11-2026. Parte de la decisión
 original del negocio: «el plan free donde pueden subir y modificar sus vinos, y la
 suscripción paga 20 usd mensuales via playstore o appstore», con «informes
-semanales/mensuales con respecto a sus vinos». El lanzamiento objetivo del plan Pro
+semanales/mensuales con respecto a sus vinos». El 16-12-2026 el dueño subió el precio
+base a USD 30 por mes, con fases de USD 45 y USD 60, y redujo a 12 meses el precio
+congelado de las bodegas fundadoras
+([Hoja de ruta de precios](winery-pricing-roadmap.md)). El lanzamiento objetivo del plan Pro
 para las bodegas fundadoras es el 01-03-2027; el calendario y sus dependencias están en
 el [cronograma](../gantt/README.md).
 
@@ -178,7 +181,7 @@ Cómo sube el precio con la audiencia y la oferta para las primeras 50 bodegas e
 
 | | Plan Free | Plan Pro |
 |---|---|---|
-| Precio | Gratis | USD 20 por mes; USD 20 congelados durante 24 meses para las 50 [bodegas fundadoras](winery-pricing-roadmap.md#la-oferta-de-bodega-fundadora) |
+| Precio | Gratis | USD 30 por mes, que sube a USD 45 y USD 60 según las [fases del precio](winery-pricing-roadmap.md#fases-del-precio); USD 30 congelados durante 12 meses para las 50 [bodegas fundadoras](winery-pricing-roadmap.md#la-oferta-de-bodega-fundadora) |
 | Cobro | — | Solo compra integrada de App Store o Google Play, con validación del comprobante en el servidor y avisos del servidor de la tienda |
 | Editar el perfil de la bodega | Sí | Sí |
 | Crear y editar sus propios vinos | Sí | Sí |
@@ -206,7 +209,7 @@ Cada decisión responde a un objetivo del negocio. Las razones se relevaron el 0
 | El plan Pro se cobra solo con compra integrada | Una suscripción que desbloquea funciones dentro de la app debe usar la compra integrada de cada tienda; un único camino de cobro, con el comprobante validado en el servidor y los avisos de renovación, cancelación y reembolso de la tienda, mantiene el estado del plan sin que Vinnot maneje tarjetas | Guía 3.1.1 de Apple y política de pagos de Google Play ([Economía de las tiendas](#economía-de-las-tiendas)) |
 | Un pulso semanal y un informe mensual | Una cifra se publica solo con 10 personas o más, y una bodega chica rara vez reúne 10 calificaciones nuevas en una semana. El semanal es un pulso corto a nivel de bodega; los cortes por vino, región y gusto necesitan el volumen de un mes | Vivino ofrecía estadísticas semanales y Wine Australia combina un boletín semanal con informes más profundos ([Informes para bodegas](winery-reports.md#pulso-semanal)) |
 | Vinnot vende demanda, no ventas | Las bodegas ya pagan los indicadores de venta dentro de sus plataformas de venta directa, como Commerce7 o WineDirect. Vinnot cubre las señales previas a la compra que no dan esas plataformas, ni el INV ni los paneles minoristas | [Informes para bodegas](winery-reports.md#vinnot-vende-demanda-no-ventas) |
-| USD 20 por mes | Queda muy por debajo de las alternativas pagas relevadas y responde a la barrera principal de las bodegas chicas: el costo. A ese precio el informe debe ser automático e interpretado, no un tablero para explorar | Comparación de precios en la [hoja de ruta de precios](winery-pricing-roadmap.md#cómo-se-compara-el-precio) |
+| USD 30 por mes | Queda muy por debajo de las alternativas pagas relevadas y responde a la barrera principal de las bodegas chicas: el costo. A ese precio el informe debe ser automático e interpretado, no un tablero para explorar | Comparación de precios en la [hoja de ruta de precios](winery-pricing-roadmap.md#cómo-se-compara-el-precio) |
 
 ### Economía de las tiendas
 
@@ -216,7 +219,7 @@ Las fuentes de cada regla están enlazadas.
 |---|---|---|
 | Comisión sobre suscripciones | 30 % el primer año y 15 % desde el segundo ([Apple](https://developer.apple.com/app-store/subscriptions/)) | 15 % ([Google](https://support.google.com/googleplay/android-developer/answer/112622)) |
 | Programa para pequeños desarrolladores | 15 % desde el primer año con menos de USD 1 millón de ingresos ([Small Business Program](https://developer.apple.com/app-store/small-business-program/)) | No hace falta: la tarifa de suscripciones ya es 15 % |
-| Neto por bodega Pro (USD 20) | USD 17 con el programa; USD 14 el primer año sin él | USD 17 |
+| Neto por bodega Pro (USD 30) | USD 25,50 con el programa; USD 21 el primer año sin él | USD 25,50 |
 | Obligación de usar la compra integrada | Sí: en Argentina, una suscripción que desbloquea funciones en la app debe usar la compra integrada (Guía 3.1.1, [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)) | Sí: las suscripciones y funciones de la app usan la facturación de Google Play ([política de pagos](https://support.google.com/googleplay/android-developer/answer/9858738)) |
 | Entradas de eventos | Se pueden cobrar fuera de la tienda: son servicios que se consumen fuera de la app (Guía 3.1.3(e)) | Se pueden cobrar fuera de la tienda: las entradas a eventos son servicios del mundo físico |
 
@@ -236,7 +239,7 @@ sequenceDiagram
     participant T as App Store o Google Play
     participant V as Backend de Vinnot
     participant R as Generador de informes
-    B->>T: Elige el plan Pro de USD 20 por mes
+    B->>T: Elige el plan Pro de USD 30 por mes
     T-->>B: Confirma la compra y devuelve el comprobante
     B->>V: Envía el comprobante de compra
     V->>T: Verifica el comprobante con la API de la tienda
@@ -247,7 +250,7 @@ sequenceDiagram
     R-->>B: Informe semanal y mensual
 ```
 
-[Ver diagrama de «Flujo de compra de la suscripción» completo](https://images.vinnot.com/docs/diagrams/v1/es/business-monetization-74a770e0ca44.svg)
+[Ver diagrama de «Flujo de compra de la suscripción» completo](https://images.vinnot.com/docs/diagrams/v1/es/business-monetization-57669bac189e.svg)
 
 Todo el flujo está planificado. Hoy no hay compra integrada en la app.
 

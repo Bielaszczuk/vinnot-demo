@@ -26,6 +26,7 @@ Test cases of the module: one for the main flow of each use case and one for eac
 | `CP-AI-17` | [`UC-AI-04`](use-cases/uc-ai-04-control-ai-cost.md) | Main flow → 2a. There is no free slot | It is rejected with 503. |
 | `CP-AI-18` | [`UC-AI-04`](use-cases/uc-ai-04-control-ai-cost.md) | Main flow → 3a. The budget is not enough | It is rejected with 503. |
 | `CP-AI-19` | [`UC-AI-04`](use-cases/uc-ai-04-control-ai-cost.md) | Main flow → 4a. It is unknown whether the call was charged | The cost stays reserved as unknown. |
+| `CP-AI-21` | [`UC-AI-04`](use-cases/uc-ai-04-control-ai-cost.md) | Main flow → 2b. A low-priority call finds its lane busy | It fails fast without waiting and without taking a slot from profiles, comparisons or scans; the research is skipped. |
 
 ## Traceability matrix
 
@@ -34,6 +35,6 @@ Test cases of the module: one for the main flow of each use case and one for eac
 | [`UC-AI-01`](use-cases/uc-ai-01-view-ai-profile.md) | RF-WEB-AI-01, RF-WEB-AI-02, RF-WEB-AI-03, RF-WEB-AI-04, RF-APK-AI-01, RF-APK-AI-02, RF-APK-AI-03, RF-APK-AI-04 | CP-AI-01, CP-AI-20, CP-AI-02, CP-AI-03, CP-AI-04, CP-AI-05 | 8 | 3 | 2 |
 | [`UC-AI-02`](use-cases/uc-ai-02-compare-wines.md) | RF-WEB-AI-05, RF-WEB-AI-06, RF-APK-AI-05, RF-APK-AI-06 | CP-AI-06, CP-AI-07, CP-AI-08, CP-AI-09 | 5 | 2 | 4 |
 | [`UC-AI-03`](use-cases/uc-ai-03-edit-ai-profile.md) | RF-WEB-AI-07, RF-WEB-AI-08, RF-APK-AI-07, RF-APK-AI-08, RF-APK-AI-09, RF-APK-AI-10 | CP-AI-10, CP-AI-11, CP-AI-12, CP-AI-13, CP-AI-14 | 3 | 0 | 2 |
-| [`UC-AI-04`](use-cases/uc-ai-04-control-ai-cost.md) | — | CP-AI-15, CP-AI-16, CP-AI-17, CP-AI-18, CP-AI-19 | 4 | n/a | n/a |
+| [`UC-AI-04`](use-cases/uc-ai-04-control-ai-cost.md) | — | CP-AI-15, CP-AI-16, CP-AI-17, CP-AI-18, CP-AI-19, CP-AI-21 | 4 | n/a | n/a |
 
 The Backend, Web and App columns count the test files that exercise the case; the detail is in each use case. "n/a" means the case does not apply to that platform.

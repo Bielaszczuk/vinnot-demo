@@ -69,7 +69,7 @@ export const PRICES = {
   mapsFreeLoads: 10000,
   mapsPerThousand: 7,
   sesPerThousand: 0.1,
-  aiBudgetToday: 8,
+  aiBudgetToday: 15,
   r2MonthlyWritesCap: 5000,
 };
 
@@ -77,17 +77,20 @@ export const PRICES = {
 export const FIXED_MONTHLY = {
   /** Dev host t3a.small about 17 h a day, 16 GB gp3 and its public IPv4. */
   dev: 14.65,
-  /** Secrets Manager, ECR, CloudWatch and S3 as measured in October 2026. */
-  otherAws: 1.67,
+  /** S3, ECR, Secrets Manager and CloudWatch as billed in November 2026. */
+  otherAws: 3.79,
   /** Apple Developer Program, USD 99 per year. */
   apple: 8.25,
   /** vinnot.com at USD 11.17 per year from the 2027 renewal. */
   domain: 0.93,
 };
 
-/** Measured monthly cost (October 2026), the "today" line of the costs page. */
+/**
+ * Measured monthly cost, the "today" line of the costs page: October 2026 readings, with AWS
+ * from the November 2026 bill (42.35) minus the RDS instance deleted on 2026-12-03 (4.15).
+ */
 export const CURRENT_COSTS = {
-  aws: 38.74,
+  aws: 38.2,
   githubActions: 33.05,
   openai: 2.4,
   domain: 0.87,
@@ -97,7 +100,7 @@ export const CURRENT_COSTS = {
 /** Rounds to cents. */
 export const cents = value => Math.round(value * 100) / 100;
 
-/** Sum of the measured monthly lines: 83.31. */
+/** Sum of the measured monthly lines: 82.77. */
 export const CURRENT_MONTHLY_USD = cents(Object.values(CURRENT_COSTS).reduce((sum, value) => sum + value, 0));
 
 /** Users that fit in a given amount of database memory, in MB. */
@@ -312,7 +315,7 @@ const ES = {
     'expo-free': 'Plan Free',
     'expo-starter': 'Plan Starter',
     'expo-production': 'Plan Production',
-    'ai-budget-today': 'Tope actual de USD 8',
+    'ai-budget-today': 'Tope actual de USD 15',
     'ai-budget-raised': 'Subir el tope',
     ses: 'Pago por uso',
     'maps-free': 'Dentro del cupo gratuito',
@@ -322,7 +325,7 @@ const ES = {
   limits: {
     'expo-free': 'Expo Free: 1.000 usuarios de actualizaciones por mes',
     'host-memory': 'Memoria de la base en el host t3a.small',
-    'ai-budget': 'Tope de IA AI_MONTHLY_LIMIT_USD = 8',
+    'ai-budget': 'Tope de IA AI_MONTHLY_LIMIT_USD = 15',
     'r2-writes': 'Salvaguarda de 5.000 escrituras R2 por mes',
     'maps-free': 'Cupo gratuito de Google Maps JavaScript',
     'single-db-host': 'Base de datos en el mismo host que la API',
@@ -377,7 +380,7 @@ const EN = {
     'expo-free': 'Free plan',
     'expo-starter': 'Starter plan',
     'expo-production': 'Production plan',
-    'ai-budget-today': 'Current USD 8 cap',
+    'ai-budget-today': 'Current USD 15 cap',
     'ai-budget-raised': 'Raise the cap',
     ses: 'Pay as you go',
     'maps-free': 'Within the free allowance',
@@ -387,7 +390,7 @@ const EN = {
   limits: {
     'expo-free': 'Expo Free: 1,000 update users per month',
     'host-memory': 'Database memory on the t3a.small host',
-    'ai-budget': 'AI cap AI_MONTHLY_LIMIT_USD = 8',
+    'ai-budget': 'AI cap AI_MONTHLY_LIMIT_USD = 15',
     'r2-writes': 'R2 guard rail of 5,000 writes per month',
     'maps-free': 'Google Maps JavaScript free allowance',
     'single-db-host': 'Database on the same host as the API',

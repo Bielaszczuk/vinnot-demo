@@ -2,74 +2,75 @@
 
 How much it costs to run Vinnot today, per month and per year. The figures were read on
 2026-10-29 from each provider's console (AWS, GitHub, Cloudflare, OpenAI, Google Cloud,
-Expo and Apple). They are an **estimate** of recurring spend: October had not closed yet
-and some items are variable. For how this changes at larger scale, see
+Expo and Apple); AWS was updated with the closed November 2026 bill, without the RDS
+instance that was deleted on 2026-12-03. They are an **estimate** of recurring spend:
+some items are variable. For how this changes at larger scale, see
 [Capacity and cost projections](capacity-and-cost-projections.md).
 
 ## At a glance
 
-- **Per month:** about **USD 83 to 96** (83.31 with October's AI spend; 95.91 if AI
+- **Per month:** about **USD 83 to 95** (82.77 with October's AI spend; 95.37 if AI
   reaches its cap).
-- **Per year:** about **USD 1,000 to 1,151**, plus a one-time USD 25 for Google Play.
-- **The two largest items:** AWS (about USD 39 per month) and GitHub Actions minutes
+- **Per year:** about **USD 993 to 1,144**, plus a one-time USD 25 for Google Play.
+- **The two largest items:** AWS (about USD 38 per month) and GitHub Actions minutes
   (about USD 33 per month).
 - **Free by plan or allowance:** CloudFront, Cloudflare (DNS, Workers, R2, Access),
   Google Maps, Expo and push notifications.
 
 ## Monthly cost
 
-Read on 2026-10-29. Apple and the domain are paid yearly; here they are prorated per
-month.
+Read on 2026-10-29; AWS comes from the November 2026 bill. Apple and the domain are paid
+yearly; here they are prorated per month.
 
 | Item | Provider | USD per month | Type | Detail |
 |---|---|---:|---|---|
-| Infrastructure | AWS | 38.74 | Fixed and variable | Full-month projection: USD 36.24 from October 1 to 29 × 31 / 29 ([breakdown](#aws-breakdown)) |
+| Infrastructure | AWS | 38.20 | Fixed and variable | November 2026 bill (USD 42.35) minus RDS (4.15), deleted on 2026-12-03 ([breakdown](#aws-breakdown)) |
 | Continuous integration | GitHub Actions | 33.05 | Variable | USD 45.45 gross minus USD 12.40 included in the Free plan |
-| Artificial intelligence | OpenAI | 2.40 | Variable, capped | October spend; the app stops at USD 15 (`AI_MONTHLY_LIMIT_USD`) |
+| Artificial intelligence | OpenAI | 2.40 | Variable, capped | October spend; prepaid credit without auto-reload, with a USD 15 project limit; the app stops at USD 15 (`AI_MONTHLY_LIMIT_USD`) |
 | Developer account | Apple | 8.25 | Fixed | USD 99 per year ÷ 12 |
 | `vinnot.com` domain | Cloudflare Registrar | 0.87 | Fixed | USD 10.46 per year ÷ 12 |
 | DNS, Workers, R2 and Access | Cloudflare | 0.00 | — | Free plans; R2 within the free allowance |
 | Maps | Google Maps Platform | 0.00 | — | USD 0 over the last 30 days |
 | App builds and updates | Expo EAS | 0.00 | — | Free plan |
 | Ticket payments | Mercado Pago | 0.00 | — | No fixed cost; the fee is deducted from the seller on each sale |
-| **Total** | | **83.31** | | |
+| **Total** | | **82.77** | | |
 
-Arithmetic: 38.74 + 33.05 + 2.40 + 8.25 + 0.87 = **83.31**. If AI uses its whole USD 15
-cap: 83.31 − 2.40 + 15.00 = **95.91**.
+Arithmetic: 38.20 + 33.05 + 2.40 + 8.25 + 0.87 = **82.77**. If AI uses its whole USD 15
+cap: 82.77 − 2.40 + 15.00 = **95.37**.
 
 ### Monthly cost split
 
 ```mermaid
 pie showData
-    title Monthly cost by provider in USD, October 2026
-    "AWS" : 38.74
+    title Estimated monthly cost by provider in USD
+    "AWS" : 38.20
     "GitHub Actions" : 33.05
     "Apple, prorated" : 8.25
     "OpenAI" : 2.40
     "Domain, prorated" : 0.87
 ```
 
-[View the full “Monthly cost split” diagram](https://images.vinnot.com/docs/diagrams/v1/en/business-costs-61327c877ee3.svg)
+[View the full “Monthly cost split” diagram](https://images.vinnot.com/docs/diagrams/v1/en/business-costs-4c638ed7df1a.svg)
 
 ## AWS breakdown
 
-October 2026 bill, still open, from October 1 to 29, region us-east-1. The architecture
+November 2026 bill, closed, region us-east-1. The architecture
 behind these costs is in
 [AWS deployment](../infra/architecture/aws-deployment.md#persistence-and-cost) and in
 [Low-cost development](../infra/operations/low-cost-dev.md).
 
 | Service | USD | Detail |
 |---|---:|---|
-| EC2 | 24.58 | Two t3a.small hosts at USD 0.0188 per hour (production around the clock; development stops at night), 1,176.6 hours: 22.12. EBS gp3 disks at USD 0.08 per GB-month, 43.4 GB-months: 3.47. Promotional credit: −1.01 |
-| Public IPv4 (VPC) | 6.78 | USD 0.005 per hour per address: 1,179.7 hours in use and 176.7 idle |
-| RDS | 3.20 | Development `db.t4g.micro` instance, **stopped and unused**: gp3 storage 2.09, backups 1.05 and 0.06 of instance hours ([savings opportunity](#savings-opportunities)) |
-| Secrets Manager | 0.73 | 1.82 secret-months at USD 0.40 |
-| ECR | 0.47 | 4.7 GB-months of images at USD 0.10 |
-| S3 | 0.41 | 15 GB-months at USD 0.023, minus 5 GB included with the CloudFront Free plan; 56,000 PUT/LIST and 36,000 GET requests |
-| CloudWatch | 0.06 | 10 free alarms and 0.57 paid alarm-months |
-| SES | 0.01 | 89 emails at USD 0.0001 each |
-| CloudFront, Lambda, SNS, SQS, KMS, Glue and data transfer | 0.00 | CloudFront on the flat-rate Free plan; the rest within free allowances |
-| **Total from October 1 to 29** | **36.24** | Full-month projection: **38.74** |
+| EC2 | 23.36 | Two t3a.small hosts at USD 0.0188 per hour: production around the clock; development stops at night |
+| Public IPv4 (VPC) | 7.21 | USD 0.005 per hour per address |
+| RDS | 4.15 | Development `db.t4g.micro` instance, stopped and unused. It was deleted with all its snapshots on 2026-12-03, so it no longer bills from December ([savings opportunity](#savings-opportunities)) |
+| EBS disks | 3.84 | gp3 at USD 0.08 per GB-month |
+| S3, ECR, Secrets Manager and CloudWatch | 3.79 | Approximate value from the bill |
+| CloudFront, Lambda, SNS, SQS and data transfer | 0.00 | CloudFront on the flat-rate Free plan; the rest within free allowances |
+| **November total** | **42.35** | Without RDS: about **38.20** per month from December (42.35 − 4.15) |
+
+**Spend alert:** an AWS Budget of USD 45 per month notifies when the bill exceeds that
+amount. It is an alert, not a hard stop: AWS stops no resource when the limit is reached.
 
 The account still has USD 1.01 of a promotional AWS credit, expiring 2027-06-11. No
 AWS free-tier allowance is left.
@@ -82,16 +83,18 @@ AWS free-tier allowance is left.
 | August 2026 | 10.57 | First month with spend |
 | September 2026 | 22.03 | Includes ECS (2.17) and an ELB load balancer (1.69), which went away with the move to one host per environment |
 | October 2026 | 38.74 (projection) | First full month with two hosts: the production host was launched on 2026-09-29 |
+| November 2026 | 42.35 | Two t3a.small hosts 23.36, public IPv4 7.21, RDS 4.15, EBS 3.84 and S3, ECR, Secrets Manager and CloudWatch about 3.79 |
+| From December 2026 | about 38.20 (estimate) | Without RDS, deleted on 2026-12-03 |
 
 ```mermaid
 xychart-beta
     title "Monthly AWS bill in USD"
-    x-axis ["August 2026", "September 2026", "October 2026"]
+    x-axis ["August 2026", "September 2026", "October 2026", "November 2026"]
     y-axis "USD" 0 --> 45
-    bar [10.57, 22.03, 38.74]
+    bar [10.57, 22.03, 38.74, 42.35]
 ```
 
-[View the full “AWS bill over time” diagram](https://images.vinnot.com/docs/diagrams/v1/en/business-costs-20a5b6a6c176.svg)
+[View the full “AWS bill over time” diagram](https://images.vinnot.com/docs/diagrams/v1/en/business-costs-f93e054f952d.svg)
 
 The rise from August to October does not come from usage: it comes from turning on the
 production infrastructure (a second host, its disk and its public IPv4) and from using
@@ -101,15 +104,15 @@ up the credits.
 
 | Item | USD per year | Arithmetic |
 |---|---:|---|
-| AWS | 464.88 | 38.74 × 12 |
+| AWS | 458.40 | 38.20 × 12, without RDS |
 | GitHub Actions | 396.60 | 33.05 × 12 |
-| OpenAI | 28.80 to 96.00 | 2.40 × 12 at October's spend; 8.00 × 12 at the cap |
+| OpenAI | 28.80 to 180.00 | 2.40 × 12 at October's spend; 15.00 × 12 at the cap |
 | Apple Developer Program | 99.00 | Renews on 2027-07-22 |
 | `vinnot.com` domain | 10.46 | Renews on 2027-04-23; Cloudflare notes that .com rises to USD 11.17 from 2026-11-01 |
-| **Total** | **999.74 to 1,066.94** | |
+| **Total** | **993.26 to 1,144.46** | |
 
-Arithmetic: 464.88 + 396.60 + 28.80 + 99.00 + 10.46 = **999.74**; with AI at its cap,
-464.88 + 396.60 + 96.00 + 99.00 + 10.46 = **1,066.94**. With the domain at USD 11.17 from
+Arithmetic: 458.40 + 396.60 + 28.80 + 99.00 + 10.46 = **993.26**; with AI at its cap,
+458.40 + 396.60 + 180.00 + 99.00 + 10.46 = **1,144.46**. With the domain at USD 11.17 from
 the next renewal, the total rises by USD 0.71.
 
 ## One-time payments
@@ -154,11 +157,11 @@ the store.
 
 ## Savings opportunities
 
-Findings from the review, ordered by savings. None is applied yet.
+Findings from the review, ordered by savings. Only the first one is applied.
 
 | Finding | Estimated savings | Tradeoff |
 |---|---:|---|
-| Delete the stopped development RDS instance and its backups | USD 3.20 per month (USD 38.40 per year) | None: the code does not use RDS; the database runs in a container on each host ([`compose.postgres.yml`](../../../infra/aws-low-cost/compose.postgres.yml)). Confirm first that it holds no data still needed |
+| Delete the stopped development RDS instance and its backups | USD 4.15 per month per the November bill (USD 49.80 per year) | **Applied on 2026-12-03:** the `vinnot-dev-postgres` instance and all its snapshots were deleted. The code does not use RDS; the database runs in a container on each host ([`compose.postgres.yml`](../../../infra/aws-low-cost/compose.postgres.yml)) |
 | Reduce GitHub Actions minutes | Part of USD 33 per month | See the next table |
 | Switch the development host off for more hours (for example, only 09:00 to 21:00 on weekdays) | About USD 4.76 per month | Development unavailable at night and on weekends |
 | Remove the development host's public IPv4 | USD 3.65 per month | The address is billed whether the host runs or not. It needs another inbound path, such as a Cloudflare tunnel, and changes to deployment and the TLS certificate |
@@ -182,7 +185,8 @@ validation runs only with a label on the PR.
 ## Sources
 
 AWS Billing and Cost Explorer, GitHub Billing, Cloudflare, OpenAI, Google Cloud Billing,
-Expo and Apple Developer consoles, read on 2026-10-29. Public prices:
+Expo and Apple Developer consoles, read on 2026-10-29, and the November 2026 AWS bill.
+Public prices:
 
 - AWS pricing for EC2, EBS, VPC, RDS, S3, SES, ECR, CloudWatch and Secrets Manager: https://aws.amazon.com/ec2/pricing/on-demand/
 - CloudFront flat-rate plans: https://aws.amazon.com/cloudfront/pricing/

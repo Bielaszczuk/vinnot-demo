@@ -151,3 +151,10 @@ export function formatClock(ms) {
   const pad = (/** @type {number} */ value) => String(value).padStart(2, '0');
   return `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
 }
+
+/**
+ * One mark per build step of a slide, true once that step is on screen, so the presenter sees
+ * how many clicks remain before the next slide. A slide without steps shows no marks.
+ * @param {number} step @param {number} total
+ */
+export const stepMarks = (step, total) => (total > 1 ? Array.from({ length: total }, (_, index) => index <= step) : []);

@@ -10,7 +10,7 @@ business, not as facts of the code.
 |---|---|---|
 | [Ticket commission](#ticket-commission) | Implemented | 3% of each purchase total, collected through the Mercado Pago split |
 | [Commission increase](#commission-roadmap) | Planned | 8% once the user base grows and 12% around October 2027 |
-| [Winery subscription](#winery-subscription) | Planned | Free plan with profile, own wines, events and basic metrics; Pro plan at USD 20 per month with reports, billed through the App Store and Google Play; target launch on 2027-03-01 |
+| [Winery subscription](#winery-subscription) | Planned | Free plan with profile, own wines, events and basic metrics; Pro plan from USD 30 per month with reports, billed through the App Store and Google Play; target launch on 2027-03-01 |
 | [Other Canvas sources](#other-revenue-sources) | Hypothesis | Labelled promotion, Premium for users, B2B services |
 
 To try combinations of rate, volume and subscriptions, use the
@@ -151,7 +151,9 @@ original decision: «el plan free donde pueden subir y modificar sus vinos, y la
 suscripción paga 20 usd mensuales via playstore o appstore» (a free plan to upload and
 edit their wines, and a paid subscription of USD 20 per month through the Play Store or
 the App Store), with «informes semanales/mensuales con respecto a sus vinos» (weekly and
-monthly reports on their wines). The target launch of the Pro plan for founder wineries
+monthly reports on their wines). On 2026-12-16 the owner raised the base price to
+USD 30 per month, with phases at USD 45 and USD 60, and cut the founder wineries' price
+lock to 12 months ([Winery pricing roadmap](winery-pricing-roadmap.md)). The target launch of the Pro plan for founder wineries
 is 2027-03-01; the schedule and its dependencies are in the
 [timeline](../gantt/README.md).
 
@@ -177,7 +179,7 @@ How the price rises with the audience, and the offer for the first 50 wineries, 
 
 | | Free plan | Pro plan |
 |---|---|---|
-| Price | Free | USD 20 per month; USD 20 locked for 24 months for the 50 [founder wineries](winery-pricing-roadmap.md#the-founder-winery-offer) |
+| Price | Free | USD 30 per month, rising to USD 45 and USD 60 with the [price phases](winery-pricing-roadmap.md#price-phases); USD 30 locked for 12 months for the 50 [founder wineries](winery-pricing-roadmap.md#the-founder-winery-offer) |
 | Billing | — | App Store or Google Play in-app purchase only, with server-side receipt validation and store server notifications |
 | Edit the winery profile | Yes | Yes |
 | Create and edit its own wines | Yes | Yes |
@@ -205,7 +207,7 @@ Each decision serves a business goal. The reasons were gathered on 2026-11-06.
 | The Pro plan is billed only through in-app purchase | A subscription that unlocks features inside the app must use each store's in-app purchase; a single billing path, with the receipt validated on the server and the store's renewal, cancellation and refund notifications, keeps the plan state without Vinnot handling cards | Apple guideline 3.1.1 and the Google Play payments policy ([Store economics](#store-economics)) |
 | A weekly pulse and a monthly report | A figure is published only with 10 or more people, and a small winery rarely gathers 10 new ratings in a week. The weekly report is a short winery-level pulse; cuts by wine, region and taste need a month's volume | Vivino offered weekly statistics and Wine Australia combines a weekly bulletin with deeper reports ([Winery reports](winery-reports.md#weekly-pulse)) |
 | Vinnot sells demand, not sales | Wineries already pay for sales indicators inside their DTC platforms, such as Commerce7 or WineDirect. Vinnot covers the pre-purchase signals that those platforms, INV and retail panels do not provide | [Winery reports](winery-reports.md#vinnot-sells-demand-not-sales) |
-| USD 20 per month | It sits far below the paid alternatives surveyed and answers small wineries' main barrier: cost. At that price the report must be automatic and interpreted, not a dashboard to explore | Price comparison in the [pricing roadmap](winery-pricing-roadmap.md#how-the-price-compares) |
+| USD 30 per month | It sits far below the paid alternatives surveyed and answers small wineries' main barrier: cost. At that price the report must be automatic and interpreted, not a dashboard to explore | Price comparison in the [pricing roadmap](winery-pricing-roadmap.md#how-the-price-compares) |
 
 ### Store economics
 
@@ -215,7 +217,7 @@ Each rule links to its source.
 |---|---|---|
 | Fee on subscriptions | 30% in the first year and 15% from the second ([Apple](https://developer.apple.com/app-store/subscriptions/)) | 15% ([Google](https://support.google.com/googleplay/android-developer/answer/112622)) |
 | Small developer program | 15% from the first year with less than USD 1 million in proceeds ([Small Business Program](https://developer.apple.com/app-store/small-business-program/)) | Not needed: the subscription fee is already 15% |
-| Net per Pro winery (USD 20) | USD 17 with the program; USD 14 in the first year without it | USD 17 |
+| Net per Pro winery (USD 30) | USD 25.50 with the program; USD 21 in the first year without it | USD 25.50 |
 | In-app purchase required | Yes: in Argentina, a subscription that unlocks features in the app must use in-app purchase (Guideline 3.1.1, [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)) | Yes: subscriptions and app features use Google Play billing ([Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738)) |
 | Event tickets | Can be sold outside the store: they are services consumed outside the app (Guideline 3.1.3(e)) | Can be sold outside the store: event tickets are real-world services |
 
@@ -235,7 +237,7 @@ sequenceDiagram
     participant T as App Store or Google Play
     participant V as Vinnot backend
     participant R as Report generator
-    B->>T: Chooses the Pro plan at USD 20 per month
+    B->>T: Chooses the Pro plan at USD 30 per month
     T-->>B: Confirms the purchase and returns the receipt
     B->>V: Sends the purchase receipt
     V->>T: Verifies the receipt with the store API
@@ -246,7 +248,7 @@ sequenceDiagram
     R-->>B: Weekly and monthly report
 ```
 
-[View the full “Subscription purchase flow” diagram](https://images.vinnot.com/docs/diagrams/v1/en/business-monetization-c0abead357da.svg)
+[View the full “Subscription purchase flow” diagram](https://images.vinnot.com/docs/diagrams/v1/en/business-monetization-829cdc634c7b.svg)
 
 The whole flow is planned. There is no in-app purchase in the app today.
 

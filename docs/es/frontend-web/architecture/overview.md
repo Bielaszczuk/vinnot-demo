@@ -28,7 +28,9 @@ providers de app ni domain.
 | `src/app` | composición, providers, router y layouts |
 | `src/presentation/pages` | entrada visual de cada caso de uso |
 | `src/presentation/hooks` | server-state, mutations y coordinación de UI |
+| `src/presentation/stores` | estado de cliente con Redux (slices de auth y UI, store y hooks tipados) |
 | `src/application/services` | operaciones orientadas a producto y mapping |
+| `src/application/ports` | contratos que la infraestructura implementa (almacenamiento de borradores de eventos, cobros y vinculación de cuenta de pago) |
 | `src/domain` | tipos, mappers y validadores puros por módulo |
 | `src/infrastructure/api` | DTO, paths, params y contratos HTTP |
 | `src/infrastructure/http` | Axios, base URL, token, refresh y errores |
@@ -84,8 +86,10 @@ privada.
 
 ## HTTP y sesión
 
-El transporte agrega el token y normaliza errores. Los clientes IA envían
-`language` explícitamente, sin cabecera global de locale. Ejecuta un
+El transporte agrega el token y normaliza errores. Todas las requests al API
+llevan `Accept-Language` (`es` o `en`) según el idioma activo, mediante el
+interceptor `withAcceptLanguage` (`acceptLanguage.ts`, registrado en `http.ts`);
+los clientes IA envían además `language` explícitamente. Ejecuta un
 refresh single-flight. Requests concurrentes esperan la misma promesa; una
 respuesta `401` reintentada no vuelve a entrar al ciclo. Si refresh falla, se
 limpia sesión y se rechaza la cola.

@@ -35,6 +35,7 @@ flowchart LR
         PERSIST["JPA and JDBC persistence"]
         STORAGE["R2FileStorageService"]
         AI["OpenAiClient and OpenAiImageClient"]
+        GEMINI["GeminiImageEmbeddingAdapter and GeminiWineCatalogResearchAdapter"]
         MAPSAD["GoogleMapsDistanceService"]
         PAYAD["Mercado Pago gateway"]
         MAIL["SesNotificationDeliveryAdapter"]
@@ -44,7 +45,7 @@ flowchart LR
 
     PG[("PostgreSQL")]
     R2[("Cloudflare R2")]
-    EXT["OpenAI, Google Maps, Mercado Pago, AWS SES, Expo Push, Meta and TikTok"]
+    EXT["OpenAI, Google Gemini, Google Maps, Mercado Pago, AWS SES, Expo Push, Meta and TikTok"]
 
     WEB -->|"HTTPS JSON"| SPRING
     APP -->|"HTTPS JSON"| SPRING
@@ -55,6 +56,7 @@ flowchart LR
     POUT --> PERSIST --> PG
     POUT --> STORAGE --> R2
     POUT --> AI --> EXT
+    POUT --> GEMINI --> EXT
     POUT --> MAPSAD --> EXT
     POUT --> PAYAD --> EXT
     POUT --> MAIL --> EXT
@@ -62,7 +64,7 @@ flowchart LR
     POUT --> SOCIAL --> EXT
 ```
 
-[View the full “Hexagonal architecture” diagram](https://images.vinnot.com/docs/diagrams/v1/en/architecture-readme-c3285258fb75.svg)
+[View the full “Hexagonal architecture” diagram](https://images.vinnot.com/docs/diagrams/v1/en/architecture-readme-ccad2fda1859.svg)
 
 On the left are the inbound adapters: the website and the app call the API over
 HTTPS, Spring Boot receives the request, `JwtAuthenticationFilter` checks the
@@ -171,7 +173,7 @@ through the API: the browser and the app request them from `images.vinnot.com`.
 | Spring Boot API | Modular hexagonal/CQRS backend under the `/api` context path | [Backend architecture](../backend/architecture/overview.md) |
 | PostgreSQL | Container on the same host with a persistent volume; schema managed by Flyway | [Data model](../backend/data/database-model.md) |
 | Worker and R2 | `images.vinnot.com` serves the shared catalog and public user images; the backend writes uploads through the S3-compatible API | [Catalog images](../infra/operations/catalog-images-r2.md) and [user images](../infra/operations/user-images-r2.md) |
-| External services | OpenAI (AI profiles, label scanning, moderation), Google Maps (route distances), Mercado Pago (checkout and webhooks), AWS SES (email), Expo Push (notifications) and the Meta and TikTok APIs (social posts, when publishing is enabled) | [Backend system maps](../backend/diagrams/system-map.md) |
+| External services | OpenAI (AI profiles, label scanning, moderation), Google Gemini (label image embeddings for visual search and grounded web research for catalog suggestions), Google Maps (route distances), Mercado Pago (checkout and webhooks), AWS SES (email), Expo Push (notifications) and the Meta and TikTok APIs (social posts, when publishing is enabled) | [Backend system maps](../backend/diagrams/system-map.md) |
 
 ## Request walkthrough
 

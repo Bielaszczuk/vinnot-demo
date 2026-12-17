@@ -31,7 +31,7 @@ the product and wine tourism are closely related ([competitive analysis](competi
 |---|---|---|
 | Fee on paid event tickets | Implemented | 3% of the ARS total, charged with Mercado Pago's split ([Payments](../modules/payments/README.md)) |
 | Increase of that fee | Planned | 8% once the user base grows and 12% within a one-year horizon ([Monetization and plans](monetization.md)) |
-| Winery subscription | Planned | Free plan to edit the profile, upload and edit their own wines, create events and see basic metrics; Pro plan at USD 20 per month, billed through the App Store or Google Play, with a weekly pulse and a monthly report on the interest, opinion and audience of their wines; target launch on 2027-03-01 ([Monetization and plans](monetization.md)) |
+| Winery subscription | Planned | Free plan to edit the profile, upload and edit their own wines, create events and see basic metrics; Pro plan at USD 30 per month, billed through the App Store or Google Play, with a weekly pulse and a monthly report on the interest, opinion and audience of their wines; target launch on 2027-03-01 ([Monetization and plans](monetization.md)) |
 
 **How it is measured.** The north-star metric is the number of monthly active users
 who perform at least two value actions related to wine
@@ -56,12 +56,12 @@ flowchart LR
     U -- "ticket payment" --> MP
     MP -- "amount minus the fee" --> B
     MP -- "3% fee" --> V
-    B -. "USD 20 per month subscription" .-> ST
+    B -. "USD 30 per month subscription" .-> ST
     ST -. "net store revenue" .-> V
     V -. "market reports" .-> B
 ```
 
-[View the full “Ecosystem and value flows” diagram](https://images.vinnot.com/docs/diagrams/v1/en/business-readme-3dd8d9b7475f.svg)
+[View the full “Ecosystem and value flows” diagram](https://images.vinnot.com/docs/diagrams/v1/en/business-readme-49c8e8a776b8.svg)
 
 ## How to read this chapter
 

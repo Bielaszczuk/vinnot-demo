@@ -39,7 +39,7 @@ El slug es la clave en minúsculas con `_` cambiado por `-`. El arte vive en
 
 | Fuente (`source`) | Acción | Puntos | Regla |
 |---|---|---|---|
-| `REVIEW` | Reseña aprobada | +3 | Una vez por vino |
+| `REVIEW` | Reseña publicada | +3 | Una vez por vino |
 | `REVIEW_NOTE` | Reseña con comentario de 80 caracteres o más | +2 | Una vez por vino |
 | `LIKE_RECEIVED` | Like recibido | +1 | Hasta 5 por día; los likes propios están permitidos y cuentan |
 | `COMMENT` | Comentario en la reseña de otra persona | +1 | Hasta 3 por día |

@@ -17,6 +17,15 @@ propuesto**, con estado pendiente.
   puntuales: valen para esa fecha y ese entorno.
 - **Medición del 29-10-2026:** ejecución completa de las suites web y móvil, y conteo
   estático de pruebas del backend.
+- **Conteo estático del 10-12-2026:** cantidad de pruebas en el código, sin ejecutarlas.
+  Backend: líneas con la anotación `@Test` o `@ParameterizedTest` en los `.java` de
+  `backend/src/test`
+  (`grep -rE '^\s*@(Test|ParameterizedTest)\b' backend/src/test --include='*.java'`).
+  Web y app: archivos `*.test.ts` y `*.test.tsx` fuera de `node_modules` (las
+  especificaciones E2E `*.spec.ts` de Playwright quedan afuera) y, dentro de ellos, las
+  líneas que abren un caso con `it(` o `test(`, incluidas sus variantes `.each`, `.only`,
+  `.skip`, `.concurrent` y `.todo` (`grep -hE '^\s*(it|test)(\.(each|only|skip|concurrent|todo|failing))?\s*[(\`]'`).
+  Un `it.each` cuenta una vez, aunque genere varias ejecuciones.
 - **Configuración vigente:** cuando el valor es un control configurado (alarma, gate o
   límite), se cita el archivo y se verificó contra el código actual.
 
@@ -25,7 +34,7 @@ propuesto**, con estado pendiente.
 | ID | Característica | Métrica | Umbral | Observado | Cumple |
 |---|---|---|---|---|---|
 | M-01 | Adecuación funcional | Completitud funcional | 100 % de los requisitos priorizados | 18 de 18 (16-10-2026) | Sí |
-| M-02 | Adecuación funcional | Tasa de pruebas superadas | 100 % en el commit a liberar | Web 1.515 y app 2.375, sin fallas (29-10-2026) | Sí |
+| M-02 | Adecuación funcional | Tasa de pruebas superadas | 100 % en el commit a liberar | Última ejecución completa sin fallas: web 1.515 y app 2.375 (29-10-2026). Conteo estático: backend 3.967, web 2.489 y app 2.928 (10-12-2026) | Sí |
 | M-03 | Adecuación funcional | Exactitud de pagos acreditados | 0 diferencias | Sin medir | — |
 | M-04 | Adecuación funcional | Defectos críticos escapados a producción | 0 críticos y ≤ 2 altos por versión | Sin medir | — |
 | M-05 | Eficiencia | Tiempo de respuesta p95 de lecturas | ≤ 500 ms (objetivo propuesto) | 2.913 ms con 20 lecturas simultáneas en desarrollo (16-10-2026) | No |
@@ -74,7 +83,7 @@ Las métricas sin medir y las que no cumplen tienen una acción en el
 - **Fórmula:** `X = A / B`; `A` = requisitos implementados y verificados; `B` = requisitos especificados.
 - **Interpretación:** cuanto más cerca de 1, mejor; menos de 1 indica funciones faltantes.
 - **Umbral:** `X = 1` para los requisitos priorizados de los flujos críticos.
-- **Observado:** 18 de 18 (16-10-2026). La [matriz de trazabilidad](../modules/traceability.md) cubre hoy 124 casos de uso y 536 casos de prueba, contando Actividad y Puntos y sellos.
+- **Observado:** 18 de 18 (16-10-2026). La [matriz de trazabilidad](../modules/traceability.md) cubre hoy 146 casos de uso y 704 casos de prueba, contando Actividad y Puntos y sellos.
 - **Instrumento:** matriz de trazabilidad.
 
 ### M-02 Tasa de pruebas superadas
@@ -84,7 +93,7 @@ Las métricas sin medir y las que no cumplen tienen una acción en el
 - **Fórmula:** `X = A / B`; `A` = pruebas superadas; `B` = pruebas ejecutadas.
 - **Interpretación:** cualquier falla bloquea la integración del cambio.
 - **Umbral:** `X = 1` en el commit candidato a producción.
-- **Observado:** web 1.515 pruebas en 296 archivos y app 2.375 pruebas en 340 suites, sin fallas (29-10-2026). Backend: 1.189 de 1.189 (16-10-2026); el conteo estático del 29-10-2026 da 2.125 métodos de prueba.
+- **Observado:** última ejecución completa: web 1.515 pruebas en 296 archivos y app 2.375 pruebas en 340 suites, sin fallas (29-10-2026); backend 1.189 de 1.189 (16-10-2026). Conteo estático del 10-12-2026 (método en [Origen de los valores observados](#origen-de-los-valores-observados)): backend 3.967 métodos de prueba (3.852 `@Test` y 115 `@ParameterizedTest`) en 768 archivos; web 2.489 casos en 456 archivos; app 2.928 casos en 493 archivos.
 - **Instrumento:** CI con JUnit, Vitest y Jest.
 
 ### M-03 Exactitud de pagos acreditados

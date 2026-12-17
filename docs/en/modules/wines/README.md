@@ -22,6 +22,7 @@ yet. Creating and editing wines by the team lives in
 | Location service | Suggests the device country as the initial filter |
 | Recognition provider | OpenAI reads the label when the on-device text is not enough and picks among the scan candidates |
 | Image embedding provider | Google Gemini turns catalog label images and the scanned photo into vectors for visual search |
+| Catalog researcher | Google Gemini, with Google Search grounding, looks up the grapes, region, country or altitude a wine lacks; Vinnot keeps only the values it verifies on the cited pages, and they wait for the team's review ([UC-ADM-16](../admin/use-cases/uc-adm-16-review-catalog-suggestions.md)) |
 | Email service | Tells the proposer about every status change |
 
 ## Business rules
@@ -60,15 +61,17 @@ stateDiagram-v2
 
 | Part | Location |
 |---|---|
-| API | [`WineReadController`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/web/controller/WineReadController.java), [`WineLabelScanController`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/web/controller/WineLabelScanController.java), [`WineSubmissionController`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/web/controller/WineSubmissionController.java) and [`GrapeTypeController`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/web/controller/GrapeTypeController.java) |
+| API | [`WineReadController`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/web/controller/WineReadController.java), [`WineLabelScanController`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/web/controller/WineLabelScanController.java), [`WineSubmissionController`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/web/controller/WineSubmissionController.java), [`GrapeTypeController`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/web/controller/GrapeTypeController.java) and, for the team, [`WineWriteController`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/web/controller/WineWriteController.java), [`WineSubmissionAdminController`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/web/controller/WineSubmissionAdminController.java) and [`WineCatalogSuggestionAdminController`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/web/controller/WineCatalogSuggestionAdminController.java) |
 | Web | Pages in [`pages/wines`](../../../../frontend-react/src/presentation/pages/wines/) |
 | App | Screens in `frontend-mobile/app/(app)/(tabs)/wines`, logic in [`features/wine`](../../../../frontend-mobile/src/presentation/features/wine/) and camera in [`device/camera`](../../../../frontend-mobile/src/infrastructure/device/camera/) |
 
 ## Data
 
 Tables created in `V1__baseline_schema.sql` and extended by the search indexes
-(`V3`, `V4`, `V14`, `V15`, `V16`, `V61`, `V85`, `V86`, `V90`), the catalog version (`V19`), the
-proposals (`V10`, `V41`) and label scanning (`V91`, `V92`).
+(`V3`, `V4`, `V14`, `V15`, `V16`, `V61`, `V85`, `V86`, `V90`, `V100`; `V104` added two normalized-name
+indexes and `V105` dropped them), the catalog version (`V19`), the proposals (`V10`, `V41`), label
+scanning (`V91`, `V92`), catalog suggestions (`V107`, `V109`) and grape shares and vineyard altitude
+(`V108`).
 
 ```mermaid
 erDiagram
@@ -139,7 +142,7 @@ when it is known, with the same names in the same order as `grapes`, and
 `wines.vineyard_altitude_min_m` / `_max_m` the altitude of the wine's own vineyards
 ([database model](../../backend/data/database-model.md)).
 
-Search and label scanning add four structures, outside the diagram:
+Search, label scanning and catalog suggestions add five structures, outside the diagram:
 
 | Table or column | Content |
 |---|---|
@@ -147,5 +150,6 @@ Search and label scanning add four structures, outside the diagram:
 | `wine_image_embeddings` (`V91`) | One vector per wine whose label image Vinnot hosts: `wine_id` (primary key, `ON DELETE CASCADE`), `image_url`, `model`, `dimensions`, `scale` and `embedding` (int8 bytes); partial index `idx_wines_hosted_label_image` on `wines` |
 | `wine_label_scans` (`V92`) | Adds `barcode`, `feedback` (`CONFIRMED`, `CORRECTED` or `NOT_IN_CATALOG`), `feedback_wine_id` and `feedback_at` |
 | `wine_barcode_confirmations` (`V92`) | One confirmation per member and barcode (primary key `(barcode, user_id)`, the latest wins) with `wine_id` and `confirmed_at` |
+| `wine_catalog_suggestions` (`V107`, `V109`) | Values the Gemini research proposes for the grapes, region, country or altitude a wine lacks: `field`, `proposed_value`, `proposed_composition`, `proposed_altitude_min_m` / `_max_m`, the verified `sources`, `confidence` (`HIGH` or `MEDIUM`), `status` (`PENDING`, `APPROVED` or `REJECTED`) and the review trail; at most one pending per wine and field. A suggestion never changes the wine until the team approves it ([UC-ADM-16](../admin/use-cases/uc-adm-16-review-catalog-suggestions.md), [research](../ai/architecture.md#catalog-suggestions-for-missing-data)) |
 
 See [Database model](../../backend/data/database-model.md) and [Architecture](architecture.md#label-scan-accuracy).

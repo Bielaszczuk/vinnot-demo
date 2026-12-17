@@ -23,12 +23,12 @@ test totals count references, not files.
 | [Notifications](notifications/README.md) | 7 | 9 | 14 | 43 | 58 | 5 | 28 |
 | [Activity](activity/README.md) | 3 | 0 | 4 | 16 | 11 | 0 | 8 |
 | [Points and seals](gamification/README.md) | 4 | 8 | 9 | 24 | 24 | 15 | 17 |
-| [AI profiles and comparisons](ai/README.md) | 4 | 8 | 10 | 20 | 20 | 5 | 8 |
+| [AI profiles and comparisons](ai/README.md) | 4 | 8 | 10 | 21 | 20 | 5 | 8 |
 | [Social media marketing](marketing/README.md) | 12 | 37 | 8 | 87 | 154 | 78 | 73 |
 | [Support and public information](support/README.md) | 3 | 5 | 5 | 10 | 6 | 8 | 7 |
 | [Partners](partner/README.md) | 6 | 7 | 7 | 23 | 13 | 12 | 14 |
-| [Administration and moderation](admin/README.md) | 15 | 34 | 33 | 64 | 58 | 42 | 34 |
-| **Total** | **145** | **233** | **239** | **696** | **620** | **326** | **367** |
+| [Administration and moderation](admin/README.md) | 16 | 35 | 34 | 71 | 63 | 48 | 41 |
+| **Total** | **146** | **234** | **240** | **704** | **625** | **332** | **374** |
 
 ## Users and account
 
@@ -242,7 +242,7 @@ The module matrix is in [Testing](ai/testing.md).
 | [`UC-AI-01`](ai/use-cases/uc-ai-01-view-ai-profile.md) | RF-WEB-AI-01, RF-WEB-AI-02, RF-WEB-AI-03, RF-WEB-AI-04, RF-APK-AI-01, RF-APK-AI-02, RF-APK-AI-03, RF-APK-AI-04 | CP-AI-01, CP-AI-20, CP-AI-02, CP-AI-03, CP-AI-04, CP-AI-05 | 8 | 3 | 2 |
 | [`UC-AI-02`](ai/use-cases/uc-ai-02-compare-wines.md) | RF-WEB-AI-05, RF-WEB-AI-06, RF-APK-AI-05, RF-APK-AI-06 | CP-AI-06, CP-AI-07, CP-AI-08, CP-AI-09 | 5 | 2 | 4 |
 | [`UC-AI-03`](ai/use-cases/uc-ai-03-edit-ai-profile.md) | RF-WEB-AI-07, RF-WEB-AI-08, RF-APK-AI-07, RF-APK-AI-08, RF-APK-AI-09, RF-APK-AI-10 | CP-AI-10, CP-AI-11, CP-AI-12, CP-AI-13, CP-AI-14 | 3 | 0 | 2 |
-| [`UC-AI-04`](ai/use-cases/uc-ai-04-control-ai-cost.md) | — | CP-AI-15, CP-AI-16, CP-AI-17, CP-AI-18, CP-AI-19 | 4 | n/a | n/a |
+| [`UC-AI-04`](ai/use-cases/uc-ai-04-control-ai-cost.md) | — | CP-AI-15, CP-AI-16, CP-AI-17, CP-AI-18, CP-AI-19, CP-AI-21 | 4 | n/a | n/a |
 
 ## Social media marketing
 
@@ -307,6 +307,7 @@ The module matrix is in [Testing](admin/testing.md).
 | [`UC-ADM-13`](admin/use-cases/uc-adm-13-control-push.md) | RF-WEB-ADM-32, RF-APK-ADM-32 | CP-ADM-49, CP-ADM-50, CP-ADM-51 | 5 | 5 | 3 |
 | [`UC-ADM-14`](admin/use-cases/uc-adm-14-moderation-digest.md) | — | CP-ADM-52, CP-ADM-53, CP-ADM-54, CP-ADM-55 | 4 | n/a | n/a |
 | [`UC-ADM-15`](admin/use-cases/uc-adm-15-minimum-app-version.md) | RF-WEB-ADM-33, RF-APK-ADM-33 | CP-ADM-57, CP-ADM-58, CP-ADM-59, CP-ADM-60, CP-ADM-61, CP-ADM-62, CP-ADM-63 | 7 | 5 | 6 |
+| [`UC-ADM-16`](admin/use-cases/uc-adm-16-review-catalog-suggestions.md) | RF-WEB-ADM-35, RF-APK-ADM-34 | CP-ADM-65, CP-ADM-66, CP-ADM-67, CP-ADM-68, CP-ADM-69, CP-ADM-70, CP-ADM-71 | 5 | 6 | 7 |
 
 ## Cross-cutting requirements
 

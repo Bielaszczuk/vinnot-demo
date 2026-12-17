@@ -1,6 +1,6 @@
 # Functional requirements
 
-Functional requirements of the module, split by platform. The "Previous ID" column keeps the identifier they had in the per-platform specification.
+Functional requirements of the module, split by platform. The "Previous ID" column keeps the identifier they had in the per-platform specification. The requirements for reviewing catalog suggestions (`RF-WEB-ADM-35`, `RF-APK-ADM-34`) are in [`UC-ADM-16`](../admin/use-cases/uc-adm-16-review-catalog-suggestions.md).
 
 ## Web
 

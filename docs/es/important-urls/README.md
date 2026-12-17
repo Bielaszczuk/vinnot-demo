@@ -34,6 +34,8 @@ proyecto. Las consolas piden la cuenta de cada servicio.
 | Mercado Pago | [mercadopago.com.ar/developers/panel](https://www.mercadopago.com.ar/developers/panel) | Aplicación de cobros y credenciales |
 | Google Cloud | [console.cloud.google.com](https://console.cloud.google.com) | Claves de Google Maps e ingreso con Google |
 | OpenAI | [platform.openai.com](https://platform.openai.com) | Clave y consumo de la IA |
+| OpenAI, facturación y límites | [Facturación](https://platform.openai.com/settings/organization/billing/overview) y [límites](https://platform.openai.com/settings/organization/limits) | Saldo del crédito prepago (sin recarga automática) y límite del proyecto (USD 15) |
+| Google AI Studio | [aistudio.google.com](https://aistudio.google.com) | Claves de Gemini y saldo del crédito prepago |
 
 ## Monitoreo
 
@@ -46,12 +48,13 @@ proyecto. Las consolas piden la cuenta de cada servicio.
 
 | Recurso | Enlace |
 |---|---|
-| Repositorio (monorepo) | [github.com/Bielaszczuk/vinnot-demo](https://github.com/Bielaszczuk/vinnot-demo) |
+| Repositorio de trabajo (monorepo, privado) | [github.com/Bielaszczuk/vinnot](https://github.com/Bielaszczuk/vinnot) |
+| Copia pública del código | [github.com/Bielaszczuk/vinnot-demo](https://github.com/Bielaszczuk/vinnot-demo), actualizada desde `main` con `scripts/sync-public-demo.mjs` |
 | Código fuente de la app (APK) | [frontend-mobile/](https://github.com/Bielaszczuk/vinnot-demo/tree/main/frontend-mobile) |
 | Código fuente de la web | [frontend-react/](https://github.com/Bielaszczuk/vinnot-demo/tree/main/frontend-react) |
 | Código fuente del backend | [backend/](https://github.com/Bielaszczuk/vinnot-demo/tree/main/backend) |
-| Issues | [Issues del repositorio](https://github.com/Bielaszczuk/vinnot-demo/issues) |
-| Acciones de CI/CD | [GitHub Actions](https://github.com/Bielaszczuk/vinnot-demo/actions) |
+| Issues | [Issues del repositorio](https://github.com/Bielaszczuk/vinnot/issues) (privado) |
+| Acciones de CI/CD | [GitHub Actions](https://github.com/Bielaszczuk/vinnot/actions) (privado) |
 | Sitio de documentación | [vinnot-docs.pages.dev](https://vinnot-docs.pages.dev), con acceso restringido |
 | Diagramas en Lucidchart | [Catálogo de diagramas](../diagrams/README.md#lucidchart) |
 

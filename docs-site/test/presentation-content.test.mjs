@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -71,7 +71,7 @@ describe('deckCopy', () => {
     const en = deckCopy('en');
     assert.deepEqual(shape(en), shape(es));
     for (const text of [...strings(es), ...strings(en)]) assert.ok(text.trim().length > 0);
-    assert.notEqual(es.slides.cover.kicker, en.slides.cover.kicker);
+    assert.notEqual(es.slides.cover.tagline, en.slides.cover.tagline);
   });
 
   it('writes every slide, chapter, rubric row and documentation link', () => {
@@ -100,19 +100,47 @@ describe('fill', () => {
 });
 
 describe('FACTS', () => {
+  /** Every Markdown page under docs/<language>, recursively. */
+  const pages = language => readdirSync(join(DOCS, language), { recursive: true }).filter(file => /\.mdx?$/.test(file));
+  /** Pages of one folder of docs/es, without its README. */
+  const chapter = folder => readdirSync(join(DOCS, 'es', folder)).filter(file => /\.mdx?$/.test(file) && !file.startsWith('README'));
+
+  it('counts the documentation as it is on disk', () => {
+    for (const language of LOCALES) assert.equal(pages(language).length, FACTS.docs.pages, language);
+    const diagrams = new Set(pages('es').flatMap(file =>
+      readFileSync(join(DOCS, 'es', file), 'utf8').match(/https:\/\/images\.vinnot\.com\/docs\/diagrams\/[^\s)"'>]+/g) ?? []));
+    assert.equal(diagrams.size, FACTS.docs.diagrams);
+    assert.equal(chapter('manuals').length, FACTS.docs.manuals);
+    assert.equal(chapter('videos').length, FACTS.docs.videos);
+  });
+
+  it('names as many implemented modules in the plan as the requirements index has', () => {
+    for (const language of LOCALES) {
+      assert.match(deckCopy(language).slides.plan.inScopeDetail, new RegExp(`^${FACTS.requirements.modules} `));
+    }
+  });
+
+  it('fills the Canvas economics with the documented cost and commission', () => {
+    for (const language of LOCALES) {
+      const { costs, revenue } = deckCopy(language).slides.canvas.blocks;
+      assert.match(costs.items[0], /\{total\}/);
+      assert.match(revenue.items[0], /\{rate\}/);
+    }
+  });
+
   it('adds up the requirements as the requirements index does', () => {
     const { requirements } = FACTS;
     assert.equal(requirements.web + requirements.app, requirements.functional);
     assert.deepEqual(
       [requirements.modules, requirements.useCases, requirements.functional, requirements.testCases, requirements.nonFunctional],
-      [16, 117, 362, 497, 26],
+      [19, 146, 474, 704, 26],
     );
   });
 
   it('adds up the monthly cost to the documented total', () => {
     const total = FACTS.costs.items.reduce((sum, item) => sum + item.usd, 0);
     assert.equal(Math.round(total * 100) / 100, FACTS.costs.total);
-    assert.equal(FACTS.costs.total, 83.31);
+    assert.equal(FACTS.costs.total, 82.77);
   });
 
   it('projects costs that grow with the users', () => {
@@ -121,21 +149,46 @@ describe('FACTS', () => {
     assert.deepEqual(FACTS.scale.map(step => step.users), [1000, 5000, 10000, 50000]);
   });
 
+  it('shows for every user scale the tickets and Pro wineries that cover its cost, as documented', () => {
+    const doc = readFileSync(join(DOCS, 'es', 'business', 'capacity-and-cost-projections.md'), 'utf8');
+    for (const point of FACTS.scale) {
+      // The break-even table is the last one whose rows start with the user scale.
+      const row = doc.split('\n').filter(line => line.startsWith(`| ${point.users.toLocaleString('es-AR')} |`)).at(-1);
+      assert.ok(row, `no break-even row for ${point.users}`);
+      const cells = row.split('|').map(cell => cell.trim());
+      assert.equal(cells[3], `${point.tickets.toLocaleString('es-AR')} (${point.events} eventos)`);
+      assert.equal(Number(cells[6]), point.wineries);
+    }
+    assert.equal(FACTS.commission.proUsd, 30);
+  });
+
   it('charges the documented commission on a sample ticket', () => {
     const { ticket, rates } = FACTS.commission;
     assert.equal(ticket * rates[0] / 100, FACTS.commission.example);
     assert.deepEqual(rates, [3, 8, 12]);
   });
 
-  it('places every schedule stage between January and October 2026', () => {
-    for (const stage of FACTS.schedule.stages) {
-      assert.ok(stage.from >= 1 && stage.to <= 10 && stage.from <= stage.to, stage.key);
+  it('places every schedule stage and milestone inside the months the schedule shows', () => {
+    for (const language of LOCALES) {
+      const months = deckCopy(language).slides.timeline.months.length;
+      for (const stage of FACTS.schedule.stages) {
+        assert.ok(stage.from >= 1 && stage.to <= months && stage.from <= stage.to, stage.key);
+      }
+      for (const milestone of FACTS.schedule.milestones) {
+        assert.ok(milestone.month >= 1 && milestone.month <= months, milestone.key);
+        assert.ok(deckCopy(language).slides.timeline.milestones[milestone.key], milestone.key);
+      }
     }
   });
 
-  it('shows seals with the thresholds of the seal ladder', () => {
-    const thresholds = Object.fromEntries(TIERS.map(tier => [tier.slug, tier.threshold]));
-    for (const seal of FACTS.seals) assert.equal(seal.points, thresholds[seal.slug], seal.slug);
+  it('shows every seal of the ladder and every documented way to earn points', () => {
+    assert.equal(TIERS.length, 11);
+    const doc = readFileSync(join(DOCS, 'es', 'modules', 'gamification', 'README.md'), 'utf8');
+    const documented = Object.fromEntries([...doc.matchAll(/^\| `([A-Z_]+)` \| [^|]+ \| \+(\d+) \|/gm)].map(([, source, points]) => [source, Number(points)]));
+    for (const language of LOCALES) {
+      const actions = deckCopy(language).slides.seals.actions;
+      assert.deepEqual(Object.fromEntries(actions.map(action => [action.source, action.points])), documented, language);
+    }
   });
 
   it('has one label per schedule stage, competitor decision and demo stop in both languages', () => {

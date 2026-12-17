@@ -144,7 +144,7 @@ flowchart LR
     IN --> HANDLER["Command/Query handler"]
     HANDLER --> DOMAIN["Aggregate / VO / domain service"]
     HANDLER --> OUT["Output port"]
-    OUT --> ADAPTER["JPA / R2 / S3 / OpenAI / Maps adapter"]
+    OUT --> ADAPTER["JPA / R2 / S3 / OpenAI / Gemini / SQS / Maps adapter"]
     ADAPTER --> TECH["Database or external service"]
 
     style DOMAIN fill:#fceef2,stroke:#b51f55
@@ -152,7 +152,7 @@ flowchart LR
     style OUT fill:#f7f7f7,stroke:#555
 ```
 
-[View the full “Hexagonal slice of one module” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-system-map-48a93654a7c0.svg)
+[View the full “Hexagonal slice of one module” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-system-map-463a62559066.svg)
 
 Code dependencies point inward toward domain/application. Runtime execution may
 continue outward through a port, but handlers only know the interface.

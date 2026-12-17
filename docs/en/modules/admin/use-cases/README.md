@@ -1,6 +1,6 @@
 # Use cases
 
-Vinnot team use cases: the dashboard, catalog management (wines, wineries, events and routes), review of proposed wines, reports, publications and reviews, user management, announcements, push control, the work digest for the moderation team and the minimum app version. Each case applies to the platforms listed.
+Vinnot team use cases: the dashboard, catalog management (wines, wineries, events and routes), review of proposed wines, reports, publications and reviews, user management, announcements, push control, the work digest for the moderation team, the minimum app version and the review of the AI's catalog suggestions. Each case applies to the platforms listed.
 
 | ID | Use case | Platforms | Actors |
 |---|---|---|---|
@@ -19,6 +19,7 @@ Vinnot team use cases: the dashboard, catalog management (wines, wineries, event
 | `UC-ADM-13` | [Control pushes by type](uc-adm-13-control-push.md) | Web, APK | Administrator |
 | `UC-ADM-14` | [Notify the moderation team of new work](uc-adm-14-moderation-digest.md) | Backend only | System (scheduled jobs) |
 | `UC-ADM-15` | [Require a minimum app version](uc-adm-15-minimum-app-version.md) | Web, APK | Administrator, Visitor or signed-in user |
+| `UC-ADM-16` | [Review catalog suggestions](uc-adm-16-review-catalog-suggestions.md) | Web, APK | Moderation team (administrator or moderator) |
 
 ## Use case diagram
 
@@ -43,6 +44,7 @@ flowchart LR
     U13(["UC-ADM-13 Control pushes by type"])
     U14(["UC-ADM-14 Notify the moderation team of new work"])
     U15(["UC-ADM-15 Require a minimum app version"])
+    U16(["UC-ADM-16 Review catalog suggestions"])
     A1 --- U01
     A1 --- U02
     A1 --- U03
@@ -52,6 +54,7 @@ flowchart LR
     A1 --- U07
     A1 --- U08
     A1 --- U09
+    A1 --- U16
     A2 --- U10
     A2 --- U11
     A2 --- U12
@@ -61,7 +64,7 @@ flowchart LR
     U15 --- A4
 ```
 
-[View the full “Use cases · Use case diagram” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-admin-use-cases-readme-696c8db77d3f.svg)
+[View the full “Use cases · Use case diagram” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-admin-use-cases-readme-4160ba2c048b.svg)
 
 ## Lucidchart mapping
 
@@ -82,3 +85,4 @@ flowchart LR
 | `UC-ADM-13` | [APK UC-ADM-08](https://lucid.app/lucidchart/e095dd25-e8ac-41ba-bf5b-396e1055f217/edit) |
 | `UC-ADM-14` | None |
 | `UC-ADM-15` | None |
+| `UC-ADM-16` | None |

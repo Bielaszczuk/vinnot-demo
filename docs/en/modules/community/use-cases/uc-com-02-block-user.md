@@ -12,7 +12,7 @@
 
 ## Preconditions
 
-- The person is signed in and sees a review or a comment of someone else.
+- The person is signed in and sees a review, a comment or the public profile of someone else.
 
 ## Postconditions
 
@@ -20,7 +20,7 @@
 
 ## Main flow
 
-1. The person chooses “Block” on the review or the comment.
+1. The person chooses “Block” on the review, the comment or the public profile's three-dots menu.
 2. The client explains the effect and asks for confirmation.
 3. The client sends `PUT /community/blocks/{userId}`.
 4. The API stores the block and answers 204.

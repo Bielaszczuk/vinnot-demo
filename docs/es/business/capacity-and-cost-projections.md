@@ -3,7 +3,7 @@
 Cuántos usuarios soporta Vinnot con los planes que tiene hoy, qué límite se alcanza
 primero y qué hay que cambiar, y a qué costo, para llegar a 1.000, 5.000, 10.000 y
 50.000 usuarios. Todas las cifras de esta página son una **estimación** con precios y
-costos relevados el 29-10-2026; dependen de los [supuestos](#supuestos) y no de una
+costos relevados el 29-10-2026, y AWS según la factura de noviembre de 2026; dependen de los [supuestos](#supuestos) y no de una
 prueba de carga, que todavía no existe.
 
 Las tablas salen del mismo modelo que usa el
@@ -18,11 +18,11 @@ En esta página, «usuarios» significa usuarios activos mensuales (MAU).
 
 | Escala | ¿Alcanzan los planes de hoy? | Qué cambia | USD por mes | USD por año |
 |---|---|---|---:|---:|
-| Hoy | Sí | — | 83,31 (medido) | 999,74 a 1.066,94 |
-| 1.000 | Sí | Nada | 80,68 | 968,16 |
-| 5.000 | No | Expo Starter, host t3a.medium y subir el tope de IA | 124,71 | 1.496,52 |
-| 10.000 | No | Lo mismo que en 5.000, con más uso | 153,21 | 1.838,52 |
-| 50.000 | No | Dos hosts detrás de un balanceador, base RDS Multi-AZ, caché compartida, CloudFront Pro, Workers Paid y mapas web pagos | 716,89 | 8.602,68 |
+| Hoy | Sí | — | 82,77 (medido) | 993,26 a 1.144,46 |
+| 1.000 | Sí | Nada | 82,80 | 993,60 |
+| 5.000 | No | Expo Starter, host t3a.medium y subir el tope de IA | 126,83 | 1.521,96 |
+| 10.000 | No | Lo mismo que en 5.000, con más uso | 155,33 | 1.863,96 |
+| 50.000 | No | Dos hosts detrás de un balanceador, base RDS Multi-AZ, caché compartida, CloudFront Pro, Workers Paid y mapas web pagos | 719,01 | 8.628,12 |
 
 - **Hoy, sin contratar nada nuevo:** unos **1.000 a 1.400 usuarios activos mensuales**,
   es decir, unos 200 a 290 usuarios por día.
@@ -134,8 +134,9 @@ funcionando con la versión que ya tiene.
 
 ## Escenarios de 1.000 a 50.000 usuarios
 
-Plan necesario por servicio y su costo en USD por mes. El modelo supone que ya se borró
-la instancia RDS sobrante ([oportunidades de ahorro](costs.md#oportunidades-de-ahorro)).
+Plan necesario por servicio y su costo en USD por mes. La instancia RDS de desarrollo se
+eliminó el 03-12-2026, así que el modelo no la incluye
+([oportunidades de ahorro](costs.md#oportunidades-de-ahorro)).
 
 | Servicio | 1.000 | 5.000 | 10.000 | 50.000 |
 |---|---|---|---|---|
@@ -149,9 +150,9 @@ la instancia RDS sobrante ([oportunidades de ahorro](costs.md#oportunidades-de-a
 | Email (SES) | 2.000 emails: 0,20 | 10.000 emails: 1,00 | 20.000 emails: 2,00 | 100.000 emails: 10,00 |
 | Mapas en la web | 600 cargas, gratis: 0 | 3.000 cargas, gratis: 0 | 6.000 cargas, gratis: 0 | 30.000 cargas, 20.000 pagas: 140,00 |
 | CI (GitHub Actions) | 33,05 | 33,05 | 33,05 | 33,05 |
-| Fijos (desarrollo, otros AWS, Apple, dominio) | 25,50 | 25,50 | 25,50 | 25,50 |
-| **Total por mes** | **80,68** | **124,71** | **153,21** | **716,89** |
-| **Total por año** | **968,16** | **1.496,52** | **1.838,52** | **8.602,68** |
+| Fijos (desarrollo, otros AWS, Apple, dominio) | 27,62 | 27,62 | 27,62 | 27,62 |
+| **Total por mes** | **82,80** | **126,83** | **155,33** | **719,01** |
+| **Total por año** | **993,60** | **1.521,96** | **1.863,96** | **8.628,12** |
 
 ### Cómo se calcula cada costo
 
@@ -163,10 +164,10 @@ la instancia RDS sobrante ([oportunidades de ahorro](costs.md#oportunidades-de-a
 | RDS db.t4g.medium Multi-AZ | 94,17 + 50 GB × 0,23 = 105,67 |
 | Expo Starter | 19 + 0,005 × (usuarios de la app − 3.000); a 50.000 usuarios, 35.000 usan la app: 19 + 0,005 × 32.000 = 179,00 |
 | Mapas en la web | (cargas − 10.000) / 1.000 × 7 |
-| Fijos | Desarrollo 14,65 (t3a.small unas 517 horas: 9,72; 16 GB: 1,28; IPv4: 3,65) + otros AWS 1,67 (Secrets Manager, ECR, CloudWatch y S3) + Apple 8,25 + dominio 0,93 (USD 11,17 ÷ 12) |
+| Fijos | Desarrollo 14,65 (t3a.small unas 517 horas: 9,72; 16 GB: 1,28; IPv4: 3,65) + otros AWS 3,79 (S3, ECR, Secrets Manager y CloudWatch, según la factura de noviembre de 2026) + Apple 8,25 + dominio 0,93 (USD 11,17 ÷ 12) = 27,62 |
 
-A 1.000 usuarios el modelo da menos que el costo de hoy (80,68 frente a 83,31) porque
-supone borrada la instancia RDS sobrante. GitHub Actions no crece con los usuarios: crece
+A 1.000 usuarios el modelo da casi lo mismo que el costo de hoy (82,80 frente a 82,77):
+ninguno de los dos incluye la instancia RDS, eliminada el 03-12-2026. GitHub Actions no crece con los usuarios: crece
 con el trabajo de desarrollo, así que se mantiene constante.
 
 ### Qué cambia en cada escala
@@ -221,23 +222,23 @@ Supuestos editables en el [simulador de ingresos](revenue-simulator.mdx):
 - tipo de cambio: ARS 1.450 por USD (supuesto, no cotización);
 - 30 entradas por evento;
 - comisión por entrada: USD 0,41 al 3 %, USD 1,10 al 8 % y USD 1,66 al 12 %;
-- neto por bodega Pro: USD 17 con tienda al 15 % y USD 14 con tienda al 30 %
+- neto por bodega Pro (USD 30 por mes): USD 25,50 con tienda al 15 % y USD 21 con tienda al 30 %
   ([Monetización y planes](monetization.md#economía-de-las-tiendas)).
 
 | Escala | USD por mes | Entradas al 3 % | Entradas al 8 % | Entradas al 12 % | Bodegas Pro (15 %) | Bodegas Pro (30 %) |
 |---|---:|---:|---:|---:|---:|---:|
-| Hoy | 83,31 | 202 (7 eventos) | 76 (3 eventos) | 51 (2 eventos) | 5 | 6 |
-| 1.000 | 80,68 | 195 (7 eventos) | 74 (3 eventos) | 49 (2 eventos) | 5 | 6 |
-| 5.000 | 124,71 | 302 (11 eventos) | 114 (4 eventos) | 76 (3 eventos) | 8 | 9 |
-| 10.000 | 153,21 | 371 (13 eventos) | 139 (5 eventos) | 93 (4 eventos) | 10 | 11 |
-| 50.000 | 716,89 | 1.733 (58 eventos) | 650 (22 eventos) | 434 (15 eventos) | 43 | 52 |
+| Hoy | 82,77 | 201 (7 eventos) | 76 (3 eventos) | 51 (2 eventos) | 4 | 4 |
+| 1.000 | 82,80 | 201 (7 eventos) | 76 (3 eventos) | 51 (2 eventos) | 4 | 4 |
+| 5.000 | 126,83 | 307 (11 eventos) | 115 (4 eventos) | 77 (3 eventos) | 5 | 7 |
+| 10.000 | 155,33 | 376 (13 eventos) | 141 (5 eventos) | 94 (4 eventos) | 7 | 8 |
+| 50.000 | 719,01 | 1.738 (58 eventos) | 652 (22 eventos) | 435 (15 eventos) | 29 | 35 |
 
 Cómo leerla:
 
 - Pasar del 3 % al 12 % reduce a la cuarta parte las entradas necesarias para cubrir
   los costos.
 - Las fuentes se suman. Por ejemplo, a 10.000 usuarios, cuatro eventos de 30 entradas
-  al 8 % dejan USD 132,41; faltan USD 20,80, que cubren 2 bodegas Pro.
+  al 8 % dejan USD 132,41; faltan USD 22,92, que cubre 1 bodega Pro.
 - La comisión se cobra en pesos y los costos se pagan en dólares: una devaluación sin
   ajuste de precios de las entradas reduce el ingreso en dólares.
 - La tarifa de Mercado Pago la paga el vendedor y no reduce la comisión de Vinnot.

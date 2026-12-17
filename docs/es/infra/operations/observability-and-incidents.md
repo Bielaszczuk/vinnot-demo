@@ -43,7 +43,7 @@ usuario, ruta, vino, request o excepción a CloudWatch.
 | ResourcesHealthy | memoria disponible menor a 256 MiB; disco libre menor a 3 GiB; container sobre 90 %; conexiones PostgreSQL sobre 80 %; pool sin métricas, espera o timeout | memoria, disco, conexiones y pool |
 | BackupHealthy | copia no comprobable/cifrada, antigüedad mayor a 30 h, fallo de servicio o timer inactivo | timer, servicio, marcador y HEAD S3 |
 | EffectsHealthy | tarea con 10 intentos agotados; siguiente intento vencido hace más de 30 min; fallo transaccional de email | metadatos del outbox y SES |
-| AiHealthy | error/timeout/429/cuota del proveedor; fallo de admisión; gasto reservado más consumido sobre 80 % de USD 8; reserva pendiente/desconocida mayor a 1 h | contador por causa y ledger |
+| AiHealthy | error/timeout/429/cuota del proveedor; fallo de admisión; gasto reservado más consumido sobre 80 % de USD 8 (umbral del collector; ver la deuda conocida debajo); reserva pendiente/desconocida mayor a 1 h | contador por causa y ledger |
 | EdgeHealthy | fallo de sondeo independiente, ausencia de publicación o respuesta incompatible con el modo | DNS, certificado y acceso externo |
 | EC2 StatusCheckFailed | fallo de sistema/instancia | estado EC2 y eventos del host |
 | EC2 CPUCreditBalance | menos de 12 créditos durante tres períodos | carga sostenida y créditos en modo Standard |
@@ -55,6 +55,15 @@ al llenado; el margen de RAM reserva capacidad para host/proxy y operaciones. Lo
 12 créditos representan aproximadamente seis minutos a dos vCPU completamente
 ocupadas, antes de considerar créditos nuevos. Ajustar umbrales requiere medición
 y revisión; no habilitar Unlimited ni aumentar instancias como reacción automática.
+
+**Deuda conocida: umbral de IA desalineado.** El tope productivo de IA es USD 15
+(`AI_MONTHLY_LIMIT_USD`, que toma `PROD_AI_MONTHLY_LIMIT_USD` en
+[`compose.production.yml`](../../../../infra/aws-low-cost/compose.production.yml)), pero
+`validate_config` en
+[`collector.py`](../../../../infra/aws-low-cost/monitoring/collector.py) todavía exige
+`ai_monthly_limit_usd == 8`. Por eso la alarma de presupuesto de `AiHealthy` se dispara al
+80 % de USD 8 (USD 6,40), antes de que la aplicación llegue a su tope real. Está pendiente
+alinear el collector, `config.example.json` y sus pruebas con el tope de USD 15.
 
 CloudWatch evalúa períodos de 300 s, normalmente dos incumplimientos de tres;
 créditos exige tres de tres. IA, efectos y SES notifican con un período. Una señal
@@ -161,7 +170,7 @@ un timestamp para conseguir verde.
 6. Para IA: conservar ledger y cachés, revisar causa y reservas. El corte
    `AI_PAID_CALLS_ENABLED=false` y los límites de recursos existentes frenan nuevas llamadas;
    aplicarlo mediante el procedimiento controlado de configuración. No borrar
-   reservas ni aumentar USD 8 productivos para apagar una alerta. El ledger no mide
+   reservas ni aumentar el tope productivo de USD 15 para apagar una alerta. El ledger no mide
    llamadas hechas fuera de la aplicación con la misma clave.
 7. Para correo: distinguir las solicitudes rechazadas por SES de los rebotes,
    las quejas y las entregas ambiguas.
@@ -258,8 +267,8 @@ SES evalúa tres métricas). No crea instancias, balanceadores, NAT, dashboards 
 ni almacenamiento de logs de aplicación central. Revisar franquicias y precios de
 [CloudWatch](https://aws.amazon.com/cloudwatch/pricing/),
 [Lambda](https://aws.amazon.com/lambda/pricing/) y [SNS](https://aws.amazon.com/sns/pricing/)
-al aplicar. El presupuesto AWS existente se reutiliza; es una alerta y no un corte
-ni una factura máxima garantizada. Las estimaciones y el consumo observado se
+al aplicar. El AWS Budget existente, de USD 45 por mes, se reutiliza; es una alerta y no
+un corte ni una factura máxima garantizada. Las estimaciones y el consumo observado se
 mantienen en el registro privado.
 
 ## Pruebas y trazabilidad

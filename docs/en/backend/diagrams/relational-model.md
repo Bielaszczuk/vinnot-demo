@@ -2,7 +2,7 @@
 
 ## Notation and scope
 
-This ERD describes the accumulated Flyway V1–V105 schema. It selects columns
+This ERD describes the accumulated Flyway V1–V111 schema. It selects columns
 relevant to identity, relationships, and invariants; the full attribute overview
 is in the [data model](../data/database-model.md) and migrations. It is not a JPA
 class diagram.
@@ -111,6 +111,11 @@ erDiagram
   uuid id PK
   uuid country_id FK
   varchar name
+  integer average_altitude_m "NULL"
+  integer altitude_min_m "NULL"
+  integer altitude_max_m "NULL"
+  integer altitude_typical_m "NULL"
+  jsonb altitude_sources "NULL"
  }
  WINERIES {
   uuid id PK
@@ -130,6 +135,9 @@ erDiagram
   integer vintage "NULL"
   varchar wine_type
   jsonb grapes "NULL"
+  jsonb grape_composition "NULL"
+  integer vineyard_altitude_min_m "NULL"
+  integer vineyard_altitude_max_m "NULL"
   boolean is_active
   numeric rating_average
   integer rating_count
@@ -150,9 +158,9 @@ erDiagram
  WINES ||--o| WINE_CATALOG_SEARCH : wine_id
 ```
 
-[View the full “Geography and catalog” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-relational-model-db8bbc28fc03.svg)
+[View the full “Geography and catalog” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-relational-model-8970d414f527.svg)
 
-`regions(name, country_id)` is unique. Deleting a country cascades to its regions; wine/winery geography, wine-to-winery, and wine-to-creator references become NULL. The read model cascades with its wine. The FK allows zero or one projection per wine; backfill and triggers maintain one row per wine during ordinary writes. `wine_type` and JSONB grapes are not catalog FKs.
+`regions(name, country_id)` is unique. Deleting a country cascades to its regions; wine/winery geography, wine-to-winery, and wine-to-creator references become NULL. The read model cascades with its wine. The FK allows zero or one projection per wine; backfill and triggers maintain one row per wine during ordinary writes. `wine_type` and JSONB grapes are not catalog FKs. `grape_composition` (V108) is a JSON array of `{grape, percent}` with the same names and order as `grapes`; the wine's vineyard altitude requires both ends or neither, within 0–6000 m, with min ≤ max. In `regions`, `average_altitude_m` (V106) and `altitude_min_m`, `altitude_max_m`, `altitude_typical_m` (V110) accept 0–6000 m; the range requires both ends or neither, and the typical altitude lies between them. `altitude_sources` stores the range's sources.
 
 ## Community and cellar
 
@@ -333,6 +341,21 @@ erDiagram
   varchar language
   jsonb comparison_json
  }
+ WINE_CATALOG_SUGGESTIONS {
+  uuid id PK
+  uuid wine_id FK
+  uuid reviewed_by FK "NULL"
+  varchar field
+  varchar proposed_value
+  varchar confidence "NULL"
+  varchar status
+  jsonb sources
+  jsonb proposed_composition "NULL"
+  integer proposed_altitude_min_m "NULL"
+  integer proposed_altitude_max_m "NULL"
+  timestamptz created_at
+  timestamptz reviewed_at "NULL"
+ }
  USERS ||--o{ WINE_SUBMISSIONS : submitted_by
  USERS |o--o{ WINE_SUBMISSIONS : reviewed_by
  WINES |o--o{ WINE_SUBMISSIONS : matched_wine_id
@@ -343,11 +366,13 @@ erDiagram
  WINES ||--o{ WINE_AI_PROFILES : wine_id
  WINES ||--o{ WINE_COMPARISONS : wine_a_id
  WINES ||--o{ WINE_COMPARISONS : wine_b_id
+ WINES ||--o{ WINE_CATALOG_SUGGESTIONS : wine_id
+ USERS |o--o{ WINE_CATALOG_SUGGESTIONS : reviewed_by
 ```
 
-[View the full “Submissions and generated content” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-relational-model-5a99d81b2c69.svg)
+[View the full “Submissions and generated content” diagram](https://images.vinnot.com/docs/diagrams/v1/en/backend-diagrams-relational-model-3168879181ad.svg)
 
-Submission author uses CASCADE; reviewer and resulting wines use SET NULL. V41 adds catalog country, region, and winery, also SET NULL, and `proposed_grapes`, the grapes missing from `grape_types`. Confidence accepts NULL or [0,1]. Profile is unique by `(wine_id, language)` and comparison by `(wine_a_id, wine_b_id, language)`; their FKs use CASCADE. The application canonicalizes the pair before persistence. Lease `owner_id` identifies the coordinated execution, not a user FK. A lease row contains neither the AI result nor image bytes.
+Submission author uses CASCADE; reviewer and resulting wines use SET NULL. V41 adds catalog country, region, and winery, also SET NULL, and `proposed_grapes`, the grapes missing from `grape_types`. Confidence accepts NULL or [0,1]. Profile is unique by `(wine_id, language)` and comparison by `(wine_a_id, wine_b_id, language)`; their FKs use CASCADE. The application canonicalizes the pair before persistence. Lease `owner_id` identifies the coordinated execution, not a user FK. A lease row contains neither the AI result nor image bytes. Catalog suggestions (V107, V109) cascade with their wine and set the reviewer to NULL; `field` accepts `GRAPES`, `REGION`, `COUNTRY` and `ALTITUDE`, `status` accepts `PENDING`, `APPROVED` and `REJECTED`, and at most one pending suggestion exists per `(wine_id, field)`. A suggestion never changes the catalog by itself.
 
 ### Coordination without a user relationship
 
@@ -465,6 +490,12 @@ columns and JSONB grape lists do not reference them through FKs.
 - V102: partial winery founding-year indexes for the admin sort.
 - V103: wine rating aggregates V96 did not select recomputed (data only).
 - V104: name indexes for a withdrawn search order; V105 drops them (no net schema change).
+- V106: average vineyard altitude per region (`average_altitude_m`), seeded for regions with a cited average.
+- V107: AI catalog suggestions (`wine_catalog_suggestions`) for missing grapes, region or country, subject to review.
+- V108: grape composition with shares (`grape_composition`) and the wine's vineyard altitude range.
+- V109: verified suggestions with sources (`sources`), proposed composition and altitude, and the `ALTITUDE` field; drops pending suggestions without a source.
+- V110: vineyard altitude range per region (lowest, highest, typical and sources).
+- V111: reviewed altitude ranges for 425 regions, applied by production region id (data only).
 
 Sources: `backend/src/main/resources/db/migration/`. SQL indexes and budgets
 are covered in [query performance](../data/query-performance.md). Code dependency

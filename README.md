@@ -147,6 +147,7 @@ Flyway uses a consolidated development baseline:
 | `V85`–`V89` | Staff fuzzy and filtered wine search indexes, follows, bio and cellar visibility, taste quiz and palate adjustments. |
 | `V90`–`V93` | Accent-insensitive catalog search, label image embeddings, scan feedback and barcodes, catalog quality reports. |
 | `V94`–`V103` | Plain social pillar briefs, Madagascar country name, wine rating recompute, member review and cellar freshness indexes, organizer note codes, social post rejection detail, wine price and ranking page indexes, wine submission decision reason codes, staff winery founding-year order indexes, recompute of the wine ratings V96 missed. |
+| `V104`–`V111` | Normalized wine and winery name indexes (added in V104, dropped in V105), region average altitude (V106), AI catalog suggestions and their verified sources (V107, V109), wine grape composition and vineyard altitude (V108), region altitude ranges (V110) and their reviewed seed (V111). |
 
 V26 introduced publication states; current application code publishes new
 reviews and comments as `APPROVED`. Editing a legacy pending or rejected review

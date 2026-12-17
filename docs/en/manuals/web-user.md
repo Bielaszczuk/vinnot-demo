@@ -177,7 +177,7 @@ A wine's page shows its details, its taste profile and its reviews, and from the
 ![Screenshot: wine page](./img/web-user/wine-detail.webp)
 
 1. Open a wine from the catalog, the home page or another section.
-2. Check the description, the winery and origin, the grapes, the alcohol, the rating and the "Taste profile".
+2. Check the description, the winery and origin, the grapes, the alcohol, the rating and the "Taste profile". If the wine has its vineyard altitude set, "Vineyard altitude" also appears.
 3. From the page you can go to the winery, "Compare", "Share" or "Add to Cellar".
 4. The winery page shows its logo, location on a map, founding year, description, contact details and "Wines from this winery".
 

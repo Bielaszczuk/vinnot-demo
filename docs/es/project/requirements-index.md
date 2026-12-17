@@ -51,12 +51,12 @@ resumen de la [Matriz de trazabilidad](../modules/traceability.md).
 | [Notificaciones](../modules/notifications/README.md) | `NOT` | [7](../modules/notifications/use-cases/README.md) | 9 | 14 | 23 | [43](../modules/notifications/testing.md) | [Requisitos](../modules/notifications/requirements.md) |
 | [Actividad](../modules/activity/README.md) | `ACT` | [3](../modules/activity/use-cases/README.md) | 0 | 4 | 4 | [16](../modules/activity/testing.md) | [Requisitos](../modules/activity/requirements.md) |
 | [Puntos y sellos](../modules/gamification/README.md) | `GAM` | [4](../modules/gamification/use-cases/README.md) | 8 | 9 | 17 | [24](../modules/gamification/testing.md) | [Requisitos](../modules/gamification/requirements.md) |
-| [Perfiles y comparaciones IA](../modules/ai/README.md) | `AI` | [4](../modules/ai/use-cases/README.md) | 8 | 10 | 18 | [20](../modules/ai/testing.md) | [Requisitos](../modules/ai/requirements.md) |
+| [Perfiles y comparaciones IA](../modules/ai/README.md) | `AI` | [4](../modules/ai/use-cases/README.md) | 8 | 10 | 18 | [21](../modules/ai/testing.md) | [Requisitos](../modules/ai/requirements.md) |
 | [Marketing en redes](../modules/marketing/README.md) | `MKT` | [12](../modules/marketing/use-cases/README.md) | 37 | 8 | 45 | [87](../modules/marketing/testing.md) | [Requisitos](../modules/marketing/requirements.md) |
 | [Soporte e información pública](../modules/support/README.md) | `SUP` | [3](../modules/support/use-cases/README.md) | 5 | 5 | 10 | [10](../modules/support/testing.md) | [Requisitos](../modules/support/requirements.md) |
 | [Partners](../modules/partner/README.md) | `PAR` | [6](../modules/partner/use-cases/README.md) | 7 | 7 | 14 | [23](../modules/partner/testing.md) | [Requisitos](../modules/partner/requirements.md) |
-| [Administración y moderación](../modules/admin/README.md) | `ADM` | [15](../modules/admin/use-cases/README.md) | 34 | 33 | 67 | [64](../modules/admin/testing.md) | [Requisitos](../modules/admin/requirements.md) |
-| **Total** | | **145** | **233** | **239** | **472** | **696** | |
+| [Administración y moderación](../modules/admin/README.md) | `ADM` | [16](../modules/admin/use-cases/README.md) | 35 | 34 | 69 | [71](../modules/admin/testing.md) | [Requisitos](../modules/admin/requirements.md) |
+| **Total** | | **146** | **234** | **240** | **474** | **704** | |
 
 Los 19 módulos tienen su propia página de requisitos. Actividad no tiene requisitos web: sus señales
 las registra la app, y su lectura es parte de las sugerencias personalizadas de

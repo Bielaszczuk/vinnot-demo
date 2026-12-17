@@ -13,11 +13,13 @@ operativo local, fuera de los procesos de Vinnot, y usa sólo la biblioteca est�
 2. Ejecutar `research` (retoma al reejecutar y se detiene en el presupuesto diario).
 3. Copiar el CSV de revisión, revisar filas y escribir `yes` en `approved` en cada fila a sembrar.
 4. Ejecutar `to-sql` sobre la copia revisada y pegar la salida en una migración nueva.
+   `V<next>` es el número siguiente a la última migración; la primera carga revisada fue
+   `V111__seed_region_altitude_ranges.sql`.
 
 ```bash
 export PYTHONPATH=scripts/region-altitude/src
 python3 -m region_altitude research --input regions.csv --output altitude-review.csv
-python3 -m region_altitude to-sql --input altitude-reviewed.csv --output V200__region_altitude_ranges.sql
+python3 -m region_altitude to-sql --input altitude-reviewed.csv --output V<next>__region_altitude_ranges.sql
 ```
 
 Conservar CSV, estado y clave fuera de Git, en una carpeta con permisos 0700.

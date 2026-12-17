@@ -26,6 +26,7 @@ Casos de prueba del módulo: uno por el flujo principal de cada caso de uso y un
 | `CP-AI-17` | [`UC-AI-04`](use-cases/uc-ai-04-control-ai-cost.md) | Flujo principal → 2a. No hay lugar libre | Se rechaza con 503. |
 | `CP-AI-18` | [`UC-AI-04`](use-cases/uc-ai-04-control-ai-cost.md) | Flujo principal → 3a. El presupuesto no alcanza | Se rechaza con 503. |
 | `CP-AI-19` | [`UC-AI-04`](use-cases/uc-ai-04-control-ai-cost.md) | Flujo principal → 4a. No se sabe si la llamada se cobró | El costo queda reservado como desconocido. |
+| `CP-AI-21` | [`UC-AI-04`](use-cases/uc-ai-04-control-ai-cost.md) | Flujo principal → 2b. Una llamada de baja prioridad encuentra ocupado su carril | Falla enseguida sin esperar y sin tomar un lugar de los perfiles, las comparaciones o los escaneos; la búsqueda se omite. |
 
 ## Matriz de trazabilidad
 
@@ -34,6 +35,6 @@ Casos de prueba del módulo: uno por el flujo principal de cada caso de uso y un
 | [`UC-AI-01`](use-cases/uc-ai-01-view-ai-profile.md) | RF-WEB-AI-01, RF-WEB-AI-02, RF-WEB-AI-03, RF-WEB-AI-04, RF-APK-AI-01, RF-APK-AI-02, RF-APK-AI-03, RF-APK-AI-04 | CP-AI-01, CP-AI-20, CP-AI-02, CP-AI-03, CP-AI-04, CP-AI-05 | 8 | 3 | 2 |
 | [`UC-AI-02`](use-cases/uc-ai-02-compare-wines.md) | RF-WEB-AI-05, RF-WEB-AI-06, RF-APK-AI-05, RF-APK-AI-06 | CP-AI-06, CP-AI-07, CP-AI-08, CP-AI-09 | 5 | 2 | 4 |
 | [`UC-AI-03`](use-cases/uc-ai-03-edit-ai-profile.md) | RF-WEB-AI-07, RF-WEB-AI-08, RF-APK-AI-07, RF-APK-AI-08, RF-APK-AI-09, RF-APK-AI-10 | CP-AI-10, CP-AI-11, CP-AI-12, CP-AI-13, CP-AI-14 | 3 | 0 | 2 |
-| [`UC-AI-04`](use-cases/uc-ai-04-control-ai-cost.md) | — | CP-AI-15, CP-AI-16, CP-AI-17, CP-AI-18, CP-AI-19 | 4 | n/a | n/a |
+| [`UC-AI-04`](use-cases/uc-ai-04-control-ai-cost.md) | — | CP-AI-15, CP-AI-16, CP-AI-17, CP-AI-18, CP-AI-19, CP-AI-21 | 4 | n/a | n/a |
 
 Las columnas Backend, Web y App cuentan los archivos de test que ejercen el caso; el detalle está en cada caso de uso. «n/a» indica que el caso no aplica a esa plataforma.

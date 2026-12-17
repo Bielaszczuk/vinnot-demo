@@ -1,6 +1,6 @@
 # Casos de uso
 
-Casos de uso de IA: ver o generar el perfil de sommelier de un vino, comparar dos vinos, editar o regenerar un perfil desde el equipo, y controlar el costo de las llamadas a IA. Cada caso vale para las plataformas indicadas.
+Casos de uso de IA: ver o generar el perfil de sommelier de un vino, comparar dos vinos, editar o regenerar un perfil desde el equipo, y controlar el costo de las llamadas a IA. Cada caso vale para las plataformas indicadas. La revisión de las sugerencias de catálogo que propone la investigación con Gemini es [`UC-ADM-16`](../../admin/use-cases/uc-adm-16-review-catalog-suggestions.md), en Administración.
 
 | ID | Caso de uso | Plataformas | Actores |
 |---|---|---|---|

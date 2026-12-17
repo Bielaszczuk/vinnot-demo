@@ -13,9 +13,9 @@ and transfer may increase it.
 - Elastic IP for the API.
 - S3 for web, uploads, and backups; ECR for images.
 - Secrets Manager and SSM.
-- The runtime uses EC2/Compose, with no RDS, ECS or ALB in its service path.
-  Inventory any remaining resources from an earlier topology and confirm they
-  are inactive and not incurring unnecessary charges.
+- The runtime uses EC2/Compose, with no RDS, ECS or ALB. No resources from the
+  earlier topology remain: the last RDS instance, `vinnot-dev-postgres`, was
+  deleted with all its snapshots on 2026-12-03.
 - Automatic window: stop at 02:00 and start at 09:00 Argentina time.
 
 ## Operations
@@ -82,7 +82,8 @@ existence does not prove recoverability.
 ## Guardrails
 
 - Do not reduce the host below the size validated for JVM + PostgreSQL.
-- Keep the stop window and budget alert.
+- Keep the stop window and the AWS Budget of USD 45 per month. It is an alert, not a
+  hard stop: AWS notifies when the amount is exceeded but stops no resource.
 - Keep ECR lifecycle and backup retention.
 - Keep disk headroom on the host: deployment only prunes old backend images.
 - Avoid active NAT Gateway, ALB, or RDS in this profile.

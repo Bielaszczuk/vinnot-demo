@@ -2,8 +2,8 @@
 
 How many users Vinnot supports with the plans it has today, which limit it hits first,
 and what must change, and at what cost, to reach 1,000, 5,000, 10,000 and 50,000 users.
-Every figure on this page is an **estimate** with prices and costs read on 2026-10-29;
-it depends on the [assumptions](#assumptions), not on a load test, which does not exist
+Every figure on this page is an **estimate** with prices and costs read on 2026-10-29,
+and AWS per the November 2026 bill; it depends on the [assumptions](#assumptions), not on a load test, which does not exist
 yet.
 
 The tables come from the same model as the
@@ -18,11 +18,11 @@ On this page, "users" means monthly active users (MAU).
 
 | Scale | Do today's plans hold? | What changes | USD per month | USD per year |
 |---|---|---|---:|---:|
-| Today | Yes | — | 83.31 (measured) | 999.74 to 1,066.94 |
-| 1,000 | Yes | Nothing | 80.68 | 968.16 |
-| 5,000 | No | Expo Starter, a t3a.medium host and a higher AI cap | 124.71 | 1,496.52 |
-| 10,000 | No | Same as at 5,000, with more usage | 153.21 | 1,838.52 |
-| 50,000 | No | Two hosts behind a load balancer, an RDS Multi-AZ database, a shared cache, CloudFront Pro, Workers Paid and paid web maps | 716.89 | 8,602.68 |
+| Today | Yes | — | 82.77 (measured) | 993.26 to 1,144.46 |
+| 1,000 | Yes | Nothing | 82.80 | 993.60 |
+| 5,000 | No | Expo Starter, a t3a.medium host and a higher AI cap | 126.83 | 1,521.96 |
+| 10,000 | No | Same as at 5,000, with more usage | 155.33 | 1,863.96 |
+| 50,000 | No | Two hosts behind a load balancer, an RDS Multi-AZ database, a shared cache, CloudFront Pro, Workers Paid and paid web maps | 719.01 | 8,628.12 |
 
 - **Today, without buying anything new:** about **1,000 to 1,400 monthly active users**,
   that is, about 200 to 290 users per day.
@@ -132,8 +132,9 @@ Above 1,000 update users, Expo requires a paid plan. The limit affects over-the-
 
 ## Scenarios from 1,000 to 50,000 users
 
-Plan needed per service and its cost in USD per month. The model assumes the leftover
-RDS instance has already been deleted ([savings opportunities](costs.md#savings-opportunities)).
+Plan needed per service and its cost in USD per month. The development RDS instance was
+deleted on 2026-12-03, so the model does not include it
+([savings opportunities](costs.md#savings-opportunities)).
 
 | Service | 1,000 | 5,000 | 10,000 | 50,000 |
 |---|---|---|---|---|
@@ -147,9 +148,9 @@ RDS instance has already been deleted ([savings opportunities](costs.md#savings-
 | Email (SES) | 2,000 emails: 0.20 | 10,000 emails: 1.00 | 20,000 emails: 2.00 | 100,000 emails: 10.00 |
 | Maps on the web | 600 loads, free: 0 | 3,000 loads, free: 0 | 6,000 loads, free: 0 | 30,000 loads, 20,000 paid: 140.00 |
 | CI (GitHub Actions) | 33.05 | 33.05 | 33.05 | 33.05 |
-| Fixed (development, other AWS, Apple, domain) | 25.50 | 25.50 | 25.50 | 25.50 |
-| **Total per month** | **80.68** | **124.71** | **153.21** | **716.89** |
-| **Total per year** | **968.16** | **1,496.52** | **1,838.52** | **8,602.68** |
+| Fixed (development, other AWS, Apple, domain) | 27.62 | 27.62 | 27.62 | 27.62 |
+| **Total per month** | **82.80** | **126.83** | **155.33** | **719.01** |
+| **Total per year** | **993.60** | **1,521.96** | **1,863.96** | **8,628.12** |
 
 ### How each cost is calculated
 
@@ -161,10 +162,10 @@ RDS instance has already been deleted ([savings opportunities](costs.md#savings-
 | RDS db.t4g.medium Multi-AZ | 94.17 + 50 GB × 0.23 = 105.67 |
 | Expo Starter | 19 + 0.005 × (app users − 3,000); at 50,000 users, 35,000 use the app: 19 + 0.005 × 32,000 = 179.00 |
 | Maps on the web | (loads − 10,000) / 1,000 × 7 |
-| Fixed | Development 14.65 (t3a.small for about 517 hours: 9.72; 16 GB: 1.28; IPv4: 3.65) + other AWS 1.67 (Secrets Manager, ECR, CloudWatch and S3) + Apple 8.25 + domain 0.93 (USD 11.17 ÷ 12) |
+| Fixed | Development 14.65 (t3a.small for about 517 hours: 9.72; 16 GB: 1.28; IPv4: 3.65) + other AWS 3.79 (S3, ECR, Secrets Manager and CloudWatch, per the November 2026 bill) + Apple 8.25 + domain 0.93 (USD 11.17 ÷ 12) = 27.62 |
 
-At 1,000 users the model comes out below today's cost (80.68 against 83.31) because it
-assumes the leftover RDS instance is gone. GitHub Actions does not grow with users: it
+At 1,000 users the model comes out almost equal to today's cost (82.80 against 82.77):
+neither includes the RDS instance, deleted on 2026-12-03. GitHub Actions does not grow with users: it
 grows with development work, so it stays constant.
 
 ### What changes at each scale
@@ -219,22 +220,22 @@ Assumptions you can edit in the [revenue simulator](revenue-simulator.mdx):
 - exchange rate: ARS 1,450 per USD (an assumption, not a quote);
 - 30 tickets per event;
 - commission per ticket: USD 0.41 at 3%, USD 1.10 at 8% and USD 1.66 at 12%;
-- net per Pro winery: USD 17 with a 15% store fee and USD 14 with 30%
+- net per Pro winery (USD 30 per month): USD 25.50 with a 15% store fee and USD 21 with 30%
   ([Monetization and plans](monetization.md#store-economics)).
 
 | Scale | USD per month | Tickets at 3% | Tickets at 8% | Tickets at 12% | Pro wineries (15%) | Pro wineries (30%) |
 |---|---:|---:|---:|---:|---:|---:|
-| Today | 83.31 | 202 (7 events) | 76 (3 events) | 51 (2 events) | 5 | 6 |
-| 1,000 | 80.68 | 195 (7 events) | 74 (3 events) | 49 (2 events) | 5 | 6 |
-| 5,000 | 124.71 | 302 (11 events) | 114 (4 events) | 76 (3 events) | 8 | 9 |
-| 10,000 | 153.21 | 371 (13 events) | 139 (5 events) | 93 (4 events) | 10 | 11 |
-| 50,000 | 716.89 | 1,733 (58 events) | 650 (22 events) | 434 (15 events) | 43 | 52 |
+| Today | 82.77 | 201 (7 events) | 76 (3 events) | 51 (2 events) | 4 | 4 |
+| 1,000 | 82.80 | 201 (7 events) | 76 (3 events) | 51 (2 events) | 4 | 4 |
+| 5,000 | 126.83 | 307 (11 events) | 115 (4 events) | 77 (3 events) | 5 | 7 |
+| 10,000 | 155.33 | 376 (13 events) | 141 (5 events) | 94 (4 events) | 7 | 8 |
+| 50,000 | 719.01 | 1,738 (58 events) | 652 (22 events) | 435 (15 events) | 29 | 35 |
 
 How to read it:
 
 - Moving from 3% to 12% cuts the tickets needed to cover the costs to a quarter.
 - The sources add up. For example, at 10,000 users, four events of 30 tickets at 8%
-  bring USD 132.41; the missing USD 20.80 is covered by 2 Pro wineries.
+  bring USD 132.41; the missing USD 22.92 is covered by 1 Pro winery.
 - The commission is collected in pesos and the costs are paid in dollars: a devaluation
   without a matching rise in ticket prices lowers the revenue in dollars.
 - The seller pays Mercado Pago's fee, which does not reduce Vinnot's commission.

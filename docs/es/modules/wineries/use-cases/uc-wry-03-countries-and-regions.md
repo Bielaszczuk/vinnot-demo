@@ -35,7 +35,7 @@
 - Las listas no se paginan y vienen ordenadas por nombre sin distinguir mayúsculas.
 - Países y regiones se cargan con las migraciones de referencia y no se editan desde la aplicación.
 - Cada región trae `averageAltitudeMeters` nullable, la altitud promedio de los viñedos que V106 carga para las regiones vitícolas con un dato confiable (#563); los perfiles de IA la usan como referencia regional.
-- Cada región trae además `altitudeMinMeters`, `altitudeMaxMeters` y `altitudeTypicalMeters` nullable (V110, #567): el rango de altitud de los viñedos con fuentes, cargado solo desde investigación revisada. Los perfiles de IA prefieren la altitud del viñedo del propio vino, después este rango y por último el promedio.
+- Cada región trae además `altitudeMinMeters`, `altitudeMaxMeters` y `altitudeTypicalMeters` nullable (V110, #567): el rango de altitud de los viñedos con fuentes, cargado solo desde investigación revisada; `V111` carga los rangos revisados de 425 regiones, identificadas por su ID de producción, así que en una base con otros IDs no cambia ninguna fila. Los perfiles de IA prefieren la altitud del viñedo del propio vino, después este rango y por último el promedio.
 - La web guarda estas listas en caché 30 minutos.
 - Las usan los filtros de [vinos](../../wines/README.md), [eventos](../../events/README.md) y [rutas del vino](../../wine-routes/README.md).
 

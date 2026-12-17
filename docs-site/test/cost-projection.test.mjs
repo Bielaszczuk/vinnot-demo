@@ -35,22 +35,22 @@ import {
 
 // The capacity page quotes these numbers; a change here must change the page in both languages.
 const PAGE_TABLE = {
-  1000: { total: 80.68, annual: 968.16, plans: ['t3a-small', 'postgres-on-host', 'in-process', 'cloudfront-free', 'workers-free', 'expo-free', 'ai-budget-today', 'ses', 'maps-free', 'github-actions'] },
-  5000: { total: 124.71, annual: 1496.52, plans: ['t3a-medium', 'postgres-on-host', 'in-process', 'cloudfront-free', 'workers-free', 'expo-starter', 'ai-budget-raised', 'ses', 'maps-free', 'github-actions'] },
-  10000: { total: 153.21, annual: 1838.52, plans: ['t3a-medium', 'postgres-on-host', 'in-process', 'cloudfront-free', 'workers-free', 'expo-starter', 'ai-budget-raised', 'ses', 'maps-free', 'github-actions'] },
-  50000: { total: 716.89, annual: 8602.68, plans: ['two-t3a-medium-alb', 'rds-multi-az', 'valkey-micro', 'cloudfront-pro', 'workers-paid', 'expo-starter', 'ai-budget-raised', 'ses', 'maps-paid', 'github-actions'] },
+  1000: { total: 82.8, annual: 993.6, plans: ['t3a-small', 'postgres-on-host', 'in-process', 'cloudfront-free', 'workers-free', 'expo-free', 'ai-budget-today', 'ses', 'maps-free', 'github-actions'] },
+  5000: { total: 126.83, annual: 1521.96, plans: ['t3a-medium', 'postgres-on-host', 'in-process', 'cloudfront-free', 'workers-free', 'expo-starter', 'ai-budget-today', 'ses', 'maps-free', 'github-actions'] },
+  10000: { total: 155.33, annual: 1863.96, plans: ['t3a-medium', 'postgres-on-host', 'in-process', 'cloudfront-free', 'workers-free', 'expo-starter', 'ai-budget-raised', 'ses', 'maps-free', 'github-actions'] },
+  50000: { total: 719.01, annual: 8628.12, plans: ['two-t3a-medium-alb', 'rds-multi-az', 'valkey-micro', 'cloudfront-pro', 'workers-paid', 'expo-starter', 'ai-budget-raised', 'ses', 'maps-paid', 'github-actions'] },
 };
 
 describe('measured costs', () => {
-  it('dates the figures and sums the October lines to USD 83.31', () => {
+  it('dates the figures and sums the measured lines to USD 82.77', () => {
     assert.equal(MEASURED_ON, '2026-10-29');
-    assert.deepEqual(CURRENT_COSTS, { aws: 38.74, githubActions: 33.05, openai: 2.4, domain: 0.87, apple: 8.25 });
-    assert.equal(CURRENT_MONTHLY_USD, 83.31);
+    assert.deepEqual(CURRENT_COSTS, { aws: 38.2, githubActions: 33.05, openai: 2.4, domain: 0.87, apple: 8.25 });
+    assert.equal(CURRENT_MONTHLY_USD, 82.77);
   });
 
-  it('keeps USD 25.50 of fixed lines in every scenario', () => {
-    assert.deepEqual(FIXED_MONTHLY, { dev: 14.65, otherAws: 1.67, apple: 8.25, domain: 0.93 });
-    assert.equal(fixedMonthly(), 25.5);
+  it('keeps USD 27.62 of fixed lines in every scenario', () => {
+    assert.deepEqual(FIXED_MONTHLY, { dev: 14.65, otherAws: 3.79, apple: 8.25, domain: 0.93 });
+    assert.equal(fixedMonthly(), 27.62);
   });
 
   it('rounds to cents', () => {
@@ -114,7 +114,7 @@ describe('scenarios', () => {
       assert.equal(breakdown.total, expected.total);
       assert.equal(monthlyCost(Number(users)), expected.total);
       assert.equal(annualCost(Number(users)), expected.annual);
-      assert.equal(breakdown.fixed, 25.5);
+      assert.equal(breakdown.fixed, 27.62);
     });
   }
 
@@ -142,10 +142,10 @@ describe('variable services', () => {
     assert.deepEqual(expoPlan(60000), { id: 'expo-production', usd: 199 });
   });
 
-  it('keeps the AI cap at USD 8 until spend passes it, then rounds the cap up to tens', () => {
-    assert.deepEqual(aiPlan(1000), { id: 'ai-budget-today', usd: 2, budget: 8 });
-    assert.deepEqual(aiPlan(4000), { id: 'ai-budget-today', usd: 8, budget: 8 });
-    assert.deepEqual(aiPlan(5000), { id: 'ai-budget-raised', usd: 10, budget: 10 });
+  it('keeps the AI cap at USD 15 until spend passes it, then rounds the cap up to tens', () => {
+    assert.deepEqual(aiPlan(1000), { id: 'ai-budget-today', usd: 2, budget: 15 });
+    assert.deepEqual(aiPlan(7500), { id: 'ai-budget-today', usd: 15, budget: 15 });
+    assert.deepEqual(aiPlan(8000), { id: 'ai-budget-raised', usd: 16, budget: 20 });
     assert.deepEqual(aiPlan(50000), { id: 'ai-budget-raised', usd: 100, budget: 100 });
   });
 
@@ -175,7 +175,7 @@ describe('bottlenecks', () => {
     assert.deepEqual(LIMITS.map(limit => [limit.id, limit.upTo, limit.kind]), [
       ['expo-free', 1428, 'plan'],
       ['host-memory', 3000, 'plan'],
-      ['ai-budget', 4000, 'config'],
+      ['ai-budget', 7500, 'config'],
       ['r2-writes', 16666, 'config'],
       ['maps-free', 16666, 'cost'],
       ['single-db-host', 20000, 'plan'],
@@ -191,7 +191,7 @@ describe('bottlenecks', () => {
 
   it('returns the limits crossed at a scale', () => {
     assert.deepEqual(bottlenecks(1000), []);
-    assert.deepEqual(bottlenecks(5000).map(limit => limit.id), ['expo-free', 'host-memory', 'ai-budget']);
+    assert.deepEqual(bottlenecks(5000).map(limit => limit.id), ['expo-free', 'host-memory']);
     assert.equal(bottlenecks(50000).length, LIMITS.length);
   });
 });

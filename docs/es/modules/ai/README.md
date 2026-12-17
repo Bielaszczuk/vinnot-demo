@@ -17,6 +17,7 @@ cada llamada paga a la IA respete la capacidad y el presupuesto.
 | Usuario autenticado | Lee o genera el perfil de un vino y compara dos vinos |
 | Administrador o moderador | Edita el perfil a mano o lo regenera |
 | OpenAI | Genera perfiles y comparaciones |
+| Google Gemini | Después de guardar un perfil, busca con Google Search los datos de catálogo que le faltan al vino y propone solo los que verifica en las páginas citadas |
 | Sistema | Reserva capacidad y presupuesto antes de cada llamada paga |
 
 ## Reglas de negocio
@@ -31,7 +32,8 @@ cada llamada paga a la IA respete la capacidad y el presupuesto.
 | Comparación | Dos vinos distintos que la persona pueda ver; el orden no importa | [`WineComparisonService.java`](../../../../backend/src/main/java/com/vinnot/ai/application/service/WineComparisonService.java) |
 | Validación de comparaciones | Hasta 6 elementos por lista, 8 atributos y 2000 caracteres, sin textos de relleno; exige notas de cata, cuándo elegir cada vino, maridajes, servicio y guarda | [`WineComparisonContentValidator.java`](../../../../backend/src/main/java/com/vinnot/ai/application/service/WineComparisonContentValidator.java) |
 | Una generación a la vez | El mismo perfil o comparación no se genera dos veces en paralelo | [`AiGenerationCoordinator.java`](../../../../backend/src/main/java/com/vinnot/ai/application/service/AiGenerationCoordinator.java) |
-| Costo | 3 llamadas simultáneas y 10 USD por mes por defecto; sin margen, 503 | [`AiProviderAdmissionService.java`](../../../../backend/src/main/java/com/vinnot/ai/application/service/AiProviderAdmissionService.java) |
+| Costo | Por defecto, 3 llamadas simultáneas, 10 USD por mes y un tope diario de 2 USD (`ai.spending.daily-limit-usd`; 0 lo apaga); sin margen, 503. Las búsquedas de sugerencias de catálogo usan un carril aparte de menor prioridad, fuera de esos lugares, que falla enseguida si está ocupado | [`AiProviderAdmissionService.java`](../../../../backend/src/main/java/com/vinnot/ai/application/service/AiProviderAdmissionService.java) |
+| Sugerencias de catálogo | Una sugerencia de la investigación con Gemini nunca cambia el catálogo por sí misma: solo la aplica la aprobación de un administrador o moderador ([`UC-ADM-16`](../admin/use-cases/uc-adm-16-review-catalog-suggestions.md)) | [`ReviewWineCatalogSuggestionCommandHandler.java`](../../../../backend/src/main/java/com/vinnot/wine/application/command/handler/ReviewWineCatalogSuggestionCommandHandler.java) |
 | Límite por persona | 20 generaciones o comparaciones por hora | [`RateLimitPolicyResolver.java`](../../../../backend/src/main/java/com/vinnot/shared/infrastructure/security/RateLimitPolicyResolver.java) |
 | Permisos de edición | Editar y regenerar exigen `WINE_UPDATE` (administradores y moderadores) | [`AiProfileController.java`](../../../../backend/src/main/java/com/vinnot/ai/infrastructure/web/controller/AiProfileController.java) |
 

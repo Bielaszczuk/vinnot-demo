@@ -30,7 +30,8 @@
 - 2a. There is no app or the system does not recognize the domain: the preview opens, offering “Open in Vinnot” (`vinnot://{kind}/{id}`) and the downloads.
 - 2b. The person chooses “Continue on the web”: the web opens `/{kind}/{id}`.
 - 4a. There is no session: the app or the web asks to sign in and then returns to the content.
-- 3a. The link is invalid, too long or from another domain: the app opens Home.
+- 3a. The link is too long, has control characters or is a `/share` link from another domain: the app opens Home.
+- 3b. The link is of a known kind (`/share/wines`, `/share/events` or `/share/wine-routes`) but its id is malformed: the app opens the not-found screen.
 
 ## Business rules
 

@@ -20,7 +20,7 @@
 
 ## Main flow
 
-1. The person does something that earns points, such as publishing an approved review.
+1. The person does something that earns points, such as publishing a review.
 2. The owning module's use case (reviews, cellar, wines, events, users or community) calls its points port; its `Gamification*PointsAdapter` turns it into an `AwardPointsCommand` with the source and source key.
 3. `AwardPointsCommandHandler` locks the person's points account.
 4. If an active award with the same person, source and key already exists, it ends without changes.

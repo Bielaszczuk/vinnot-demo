@@ -13,11 +13,13 @@ tooling, outside Vinnot processes, using only the Python standard library.
 2. Run `research` (it resumes on rerun and stops at the daily request budget).
 3. Copy the review CSV, check rows, and write `yes` in `approved` for each row to seed.
 4. Run `to-sql` on the reviewed copy and paste the output into a new migration.
+   `V<next>` is the number after the latest migration; the first reviewed seed was
+   `V111__seed_region_altitude_ranges.sql`.
 
 ```bash
 export PYTHONPATH=scripts/region-altitude/src
 python3 -m region_altitude research --input regions.csv --output altitude-review.csv
-python3 -m region_altitude to-sql --input altitude-reviewed.csv --output V200__region_altitude_ranges.sql
+python3 -m region_altitude to-sql --input altitude-reviewed.csv --output V<next>__region_altitude_ranges.sql
 ```
 
 Keep every CSV, state file and key outside Git, in a mode-0700 directory.

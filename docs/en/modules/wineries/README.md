@@ -41,7 +41,7 @@ wines, events and routes. Creating, editing and removing wineries is in
 
 ## Data
 
-Tables created in `V1__baseline_schema.sql`.
+Tables created in `V1__baseline_schema.sql`; `regions` gains the vineyard altitude in `V106` and `V110`.
 
 ```mermaid
 erDiagram
@@ -61,6 +61,11 @@ erDiagram
         varchar name
         uuid country_id FK
         timestamptz created_at
+        int average_altitude_m
+        int altitude_min_m
+        int altitude_max_m
+        int altitude_typical_m
+        jsonb altitude_sources
     }
     wineries {
         uuid id PK
@@ -97,6 +102,13 @@ erDiagram
     }
 ```
 
-[View the full “Wineries and regions · Data” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-wineries-readme-c64755aefaf3.svg)
+[View the full “Wineries and regions · Data” diagram](https://images.vinnot.com/docs/diagrams/v1/en/modules-wineries-readme-d8585dd77507.svg)
 
 `route_wineries` links wineries with [Wine routes](../wine-routes/README.md).
+
+A region's altitude, in meters: `average_altitude_m` (`V106`) is the cited average for the wine
+regions that have one, and `altitude_min_m`, `altitude_max_m` and `altitude_typical_m` (`V110`) the
+range with its sources in `altitude_sources jsonb`. The `CHECK` constraints keep every value within
+0–6000, require the lowest and highest together, the lowest not above the highest, and the typical
+between both. `RegionResponse` exposes the average and the range, but not `altitude_sources`. `V111`
+seeds the reviewed ranges for 425 regions, matched by their production ID.

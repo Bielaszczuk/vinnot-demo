@@ -56,7 +56,7 @@ mindmap
 
 | Subcharacteristic | Application in Vinnot | Priority | Evidence |
 |---|---|---|---|
-| Functional completeness | Functions cover each role's goals: find and view wines, review, manage the cellar, register and pay for events, moderate | High | `RF-WEB-*` and `RF-APK-*` requirements per module and the [traceability matrix](../modules/traceability.md) with 145 use cases and 696 test cases |
+| Functional completeness | Functions cover each role's goals: find and view wines, review, manage the cellar, register and pay for events, moderate | High | `RF-WEB-*` and `RF-APK-*` requirements per module and the [traceability matrix](../modules/traceability.md) with 146 use cases and 704 test cases |
 | Functional correctness | Review averages recalculated, capacity never exceeded, commission applied correctly, payment credited only when Mercado Pago confirms it | High | Domain rules and [tests against real PostgreSQL](../backend/testing/strategy.md#backend-postgresql-persistence); [Payments architecture](../modules/payments/architecture.md) |
 | Functional appropriateness | Combinable filters, search from two characters, label scanning instead of typing | Medium | `RF-WEB-WIN-02` and `RF-APK-WIN-02` in [Wines requirements](../modules/wines/requirements.md) |
 
@@ -113,7 +113,7 @@ mindmap
 | Reusability | Reused components and services | Medium | [Shared components](../shared/design/components.md) and per-layer application services |
 | Analysability | Diagnose failures quickly | Medium | Standard error format in [`GlobalExceptionHandler.java`](../../../backend/src/main/java/com/vinnot/shared/infrastructure/web/GlobalExceptionHandler.java) with a code and a request id |
 | Modifiability | Change without degrading | High | Versioned Flyway migrations in [`db/migration`](../../../backend/src/main/resources/db/migration), pull request review |
-| Testability | Clear, runnable test criteria | High | More than 2,000 backend tests, 1,515 web and 2,375 mobile; mandatory minimum coverage ([RNF-23](non-functional-requirements.md#maintainability-and-portability)) |
+| Testability | Clear, runnable test criteria | High | 3,967 backend tests, 2,489 web and 2,928 mobile per the static count of 2026-12-10 ([M-02](metrics.md#m-02-test-pass-rate)); mandatory minimum coverage ([RNF-23](non-functional-requirements.md#maintainability-and-portability)) |
 
 ## Portability
 

@@ -418,4 +418,36 @@ anterior: preparar un nuevo candidato o recuperar una copia íntegra verificada.
 El borrado de assets/archivos de releases no forma parte del deploy; la limpieza
 requiere inventario, ventana mínima de 30 días y preservar releases activa/previa.
 
+### Almacenamiento de artefactos de Actions
+
+El 03-12-2026 el almacenamiento de artefactos de Actions se llenó con unos 21 candidatos
+`production-candidate-*` (unos 318 MB cada uno, 6,5 GB en total) y se limpió a mano. Con
+el almacenamiento lleno, los workflows no pueden subir artefactos nuevos.
+
+| Artefacto | Quién lo sube | Retención |
+|---|---|---|
+| `production-candidate-<run_id>`, unos 318 MB | `production-release.yml`, operación `prepare` | 30 días |
+| `production-publication-<run_id>` | `production-release.yml`, operaciones `publish` y `rollback` | 30 días |
+| `deploy-superseded-backend-*` y `deploy-superseded-web-*` | `deploy-backend-dev.yml` y `deploy-frontend-dev.yml` | 90 días |
+
+Los demás artefactos (evidencias de seguridad y marcadores de CI) vencen a los 7 o 14 días.
+Para liberar espacio:
+
+1. Conservar el candidato del último `prepare` publicado: el próximo `prepare` lo descarga
+   como `baseline_candidate_run_id` ([Release paso a paso](release-step-by-step.md)). Ese
+   candidato vence 30 días después de su release; pasado ese plazo, el siguiente
+   `prepare` se corre sin base y reconstruye todo.
+2. Listar los candidatos con su ID:
+
+   ```bash
+   gh api --paginate 'repos/{owner}/{repo}/actions/artifacts?per_page=100' \
+     --jq '.artifacts[] | select(.name | startswith("production-candidate-")) | [.id, .name, .size_in_bytes, .created_at] | @tsv'
+   ```
+
+3. Borrar cada candidato anterior por su ID, nunca el que se conserva:
+
+   ```bash
+   gh api -X DELETE 'repos/{owner}/{repo}/actions/artifacts/<artifact_id>'
+   ```
+
 El generador local `optimize-static-artwork.py` valida web y mobile sin resolver dependencias nativas; `preview_transactional_emails.py` valida backend. Los scripts por sí solos no publican artefactos: los archivos generados versionados determinan los despliegues correspondientes.

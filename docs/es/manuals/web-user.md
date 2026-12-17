@@ -177,7 +177,7 @@ La ficha de un vino muestra su información, su perfil de sabor y sus reseñas, 
 ![Captura: ficha de un vino](./img/web-user/wine-detail.webp)
 
 1. Abre un vino desde el catálogo, el inicio u otra sección.
-2. Revisa la descripción, la bodega y el origen, las uvas, el alcohol, la valoración y el «Perfil de sabor».
+2. Revisa la descripción, la bodega y el origen, las uvas, el alcohol, la valoración y el «Perfil de sabor». Si el vino tiene cargada la altitud de su viñedo, también aparece «Altitud del viñedo».
 3. Desde la ficha puedes ir a la bodega, «Comparar», «Compartir» o «Agregar a Bodega».
 4. En la ficha de la bodega verás su logo, ubicación en un mapa, año de fundación, descripción, contacto y «Vinos de esta bodega».
 

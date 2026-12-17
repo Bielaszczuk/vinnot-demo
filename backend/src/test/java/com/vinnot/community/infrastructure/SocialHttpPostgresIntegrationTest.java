@@ -553,7 +553,9 @@ class SocialHttpPostgresIntegrationTest {
         assertThat(json(request("GET", "/users/" + newcomer + "/profile", newcomer)).get("data").get("tasteWheel")
                 .isNull()).isTrue();
 
-        rated(newcomer, wine("Fresh Malbec 4", "RED", null), "APPROVED", "4", BASE.plusSeconds(86_400 * 60));
+        // The fifth rating must be newer than the snapshot the GETs above computed now; a fixed date stops being newer
+        // once the calendar passes it.
+        rated(newcomer, wine("Fresh Malbec 4", "RED", null), "APPROVED", "4", Instant.now().plusSeconds(60));
         assertThat(json(request("GET", QUIZ, newcomer)).get("data").get("shouldPrompt").asBoolean()).isFalse();
         JsonNode profile = json(request("GET", "/users/" + newcomer + "/profile", newcomer)).get("data");
         assertSlice(profile.get("tasteWheel").get(0), "TYPE", "RED", "RED", "4.00", "RED", 5);

@@ -12,7 +12,7 @@ Each level is documented in its layer's strategy:
 | Level | What it covers in Vinnot | Document |
 |---|---|---|
 | Unit | Domain rules, application services, validators and mappers; the base of the pyramid | [Backend](../backend/testing/strategy.md#pyramid-and-responsibilities), [web](../frontend-web/testing/strategy.md), [app](../frontend-mobile/testing/strategy.md) |
-| Integration | 58 suites against real PostgreSQL in containers, API HTTP tests and JSON and external client contracts | [Backend: PostgreSQL persistence](../backend/testing/strategy.md#backend-postgresql-persistence) |
+| Integration | 105 test files against real PostgreSQL in containers (those that use `PostgreSQLContainer` or `@Testcontainers`, static count of 2026-12-10 with `grep -rlE 'PostgreSQLContainer\|@Testcontainers' backend/src/test --include='*.java'`), API HTTP tests and JSON and external client contracts | [Backend: PostgreSQL persistence](../backend/testing/strategy.md#backend-postgresql-persistence) |
 | System / end to end | Playwright on the web; a manual matrix on physical devices for the app | [Web testing strategy](../frontend-web/testing/strategy.md) |
 | Acceptance | Module test cases and product owner validation on development before production | [Test cases per module](../modules/traceability.md) and [Test plan](test-plan.md) |
 

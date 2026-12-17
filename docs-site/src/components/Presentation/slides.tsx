@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { useBaseUrlUtils } from '@docusaurus/useBaseUrl';
 import { Seal } from '../SealLadder';
+import { TIERS, ladderLabels } from '../SealLadder/seals.mjs';
 import { CHAPTERS, FACTS, RUBRIC, deckCopy, fill } from './content.mjs';
 import { countAt, formatNumber } from './deck.mjs';
 import { CHANNELS, PRICING, SCENARIOS, channelTotals, founderSavings, listPriceAt, perHundred, project } from './growth.mjs';
@@ -21,9 +22,9 @@ const vars = (values: Record<string, string | number>): Vars =>
   Object.fromEntries(Object.entries(values).map(([key, value]) => [`--${key}`, value])) as Vars;
 
 /** Content shown from a given step of the slide, with a stagger index. */
-function Build({ at, step, i = 0, className, children }: { at: number; step: number; i?: number; className?: string; children: ReactNode }) {
+function Build({ at, step, i = 0, className, style, children }: { at: number; step: number; i?: number; className?: string; style?: CSSProperties; children: ReactNode }) {
   return (
-    <div className={clsx(styles.build, step >= at && styles.on, className)} style={vars({ i })}>
+    <div className={clsx(styles.build, step >= at && styles.on, className)} style={{ ...style, ...vars({ i }) }}>
       {children}
     </div>
   );
@@ -93,7 +94,6 @@ export function Cover({ copy }: SlideProps) {
         </svg>
         <img src={withBaseUrl('/img/mark.png')} alt="" />
       </div>
-      <Rise i={4} as="p" className={styles.kicker}>{text.kicker}</Rise>
       <Rise i={5}>
         <h1 style={{ margin: 0 }}>
           <img className={styles.wordmark} src={withBaseUrl('/img/wordmark.png')} alt={text.title} />
@@ -235,25 +235,24 @@ export function Audience({ copy, step }: SlideProps) {
   );
 }
 
-function Screen({ kind, cols }: { kind: 'browser' | 'phone'; cols: number }) {
+function Screen({ kind, src, label }: { kind: 'browser' | 'phone'; src: string; label: string }) {
   return (
     <div className={clsx(styles.screen, styles[kind])}>
-      <div className={styles.bar} />
-      <div className={styles.tiles} style={vars({ cols })}>
-        {Array.from({ length: cols * 2 }, (_, index) => (
-          <div key={index} className={styles.tile} style={vars({ i: index })} />
-        ))}
-      </div>
+      <img src={src} alt={label} loading="eager" decoding="async" />
     </div>
   );
 }
 
+// Real screens from the user manuals: the web home, the app home and a wine on Android.
+const DEVICE_SHOTS = { web: '/img/deck/web-home.webp', ios: '/img/deck/app-home.webp', android: '/img/deck/app-wine.webp' };
+
 export function Platforms({ copy, step }: SlideProps) {
+  const { withBaseUrl } = useBaseUrlUtils();
   const text = copy.slides.platforms;
   const devices = [
-    { key: 'web', kind: 'browser' as const, cols: 4, label: text.web },
-    { key: 'ios', kind: 'phone' as const, cols: 2, label: text.ios },
-    { key: 'android', kind: 'phone' as const, cols: 2, label: text.android },
+    { key: 'web', kind: 'browser' as const, label: text.web },
+    { key: 'ios', kind: 'phone' as const, label: text.ios },
+    { key: 'android', kind: 'phone' as const, label: text.android },
   ];
   return (
     <div className={styles.content}>
@@ -262,7 +261,7 @@ export function Platforms({ copy, step }: SlideProps) {
         <div className={styles.devices}>
           {devices.map((device, index) => (
             <Rise key={device.key} i={index + 1} className={styles.device}>
-              <Screen kind={device.kind} cols={device.cols} />
+              <Screen kind={device.kind} src={withBaseUrl(DEVICE_SHOTS[device.key as keyof typeof DEVICE_SHOTS])} label={device.label.name} />
               <span className={styles.deviceName}>{device.label.name}</span>
               <span className={styles.deviceDetail}>{device.label.detail}</span>
             </Rise>
@@ -326,45 +325,43 @@ export function Features({ copy, step }: SlideProps) {
   );
 }
 
-const SEAL_NAMES: Record<string, { es: string; en: string }> = {
-  brote: { es: 'Brote', en: 'Bud' },
-  racimo: { es: 'Racimo', en: 'Cluster' },
-  barrica: { es: 'Barrica', en: 'Barrel' },
-  reserva: { es: 'Reserva', en: 'Reserve' },
-  'gran-enofilo': { es: 'Gran Enófilo', en: 'Grand Oenophile' },
-  vinnot: { es: 'Vinnot', en: 'Vinnot' },
-};
-
 export function Seals({ copy, step, locale }: SlideProps) {
   const { withBaseUrl } = useBaseUrlUtils();
   const text = copy.slides.seals;
+  const names = ladderLabels(locale).names;
+  const last = TIERS.length - 1;
   return (
-    <div className={styles.content}>
+    <div className={styles.content} style={{ gap: 'calc(var(--u) * 1.6)' }}>
       <Title>{text.title}</Title>
       <Rise i={1} as="p" className={styles.lead}>{text.lead}</Rise>
       <div className={styles.sealRow}>
-        {FACTS.seals.map((seal, index) => {
-          const name = SEAL_NAMES[seal.slug][locale === 'en' ? 'en' : 'es'];
+        {TIERS.map((tier, index) => {
+          const name = names[tier.key as keyof typeof names];
+          // The seals climb along an easing curve and grow towards Vinnot.
+          const lift = Math.sqrt(index / last) * 9;
           return (
-            <Rise key={seal.slug} i={index + 2}>
-              <div style={vars({ lift: `calc(var(--u) * ${index * 1.4})` })} className={styles.sealItem}>
-                <Seal slug={seal.slug} label={name} src={withBaseUrl(`/img/emblems/${seal.slug}.webp`)} size={88 + index * 10} />
+            <Rise key={tier.slug} i={index + 2}>
+              <div style={vars({ lift: `calc(var(--u) * ${lift.toFixed(2)})` })} className={styles.sealItem}>
+                <Seal slug={tier.slug} label={name} src={withBaseUrl(`/img/emblems/${tier.slug}.webp`)} size={58 + index * 5} />
                 <strong className={styles.serif}>{name}</strong>
-                <span className={styles.sealPoints}>{formatNumber(seal.points, locale)} {text.points}</span>
+                <span className={styles.sealPoints}>{formatNumber(tier.threshold, locale)} {text.points}</span>
               </div>
             </Rise>
           );
         })}
       </div>
-      <div className={styles.actions}>
-        {text.actions.map((action, index) => (
-          <Build key={action.action} at={1} step={step} i={index} className={clsx(styles.card, styles.action)}>
-            <strong>{action.points}</strong>
-            <span>{action.action}</span>
-          </Build>
-        ))}
-        <Build at={1} step={step} i={4} className={styles.cap}>{text.cap}</Build>
-      </div>
+      <Build at={1} step={step}>
+        <p className={styles.kicker} style={{ marginBottom: '0.6em' }}>{text.actionsLabel}</p>
+        <div className={styles.actions}>
+          {text.actions.map((action, index) => (
+            <div key={action.source} className={styles.action} style={vars({ i: index })}>
+              <strong>+{action.points}</strong>
+              <span>{action.action}</span>
+            </div>
+          ))}
+        </div>
+        <p className={styles.cap}>{text.cap}</p>
+      </Build>
     </div>
   );
 }
@@ -443,7 +440,7 @@ export function Live({ copy }: SlideProps) {
 export function Plan({ copy, step }: SlideProps) {
   const text = copy.slides.plan;
   return (
-    <div className={styles.content} style={{ gap: 'calc(var(--u) * 1.4)' }}>
+    <div className={styles.content} style={{ gap: 'calc(var(--u) * 1)' }}>
       <Title>{text.title}</Title>
       <Rise i={1}>
         <p className={styles.kicker}>{text.objectiveLabel}</p>
@@ -477,7 +474,7 @@ export function Plan({ copy, step }: SlideProps) {
   );
 }
 
-const MILESTONE_TOPS = ['2.4em', '4.8em', '7.2em'];
+const MILESTONE_TOPS = ['2.4em', '4.8em', '7.2em', '9.6em'];
 
 export function Timeline({ copy, step }: SlideProps) {
   const text = copy.slides.timeline;
@@ -485,7 +482,7 @@ export function Timeline({ copy, step }: SlideProps) {
   return (
     <div className={styles.content}>
       <Title>{text.title}</Title>
-      <Rise i={1} className={styles.gantt}>
+      <Rise i={1} className={styles.gantt} style={vars({ months: text.months.length })}>
         <span />
         {text.months.map(month => <span key={month} className={styles.month}>{month}</span>)}
         {stages.map((stage, index) => (
@@ -494,7 +491,7 @@ export function Timeline({ copy, step }: SlideProps) {
               {text.stages[stage.key as keyof typeof text.stages]}
             </span>
             <div
-              className={styles.ganttBar}
+              className={clsx(styles.ganttBar, 'planned' in stage && stage.planned && styles.plannedBar)}
               style={{ ...vars({ i: index }), gridColumn: `${stage.from + 1} / ${stage.to + 2}`, gridRow: index + 2 }}
             />
           </div>
@@ -504,11 +501,15 @@ export function Timeline({ copy, step }: SlideProps) {
             <div
               key={milestone.key}
               className={styles.milestone}
-              style={vars({ x: `calc(var(--u) * 24 + (100% - var(--u) * 24) * ${(milestone.month - 1) / 10})`, top: MILESTONE_TOPS[index] })}>
+              style={vars({ x: `calc(var(--u) * 24 + (100% - var(--u) * 24) * ${(milestone.month - 1) / text.months.length})`, top: MILESTONE_TOPS[index] })}>
               <span>{text.milestones[milestone.key as keyof typeof text.milestones]}</span>
             </div>
           ))}
         </div>
+      </Rise>
+      <Rise i={2} className={styles.ganttLegend}>
+        <span><i className={styles.swatch} /> {text.done}</span>
+        <span><i className={clsx(styles.swatch, styles.plannedBar)} /> {text.planned}</span>
       </Rise>
     </div>
   );
@@ -607,9 +608,48 @@ export function Diagrams({ copy }: SlideProps) {
   );
 }
 
+const DOC_STATS = ['pages', 'diagrams', 'manuals', 'videos'] as const;
+
+export function Documentation({ copy, step, active, locale }: SlideProps) {
+  const text = copy.slides.documentation;
+  return (
+    <div className={styles.content}>
+      <Title>{text.title}</Title>
+      <div className={styles.docStats}>
+        {DOC_STATS.map((key, index) => (
+          <Rise key={key} i={index + 1} className={clsx(styles.card, styles.stat)}>
+            <strong><Count value={FACTS.docs[key]} run={active} locale={locale} /></strong>
+            <span>{text.stats[key]}</span>
+          </Rise>
+        ))}
+      </div>
+      <Rise i={5} as="p" className={styles.footer}>{text.languages}</Rise>
+      <Build at={1} step={step} className={styles.docSplit}>
+        <div className={styles.card}>
+          <p className={styles.kicker}>{text.sectionsLabel}</p>
+          <ul className={styles.docTopics}>
+            {text.sections.map(section => <li key={section}>{section}</li>)}
+          </ul>
+        </div>
+        <div className={styles.card}>
+          <p className={styles.kicker}>{text.aliveLabel}</p>
+          <ul className={styles.checks}>
+            {text.alive.map((item, index) => (
+              <li key={item} style={vars({ i: index })}>
+                <Check />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Build>
+    </div>
+  );
+}
+
 const hexagon = (radius: number) =>
   Array.from({ length: 6 }, (_, index) => {
-    const angle = ((60 * index - 90) * Math.PI) / 180;
+    const angle = (60 * index * Math.PI) / 180;
     return `${150 + radius * Math.cos(angle)},${150 + radius * Math.sin(angle)}`;
   }).join(' ');
 
@@ -623,10 +663,10 @@ export function Architecture({ copy, step }: SlideProps) {
           <polygon className={styles.outer} points={hexagon(145)} style={vars({ i: 0 })} />
           <polygon className={styles.middle} points={hexagon(98)} style={vars({ i: 1 })} />
           <polygon className={styles.inner} points={hexagon(50)} style={vars({ i: 2 })} />
-          <text x="150" y="28">{text.layers.adapters}</text>
-          <text x="150" y="40" className={styles.small}>{text.layerDetail.adapters}</text>
-          <text x="150" y="75">{text.layers.application}</text>
-          <text x="150" y="87" className={styles.small}>{text.layerDetail.application}</text>
+          <text x="150" y="44">{text.layers.adapters}</text>
+          <text x="150" y="56" className={styles.small}>{text.layerDetail.adapters}</text>
+          <text x="150" y="88">{text.layers.application}</text>
+          <text x="150" y="100" className={styles.small}>{text.layerDetail.application}</text>
           <text x="150" y="150">{text.layers.domain}</text>
           <text x="150" y="162" className={styles.small}>{text.layerDetail.domain.split(',')[0]}</text>
         </svg>
@@ -642,6 +682,60 @@ export function Architecture({ copy, step }: SlideProps) {
             ))}
           </Build>
         </div>
+      </div>
+    </div>
+  );
+}
+
+export function Frontend({ copy, step, active }: SlideProps) {
+  const text = copy.slides.frontend;
+  return (
+    <div className={styles.content}>
+      <Title>{text.title}</Title>
+      <div className={styles.split}>
+        {text.clients.map((client, index) => (
+          <Rise key={client.name} i={index + 1} className={clsx(styles.card, styles.feature)}>
+            <strong className={styles.cardTitle}>{client.name}</strong>
+            <span className={styles.muted}>{client.stack}</span>
+            <ul className={styles.list}>
+              {client.items.map(item => <li key={item}>{item}</li>)}
+            </ul>
+          </Rise>
+        ))}
+      </div>
+      <Build at={1} step={step}>
+        <p className={styles.kicker} style={{ marginBottom: '0.6em' }}>{text.flowLabel}</p>
+        <div className={clsx(styles.pipeline, active && step >= 1 && styles.on)}>
+          {text.flow.map((part, index) => (
+            <span key={part} className={styles.stage} style={vars({ i: index })}>{part}</span>
+          ))}
+        </div>
+        <p className={styles.muted} style={{ marginTop: '0.8em' }}>{text.rule}</p>
+      </Build>
+    </div>
+  );
+}
+
+export function Infrastructure({ copy, step }: SlideProps) {
+  const text = copy.slides.infrastructure;
+  return (
+    <div className={styles.content}>
+      <Title>{text.title}</Title>
+      <div className={styles.split}>
+        <ul className={styles.tree}>
+          {text.parts.map((part, index) => (
+            <Rise key={part.what} as="li" i={index + 1}>
+              <b>{part.what}</b>
+              <span>{part.where}</span>
+            </Rise>
+          ))}
+        </ul>
+        <Build at={1} step={step} className={styles.card}>
+          <p className={styles.kicker}>{text.servicesLabel}</p>
+          <ul className={styles.list}>
+            {text.services.map(service => <li key={service}>{service}</li>)}
+          </ul>
+        </Build>
       </div>
     </div>
   );
@@ -728,6 +822,7 @@ export function Value({ copy, step }: SlideProps) {
   const { decisions, rows } = FACTS.competitors;
   return (
     <div className={styles.content}>
+      <Rise i={0} as="p" className={styles.kicker}>{text.bridge}</Rise>
       <Title>{text.title}</Title>
       <Rise i={1} as="p" className={styles.bigQuote}>{text.quote}</Rise>
       <Build at={1} step={step}>
@@ -758,7 +853,50 @@ export function Value({ copy, step }: SlideProps) {
   );
 }
 
-const RUNG_HEIGHTS = [5, 11, 16];
+/** Lean Canvas layout on a ten-column grid: five tall columns on top, the economics below. */
+const CANVAS_AREAS: Record<string, string> = {
+  partners: '1 / 1 / 3 / 3',
+  activities: '1 / 3 / 2 / 5',
+  metrics: '2 / 3 / 3 / 5',
+  value: '1 / 5 / 3 / 7',
+  advantage: '1 / 7 / 2 / 9',
+  channels: '2 / 7 / 3 / 9',
+  segments: '1 / 9 / 3 / 11',
+  costs: '3 / 1 / 4 / 6',
+  revenue: '3 / 6 / 4 / 11',
+};
+const CANVAS_ECONOMY = ['costs', 'revenue'];
+
+export function Canvas({ copy, step, locale }: SlideProps) {
+  const text = copy.slides.canvas;
+  const numbers = { total: formatNumber(FACTS.costs.total, locale, 2), rate: FACTS.commission.rates[0] };
+  return (
+    <div className={styles.content} style={{ gap: 'calc(var(--u) * 1.6)' }}>
+      <Title>{text.title}</Title>
+      <div className={styles.canvas}>
+        {Object.entries(text.blocks).map(([key, block], index) => {
+          const economy = CANVAS_ECONOMY.includes(key);
+          const body = (
+            <>
+              <p className={styles.kicker}>{block.name}</p>
+              <ul className={styles.list}>
+                {block.items.map(item => <li key={item}>{fill(item, numbers)}</li>)}
+              </ul>
+            </>
+          );
+          const className = clsx(styles.card, styles.canvasBlock, key === 'value' && styles.canvasValue, economy && styles.canvasEconomy);
+          return economy ? (
+            <Build key={key} at={1} step={step} i={index - 7} className={className} style={{ gridArea: CANVAS_AREAS[key] }}>{body}</Build>
+          ) : (
+            <Rise key={key} i={index + 1} className={className} style={{ gridArea: CANVAS_AREAS[key] }}>{body}</Rise>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const RUNG_HEIGHTS = [4, 9, 13];
 
 export function Monetization({ copy, step, active, locale }: SlideProps) {
   const text = copy.slides.monetization;
@@ -815,11 +953,12 @@ export function Monetization({ copy, step, active, locale }: SlideProps) {
   );
 }
 
-const COST_COLORS = ['#ab214c', '#1f2433', '#a8823f', '#df4d72', '#8a7f72'];
+const COST_COLORS = ['#8f1e43', '#5a2a3c', '#b08d4f', '#d48a9e', '#b3a493'];
 
 export function Scale({ copy, step, active, locale }: SlideProps) {
   const text = copy.slides.scale;
-  const { costs, scale, breakEven } = FACTS;
+  const { costs, scale } = FACTS;
+  const today = scale[0];
   const max = Math.max(...scale.map(point => point.usd));
   return (
     <div className={styles.content} style={{ gap: 'calc(var(--u) * 2)' }}>
@@ -857,9 +996,17 @@ export function Scale({ copy, step, active, locale }: SlideProps) {
           <div className={styles.axis}>
             {scale.map(point => <span key={point.users}>{formatNumber(point.users, locale)} {text.users}</span>)}
           </div>
+          <p className={styles.coversLabel}>{text.coversLabel}</p>
+          <div className={styles.axis}>
+            {scale.map(point => (
+              <span key={point.users} className={styles.covers}>
+                {fill(text.covers, { tickets: formatNumber(point.tickets, locale), wineries: point.wineries })}
+              </span>
+            ))}
+          </div>
         </Build>
       </div>
-      <Build at={2} step={step} className={styles.highlight}>{fill(text.breakEven, breakEven)}</Build>
+      <Build at={2} step={step} className={styles.highlight}>{fill(text.breakEven, { ...today, users: formatNumber(today.users, locale), tickets: formatNumber(today.tickets, locale) })}</Build>
     </div>
   );
 }
@@ -1056,13 +1203,15 @@ export function Offer({ copy, step, active, locale }: SlideProps) {
 }
 
 // Month of each roadmap stop and the projection month whose audience it shows.
-const ROADMAP_STOPS = [{ month: 1 }, { month: 7, audience: 6 }, { month: 13, audience: 12 }, { month: 24 }];
+const ROADMAP_STOPS = [{ month: 1 }, { month: 7, audience: 6 }, { month: PRICING.lockMonths }, { month: 13, audience: 12 }];
+const LOCK_STOP = ROADMAP_STOPS.findIndex(stop => stop.month === PRICING.lockMonths);
 
 export function Roadmap({ copy, step, locale }: SlideProps) {
   const text = copy.slides.roadmap;
   const founder = PRICING.phases[0].usd;
   const reached = Math.min(step, ROADMAP_STOPS.length - 1);
   const progress = `${((reached + 0.5) / ROADMAP_STOPS.length) * 100}%`;
+  const locked = `${((Math.min(reached, LOCK_STOP) + 0.5) / ROADMAP_STOPS.length) * 100}%`;
   const impressions = Math.round(((founder / FACTS.market.metaCpmUsd) * 1000) / 100) * 100;
   return (
     <div className={styles.content} style={{ gap: 'calc(var(--u) * 1.5)' }}>
@@ -1077,7 +1226,7 @@ export function Roadmap({ copy, step, locale }: SlideProps) {
             style={vars({ x: `${((index + 0.5) / ROADMAP_STOPS.length) * 100}%` })}
           />
         ))}
-        <div className={styles.ribbon}>{fill(text.ribbon, { usd: founder, months: PRICING.lockMonths })}</div>
+        <div className={styles.ribbon} style={vars({ p: locked })}>{fill(text.ribbon, { usd: founder, months: PRICING.lockMonths })}</div>
       </Rise>
       <div className={styles.roadStops}>
         {ROADMAP_STOPS.map((stop, index) => {
@@ -1092,7 +1241,7 @@ export function Roadmap({ copy, step, locale }: SlideProps) {
               <strong className={styles.serif}>{label.name}</strong>
               <span className={styles.prices}>
                 <span>{fill(text.list, { usd: listPriceAt(stop.month, PRICING.phases) })}</span>
-                <b>{fill(text.founder, { usd: founder })}</b>
+                <b>{fill(text.founder, { usd: stop.month <= PRICING.lockMonths ? founder : listPriceAt(stop.month, PRICING.phases) })}</b>
               </span>
               <span className={styles.stopAudience}>{audience}</span>
               <ul className={styles.stopItems}>
@@ -1180,10 +1329,14 @@ export const SLIDE_COMPONENTS: Record<string, (props: SlideProps) => ReactNode> 
   timeline: Timeline,
   requirements: Requirements,
   diagrams: Diagrams,
+  documentation: Documentation,
   architecture: Architecture,
+  frontend: Frontend,
+  infrastructure: Infrastructure,
   repository: Repository,
   security: Security,
   value: Value,
+  canvas: Canvas,
   monetization: Monetization,
   acquisition: Acquisition,
   growth: Growth,

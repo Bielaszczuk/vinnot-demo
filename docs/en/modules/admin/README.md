@@ -1,8 +1,8 @@
 # Administration and moderation
 
 The Vinnot team's panel. Administrators and moderators manage the catalog (wines,
-wineries, events and routes), review proposed wines, reports, pending publications and
-reviews, and get a digest of new work. Only administrators manage users and roles,
+wineries, events and routes), review proposed wines, the AI's catalog suggestions, reports,
+pending publications and reviews, and get a digest of new work. Only administrators manage users and roles,
 suspend accounts, send announcements, control pushes, set the minimum app version and delete catalog content.
 
 - Module code: `ADM`.
@@ -14,7 +14,7 @@ suspend accounts, send announcements, control pushes, set the minimum app versio
 
 | Actor | What they do in this module |
 |---|---|
-| Moderator | Uses the panel, manages the catalog without deleting and reviews proposed wines, reports, publications and reviews |
+| Moderator | Uses the panel, manages the catalog without deleting and reviews proposed wines, catalog suggestions, reports, publications and reviews |
 | Administrator | All of the above, plus deleting from the catalog, managing users, sending announcements, controlling pushes and setting the minimum app version |
 | Visitor or signed-in user | Their app reads the minimum version and, if it is outdated, only shows the screen to update it |
 | System (scheduled jobs) | Sends the new-work digest to the team and delivers announcements in batches |
@@ -41,8 +41,8 @@ suspend accounts, send announcements, control pushes, set the minimum app versio
 
 | Part | Location |
 |---|---|
-| API | `/admin` controllers in [`admin/infrastructure/web/controller`](../../../../backend/src/main/java/com/vinnot/admin/infrastructure/web/controller/), reports and publications in `community` and `review`, announcements and push in `notification` |
-| Web | `/admin`, `/admin/wines`, `/admin/wineries`, `/admin/events`, `/admin/routes`, `/admin/wine-submissions`, `/admin/publications`, `/admin/community`, `/admin/reviews`, `/admin/users`, `/admin/notifications` and `/admin/app-versions` in [`pages/admin`](../../../../frontend-react/src/presentation/pages/admin/) and [`pages/community`](../../../../frontend-react/src/presentation/pages/community/) |
+| API | `/admin` controllers in [`admin/infrastructure/web/controller`](../../../../backend/src/main/java/com/vinnot/admin/infrastructure/web/controller/), reports and publications in `community` and `review`, announcements and push in `notification`, catalog suggestions in `wine` ([`WineCatalogSuggestionAdminController`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/web/controller/WineCatalogSuggestionAdminController.java)) |
+| Web | `/admin`, `/admin/wines`, `/admin/wineries`, `/admin/events`, `/admin/routes`, `/admin/wine-submissions`, `/admin/catalog-suggestions`, `/admin/publications`, `/admin/community`, `/admin/reviews`, `/admin/users`, `/admin/notifications`, `/admin/social-posts` (see [Social media marketing](../marketing/README.md)) and `/admin/app-versions` in [`pages/admin`](../../../../frontend-react/src/presentation/pages/admin/) and [`pages/community`](../../../../frontend-react/src/presentation/pages/community/) |
 | App | `frontend-mobile/app/(app)/admin/`, with the screens in [`features/admin`](../../../../frontend-mobile/src/presentation/features/admin/) and [`features/community`](../../../../frontend-mobile/src/presentation/features/community/); the minimum version check in [`features/appUpdate`](../../../../frontend-mobile/src/presentation/features/appUpdate/) |
 
 ## Data

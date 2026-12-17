@@ -27,7 +27,7 @@ sugerencias de Notificaciones vive en `engagement`. La página de cada módulo n
 | [Marketing en redes](marketing/README.md) | `MKT` | Calendario de días del vino, planificador semanal de publicaciones, redacción con IA en español e inglés, ilustración y placas para Instagram y TikTok por idioma y cola de aprobación para redes sociales. |
 | [Soporte e información pública](support/README.md) | `SUP` | Contacto, centro de ayuda y páginas públicas de información. |
 | [Partners](partner/README.md) | `PAR` | Organizadores que publican y gestionan sus propios eventos e inscripciones. |
-| [Administración y moderación](admin/README.md) | `ADM` | Panel del equipo: gestión del catálogo, moderación, usuarios, anuncios, control de push y resumen de trabajo para el equipo de moderación. |
+| [Administración y moderación](admin/README.md) | `ADM` | Panel del equipo: gestión del catálogo, revisión de las sugerencias de catálogo de la IA, moderación, usuarios, anuncios, control de push y resumen de trabajo para el equipo de moderación. |
 
 ## Identificadores
 

@@ -128,9 +128,11 @@ update this runbook.
 
 ## Migration from/to RDS
 
-Migration scripts verify connectivity, version, dump/restore and counts. Source
-is not destroyed before verification and an observation period. Returning to RDS
-is a scaling/HA choice, not an improvised restore.
+There is no RDS instance today (the last one, `vinnot-dev-postgres`, was deleted with
+its snapshots on 2026-12-03) and no migration tooling in the repository. Moving to RDS
+is a future scaling/HA option, not an improvised restore. When it is built, the
+migration must verify connectivity, version, dump/restore and counts, and must not
+destroy the source before verification and an observation period.
 
 ## Acceptance criteria
 

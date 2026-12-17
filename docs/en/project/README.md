@@ -98,8 +98,8 @@ The detail of each piece, the network and the containers is in
 | Platform | Technology | Code | Status |
 |---|---|---|---|
 | Web | React 19, Vite and TypeScript | [`frontend-react/`](../../../frontend-react/package.json) | Implemented, in production at [vinnot.com](https://vinnot.com) |
-| iOS | Expo SDK 58 and React Native | [`frontend-mobile/`](../../../frontend-mobile/app.config.ts) | Implemented, version 0.2.2 on the App Store |
-| Android | Expo SDK 58 and React Native | [`frontend-mobile/`](../../../frontend-mobile/app.config.ts) | Implemented, version 0.2.2 on Google Play |
+| iOS | Expo SDK 58 and React Native | [`frontend-mobile/`](../../../frontend-mobile/app.config.ts) | Implemented, version 0.2.3 on the App Store |
+| Android | Expo SDK 58 and React Native | [`frontend-mobile/`](../../../frontend-mobile/app.config.ts) | Implemented, version 0.2.3 on Google Play |
 | API | Spring Boot 4.1 and Java 25 | [`backend/`](../../../backend/pom.xml) | Implemented, in production at `api.vinnot.com` |
 | Documentation | Docusaurus | [`docs-site/`](../../../docs-site/docusaurus.config.ts) | Published with restricted access |
 
@@ -111,8 +111,8 @@ in the [technology catalog](../architecture/technologies/README.md).
 
 - **Production.** The first production release was on 29 September 2026. The web, the
   API and the app run in production ([Timeline](../gantt/README.md)).
-- **Functional scope.** 19 modules with use cases and requirements: 145 use cases, 233
-  web requirements, 239 app requirements and 696 traced test cases
+- **Functional scope.** 19 modules with use cases and requirements: 146 use cases, 233
+  web requirements, 240 app requirements and 704 traced test cases
   ([Global traceability matrix](../modules/traceability.md)).
 - **Ticket sales.** Implemented with Mercado Pago and a 3% platform commission
   ([Payments](../modules/payments/README.md) and

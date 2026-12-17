@@ -12,7 +12,7 @@
 
 ## Precondiciones
 
-- La persona tiene sesión iniciada y ve una reseña o un comentario de otra persona.
+- La persona tiene sesión iniciada y ve una reseña, un comentario o el perfil público de otra persona.
 
 ## Postcondiciones
 
@@ -20,7 +20,7 @@
 
 ## Flujo principal
 
-1. La persona elige «Bloquear» en la reseña o el comentario.
+1. La persona elige «Bloquear» en la reseña, el comentario o el menú de tres puntos del perfil público.
 2. El cliente explica el efecto y pide confirmación.
 3. El cliente envía `PUT /community/blocks/{userId}`.
 4. La API guarda el bloqueo y responde 204.

@@ -28,13 +28,13 @@ sequenceDiagram
     M->>H: AbortSignal hasta Axios
     V->>V: clear capturedUri / OCR / error
     V->>V: mode = camera
-    Note over M,H: Abortar transporte no revierte trabajo remoto ya iniciado
+    Note over V,H: Abortar el transporte no revierte el trabajo remoto ya iniciado
     H-->>M: Respuesta posterior posible
     M-->>V: Callback del intento anterior
     V->>V: Ignorar generacion anterior
 ```
 
-[Ver diagrama de «Secuencia de cancelación» completo](https://images.vinnot.com/docs/diagrams/v1/es/frontend-mobile-diagrams-scan-lifecycle-0883c78890e8.svg)
+[Ver diagrama de «Secuencia de cancelación» completo](https://images.vinnot.com/docs/diagrams/v1/es/frontend-mobile-diagrams-scan-lifecycle-afb0e934f94e.svg)
 
 Esta secuencia describe cancelación de interacción y protección frente a
 resultados tardíos. No asegura cancelar costos o trabajo ya iniciado en servidor.

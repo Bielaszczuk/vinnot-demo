@@ -41,7 +41,7 @@ en [Administración](../admin/README.md); los vinos de cada bodega se leen desde
 
 ## Datos
 
-Tablas creadas en `V1__baseline_schema.sql`.
+Tablas creadas en `V1__baseline_schema.sql`; `regions` suma la altitud de los viñedos en `V106` y `V110`.
 
 ```mermaid
 erDiagram
@@ -61,6 +61,11 @@ erDiagram
         varchar name
         uuid country_id FK
         timestamptz created_at
+        int average_altitude_m
+        int altitude_min_m
+        int altitude_max_m
+        int altitude_typical_m
+        jsonb altitude_sources
     }
     wineries {
         uuid id PK
@@ -97,6 +102,13 @@ erDiagram
     }
 ```
 
-[Ver diagrama de «Bodegas y regiones · Datos» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-wineries-readme-4d28e41d9dd6.svg)
+[Ver diagrama de «Bodegas y regiones · Datos» completo](https://images.vinnot.com/docs/diagrams/v1/es/modules-wineries-readme-323ba072e61e.svg)
 
 `route_wineries` une bodegas con [Rutas del vino](../wine-routes/README.md).
+
+La altitud de una región, en metros: `average_altitude_m` (`V106`) es el promedio citado para las
+regiones vitícolas que lo tienen, y `altitude_min_m`, `altitude_max_m` y `altitude_typical_m`
+(`V110`) el rango con sus fuentes en `altitude_sources jsonb`. Los `CHECK` limitan cada valor a
+0–6000, exigen la mínima y la máxima juntas, la mínima no mayor que la máxima, y la típica entre
+ambas. `RegionResponse` expone la altitud promedio y el rango, pero no `altitude_sources`. `V111`
+carga los rangos revisados para 425 regiones, identificadas por su ID de producción.

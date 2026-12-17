@@ -39,7 +39,7 @@ The slug is the key in lower case with `_` turned into `-`. The art lives in
 
 | Source (`source`) | Action | Points | Rule |
 |---|---|---|---|
-| `REVIEW` | Approved review | +3 | Once per wine |
+| `REVIEW` | Published review | +3 | Once per wine |
 | `REVIEW_NOTE` | Review with a comment of 80 characters or more | +2 | Once per wine |
 | `LIKE_RECEIVED` | Like received | +1 | Up to 5 per day; self-likes are allowed and count |
 | `COMMENT` | Comment on someone else's review | +1 | Up to 3 per day |

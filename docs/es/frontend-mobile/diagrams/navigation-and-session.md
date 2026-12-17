@@ -66,11 +66,11 @@ sequenceDiagram
 stateDiagram-v2
     [*] --> Idle
     Idle --> Refreshing: primer 401 elegible
-    Refreshing --> Refreshing: 401 adicional / encolar
     Refreshing --> Replaying: refresh exitoso
     Replaying --> Idle: cola reintentada
     Refreshing --> Clearing: refresh fallido
     Clearing --> Anonymous: storage y cache limpios
+    note left of Refreshing: Cada 401 adicional se encola
 ```
 
-[Ver diagrama de «Cola de renovación» completo](https://images.vinnot.com/docs/diagrams/v1/es/frontend-mobile-diagrams-navigation-and-session-adaad8f4cb64.svg)
+[Ver diagrama de «Cola de renovación» completo](https://images.vinnot.com/docs/diagrams/v1/es/frontend-mobile-diagrams-navigation-and-session-a75b42e4d4d2.svg)

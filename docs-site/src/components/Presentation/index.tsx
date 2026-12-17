@@ -5,7 +5,7 @@ import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import { useBaseUrlUtils } from '@docusaurus/useBaseUrl';
 import { CHAPTERS, SLIDES, deckCopy, fill } from './content.mjs';
-import { actionForKey, apply, chapterFill, formatClock, hashFor, slideFromHash, swipeAction, type Action, type Position } from './deck.mjs';
+import { actionForKey, apply, chapterFill, formatClock, hashFor, slideFromHash, stepMarks, swipeAction, type Action, type Position } from './deck.mjs';
 import { SLIDE_COMPONENTS } from './slides';
 import styles from './styles.module.css';
 
@@ -170,13 +170,23 @@ export default function Presentation(): ReactNode {
         </div>
         <div className={styles.controls}>
           <span className={styles.clock} title={copy.ui.clock}>{formatClock(elapsed)}</span>
+          {STEPS[position.slide] > 1 && (
+            <span
+              className={styles.stepMarks}
+              title={fill(copy.ui.steps, { current: position.step + 1, total: STEPS[position.slide] })}
+              aria-label={fill(copy.ui.steps, { current: position.step + 1, total: STEPS[position.slide] })}>
+              {stepMarks(position.step, STEPS[position.slide]).map((shown, index) => (
+                <i key={index} className={clsx(shown && styles.shown)} />
+              ))}
+            </span>
+          )}
           <span className={styles.counter} aria-live="polite">
             {position.slide + 1} / {SLIDES.length}
           </span>
           <button type="button" className={styles.button} onClick={() => act('prev')} disabled={atStart} aria-label={copy.ui.previous}>
             <Chevron back />
           </button>
-          <button type="button" className={styles.button} onClick={() => act('next')} disabled={atEnd} aria-label={copy.ui.next}>
+          <button type="button" className={clsx(styles.button, position.step < STEPS[position.slide] - 1 && styles.pending)} onClick={() => act('next')} disabled={atEnd} aria-label={copy.ui.next}>
             <Chevron />
           </button>
           <button

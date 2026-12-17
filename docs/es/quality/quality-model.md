@@ -56,7 +56,7 @@ mindmap
 
 | Subcaracterística | Aplicación en Vinnot | Prioridad | Evidencia |
 |---|---|---|---|
-| Completitud funcional | Las funciones cubren los objetivos de cada rol: buscar y ver vinos, reseñar, gestionar la cava, inscribirse y pagar eventos, moderar | Alta | Requisitos `RF-WEB-*` y `RF-APK-*` por módulo y [matriz de trazabilidad](../modules/traceability.md) con 145 casos de uso y 696 casos de prueba |
+| Completitud funcional | Las funciones cubren los objetivos de cada rol: buscar y ver vinos, reseñar, gestionar la cava, inscribirse y pagar eventos, moderar | Alta | Requisitos `RF-WEB-*` y `RF-APK-*` por módulo y [matriz de trazabilidad](../modules/traceability.md) con 146 casos de uso y 704 casos de prueba |
 | Corrección funcional | Promedio de reseñas recalculado, cupo nunca superado, comisión bien aplicada, pago acreditado solo si Mercado Pago lo confirma | Alta | Reglas en el dominio y [pruebas contra PostgreSQL real](../backend/testing/strategy.md#backend-persistencia-postgresql); [arquitectura de Pagos](../modules/payments/architecture.md) |
 | Pertinencia funcional | Filtros combinables, búsqueda desde dos caracteres, escaneo de etiquetas para no tipear | Media | `RF-WEB-WIN-02` y `RF-APK-WIN-02` en [Requisitos de Vinos](../modules/wines/requirements.md) |
 
@@ -113,7 +113,7 @@ mindmap
 | Reusabilidad | Componentes y servicios reutilizados | Media | [Componentes compartidos](../shared/design/components.md) y servicios de aplicación por capa |
 | Analizabilidad | Diagnosticar fallas rápido | Media | Formato de error estándar en [`GlobalExceptionHandler.java`](../../../backend/src/main/java/com/vinnot/shared/infrastructure/web/GlobalExceptionHandler.java) con código e identificador de petición |
 | Capacidad para ser modificado | Cambiar sin degradar | Alta | Migraciones Flyway versionadas en [`db/migration`](../../../backend/src/main/resources/db/migration), revisión en pull requests |
-| Capacidad para ser probado | Criterios de prueba claros y ejecutables | Alta | Más de 2.000 pruebas de backend, 1.515 web y 2.375 móviles; cobertura mínima obligatoria ([RNF-23](non-functional-requirements.md#mantenibilidad-y-portabilidad)) |
+| Capacidad para ser probado | Criterios de prueba claros y ejecutables | Alta | 3.967 pruebas de backend, 2.489 web y 2.928 móviles según el conteo estático del 10-12-2026 ([M-02](metrics.md#m-02-tasa-de-pruebas-superadas)); cobertura mínima obligatoria ([RNF-23](non-functional-requirements.md#mantenibilidad-y-portabilidad)) |
 
 ## Portabilidad
 

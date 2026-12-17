@@ -2,7 +2,7 @@
 
 ## Notación y alcance
 
-Este DER describe el esquema acumulado de Flyway V1–V105. Presenta columnas
+Este DER describe el esquema acumulado de Flyway V1–V111. Presenta columnas
 relevantes para identidad, relaciones e invariantes; el diccionario completo de
 atributos está en el [modelo de datos](../data/database-model.md) y en las
 migraciones. No es un diagrama de clases JPA.
@@ -111,6 +111,11 @@ erDiagram
   uuid id PK
   uuid country_id FK
   varchar name
+  integer average_altitude_m "NULL"
+  integer altitude_min_m "NULL"
+  integer altitude_max_m "NULL"
+  integer altitude_typical_m "NULL"
+  jsonb altitude_sources "NULL"
  }
  WINERIES {
   uuid id PK
@@ -130,6 +135,9 @@ erDiagram
   integer vintage "NULL"
   varchar wine_type
   jsonb grapes "NULL"
+  jsonb grape_composition "NULL"
+  integer vineyard_altitude_min_m "NULL"
+  integer vineyard_altitude_max_m "NULL"
   boolean is_active
   numeric rating_average
   integer rating_count
@@ -150,9 +158,9 @@ erDiagram
  WINES ||--o| WINE_CATALOG_SEARCH : wine_id
 ```
 
-[Ver diagrama de «Geografía y catálogo» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-relational-model-db8bbc28fc03.svg)
+[Ver diagrama de «Geografía y catálogo» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-relational-model-8970d414f527.svg)
 
-`regions(name, country_id)` es único. Borrar país elimina sus regiones; vínculos de vinos y bodegas con país/región, vino con bodega y vino con creador se ponen en NULL. El read model se elimina por CASCADE con el vino. La FK permite cero o una proyección por vino; backfill y triggers mantienen una fila por vino durante las escrituras ordinarias. `wine_type` y las uvas JSONB no son FKs a catálogos.
+`regions(name, country_id)` es único. Borrar país elimina sus regiones; vínculos de vinos y bodegas con país/región, vino con bodega y vino con creador se ponen en NULL. El read model se elimina por CASCADE con el vino. La FK permite cero o una proyección por vino; backfill y triggers mantienen una fila por vino durante las escrituras ordinarias. `wine_type` y las uvas JSONB no son FKs a catálogos. `grape_composition` (V108) es un arreglo JSON de `{grape, percent}` con los mismos nombres y orden que `grapes`; la altitud del viñedo del vino exige ambos extremos o ninguno, entre 0 y 6000 m, con mínimo ≤ máximo. En `regions`, `average_altitude_m` (V106) y `altitude_min_m`, `altitude_max_m`, `altitude_typical_m` (V110) admiten 0–6000 m; el rango exige ambos extremos o ninguno y la altitud típica queda entre ellos. `altitude_sources` guarda las fuentes del rango.
 
 ## Comunidad y cava
 
@@ -333,6 +341,21 @@ erDiagram
   varchar language
   jsonb comparison_json
  }
+ WINE_CATALOG_SUGGESTIONS {
+  uuid id PK
+  uuid wine_id FK
+  uuid reviewed_by FK "NULL"
+  varchar field
+  varchar proposed_value
+  varchar confidence "NULL"
+  varchar status
+  jsonb sources
+  jsonb proposed_composition "NULL"
+  integer proposed_altitude_min_m "NULL"
+  integer proposed_altitude_max_m "NULL"
+  timestamptz created_at
+  timestamptz reviewed_at "NULL"
+ }
  USERS ||--o{ WINE_SUBMISSIONS : submitted_by
  USERS |o--o{ WINE_SUBMISSIONS : reviewed_by
  WINES |o--o{ WINE_SUBMISSIONS : matched_wine_id
@@ -343,11 +366,13 @@ erDiagram
  WINES ||--o{ WINE_AI_PROFILES : wine_id
  WINES ||--o{ WINE_COMPARISONS : wine_a_id
  WINES ||--o{ WINE_COMPARISONS : wine_b_id
+ WINES ||--o{ WINE_CATALOG_SUGGESTIONS : wine_id
+ USERS |o--o{ WINE_CATALOG_SUGGESTIONS : reviewed_by
 ```
 
-[Ver diagrama de «Propuestas y contenido generado» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-relational-model-5a99d81b2c69.svg)
+[Ver diagrama de «Propuestas y contenido generado» completo](https://images.vinnot.com/docs/diagrams/v1/es/backend-diagrams-relational-model-3168879181ad.svg)
 
-Autor de submission: CASCADE; revisor y vinos resultantes: SET NULL. V41 agrega país, región y bodega del catálogo, también SET NULL, y `proposed_grapes`, las uvas que no están en `grape_types`. Confianza admite NULL o [0,1]. Perfil es único por `(wine_id, language)` y comparación por `(wine_a_id, wine_b_id, language)`; sus FKs son CASCADE. La aplicación canonicaliza el par antes de persistir. `owner_id` del lease es el identificador de la ejecución coordinada, no una FK a usuario. La fila de lease no contiene el resultado IA ni bytes de imagen.
+Autor de submission: CASCADE; revisor y vinos resultantes: SET NULL. V41 agrega país, región y bodega del catálogo, también SET NULL, y `proposed_grapes`, las uvas que no están en `grape_types`. Confianza admite NULL o [0,1]. Perfil es único por `(wine_id, language)` y comparación por `(wine_a_id, wine_b_id, language)`; sus FKs son CASCADE. La aplicación canonicaliza el par antes de persistir. `owner_id` del lease es el identificador de la ejecución coordinada, no una FK a usuario. La fila de lease no contiene el resultado IA ni bytes de imagen. Las sugerencias de catálogo (V107, V109) borran en CASCADE con el vino y ponen el revisor en NULL; `field` admite `GRAPES`, `REGION`, `COUNTRY` y `ALTITUDE`, `status` admite `PENDING`, `APPROVED` y `REJECTED`, y existe a lo sumo una sugerencia pendiente por `(wine_id, field)`. Una sugerencia nunca cambia el catálogo por sí sola.
 
 ### Coordinación sin relación a usuarios
 
@@ -465,6 +490,12 @@ negocio y la lista JSONB de uvas no se relacionan con ellos mediante FK.
 - V102: índices parciales por año de fundación de bodegas para el orden del admin.
 - V103: agregados de puntaje de vinos que V96 no seleccionó, recalculados (solo datos).
 - V104: índices de nombre para un orden de búsqueda retirado; V105 los borra (sin cambio neto de esquema).
+- V106: altitud promedio de viñedo por región (`average_altitude_m`), sembrada para las regiones con un promedio citado.
+- V107: sugerencias de catálogo de la IA (`wine_catalog_suggestions`) para uvas, región o país faltantes, sujetas a revisión.
+- V108: composición de uvas con porcentajes (`grape_composition`) y rango de altitud del viñedo del vino.
+- V109: sugerencias verificadas con fuentes (`sources`), composición y altitud propuestas y el campo `ALTITUDE`; borra las pendientes sin fuente.
+- V110: rango de altitud de viñedo por región (mínima, máxima, típica y fuentes).
+- V111: rangos de altitud revisados para 425 regiones, aplicados por id de región de producción (solo datos).
 
 Fuentes: `backend/src/main/resources/db/migration/`. Los índices y presupuestos
 SQL se explican en [rendimiento de consultas](../data/query-performance.md).

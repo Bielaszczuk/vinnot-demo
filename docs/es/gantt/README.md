@@ -49,9 +49,10 @@ gantt
     App 0.2.0 con Expo SDK 58                       :milestone, h3, 2026-10-25, 0d
     App 0.2.1                                       :milestone, h4, 2026-10-27, 0d
     App 0.2.2                                       :milestone, h5, 2026-10-28, 0d
+    App 0.2.3                                       :milestone, h6, 2026-11-14, 0d
 ```
 
-[Ver diagrama de «Cronograma» completo](https://images.vinnot.com/docs/diagrams/v1/es/gantt-readme-3f06e413402e.svg)
+[Ver diagrama de «Cronograma» completo](https://images.vinnot.com/docs/diagrams/v1/es/gantt-readme-e84d965d5ec4.svg)
 
 ## Etapas
 
@@ -74,6 +75,7 @@ gantt
 | App 0.2.0 con Expo SDK 58 enviada a las tiendas | 25 de octubre de 2026 |
 | App 0.2.1: parches nativos de Expo SDK 58 (`expo` 58.0.20 y sus módulos) y Skia preinstalado para que los sellos de lacre animados lleguen por OTA | 27 de octubre de 2026 |
 | App 0.2.2: siguientes parches nativos de Expo SDK 58 (`expo` 58.0.21 y 15 módulos) | 28 de octubre de 2026 |
+| App 0.2.3: React Native 0.88.1, los parches de Expo SDK 58.0.25 y los avisos de permisos de iOS traducidos | 14 de noviembre de 2026 |
 
 Cada versión nativa nueva tiene su propio runtime de OTA: los binarios de una versión
 anterior no reciben bundles de la siguiente. El detalle está en
@@ -128,14 +130,14 @@ gantt
 
 | Entregable | Fechas | Depende de | Estado |
 |---|---|---|---|
-| Release del lote #519 a development y producción, con la migración V85 en horario de bajo tráfico | 9 y 10 de noviembre | — | Planificado |
+| Release del lote #519 a development y producción, con la migración V85 en horario de bajo tráfico | 9 y 10 de noviembre | — | Implementado el 6 de noviembre de 2026: en development con el PR #520 y en `main` con el PR #521 |
 | Auditoría de seguridad: análisis de código, OWASP ASVS nivel 1 y OWASP ZAP contra development | 11 al 13 de noviembre | Release del lote #519 | Planificado |
 | Auditoría de calidad de código por módulo: arquitectura, SOLID, patrones, pruebas y deuda técnica | 16 al 18 de noviembre | Auditoría de seguridad | Planificado |
 | Corrección de los hallazgos críticos y altos de ambas auditorías | 19 al 25 de noviembre | Auditoría de calidad de código | Planificado |
 | Observabilidad: Sentry en el backend y la web, Grafana Cloud con Alloy y tableros, línea base de carga con k6, Semgrep y OWASP ZAP en CI | 26 de noviembre al 4 de diciembre | Corrección de hallazgos | Planificado |
-| Backend social: seguidores, perfil público, visibilidad de la cava (pública por defecto, solo seguidores o privada), puntos por seguidores con controles antiabuso, porcentaje de afinidad de gustos, personas para seguir, notificación de nuevo seguidor y feed de seguidos | 7 al 16 de diciembre | Observabilidad | Planificado |
+| Backend social: seguidores, perfil público, visibilidad de la cava (pública por defecto, solo seguidores o privada), puntos por seguidores con controles antiabuso, porcentaje de afinidad de gustos, personas para seguir, notificación de nuevo seguidor y feed de seguidos | 7 al 16 de diciembre | Observabilidad | Implementado el 10 de noviembre de 2026 (commit `70225c18`, en `main` con el PR #543) |
 | Build nativo de diciembre: Sentry en la app y revisión de las tiendas; React Native 0.88.1 (#484) se adelantó a la app 0.2.3 | 14 al 18 de diciembre | Observabilidad | Planificado (React Native 0.88.1 implementado en la app 0.2.3) |
-| Interfaz social en la web y la app: perfil público, rueda de gustos animada, listas de seguidores y feed | 17 al 30 de diciembre | Backend social | Planificado |
+| Interfaz social en la web y la app: perfil público, rueda de gustos animada, listas de seguidores y feed | 17 al 30 de diciembre | Backend social | Implementado el 10 de noviembre de 2026 (commits `a171a0bd` en la web y `02cb3932` en la app, en `main` con el PR #543) |
 | Nuevos datos de uso: rango de edad opcional, precio pagado y lugar opcionales al calificar, registro agregado de búsquedas internas, política de privacidad y etiquetas de privacidad de las tiendas | 4 al 6 de enero | Interfaz social | Planificado |
 | Backend de bodegas: rol WINERY (incluye PARTNER), miembros de la bodega, reclamo verificado del perfil, control de propiedad sobre los vinos propios, auditoría, insignia de bodega verificada y respuesta oficial a reseñas | 7 al 18 de enero | Nuevos datos de uso | Planificado |
 | Panel de bodegas en la web y la app, plan gratuito: perfil, vinos propios, eventos y métricas básicas | 19 al 27 de enero | Backend de bodegas | Planificado |
@@ -193,27 +195,31 @@ fin de la anterior. Las tareas de esa cadena tienen holgura cero y llevan la mar
 los diagramas; un atraso en cualquiera de ellas mueve el lanzamiento la misma cantidad de
 días hábiles.
 
-| Orden | Tarea | Fechas | Días hábiles | Depende de | Holgura |
-|---|---|---|---|---|---|
-| 1 | Release del lote #519 | 9 y 10 de noviembre | 2 | — | 0 |
-| 2 | Auditoría de seguridad | 11 al 13 de noviembre | 3 | 1 | 0 |
-| 3 | Auditoría de calidad de código | 16 al 18 de noviembre | 3 | 2 | 0 |
-| 4 | Corrección de hallazgos críticos y altos | 19 al 25 de noviembre | 5 | 3 | 0 |
-| 5 | Observabilidad | 26 de noviembre al 4 de diciembre | 7 | 4 | 0 |
-| 6 | Backend social | 7 al 16 de diciembre | 8 | 5 | 0 |
-| 7 | Interfaz social en la web y la app | 17 al 30 de diciembre | 8 | 6 | 0 |
-| 8 | Nuevos datos de uso | 4 al 6 de enero | 3 | 7 | 0 |
-| 9 | Backend de bodegas | 7 al 18 de enero | 8 | 8 | 0 |
-| 10 | Panel de bodegas | 19 al 27 de enero | 7 | 9 | 0 |
-| 11 | Entradas con QR y control de acceso | 28 de enero al 2 de febrero | 4 | 10 | 0 |
-| 12 | Reportes para bodegas | 3 al 16 de febrero | 10 | 11 | 0 |
-| 13 | Suscripción en la app y build nativo de febrero | 17 al 24 de febrero | 6 | 12 | 0 |
-| 14 | Revisión de los productos de suscripción en las tiendas | 25 y 26 de febrero | 2 | 13 | 0 |
-| 15 | Lanzamiento del plan Pro | 1 de marzo de 2027 | — | 14 | 0 |
+| Orden | Tarea | Fechas | Días hábiles | Depende de | Holgura | Estado |
+|---|---|---|---|---|---|---|
+| 1 | Release del lote #519 | 9 y 10 de noviembre | 2 | — | 0 | Implementado el 6 de noviembre de 2026 |
+| 2 | Auditoría de seguridad | 11 al 13 de noviembre | 3 | 1 | 0 | Planificado |
+| 3 | Auditoría de calidad de código | 16 al 18 de noviembre | 3 | 2 | 0 | Planificado |
+| 4 | Corrección de hallazgos críticos y altos | 19 al 25 de noviembre | 5 | 3 | 0 | Planificado |
+| 5 | Observabilidad | 26 de noviembre al 4 de diciembre | 7 | 4 | 0 | Planificado |
+| 6 | Backend social | 7 al 16 de diciembre | 8 | 5 | 0 | Implementado el 10 de noviembre de 2026 |
+| 7 | Interfaz social en la web y la app | 17 al 30 de diciembre | 8 | 6 | 0 | Implementado el 10 de noviembre de 2026 |
+| 8 | Nuevos datos de uso | 4 al 6 de enero | 3 | 7 | 0 | Planificado |
+| 9 | Backend de bodegas | 7 al 18 de enero | 8 | 8 | 0 | Planificado |
+| 10 | Panel de bodegas | 19 al 27 de enero | 7 | 9 | 0 | Planificado |
+| 11 | Entradas con QR y control de acceso | 28 de enero al 2 de febrero | 4 | 10 | 0 | Planificado |
+| 12 | Reportes para bodegas | 3 al 16 de febrero | 10 | 11 | 0 | Planificado |
+| 13 | Suscripción en la app y build nativo de febrero | 17 al 24 de febrero | 6 | 12 | 0 | Planificado |
+| 14 | Revisión de los productos de suscripción en las tiendas | 25 y 26 de febrero | 2 | 13 | 0 | Planificado |
+| 15 | Lanzamiento del plan Pro | 1 de marzo de 2027 | — | 14 | 0 | Planificado |
 
 Los productos de suscripción se cargan en las tiendas desde el 17 de febrero, en paralelo con
 la tarea 13; su revisión queda en el camino crítico porque solo puede completarse con el
 build nativo de febrero aprobado.
+
+Las tareas 1, 6 y 7 se completaron antes de las fechas planificadas, según el historial del
+repositorio. Las fechas del plan se mantienen como referencia; el resto de la cadena conserva
+sus fechas.
 
 ### Restricciones externas
 

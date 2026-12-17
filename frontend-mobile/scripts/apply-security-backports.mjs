@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // at the repository root, where scripts/security-backports/manifest.json lives.
 export const backportManifestHashes = Object.freeze({
   'frontend-mobile': '7b6f119f4ad72779b192c55e5c5b4ed90afce55d5593d4e657b286cfeb38a8d8',
-  'docs-site': '26fd9e6fde9b429216b288c8e54c17c370c4cf55400d2915c53bef04118f491d',
+  'docs-site': '41b15975ba90ab03455d780426dbb80b18e3fa4dbe5fcb6aea58efa7d10b2271',
 });
 export const backportManifestHash = backportManifestHashes['frontend-mobile'];
 const sha256 = value => createHash('sha256').update(value).digest('hex');

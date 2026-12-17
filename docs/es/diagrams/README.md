@@ -38,7 +38,7 @@ componentes por caso de uso están en Lucidchart.
 Cada caso de uso tiene su diagrama de secuencia en su página. Por módulo:
 
 - [Actividad](../modules/activity/use-cases/README.md): 3 casos de uso
-- [Administración y moderación](../modules/admin/use-cases/README.md): 15 casos de uso
+- [Administración y moderación](../modules/admin/use-cases/README.md): 16 casos de uso
 - [Perfiles y comparaciones IA](../modules/ai/use-cases/README.md): 4 casos de uso
 - [Cava](../modules/cellar/use-cases/README.md): 6 casos de uso
 - [Comunidad](../modules/community/use-cases/README.md): 13 casos de uso

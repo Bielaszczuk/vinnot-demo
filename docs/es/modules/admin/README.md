@@ -1,8 +1,8 @@
 # Administración y moderación
 
 El panel del equipo de Vinnot. Los administradores y moderadores gestionan el catálogo
-(vinos, bodegas, eventos y rutas), revisan los vinos propuestos, las denuncias, las
-publicaciones pendientes y las reseñas, y reciben un resumen del trabajo nuevo. Solo los
+(vinos, bodegas, eventos y rutas), revisan los vinos propuestos, las sugerencias de catálogo
+de la IA, las denuncias, las publicaciones pendientes y las reseñas, y reciben un resumen del trabajo nuevo. Solo los
 administradores gestionan usuarios y roles, suspenden cuentas, envían anuncios, controlan
 los push, fijan la versión mínima de la app y borran contenido del catálogo.
 
@@ -15,7 +15,7 @@ los push, fijan la versión mínima de la app y borran contenido del catálogo.
 
 | Actor | Qué hace en este módulo |
 |---|---|
-| Moderador | Usa el panel, gestiona el catálogo sin borrar y revisa vinos propuestos, denuncias, publicaciones y reseñas |
+| Moderador | Usa el panel, gestiona el catálogo sin borrar y revisa vinos propuestos, sugerencias de catálogo, denuncias, publicaciones y reseñas |
 | Administrador | Todo lo anterior, más borrar del catálogo, gestionar usuarios, enviar anuncios, controlar los push y fijar la versión mínima de la app |
 | Visitante o usuario autenticado | Su app consulta la versión mínima y, si quedó vieja, solo muestra la pantalla para actualizarla |
 | Sistema (tareas programadas) | Envía el resumen de trabajo nuevo al equipo y entrega los anuncios por tandas |
@@ -42,8 +42,8 @@ los push, fijan la versión mínima de la app y borran contenido del catálogo.
 
 | Parte | Ubicación |
 |---|---|
-| API | Controladores `/admin` en [`admin/infrastructure/web/controller`](../../../../backend/src/main/java/com/vinnot/admin/infrastructure/web/controller/), denuncias y publicaciones en `community` y `review`, anuncios y push en `notification` |
-| Web | `/admin`, `/admin/wines`, `/admin/wineries`, `/admin/events`, `/admin/routes`, `/admin/wine-submissions`, `/admin/publications`, `/admin/community`, `/admin/reviews`, `/admin/users`, `/admin/notifications` y `/admin/app-versions` en [`pages/admin`](../../../../frontend-react/src/presentation/pages/admin/) y [`pages/community`](../../../../frontend-react/src/presentation/pages/community/) |
+| API | Controladores `/admin` en [`admin/infrastructure/web/controller`](../../../../backend/src/main/java/com/vinnot/admin/infrastructure/web/controller/), denuncias y publicaciones en `community` y `review`, anuncios y push en `notification`, sugerencias de catálogo en `wine` ([`WineCatalogSuggestionAdminController`](../../../../backend/src/main/java/com/vinnot/wine/infrastructure/web/controller/WineCatalogSuggestionAdminController.java)) |
+| Web | `/admin`, `/admin/wines`, `/admin/wineries`, `/admin/events`, `/admin/routes`, `/admin/wine-submissions`, `/admin/catalog-suggestions`, `/admin/publications`, `/admin/community`, `/admin/reviews`, `/admin/users`, `/admin/notifications`, `/admin/social-posts` (ver [Marketing en redes](../marketing/README.md)) y `/admin/app-versions` en [`pages/admin`](../../../../frontend-react/src/presentation/pages/admin/) y [`pages/community`](../../../../frontend-react/src/presentation/pages/community/) |
 | App | `frontend-mobile/app/(app)/admin/`, con las pantallas en [`features/admin`](../../../../frontend-mobile/src/presentation/features/admin/) y [`features/community`](../../../../frontend-mobile/src/presentation/features/community/); la comprobación de la versión mínima en [`features/appUpdate`](../../../../frontend-mobile/src/presentation/features/appUpdate/) |
 
 ## Datos

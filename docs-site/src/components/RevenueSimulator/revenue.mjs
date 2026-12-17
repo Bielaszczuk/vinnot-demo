@@ -13,8 +13,8 @@ export const COMMISSION_MAX = 20;
 /** App Store first year without the Small Business Program (30 %), or 15 % otherwise and on Google Play. */
 export const STORE_FEE_PRESETS = [15, 30];
 
-/** Planned price of the winery Pro plan, in USD per month. */
-export const SUBSCRIPTION_PRICE_USD = 20;
+/** Planned founder and base price of the winery Pro plan, in USD per month (rises to 45 and 60; see winery-pricing-roadmap.md). */
+export const SUBSCRIPTION_PRICE_USD = 30;
 
 /** Defaults; ticket price and exchange rate are editable assumptions, not quotes. */
 export const DEFAULTS = {

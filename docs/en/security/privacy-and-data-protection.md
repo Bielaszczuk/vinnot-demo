@@ -54,6 +54,7 @@ members the same.
 | Google / Apple | Nothing extra: Vinnot only verifies the ID token the person obtained | Social sign-in | [passwords and authentication](passwords-and-authentication.md#signing-in-with-google-and-apple) |
 | Mercado Pago | To start the payment: event name, quantity, price, currency, Vinnot's commission and an internal reference; it does not receive the person's name or email. Payment details such as the card are entered directly on Mercado Pago | Ticket payments | [Payments](../modules/payments/architecture.md) |
 | OpenAI | Wine data, text and, when scanning, the label capture; also content to moderate | AI profiles, recognition and moderation | [OpenAiClient.java](../../../backend/src/main/java/com/vinnot/shared/infrastructure/ai/OpenAiClient.java), [resource protection](../backend/architecture/resource-protection.md#ai-admission-spending-and-transport) |
+| Google Gemini | When scanning, the label photo the person took, for visual search; for catalog suggestions, the wine data and the label image Vinnot hosts | Visual label search and catalog suggestions | [external services](../infra/architecture/external-services.md#google-gemini) |
 | Google Maps | Place queries and coordinates | Route and event maps | [environments and secrets](../infra/architecture/environments-and-secrets.md#google-maps-credentials-and-usage) |
 
 ## Deactivating and deleting the account

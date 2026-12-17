@@ -16,6 +16,15 @@ target**, status pending.
   geolocation. These are point measurements: they hold for that date and environment.
 - **Measurement of 2026-10-29:** a full run of the web and mobile suites, and a static count
   of backend tests.
+- **Static count of 2026-12-10:** the number of tests in the code, without running them.
+  Backend: lines with the `@Test` or `@ParameterizedTest` annotation in the `.java` files of
+  `backend/src/test`
+  (`grep -rE '^\s*@(Test|ParameterizedTest)\b' backend/src/test --include='*.java'`).
+  Web and app: `*.test.ts` and `*.test.tsx` files outside `node_modules` (the Playwright
+  `*.spec.ts` E2E specifications are left out) and, inside them, the lines that open a case
+  with `it(` or `test(`, including the `.each`, `.only`, `.skip`, `.concurrent` and `.todo`
+  variants (`grep -hE '^\s*(it|test)(\.(each|only|skip|concurrent|todo|failing))?\s*[(\`]'`).
+  An `it.each` counts once, even when it generates several runs.
 - **Current configuration:** when the value is a configured control (alarm, gate or limit),
   the file is cited and was checked against the current code.
 
@@ -24,7 +33,7 @@ target**, status pending.
 | ID | Characteristic | Metric | Threshold | Observed | Met |
 |---|---|---|---|---|---|
 | M-01 | Functional suitability | Functional completeness | 100% of prioritised requirements | 18 of 18 (2026-10-16) | Yes |
-| M-02 | Functional suitability | Test pass rate | 100% on the commit to release | Web 1,515 and app 2,375, no failures (2026-10-29) | Yes |
+| M-02 | Functional suitability | Test pass rate | 100% on the commit to release | Last full run with no failures: web 1,515 and app 2,375 (2026-10-29). Static count: backend 3,967, web 2,489 and app 2,928 (2026-12-10) | Yes |
 | M-03 | Functional suitability | Accuracy of credited payments | 0 differences | Not measured | — |
 | M-04 | Functional suitability | Critical defects escaped to production | 0 critical and ≤ 2 high per version | Not measured | — |
 | M-05 | Efficiency | Read response time p95 | ≤ 500 ms (proposed target) | 2,913 ms with 20 concurrent reads on development (2026-10-16) | No |
@@ -73,7 +82,7 @@ Metrics that are not measured or not met have an action in the
 - **Formula:** `X = A / B`; `A` = requirements implemented and verified; `B` = requirements specified.
 - **Interpretation:** the closer to 1, the better; below 1 means missing functions.
 - **Threshold:** `X = 1` for the prioritised requirements of the critical flows.
-- **Observed:** 18 of 18 (2026-10-16). The [traceability matrix](../modules/traceability.md) now covers 124 use cases and 536 test cases, including Activity and Points and seals.
+- **Observed:** 18 of 18 (2026-10-16). The [traceability matrix](../modules/traceability.md) now covers 146 use cases and 704 test cases, including Activity and Points and seals.
 - **Instrument:** traceability matrix.
 
 ### M-02 Test pass rate
@@ -83,7 +92,7 @@ Metrics that are not measured or not met have an action in the
 - **Formula:** `X = A / B`; `A` = passing tests; `B` = executed tests.
 - **Interpretation:** any failure blocks the change from merging.
 - **Threshold:** `X = 1` on the production candidate commit.
-- **Observed:** web 1,515 tests in 296 files and app 2,375 tests in 340 suites, no failures (2026-10-29). Backend: 1,189 of 1,189 (2026-10-16); the static count of 2026-10-29 gives 2,125 test methods.
+- **Observed:** last full run: web 1,515 tests in 296 files and app 2,375 tests in 340 suites, no failures (2026-10-29); backend 1,189 of 1,189 (2026-10-16). Static count of 2026-12-10 (method in [Where the observed values come from](#where-the-observed-values-come-from)): backend 3,967 test methods (3,852 `@Test` and 115 `@ParameterizedTest`) in 768 files; web 2,489 cases in 456 files; app 2,928 cases in 493 files.
 - **Instrument:** CI with JUnit, Vitest and Jest.
 
 ### M-03 Accuracy of credited payments

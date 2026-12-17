@@ -31,7 +31,7 @@ turismo del vino están fuertemente relacionados ([análisis competitivo](compet
 |---|---|---|
 | Comisión sobre entradas de eventos pagos | Implementado | 3 % del total en ARS, cobrado con el split de Mercado Pago ([Pagos](../modules/payments/README.md)) |
 | Aumento de esa comisión | Planificado | 8 % cuando crezca la base de usuarios y 12 % en el horizonte de un año ([Monetización y planes](monetization.md)) |
-| Suscripción para bodegas | Planificado | Plan gratuito para editar el perfil, cargar y editar sus propios vinos, crear eventos y ver métricas básicas; plan Pro de 20 USD por mes, cobrado con App Store o Google Play, con un pulso semanal y un informe mensual sobre el interés, la opinión y la audiencia de sus vinos; lanzamiento objetivo el 01-03-2027 ([Monetización y planes](monetization.md)) |
+| Suscripción para bodegas | Planificado | Plan gratuito para editar el perfil, cargar y editar sus propios vinos, crear eventos y ver métricas básicas; plan Pro de 30 USD por mes, cobrado con App Store o Google Play, con un pulso semanal y un informe mensual sobre el interés, la opinión y la audiencia de sus vinos; lanzamiento objetivo el 01-03-2027 ([Monetización y planes](monetization.md)) |
 
 **Cómo se mide.** La métrica norte es la cantidad de usuarios activos mensuales que
 realizan al menos dos acciones de valor vinculadas al vino
@@ -56,12 +56,12 @@ flowchart LR
     U -- "pago de la entrada" --> MP
     MP -- "importe menos la comisión" --> B
     MP -- "comisión del 3 %" --> V
-    B -. "suscripción de 20 USD por mes" .-> ST
+    B -. "suscripción de 30 USD por mes" .-> ST
     ST -. "ingreso neto de la tienda" .-> V
     V -. "informes de mercado" .-> B
 ```
 
-[Ver diagrama de «Ecosistema y flujos de valor» completo](https://images.vinnot.com/docs/diagrams/v1/es/business-readme-37632edba010.svg)
+[Ver diagrama de «Ecosistema y flujos de valor» completo](https://images.vinnot.com/docs/diagrams/v1/es/business-readme-af236b910e1c.svg)
 
 ## Cómo leer este capítulo
 

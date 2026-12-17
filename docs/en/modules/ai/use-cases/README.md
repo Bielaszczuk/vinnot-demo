@@ -1,6 +1,6 @@
 # Use cases
 
-AI use cases: viewing or generating a wine's sommelier profile, comparing two wines, editing or regenerating a profile as staff, and controlling the cost of AI calls. Each case applies to the platforms listed.
+AI use cases: viewing or generating a wine's sommelier profile, comparing two wines, editing or regenerating a profile as staff, and controlling the cost of AI calls. Each case applies to the platforms listed. The review of the catalog suggestions the Gemini research proposes is [`UC-ADM-16`](../../admin/use-cases/uc-adm-16-review-catalog-suggestions.md), in Administration.
 
 | ID | Use case | Platforms | Actors |
 |---|---|---|---|

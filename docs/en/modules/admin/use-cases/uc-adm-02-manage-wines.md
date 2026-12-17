@@ -22,7 +22,7 @@
 
 1. The person opens “Wines”; the list includes inactive ones and allows searching and paging.
 2. They choose create or edit; to edit, the client loads the details by ID.
-3. They fill in winery, name, type, vintage, grapes, Spanish and English descriptions, alcohol, prices, temperature, image and sensory scores, and mark whether it is active or featured.
+3. They fill in winery, name, type, vintage, grapes with each grape's share when known, the lowest and highest vineyard altitude, Spanish and English descriptions, alcohol, prices, temperature, image and sensory scores, and mark whether it is active or featured.
 4. If they picked a new image, the client uploads it with `POST /admin/catalog-images` and uses the returned URL.
 5. The client sends `POST /admin/wines` or `PATCH /admin/wines/{id}` and, on success, refreshes lists, details and statistics.
 
@@ -30,13 +30,15 @@
 
 - 2a. The person chooses delete and confirms a notice explaining that the deletion is permanent and includes its reviews, its AI profile and every cellar entry: the client sends `DELETE /admin/wines/{id}` and the wine is deleted with its reviews, cellar entries and AI profile.
 - 4a. The image upload fails: the wine is not saved.
-- 5a. Some data is invalid, such as a score above 100 or a negative price: the API answers 400.
+- 5a. Some data is invalid, such as a score above 100 or a negative price: the API answers 400. Invalid grape shares answer 400 `INVALID_GRAPE_COMPOSITION` and an invalid altitude 400 `INVALID_VINEYARD_ALTITUDE`.
 
 ## Business rules
 
 - Winery, name and type are required when creating.
 - An inactive wine does not appear in the public catalog.
 - An emptied optional field is sent as an explicit clear; a field that is not sent keeps its value.
+- Grape shares (`grapeComposition`): 1 to 50 grapes, whole percentages from 1 to 100 that add up to at most 100, and no repeated grape; a grape may have no share. The composition also sets the grape list, highest share first. The client sends the composition only when a share was typed or the wine already stores one.
+- Vineyard altitude (`vineyardAltitudeMinMeters` and `vineyardAltitudeMaxMeters`): both ends are required, from 0 to 6000 m, with the lowest not above the highest; a single altitude is stored with both ends equal.
 - Only an administrator deletes, with confirmation and with identity confirmed in the last 5 minutes ([UC-USR-12](../../users/use-cases/uc-usr-12-reauthenticate.md)).
 - AI profile editing is in [AI profiles and comparisons](../../ai/README.md).
 

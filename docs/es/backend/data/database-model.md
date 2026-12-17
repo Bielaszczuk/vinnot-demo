@@ -264,13 +264,14 @@ aditivas.
   `idx_wine_catalog_suggestions_pending_created` sirve a la cola de revisión e
   `idx_wine_catalog_suggestions_reviewed_by` indexa la clave foránea del revisor.
 
-#568 y #567 agregan V108–V110 (aditivas; sin claves foráneas ni índices nuevos):
+#568 y #567 agregan V108–V111 (aditivas; sin claves foráneas ni índices nuevos):
 
 | Migración | Cambio |
 |-----------|--------|
 | V108 | `wines.grape_composition` (array jsonb nullable de `{"grape", "percent"}`, percent de 1 a 100 o null, de mayor a menor porcentaje; `wines.grapes` conserva los mismos nombres en el mismo orden) y `wines.vineyard_altitude_min_m` / `_max_m` (enteros nullable, de 0 a 6000, los dos o ninguno, mínimo ≤ máximo): la altitud de los viñedos propios del vino. |
 | V109 | `wine_catalog_suggestions` suma `sources` (array jsonb de `{"url", "title"}`, por defecto `[]`), `proposed_composition` (array jsonb, GRAPES), `proposed_altitude_min_m` / `_max_m` (ALTITUDE, mismos controles que el vino) y el valor de campo `ALTITUDE`. Borra las filas `PENDING` sin fuentes: las sugerencias sin verificar de la búsqueda sólo con conocimiento del modelo. Las filas revisadas quedan. |
-| V110 | `regions.altitude_min_m`, `altitude_max_m`, `altitude_typical_m` (enteros nullable, de 0 a 6000, mínimo ≤ típica ≤ máximo, típica sólo con rango) y `altitude_sources` (array jsonb nullable). Sin carga: los valores llegan después desde una investigación revisada. `average_altitude_m` (V106) se mantiene. |
+| V110 | `regions.altitude_min_m`, `altitude_max_m`, `altitude_typical_m` (enteros nullable, de 0 a 6000, mínimo ≤ típica ≤ máximo, típica sólo con rango) y `altitude_sources` (array jsonb nullable). Sin carga: los valores llegan después desde una investigación revisada (V111). `average_altitude_m` (V106) se mantiene. |
+| V111 | Solo datos: carga los rangos de altitud revisados de 425 regiones (`altitude_min_m`, `altitude_max_m`, `altitude_typical_m`, `altitude_sources`), cada uno con al menos una fuente. Cada `UPDATE` busca la región por su id de producción, por lo que en bases con otros ids no modifica ninguna fila. |
 
 V97, V100 y V102 corren con `maintenance_work_mem` de 16MB, sin workers paralelos y con
 `lock_timeout` de 30 s; cada índice bloquea las escrituras de su tabla hasta el

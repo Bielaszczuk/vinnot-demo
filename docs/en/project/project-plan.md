@@ -17,14 +17,14 @@ where wineries and organizers publish their activities and sell their tickets.
 |---|---|---|---|---|
 | O1 | Publish a wine catalog with search and filters on the web and in the app | Search by type, region, country, winery, grape and rating on both platforms | Implemented | [Wines](../modules/wines/README.md) |
 | O2 | Identify a wine from a photo of its label | On-device OCR scanning and catalog matching | Implemented in the app | [Label scanning](../modules/wines/README.md) |
-| O3 | Cover the product with traceable requirements | 145 use cases, 233 web and 239 app requirements, each with test cases | Verified | [Global traceability matrix](../modules/traceability.md) |
+| O3 | Cover the product with traceable requirements | 146 use cases, 234 web and 240 app requirements, each with test cases | Verified | [Global traceability matrix](../modules/traceability.md) |
 | O4 | Sell event tickets | Mercado Pago checkout, ticket on the phone, refunds and a 3% commission | Implemented | [Payments](../modules/payments/README.md) |
-| O5 | Publish the app in both stores | Version 0.2.2 available on the App Store and Google Play | Implemented | [Product access](deliverables-and-access.md) |
+| O5 | Publish the app in both stores | Version 0.2.3 available on the App Store and Google Play | Implemented | [Product access](deliverables-and-access.md) |
 | O6 | Run at a low monthly cost | One host per environment and development switched off at night | Implemented | [Low-cost development operations](../infra/operations/low-cost-dev.md) and [Costs](../business/README.md) |
 | O7 | Verify every change before publishing it | A required CI gate for deploys; a manual, approved production release | Implemented | [CI/CD](../infra/guides/ci-cd.md) |
 | O8 | Document everything in Spanish and English | Every page in `docs/es` has its mirror in `docs/en`, validated in CI | Verified | [Technical documentation standard](../governance/documentation-standards.md) |
 | O9 | Raise the ticket commission as the user base grows | From today's 3% to 8% and, within a year, to 12% | Planned | [Monetization](../business/monetization.md) |
-| O10 | Launch a winery subscription | A Free plan with profile, own wines, events and basic metrics, and a USD 20 monthly Pro plan with reports | Planned | [Monetization](../business/monetization.md) |
+| O10 | Launch a winery subscription | A Free plan with profile, own wines, events and basic metrics, and a USD 30 monthly Pro plan with reports | Planned | [Monetization](../business/monetization.md) |
 
 ## Audience and segments
 
@@ -50,7 +50,7 @@ payments are in pesos through Mercado Pago; later stages add countries and curre
 |---|---|---|
 | Account: sign-up, email, Google and Apple sign-in, verification, profile, privacy and closure | Implemented | [Users and account](../modules/users/README.md) |
 | Versioned terms and their acceptance | Implemented | [Legal](../modules/legal/README.md) |
-| Wine catalog, search, wine proposals and label scanning | Implemented | [Wines](../modules/wines/README.md) |
+| Wine catalog with grape shares and vineyard altitude, search, wine proposals, catalog suggestions and label scanning with visual search | Implemented | [Wines](../modules/wines/README.md) |
 | Wineries and regions | Implemented | [Wineries and regions](../modules/wineries/README.md) |
 | Reviews, comments, likes, reports and blocks | Implemented | [Reviews](../modules/reviews/README.md) and [Community](../modules/community/README.md) |
 | Personal cellar | Implemented | [Cellar](../modules/cellar/README.md) |
@@ -60,6 +60,8 @@ payments are in pesos through Mercado Pago; later stages add countries and curre
 | Push and email notifications, and personalized suggestions | Implemented | [Notifications](../modules/notifications/README.md) |
 | Share links that open the web or the app | Implemented | [Sharing](../modules/sharing/README.md) |
 | Points and seals for activity | Implemented | [Points and seals](../modules/gamification/README.md) |
+| Social media marketing | Implemented | [Social media marketing](../modules/marketing/README.md) |
+| Follows, public profiles and feed | Implemented | [Community](../modules/community/README.md) |
 | Partner panel, administration and moderation | Implemented | [Partners](../modules/partner/README.md) and [Administration and moderation](../modules/admin/README.md) |
 | Support and public pages | Implemented | [Support and public information](../modules/support/README.md) |
 
@@ -91,7 +93,7 @@ payments are in pesos through Mercado Pago; later stages add countries and curre
 | Output | Status | Where it is |
 |---|---|---|
 | Web in production | Implemented | [vinnot.com](https://vinnot.com) |
-| iOS and Android app | Implemented, version 0.2.2 | [Product access](deliverables-and-access.md) |
+| iOS and Android app | Implemented, version 0.2.3 | [Product access](deliverables-and-access.md) |
 | API and database | Implemented | [Backend](../backend/README.md) |
 | Infrastructure as versioned files | Implemented | [`infra/`](../../../infra/docker-compose.yml) and [Infrastructure](../infra/README.md) |
 | Source code in a monorepo | Implemented | [Repository organization](repository-organization.md) |

@@ -113,6 +113,7 @@ flowchart LR
     subgraph EXT["«cloud» Servicios externos"]
         MP["«executionEnvironment» API de Mercado Pago"]
         OAI["«executionEnvironment» API de OpenAI"]
+        GEM["«executionEnvironment» API de Google Gemini"]
         EXPO["«executionEnvironment» Expo: push y actualizaciones OTA"]
     end
     SPA ---|"HTTPS"| CDN
@@ -129,6 +130,7 @@ flowchart LR
     API ---|"HTTPS (API S3)"| R2
     API ---|"HTTPS"| MP
     API ---|"HTTPS"| OAI
+    API ---|"HTTPS"| GEM
     API ---|"HTTPS"| SES
     API ---|"HTTPS"| EXPO
     APP ---|"HTTPS"| EXPO
@@ -137,7 +139,7 @@ flowchart LR
     BROWSER ---|"HTTPS"| PAGES
 ```
 
-[Ver diagrama de «Diagrama de despliegue UML» completo](https://images.vinnot.com/docs/diagrams/v1/es/infra-diagrams-deployment-map-82939a16bbdf.svg)
+[Ver diagrama de «Diagrama de despliegue UML» completo](https://images.vinnot.com/docs/diagrams/v1/es/infra-diagrams-deployment-map-66aef626ad6d.svg)
 
 ## Plano de control
 

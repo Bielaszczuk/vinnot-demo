@@ -163,7 +163,7 @@ is **planned** from 2026-12-01 to 2026-12-19.
 | Law 25,326, art. 11, para. 3, e) | Disclosure needs no consent when a de-identification procedure makes the data subjects unidentifiable | If de-identification holds, delivering the report needs no consent from each person |
 | Law 25,326, art. 11, para. 4 | The discloser and the recipient are jointly liable | If de-identification fails, Vinnot is liable together with the winery |
 | Law 25,326, art. 28 | Excludes from the law statistics that cannot be attributed to a person | Reinforces the non-identifiability test |
-| LGPD, art. 12 (Brazil) ([UFRGS](https://www.ufrgs.br/proprivacidade/anonimizacao)) | Excludes anonymised data unless anonymisation can be reversed with reasonable effort; treats as personal the data used to build the behavioural profile of an identified person | Never deliver individual profiles |
+| LGPD, art. 12 (Brazil) ([Lei 13.709, Planalto](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm)) | Excludes anonymised data unless anonymisation can be reversed with reasonable effort; treats as personal the data used to build the behavioural profile of an identified person | Never deliver individual profiles |
 | WP216 (European users) | Assesses anonymisation by singling out, linkability and inference; aggregating over small groups eases inference | Grounds the safeguards in the table above |
 
 Law 25,326 remains in force: the bill to replace it lost parliamentary status

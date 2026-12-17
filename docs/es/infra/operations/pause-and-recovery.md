@@ -5,8 +5,9 @@
 1. Ejecutar y verificar backup de PostgreSQL.
 2. Detener Compose de forma ordenada.
 3. Detener EC2.
-4. Si hay recursos heredados, confirmar ECS en cero, RDS detenido y ausencia
-   de ALB no deseado; no asumir que siguen existiendo.
+4. No quedan recursos heredados que detener: no hay ECS, ALB ni RDS. La última
+   instancia RDS, `vinnot-dev-postgres`, se eliminó con todos sus snapshots el
+   03-12-2026.
 5. Conservar EBS, Elastic IP, S3, ECR, Secrets Manager y snapshots necesarios.
 
 ## Recuperar EC2 Compose
@@ -19,8 +20,10 @@
 
 ## Migrar a ECS/RDS administrado
 
+Es una opción futura: hoy no existe ningún recurso ECS, ALB ni RDS.
+
 1. Crear backup consistente de la DB local.
-2. Deshabilitar cualquier auto-stop heredado de RDS durante la migración.
+2. No activar el auto-stop en la instancia RDS nueva durante la migración.
 3. Provisionar o restaurar RDS y comparar conteos e invariantes.
 4. Crear ALB, listeners, certificado, target group y reglas de seguridad desde
    configuración vigente, no desde IDs históricos.
@@ -33,6 +36,6 @@
 
 - No restaurar un dump sin backup previo del destino.
 - No ejecutar migraciones destructivas hacia atrás.
-- No dejar RDS auto-stop activo durante una ventana de recuperación.
+- Si el entorno ya migró a RDS, no dejar el auto-stop activo durante una ventana de recuperación.
 - No copiar ARNs, subnets o security groups de un documento antiguo sin consultar
   AWS: esos identificadores son estado operativo y pueden cambiar.

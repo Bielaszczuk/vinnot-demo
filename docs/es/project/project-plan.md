@@ -18,14 +18,14 @@ sus entradas.
 |---|---|---|---|---|
 | O1 | Publicar un catálogo de vinos con búsqueda y filtros en la web y en la app | Búsqueda por tipo, región, país, bodega, cepa y puntaje en ambas plataformas | Implementado | [Vinos](../modules/wines/README.md) |
 | O2 | Identificar un vino desde la foto de su etiqueta | Escaneo con OCR en el dispositivo y búsqueda en el catálogo | Implementado en la app | [Escaneo de etiquetas](../modules/wines/README.md) |
-| O3 | Cubrir el producto con requisitos trazables | 145 casos de uso, 233 requisitos web y 239 de la app, cada uno con casos de prueba | Verificado | [Matriz de trazabilidad](../modules/traceability.md) |
+| O3 | Cubrir el producto con requisitos trazables | 146 casos de uso, 234 requisitos web y 240 de la app, cada uno con casos de prueba | Verificado | [Matriz de trazabilidad](../modules/traceability.md) |
 | O4 | Vender entradas a eventos | Checkout con Mercado Pago, entrada en el teléfono, devoluciones y comisión del 3 % | Implementado | [Pagos](../modules/payments/README.md) |
-| O5 | Publicar la app en las dos tiendas | Versión 0.2.2 disponible en el App Store y en Google Play | Implementado | [Accesos al producto](deliverables-and-access.md) |
+| O5 | Publicar la app en las dos tiendas | Versión 0.2.3 disponible en el App Store y en Google Play | Implementado | [Accesos al producto](deliverables-and-access.md) |
 | O6 | Operar con un costo mensual bajo | Un host por entorno y desarrollo apagado de noche | Implementado | [Desarrollo de bajo costo](../infra/operations/low-cost-dev.md) y [Costos](../business/README.md) |
 | O7 | Mantener cada cambio verificado antes de publicarlo | Gate de CI obligatorio para desplegar; release productivo manual y aprobado | Implementado | [CI/CD](../infra/guides/ci-cd.md) |
 | O8 | Documentar todo en español e inglés | Cada página en `docs/es` tiene su espejo en `docs/en`, validado en CI | Verificado | [Estándares de documentación](../governance/documentation-standards.md) |
 | O9 | Subir la comisión de entradas con la base de usuarios | Del 3 % actual al 8 % y, en un año, al 12 % | Planificado | [Monetización](../business/monetization.md) |
-| O10 | Lanzar una suscripción para bodegas | Plan Free con perfil, vinos propios, eventos y métricas básicas, y plan Pro de USD 20 por mes con informes | Planificado | [Monetización](../business/monetization.md) |
+| O10 | Lanzar una suscripción para bodegas | Plan Free con perfil, vinos propios, eventos y métricas básicas, y plan Pro de USD 30 por mes con informes | Planificado | [Monetización](../business/monetization.md) |
 
 ## Público y segmentos
 
@@ -51,7 +51,7 @@ cobros son en pesos con Mercado Pago; las etapas siguientes suman países y mone
 |---|---|---|
 | Cuenta: registro, ingreso con email, Google y Apple, verificación, perfil, privacidad y baja | Implementado | [Usuarios y cuenta](../modules/users/README.md) |
 | Términos versionados y su aceptación | Implementado | [Legal](../modules/legal/README.md) |
-| Catálogo de vinos, búsqueda, propuestas de vinos y escaneo de etiquetas | Implementado | [Vinos](../modules/wines/README.md) |
+| Catálogo de vinos con porcentaje por uva y altitud del viñedo, búsqueda, propuestas de vinos, sugerencias de catálogo y escaneo de etiquetas con búsqueda visual | Implementado | [Vinos](../modules/wines/README.md) |
 | Bodegas y regiones | Implementado | [Bodegas y regiones](../modules/wineries/README.md) |
 | Reseñas, comentarios, likes, denuncias y bloqueos | Implementado | [Reseñas](../modules/reviews/README.md) y [Comunidad](../modules/community/README.md) |
 | Cava personal | Implementado | [Cava](../modules/cellar/README.md) |
@@ -61,6 +61,8 @@ cobros son en pesos con Mercado Pago; las etapas siguientes suman países y mone
 | Notificaciones push y por email, y sugerencias personalizadas | Implementado | [Notificaciones](../modules/notifications/README.md) |
 | Enlaces para compartir que abren la web o la app | Implementado | [Compartir](../modules/sharing/README.md) |
 | Puntos y sellos por actividad | Implementado | [Puntos y sellos](../modules/gamification/README.md) |
+| Marketing en redes | Implementado | [Marketing en redes](../modules/marketing/README.md) |
+| Seguimientos, perfiles públicos y feed | Implementado | [Comunidad](../modules/community/README.md) |
 | Panel partner, administración y moderación | Implementado | [Partners](../modules/partner/README.md) y [Administración y moderación](../modules/admin/README.md) |
 | Soporte y páginas públicas | Implementado | [Soporte e información pública](../modules/support/README.md) |
 
@@ -92,7 +94,7 @@ cobros son en pesos con Mercado Pago; las etapas siguientes suman países y mone
 | Producto | Estado | Dónde está |
 |---|---|---|
 | Web en producción | Implementado | [vinnot.com](https://vinnot.com) |
-| App para iOS y Android | Implementado, versión 0.2.2 | [Accesos al producto](deliverables-and-access.md) |
+| App para iOS y Android | Implementado, versión 0.2.3 | [Accesos al producto](deliverables-and-access.md) |
 | API y base de datos | Implementado | [Backend](../backend/README.md) |
 | Infraestructura como archivos versionados | Implementado | [`infra/`](../../../infra/docker-compose.yml) y [Infraestructura](../infra/README.md) |
 | Código fuente en un monorepo | Implementado | [Organización del repositorio](repository-organization.md) |

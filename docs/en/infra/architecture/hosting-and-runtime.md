@@ -72,7 +72,7 @@ flowchart LR
         SES["SES"]
         CW["CloudWatch and alarms"]
     end
-    EXT["OpenAI, Mercado Pago, Google Maps, Expo Push"]
+    EXT["OpenAI, Google Gemini, Mercado Pago, Google Maps, Expo Push"]
     USER --> DNS
     DNS -->|"vinnot.com"| CDN --> WEB
     DNS -->|"api.vinnot.com, proxy and WAF"| CADDY --> API --> PG
@@ -85,7 +85,7 @@ flowchart LR
     EC2 --> CW
 ```
 
-[View the full “Production end to end” diagram](https://images.vinnot.com/docs/diagrams/v1/en/infra-architecture-hosting-and-runtime-1256f73c8bea.svg)
+[View the full “Production end to end” diagram](https://images.vinnot.com/docs/diagrams/v1/en/infra-architecture-hosting-and-runtime-e362b6bd84ce.svg)
 
 ### Development end to end
 
@@ -277,18 +277,7 @@ makes it grow.
 | Secrets Manager | One runtime secret per environment | prod and dev | per secret per month | [`refresh-runtime-env.sh`](../../../../infra/aws-low-cost/refresh-runtime-env.sh) |
 | IAM and STS | Host role, OIDC role `vinnot-production-release` and the development deployer boundary | prod and dev | no charge | [`production-release-stack.json`](../../../../infra/aws-low-cost/iam/production-release-stack.json) |
 | CloudFormation | Production, web, email, release and monitoring stacks | prod | no charge | [`production-stack.json`](../../../../infra/aws-low-cost/production-stack.json) |
-| RDS | **Unused.** The stopped instance `vinnot-dev-postgres` (db.t4g.micro) remains from an earlier topology | dev | storage and backups, even while stopped | verified in the AWS console on 2026-10-29 |
-
-### Finding: leftover RDS
-
-The code does not use RDS: each environment's database is the container in
-[`compose.postgres.yml`](../../../../infra/aws-low-cost/compose.postgres.yml). The stopped
-instance `vinnot-dev-postgres` still bills storage and backups.
-
-- **Status:** scheduled for deletion; the owner deletes it by hand.
-- **Action:** confirm it holds no data you need, take a final snapshot if required, and
-  delete the instance and its automated backups. Keep in mind that AWS starts a stopped RDS
-  instance again after 7 days.
+| RDS | **Unused, with no resources left.** The development instance `vinnot-dev-postgres` (db.t4g.micro), from an earlier topology, and all its snapshots were deleted on 2026-12-03. Each environment's database is the container in [`compose.postgres.yml`](../../../../infra/aws-low-cost/compose.postgres.yml) | — | no charge since December 2026 | verified in the AWS console on 2026-12-03 |
 
 ## Platform decisions
 
@@ -309,8 +298,6 @@ These are deliberate decisions, not pending debt.
   The collector also validates them at startup to make sure it runs on the right host
   ([`collector.py`](../../../../infra/aws-low-cost/monitoring/collector.py)). Credentials never
   go into the repository.
-- **Leftover RDS.** The stopped instance `vinnot-dev-postgres` is scheduled for deletion by
-  the owner; see [Finding: leftover RDS](#finding-leftover-rds).
 
 ## Edge and TLS
 

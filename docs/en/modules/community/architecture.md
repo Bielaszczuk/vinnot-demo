@@ -571,7 +571,7 @@ screens are in [Administration](../admin/README.md).
 | Piece | What it does |
 |---|---|
 | [`CommunityActions.tsx`](../../../../frontend-react/src/presentation/components/features/community/CommunityActions.tsx) | “Report”, “Report user” and “Block” with confirmation; preset reasons and a required description for “Other”; hidden from the author and the organizer. An error shows its cause through `communityErrorMessage`: daily limit (`REPORT_LIMIT`), too many submissions (429), own content or account (`SELF_REPORT`, `SELF_BLOCK`) or content that no longer exists (404) |
-| Where it is used | Review cards, comments and event and route pages (blocking is not offered on events and routes) |
+| Where it is used | Review cards, comments, event and route pages (blocking is not offered on events and routes) and the three-dot menu on someone else's public profile, which reports or blocks the account |
 | [`CommunityActionsMenu.tsx`](../../../../frontend-react/src/presentation/components/features/community/CommunityActionsMenu.tsx) and [`CommunityReportForm.tsx`](../../../../frontend-react/src/presentation/components/features/community/CommunityReportForm.tsx) | On reviews and comments the actions sit in a three-dots menu at the top right (`variant="menu"`); the report form opens in a dialog and a toast confirms it. Events and routes keep the inline links |
 | [`CommunityPage.tsx`](../../../../frontend-react/src/presentation/pages/community/CommunityPage.tsx) | Summary, own reports, blocked accounts with unblock and a link to Contact |
 | [`CommunityOverview.tsx`](../../../../frontend-react/src/presentation/components/features/community/CommunityOverview.tsx) | Summary panels and the link to the activity from the profile |
@@ -586,7 +586,7 @@ screen, opened from the profile.
 
 | Piece | What it does |
 |---|---|
-| [`CommunityActions.tsx`](../../../../frontend-mobile/src/presentation/features/community/CommunityActions.tsx) | Report and block with reasons as options and a system confirmation; used on reviews, comments, events and routes. `communityErrorKey` turns the error into the same set of causes as the web |
+| [`CommunityActions.tsx`](../../../../frontend-mobile/src/presentation/features/community/CommunityActions.tsx) | Report and block with reasons as options and a system confirmation; used on reviews, comments, events, routes and other people's public profiles. `communityErrorKey` turns the error into the same set of causes as the web |
 | [`CommunityActionsMenu.tsx`](../../../../frontend-mobile/src/presentation/features/community/CommunityActionsMenu.tsx) and [`CommunityReportForm.tsx`](../../../../frontend-mobile/src/presentation/features/community/CommunityReportForm.tsx) | On reviews and comments a three-dots button at the top right opens a bottom sheet with the actions and the report form; a toast confirms. Events and routes keep the inline links |
 | [`CommunityScreens.tsx`](../../../../frontend-mobile/src/presentation/features/community/CommunityScreens.tsx) | Summary, own reports and blocked accounts with unblock |
 | [`useCommunity.ts`](../../../../frontend-mobile/src/presentation/hooks/queries/community/useCommunity.ts) | Community queries and mutations |

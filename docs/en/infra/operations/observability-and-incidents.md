@@ -43,7 +43,7 @@ request or exception dimensions are exported to CloudWatch.
 | ResourcesHealthy | available memory below 256 MiB; free disk below 3 GiB; container above 90%; PostgreSQL connections above 80%; missing pool metrics, waiters or timeout | memory, disk, connections and pool |
 | BackupHealthy | unverifiable/unencrypted backup, age over 30 h, failed service or inactive timer | timer, service, marker and S3 HEAD |
 | EffectsHealthy | task exhausted at 10 attempts; next attempt overdue by more than 30 min; transactional email failure | outbox metadata and SES |
-| AiHealthy | provider error/timeout/429/quota; admission failure; reserved plus spent exceeds 80% of USD 8; pending/unknown reservation older than 1 h | counters by cause and ledger |
+| AiHealthy | provider error/timeout/429/quota; admission failure; reserved plus spent exceeds 80% of USD 8 (collector threshold; see the known debt below); pending/unknown reservation older than 1 h | counters by cause and ledger |
 | EdgeHealthy | failed independent probe, missing publication or response incompatible with access mode | DNS, certificate and external access |
 | EC2 StatusCheckFailed | instance/system failure | EC2 status and host events |
 | EC2 CPUCreditBalance | below 12 credits for three periods | sustained load and Standard-mode credits |
@@ -55,6 +55,15 @@ capacity for the host/proxy and operations. Twelve credits represent roughly six
 minutes with two fully occupied vCPUs, before newly earned credits. Threshold
 changes require measurements and review; do not automatically enable Unlimited
 or increase instance size in response.
+
+**Known debt: misaligned AI threshold.** The production AI cap is USD 15
+(`AI_MONTHLY_LIMIT_USD`, which takes `PROD_AI_MONTHLY_LIMIT_USD` in
+[`compose.production.yml`](../../../../infra/aws-low-cost/compose.production.yml)), but
+`validate_config` in
+[`collector.py`](../../../../infra/aws-low-cost/monitoring/collector.py) still requires
+`ai_monthly_limit_usd == 8`. As a result, the `AiHealthy` budget alarm fires at 80% of
+USD 8 (USD 6.40), before the application reaches its real cap. Aligning the collector,
+`config.example.json` and their tests with the USD 15 cap is pending.
 
 CloudWatch uses 300-second periods, usually two breaches out of three; credits
 requires three of three. AI, effects and SES notify after one period. Missing
@@ -159,7 +168,7 @@ manufacture a timestamp to turn an alarm green.
 6. For AI, preserve ledger/cache and inspect causes/reservations. The
    `AI_PAID_CALLS_ENABLED=false` switch and existing resource limits stop new paid
    calls; apply through controlled configuration procedures. Never delete
-   reservations or raise the USD 8 production allowance to silence an alarm.
+   reservations or raise the USD 15 production cap to silence an alarm.
    The ledger does not measure calls made outside the app with the same key.
 7. For email, distinguish rejected SES requests from bounced messages,
    complaints and ambiguous delivery.
@@ -256,8 +265,8 @@ evaluates three metrics). It creates no instances, load balancers, NAT, paid
 dashboards or centralized application-log storage. Review allowances and prices
 for [CloudWatch](https://aws.amazon.com/cloudwatch/pricing/),
 [Lambda](https://aws.amazon.com/lambda/pricing/) and [SNS](https://aws.amazon.com/sns/pricing/)
-at application time. Reuse the existing AWS budget; it is an alert, not a shutoff
-or guaranteed maximum bill. Estimates and observed consumption remain in the
+at application time. Reuse the existing AWS Budget of USD 45 per month; it is an alert,
+not a shutoff or guaranteed maximum bill. Estimates and observed consumption remain in the
 private record.
 
 ## Tests and traceability

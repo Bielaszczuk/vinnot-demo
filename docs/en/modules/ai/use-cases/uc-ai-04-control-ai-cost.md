@@ -8,11 +8,11 @@
 | Actors | System, AI provider |
 | Lucidchart IDs | None |
 | Requirements | None |
-| Test cases | [`CP-AI-15`](../testing.md), [`CP-AI-16`](../testing.md), [`CP-AI-17`](../testing.md), [`CP-AI-18`](../testing.md), [`CP-AI-19`](../testing.md) |
+| Test cases | [`CP-AI-15`](../testing.md), [`CP-AI-16`](../testing.md), [`CP-AI-17`](../testing.md), [`CP-AI-18`](../testing.md), [`CP-AI-19`](../testing.md), [`CP-AI-21`](../testing.md) |
 
 ## Preconditions
 
-- A feature asks for a paid AI call: profile, comparison, label reading or moderation.
+- A feature asks for a paid AI call: profile, comparison, label reading, moderation or catalog suggestion research.
 
 ## Postconditions
 
@@ -30,6 +30,7 @@
 
 - 1a. Paid calls are paused: it is rejected with 503.
 - 2a. There is no free slot: it is rejected with 503.
+- 2b. The call is low priority, such as the Gemini catalog suggestion research: it takes the dedicated lowest-priority lane (`acquireLowPriority`), outside the concurrent slots, with one such call at a time. When the lane is busy it fails fast without waiting and the caller skips the research; it never takes a slot from a profile, a comparison or a scan. The lane shares the monthly and daily budgets.
 - 3a. The budget is not enough: it is rejected with 503.
 - 4a. It is unknown whether the call was charged: the cost stays reserved as unknown.
 

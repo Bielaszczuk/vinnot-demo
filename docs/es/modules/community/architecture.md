@@ -597,7 +597,7 @@ pantallas del equipo están en [Administración](../admin/README.md).
 | Pieza | Qué hace |
 |---|---|
 | [`CommunityActions.tsx`](../../../../frontend-react/src/presentation/components/features/community/CommunityActions.tsx) | «Denunciar», «Denunciar usuario» y «Bloquear» con confirmación; motivos predefinidos y descripción obligatoria para «Otro»; se oculta al autor y al organizador. Un error muestra el motivo con `communityErrorMessage`: límite diario (`REPORT_LIMIT`), demasiados envíos (429), contenido o cuenta propios (`SELF_REPORT`, `SELF_BLOCK`) o contenido que ya no existe (404) |
-| Lugares de uso | Tarjetas de reseña, comentarios y fichas de evento y de ruta (en eventos y rutas no se ofrece bloquear) |
+| Lugares de uso | Tarjetas de reseña, comentarios, fichas de evento y de ruta (en eventos y rutas no se ofrece bloquear) y el menú de tres puntos del perfil público ajeno, que denuncia o bloquea la cuenta |
 | [`CommunityActionsMenu.tsx`](../../../../frontend-react/src/presentation/components/features/community/CommunityActionsMenu.tsx) y [`CommunityReportForm.tsx`](../../../../frontend-react/src/presentation/components/features/community/CommunityReportForm.tsx) | En reseñas y comentarios las acciones están en un menú de tres puntos arriba a la derecha (`variant="menu"`); el formulario de denuncia se abre en un diálogo y un aviso lo confirma. Eventos y rutas mantienen los enlaces en línea |
 | [`CommunityPage.tsx`](../../../../frontend-react/src/presentation/pages/community/CommunityPage.tsx) | Resumen, denuncias propias, cuentas bloqueadas con desbloqueo y acceso a Contacto |
 | [`CommunityOverview.tsx`](../../../../frontend-react/src/presentation/components/features/community/CommunityOverview.tsx) | Paneles de resumen y el enlace a la actividad desde el perfil |
@@ -612,7 +612,7 @@ se abre desde el perfil.
 
 | Pieza | Qué hace |
 |---|---|
-| [`CommunityActions.tsx`](../../../../frontend-mobile/src/presentation/features/community/CommunityActions.tsx) | Denunciar y bloquear con motivos como opciones y confirmación del sistema; se usa en reseñas, comentarios, eventos y rutas. `communityErrorKey` traduce el error al mismo conjunto de motivos que la web |
+| [`CommunityActions.tsx`](../../../../frontend-mobile/src/presentation/features/community/CommunityActions.tsx) | Denunciar y bloquear con motivos como opciones y confirmación del sistema; se usa en reseñas, comentarios, eventos, rutas y perfiles públicos ajenos. `communityErrorKey` traduce el error al mismo conjunto de motivos que la web |
 | [`CommunityActionsMenu.tsx`](../../../../frontend-mobile/src/presentation/features/community/CommunityActionsMenu.tsx) y [`CommunityReportForm.tsx`](../../../../frontend-mobile/src/presentation/features/community/CommunityReportForm.tsx) | En reseñas y comentarios un botón de tres puntos arriba a la derecha abre una hoja inferior con las acciones y el formulario de denuncia; un aviso lo confirma. Eventos y rutas mantienen los enlaces en línea |
 | [`CommunityScreens.tsx`](../../../../frontend-mobile/src/presentation/features/community/CommunityScreens.tsx) | Resumen, denuncias propias y cuentas bloqueadas con desbloqueo |
 | [`useCommunity.ts`](../../../../frontend-mobile/src/presentation/hooks/queries/community/useCommunity.ts) | Consultas y mutaciones de comunidad |

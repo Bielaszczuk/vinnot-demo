@@ -65,6 +65,7 @@ que todavía lo muestran.
 | Bodegas, rutas, cava, usuario, partner y referencias | Familias `Wineries`, `WineRoutes`, `Cellar`, `User`, `Partner`, `References` |
 | Comunidad: comprobantes, bloqueos, resúmenes y colas | Familia `Community` |
 | Social: perfil público, seguidores, siguiendo, feed, sugerencias, reseñas y cava de un perfil | Familia `Social`; la invalidan seguir/dejar de seguir, bloquear, reseñar, la cava y editar el perfil propio |
+| Puntos e insignias del usuario actual (`user.points`) | Familia `Points`; la invalidan sus propias acciones (`user.points.*`) y las acciones que pueden otorgar o quitar puntos (reseñar, dar me gusta, comentar, escanear, agregar a la cava, inscribirse a un evento, cancelar la inscripción, confirmar asistencia o informar un pago, editar el perfil o el avatar; `pointsTags`) |
 | Comparación | Sin tags de invalidación automática |
 
 Crear/editar/eliminar eventos como partner actualiza Partner, eventos públicos,

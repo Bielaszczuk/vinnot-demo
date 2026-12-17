@@ -115,7 +115,8 @@ Reference: [PostgreSQL privileges and memberships](https://www.postgresql.org/do
 
 Remote databases run inside Docker without publishing `5432` on EC2. TablePlus
 connects to `127.0.0.1` through an AWS Session Manager tunnel to the selected
-environment's container, rather than the API domain or a historical RDS instance.
+environment's container, not to the API domain. No RDS instance exists: the last one
+was deleted on 2026-12-03.
 This requires AWS CLI, Session Manager Plugin and a principal authorized for
 `ssm:StartSession` on that instance and the remote port-forwarding document.
 The release OIDC role and host role are not personal TablePlus credentials.
